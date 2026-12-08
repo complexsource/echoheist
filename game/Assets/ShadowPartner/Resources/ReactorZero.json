@@ -1,0 +1,18 @@
+{
+  "Id": "reactor-zero",
+  "Entry": {"X":19500,"Y":52200},
+  "Core": {"X":19500,"Y":17600},
+  "Plates": [{"X":8800,"Y":33000},{"X":30200,"Y":33000}],
+  "Bounds": {"X":4000,"Y":14700,"Right":35000,"Bottom":54000},
+  "Gate": {"X":15100,"Y":24300,"Right":23900,"Bottom":27000},
+  "Walls": [
+    {"X":4000,"Y":24300,"Right":15099,"Bottom":27000},
+    {"X":23901,"Y":24300,"Right":35000,"Bottom":27000},
+    {"X":4000,"Y":43100,"Right":8099,"Bottom":48100},
+    {"X":30901,"Y":43100,"Right":35000,"Bottom":48100}
+  ],
+  "PatrolLeft": 8900,
+  "PatrolRight": 30100,
+  "PatrolY": 41200,
+  "PatrolHalfPeriod": 50
+}
