@@ -332,7 +332,7 @@ namespace ShadowPartner
             Draw(new Rect(gate.x, gate.y, gate.width, 2), gateColor);
             Draw(new Rect(gate.x, gate.yMax - 2, gate.width, 2), gateColor);
             Label(new Rect(gate.x + 8, gate.y + 4, gate.width - 8, 19),
-                mission.GateOpen ? "GATE OPEN" : "GATE LOCKED", gateColor, small);
+                mission.GateOpen ? "OPEN" : "LOCKED", gateColor, small);
 
             Marker(mission.Map.Entry, 25, Lime, "EXIT", false);
             if (!mission.HasCore) Marker(mission.Map.Core, 17, Lime, "CORE", true);
