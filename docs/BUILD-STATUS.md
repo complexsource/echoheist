@@ -33,11 +33,13 @@ The working Windows Unity editor is under `%LOCALAPPDATA%/ReactorZero/Unity/6000
 | Check | Result |
 | --- | --- |
 | Xcode export | Unity's iOS module exported the IL2CPP project on Windows. The compressed export contains the Xcode project, generated C++, Apple Silicon build tools and opaque 1024×1024 marketing icon. Files at `Builds/iOS/ReactorZero-Xcode.tgz` and `Builds/iOS/Xcode`. Log at `Builds/iOS/unity-ios-final.log`. |
-| Device archive | GitHub accepted the draft export and queued the [unsigned macOS archive](https://github.com/complexsource/shadowpartner/actions/runs/48156488183). |
-| Signing and TestFlight | No Apple signing identity or App Store provisioning profile is configured. The account owner reported a free Apple Account. TestFlight requires Apple Developer Program membership. |
+| Device archive | Passed on GitHub's standard Apple Silicon macOS 26 runner using Xcode 26.6 (17F113) and the iPhoneOS 26.5 SDK. Xcode reported **ARCHIVE SUCCEEDED**. Downloaded the build, matched GitHub's artifact digest, and inspected both the app executable and UnityFramework as ARM64 device binaries. The verified local archive is `Builds/iOS/ReactorZero-xcarchive.tgz`. [Build run and logs](https://github.com/complexsource/shadowpartner/actions/runs/48156488183) |
+| Signing and TestFlight | The archived app has no embedded provisioning profile or app signature resource. No signed IPA or TestFlight build was produced. The account owner reported a free Apple Account. TestFlight requires Apple Developer Program membership. [Apple membership](https://developer.apple.com/programs/whats-included/) |
 | Physical phone | Windows detected the connected Apple iPhone. A signed build has yet to be installed or played on it. |
 
 Xcode export SHA-256 `8f34660815ac049f3c120644c0c71a011afd5db40dd4b77e53fe1112fe57f75c`.
+
+Unsigned device archive SHA-256 `d921d4b57a38b0e5dd69824bf1a6d406848e70dcd3b22db06c895bf0ba761c80`, 44,413,501 bytes. The source is public on GitHub by the owner's choice. The Xcode input remains in a collaborator-only draft release. The live builder used GitHub Actions. Unity Build Automation configuration instructions are in the README, pending selection of a Unity Cloud project.
 
 ## Windows playtest evidence
 
