@@ -1,68 +1,53 @@
-# Reactor Zero Milestone 1 build status
+# Reactor Zero Milestone 1 build report
 
-Verified on 8 December 2026 using Windows and .NET SDK 10.0.404. Unity is pinned to **6000.3.18f1** (revision `5ebeb53e4c07`). The workspace started with the handoff files and had no existing project or Git checkout. The development application ID on both targets is `com.shadowpartner.reactorzero.dev`.
+Checked on 9 December 2026. The Android build, iOS export and Windows playtest use the same Reactor Zero scene and C# rules, Unity 6000.3.18f1 (5ebeb53e4c07) and version 0.1.0. The mobile development identifier is `com.shadowpartner.reactorzero.dev`.
 
-## Windows setup update — 9 December 2026
+## Gameplay
 
-Unity Hub sees Unity 6000.6.12f1 with an active Unity Personal entitlement and Windows Standalone support. Android Build Support is absent. Reactor Zero remains pinned to Unity 6000.3.18f1 LTS. The compatibility import with 6000.6.12f1 ran from a temporary copy and exposed a nonexistent legacy input package entry, which was removed from the manifest and lockfile. The second batch import completed with exit code 0 on 6000.6.12f1. The local import log is in `Builds/unity-6000.6-import.log`.
-
-## Implemented
-
-- Unity portrait mission scene with briefing, watchable example, three runs, pause, retry and restart, results, keyboard input, analog touch input with separate Dash ownership, safe-area layout, synthesized sound and optional haptics.
-- A 30 Hz integer simulation with the 600-tick segment limit, a seeded triangular patrol, collision sweeps, dash cooldown, valid early or final-tick lock, echo trace playback, gate occupancy, core pickup and extraction.
-- Versioned replay verification using input frames and segment boundaries. Each trace begins at the entry pose on tick zero. Post-tick poses use the same tick numbers when replayed. Earlier locked segments survive retry. Timed-out and manually retried attempts count toward active time and hits.
-- Android development APK and signed release AAB build entry points. macOS iOS export and unsigned Xcode archive entry points, with a manually dispatched self-hosted runner workflow.
-
-## Prototype and echo verification
-
-| Check | Evidence |
+| Check | Result |
 | --- | --- |
-| HTML prototype | Played the supplied example through its capture interface in Chrome headless. Both plates activated, the core was returned to entry, and the prototype reached `won` with zero hits. Run 3 reached the clear at prototype frame 173. |
-| G01 Native playthrough | Pending Unity import and native scene play. |
-| G02 Both echoes and gate | Passed in the shared rules. Compared poses tick by tick to the original recorded runs, checked final pose holds, plate overlap, threshold hold and closed-gate dash collision. |
-| G03 Failure and reset | Passed headless checks for invalid lock, timeout, automatic lock at tick 600, drone contact, dash avoidance, retry and full restart. A separate replay check reproduces timeout and manual retry boundaries. Native smoke pending. |
-| G04 Golden replay | Passed with the committed inputs and across 17, 30, 60 and 144 FPS headless frame schedules. Extracted in **300 active ticks (10.00 s)** with **0 hits**. These schedules exercise the fixed-tick clock. Native frame-rate verification is pending. |
-| B01 Clean import | Unity scene, project version, package lock and asset metadata are included. The staged source passed the headless check from a clean folder. Clean Unity import and Editor Play are pending. |
-| M01–M03 Phone QA | Touch, safe areas, background/resume, offline play and frame timing pending on both phones. |
+| HTML reference | Played the supplied example in Chrome. Both plates activated and the runner extracted with zero hits. |
+| G01 Native three-run mission | Clicked **Watch example** from the briefing in the Windows Unity player. The game logged extraction at 300 active ticks (10.00 seconds) and zero hits. Its score screen showed both echoes holding their plates. The separate capture build recorded the same scene from briefing to extraction. Local video at `Builds/ReactorZero-playthrough.mp4`. |
+| G02 Both echoes | The test runner compares both replays against their original positions tick by tick, checks early-lock final holds, checks plate overlap and verifies safe gate closure and blocked dashes. Passed. |
+| G03 Failure and reset | Invalid lock, drone hit, dash avoidance, automatic lock on the final tick, timeout, retry and restart passed in the shared rules. Play again reset the native game to its briefing. The Windows player paused on focus loss. The manual timeout and retry check was interrupted. |
+| G04 Golden replay | The committed input fixture and 17, 30, 60 and 144 FPS schedules reproduced the same extraction and digest. The independently running native player logged that digest. |
+| B01 Clean checkout | A local Git clone with fresh Unity caches imported and built the scene using the pinned editor. Its .NET 10.0.404 test assembly also passed when run directly with the .NET host. |
+| M01–M03 Mobile interaction and performance | Physical phone input, safe areas, app suspension, offline device play and frame-time measurements remain pending on each platform. |
 
-State SHA-256 `7f11ee34212a835fc1fc9c0ea2705db3620e25e7f35a6d44c32579b871e195b1`.
+Final state SHA-256 `7f11ee34212a835fc1fc9c0ea2705db3620e25e7f35a6d44c32579b871e195b1`.
 
-## Android APK
+## Android
 
-On 9 December 2026, Unity 6000.3.18f1 was confirmed at the Unity Hub install path. The bundled SDK has build tools 36.0.0 and Android platforms 34–36. The NDK is r27c (27.2.12479018) and OpenJDK is 17.0.18+8.
+| Check | Result |
+| --- | --- |
+| Built | `Builds/Android/ReactorZero-dev.apk`, 19,585,661 bytes. ARM64, minimum API 26, target API 36. Unity's Android tools identified the UnityPlayerActivity launcher. Log at `Builds/Android/unity-AndroidDev.log`. |
+| Signed | Android SDK apksigner verified APK Signature Scheme v2 with the Android Debug certificate. The production AAB has a separate signing entry point. |
+| Physical phone | ADB listed zero Android devices. Installation and physical play are pending. |
 
-The first Android build compiled the project but did not produce an APK. Unity logged that `UnityEditor.Android.Extensions.dll` could not be registered and then logged `Build target 'Android' not supported` during postprocessing. The build entry points now require the Android extension and check that the requested artifact exists before reporting success. The diagnostic log is `Builds/Android/unity-AndroidDev-incomplete-module.log`. The repair installer paused when it could not replace the existing Android Support directory. ADB was stopped and the SDK, NDK and OpenJDK were backed up. Retry still failed. Windows ACLs gave the session read-only access to the editor under Program Files, and Unity CLI reported that Windows could not grant installation permissions.
+APK SHA-256 `47edabeb41d9b13ed1c4b11ed5a375b98c2b1424f7783310adef66403331f540`.
 
-The retry loop was resolved by installing Android and iOS Build Support into a separate Unity 6000.3.18f1 editor copy under `%LOCALAPPDATA%/ReactorZero/Unity` and restoring the SDK, NDK and OpenJDK from backup. The Program Files install was left in place. The development build succeeded with Gradle 9.1.0 and Android Gradle Plugin 9.0.0. The artifact is `Builds/Android/ReactorZero-dev.apk` (15,852,334 bytes), package `com.shadowpartner.reactorzero.dev`, ARM64, minimum API 26, target API 36. SHA-256 `9370ee6c608760e85ca431885cf5163e705f6aef0258cb52941d742404fcb595`.
+The working Windows Unity editor is under `%LOCALAPPDATA%/ReactorZero/Unity/6000.3.18f1/Editor`. Its Android toolchain includes Build Tools 36.0.0, NDK r27c (27.2.12479018), OpenJDK 17.0.18 and Gradle 9.1.0. The project README includes the command that selects this installation.
 
-## Android signing
+## iOS
 
-The Android Debug certificate signed the development APK. Android SDK 36.0.0 apksigner verified its APK Signature Scheme v2 signature. Production signing requires the authorized app ID and keystore.
+| Check | Result |
+| --- | --- |
+| Xcode export | Unity's iOS module exported the IL2CPP project on Windows. The compressed export contains the Xcode project, generated C++, Apple Silicon build tools and opaque 1024×1024 marketing icon. Files at `Builds/iOS/ReactorZero-Xcode.tgz` and `Builds/iOS/Xcode`. Log at `Builds/iOS/unity-ios-final.log`. |
+| Device archive | GitHub accepted the draft export and queued the [unsigned macOS archive](https://github.com/complexsource/shadowpartner/actions/runs/48156488183). |
+| Signing and TestFlight | No Apple signing identity or App Store provisioning profile is configured. The account owner reported a free Apple Account. TestFlight requires Apple Developer Program membership. |
+| Physical phone | Windows detected the connected Apple iPhone. A signed build has yet to be installed or played on it. |
 
-## Android physical play
+Xcode export SHA-256 `8f34660815ac049f3c120644c0c71a011afd5db40dd4b77e53fe1112fe57f75c`.
 
-Pending. The bundled `adb devices -l` returned no attached devices. Record device model, OS, build digest, install and extraction results once available.
+## Windows playtest evidence
 
-## iOS Xcode export
+Launch `Builds/Windows-Playable/ReactorZero.exe` from its directory. The Windows copy provides the same scene and controls for local review. The playthrough video came from a separate QA player with an in-engine frame recorder. It invokes the regular Watch example route and keeps recording when the window loses focus. The recorder wrote all 396 frames and the extraction digest before an abnormal process exit during shutdown. The decoded recording was checked at the briefing, both echo confirmations, open gate and score screen. `Builds/native-player-score.txt` contains the independent interactive player's result.
 
-Unity 6000.3.18f1 with iOS Build Support successfully generated the Xcode project on Windows. The export is at `Builds/iOS/Xcode/Unity-iPhone.xcodeproj` and the log is `Builds/iOS/unity-windows-export.log`. The complete export was packaged as `Builds/iOS/ReactorZero-Xcode.tgz` and verified to contain the Xcode project. The macOS runner definition is ready. No accessible Mac or registered compatible runner was available to archive the project.
+## Physical phone checklist
 
-## iOS archive and signing
-
-Pending. The macOS lane checks Xcode availability, exports the project and requests an unsigned device archive. A signed archive requires an authorized Apple Developer team, bundle ID and provisioning. No archive or signature was produced.
-
-## iPhone physical play
-
-Windows detected a physical Apple iPhone over USB on 9 December 2026. Pending archive, signing, install and play.
-
-## Manual playthrough checklist
-
-Repeat on Android and iPhone. Record device model, OS, artifact or archive digest, Unity and SDK versions, and a capture if available.
-
-- Launch in airplane mode. Check portrait orientation, text legibility and controls at the safe-area edges.
-- Start from the briefing. Reach Plate A and lock early. Start Run 2 and watch Echo 1 depart entry and hold A. Reach Plate B and lock. On Run 3, confirm both depart entry at the start and hold their respective plates.
-- Cross on the open indicator, pick up the core, and return to extraction. Record results and check the hit and active-time counts.
-- Drag continuously while tapping Dash with a second finger. Check cooldown feedback, contextual Lock and pause controls.
-- Spend a segment away from its plate to force timeout. Retry and confirm earlier echoes are retained. Restart the mission and confirm all echoes and counters reset.
-- Background with the stick held. Resume, confirm the pause remains active, then resume and check that movement starts neutral.
-- Profile a complete three-run mission on each baseline phone and record median and 95th percentile frame times, alongside any stalls.
+- Launch in airplane mode. Check portrait layout, text and controls around the safe area.
+- Reach Plate A and lock early. On Run 2, watch Echo 1 from entry and lock on Plate B. On Run 3, verify both echoes hold their plates, cross the gate, recover the core and return to extraction.
+- Hold the movement stick while tapping Dash with a second finger. Check cooldown feedback, contextual Lock and pause.
+- Force a timeout and retry. Confirm earlier echoes remain active. Restart the mission and check that the timer, hits and recordings reset.
+- Background with a finger down. Resume and check that the timer was paused and movement is neutral.
+- Record device model, OS, build hash, active time, hits, median and 95th percentile frame time and a capture of the run.

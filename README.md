@@ -50,6 +50,12 @@ For device distribution, assign an authorized Apple Developer team and confirmed
 
 ### From Windows with a GitHub-hosted Mac
 
+Generate a fresh export after changing the game. Close the Unity Editor for this project, then run this from the repository root:
+
+```powershell
+pwsh -NoProfile -File tools/export-ios.ps1 -UnityEditor "$env:LOCALAPPDATA/ReactorZero/Unity/6000.3.18f1/Editor/Unity.exe"
+```
+
 The manual **Archive an iOS export on a hosted Mac** workflow compiles the export with Xcode on GitHub's `macos-26` runner. It uses the generated C++ and Apple Silicon build tools already inside `ReactorZero-Xcode.tgz`. The Mac needs Xcode only for this workflow. The result is an unsigned device archive and the Xcode log. GitHub bills hosted runner time according to the repository plan. [GitHub runner reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 
 1. Save a **draft release** in the source repository, attach `Builds/iOS/ReactorZero-Xcode.tgz`, and leave it as a draft. Its numeric ID is available from the GitHub releases API to collaborators with push access. This keeps the generated Unity build tools out of the public source tree.
@@ -60,6 +66,6 @@ The manual **Archive an iOS export on a hosted Mac** workflow compiles the expor
 
 The source repository is `complexsource/shadowpartner`. In the Unity Dashboard, connect it under **Development → Build Automation → Source control**. Create an iOS configuration with branch `main`, project subfolder `game`, Unity `6000.3.18f1` and a compatible macOS/Xcode builder. Use the enabled Reactor Zero scene from Build Settings. Keep scheduling manual while testing. [Connect GitHub](https://docs.unity.com/en-us/build-automation/get-started-with-build-automation/connect-your-version-control-system) · [Configure the builder](https://docs.unity.com/en-us/build-automation/basic-build-configuration/overview)
 
-For TestFlight, the account owner needs an active Apple Developer Program membership, access to App Store Connect, a registered bundle ID and a matching app record. Configure the target with the approved ID, an Apple Distribution certificate and its private key in a password-protected P12, and a matching App Store provisioning profile. Store these in the builder's credential manager. Use a new build number for each upload. Then upload the signed IPA to App Store Connect, wait for processing, and assign the build to an internal tester group. Open the invitation in TestFlight on the iPhone. [Unity iOS signing](https://docs.unity.com/en-us/build-automation/sign-build-artifacts/sign-an-ios-application) · [Apple build uploads](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/) · [Apple internal testing](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)
+For TestFlight, the account owner needs an active Apple Developer Program membership, access to App Store Connect, a registered bundle ID and a matching app record. Configure the target with the approved ID, an Apple Distribution certificate and its private key in a password-protected P12, and a matching App Store provisioning profile. Store these in the builder's credential manager. Set a positive build number for the first signed build and increment it for each upload. The Windows export in this milestone uses development build number 0. From Windows, use the macOS builder or the App Store Connect API to deliver the signed IPA. After Apple processes it, assign the build to an internal tester group. Open the invitation in TestFlight on the iPhone. [Unity iOS signing](https://docs.unity.com/en-us/build-automation/sign-build-artifacts/sign-an-ios-application) · [Apple build uploads](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/) · [Apple internal testing](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)
 
 See [build status and mobile QA](docs/BUILD-STATUS.md) for verification evidence.

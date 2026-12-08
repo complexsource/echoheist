@@ -24,4 +24,8 @@ xcodebuild -project "$project" -scheme Unity-iPhone -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$out/ReactorZero.xcarchive" \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive 2>&1 | tee "$out/xcode-archive.log"
 test -f "$out/ReactorZero.xcarchive/Info.plist"
+apps=("$out/ReactorZero.xcarchive/Products/Applications/"*.app)
+[[ ${#apps[@]} -eq 1 && -f "${apps[0]}/Info.plist" ]]
+executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${apps[0]}/Info.plist")
+xcrun lipo -verify_arch arm64 "${apps[0]}/$executable"
 echo "Unsigned archive created at $out/ReactorZero.xcarchive"
