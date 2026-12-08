@@ -1,0 +1,57 @@
+name: Archive an iOS export on a hosted Mac
+on:
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: Numeric ID of the draft release containing ReactorZero-Xcode.tgz
+        required: true
+        type: string
+      export_sha256:
+        description: SHA-256 of the Unity Xcode export
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  archive:
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      # GitHub only shows draft releases to collaborators with push access.
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve and verify the export
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          EXPORT_SHA256: ${{ inputs.export_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPORT_SHA256" =~ ^[[:xdigit:]]{64}$ ]]
+          [[ "$RELEASE_ID" =~ ^[0-9]+$ ]]
+          mkdir -p Builds/iOS
+          cd "$RUNNER_TEMP"
+          asset_id=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+            --jq 'select(.draft) | .assets[] | select(.name=="ReactorZero-Xcode.tgz") | .id')
+          [[ "$asset_id" =~ ^[0-9]+$ ]]
+          gh api -H 'Accept: application/octet-stream' \
+            "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" > ReactorZero-Xcode.tgz
+          printf '%s  ReactorZero-Xcode.tgz\n' "$(echo "$EXPORT_SHA256" | tr 'A-F' 'a-f')" | shasum -a 256 --check
+          tar -xzf ReactorZero-Xcode.tgz -C "$GITHUB_WORKSPACE/Builds/iOS"
+      - name: Compile the device archive
+        run: bash tools/build-ios.sh --archive-export
+      - name: Package the archive
+        run: tar -czf "$RUNNER_TEMP/ReactorZero-xcarchive.tgz" -C Builds/iOS ReactorZero.xcarchive
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reactor-zero-ios-device-archive
+          retention-days: 3
+          path: |
+            ${{ runner.temp }}/ReactorZero-xcarchive.tgz
+            Builds/iOS/xcode-archive.log
