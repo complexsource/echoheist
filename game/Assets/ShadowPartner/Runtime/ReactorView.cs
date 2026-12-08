@@ -86,7 +86,9 @@ namespace ShadowPartner
         private void Feedback(AudioClip clip, bool vibrate = false)
         {
             if (sound) speaker.PlayOneShot(clip);
+#if UNITY_ANDROID || UNITY_IOS
             if (vibrate && haptics && Application.isMobilePlatform) Handheld.Vibrate();
+#endif
         }
 
         private void ClearInput()
