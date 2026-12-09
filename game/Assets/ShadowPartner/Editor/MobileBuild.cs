@@ -86,21 +86,49 @@ namespace ShadowPartner.Editor
             File.WriteAllText(Path.Combine(root, ".nojekyll"), "");
         }
 
+        [MenuItem("Shadow Runner/Build Web Player")]
+        public static void RunnerWeb()
+        {
+            var orientation = PlayerSettings.defaultInterfaceOrientation;
+            var template = PlayerSettings.WebGL.template;
+            try
+            {
+                PlayerSettings.WebGL.template = "PROJECT:ShadowRunner";
+                PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+                PlayerSettings.WebGL.decompressionFallback = true;
+                PlayerSettings.WebGL.nameFilesAsHashes = true;
+                Build(BuildTarget.WebGL, "Builds/Runner", BuildOptions.None, "Assets/Runner/ShadowRunner.unity");
+                string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Builds/Runner"));
+                string assets = Path.Combine(Application.dataPath, "ShadowPartner");
+                foreach(string font in new[] { "BarlowCondensed-Bold.ttf", "Barlow-SemiBold.ttf" })
+                    File.Copy(Path.Combine(assets,"Resources",font), Path.Combine(root,font), true);
+                foreach(string file in new[] { "barlow-OFL.txt", "barlowcondensed-OFL.txt" })
+                    File.Copy(Path.Combine(assets,file),Path.Combine(root,file),true);
+                foreach(string file in Directory.GetFiles(Path.Combine(Application.dataPath, "../../web/runner")))
+                    File.Copy(file,Path.Combine(root,Path.GetFileName(file)),true);
+            }
+            finally
+            {
+                PlayerSettings.defaultInterfaceOrientation = orientation;
+                PlayerSettings.WebGL.template = template;
+            }
+        }
+
         private static string Required(string name) =>
             Environment.GetEnvironmentVariable(name) ??
                 throw new BuildFailedException($"Set {name} in the build environment.");
 
-        private static void Build(BuildTarget target, string relativePath, BuildOptions flags)
+        private static void Build(BuildTarget target, string relativePath, BuildOptions flags, string scene = Scene)
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildPipeline.GetBuildTargetGroup(target), target))
                 throw new BuildFailedException($"Install Unity {Application.unityVersion} support for {target}.");
             if (EditorUserBuildSettings.activeBuildTarget != target)
                 throw new BuildFailedException($"Switch to {target} before building. Batch runs must pass -buildTarget.");
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            PlayerSettings.defaultInterfaceOrientation = scene == Scene ? UIOrientation.Portrait : UIOrientation.LandscapeLeft;
             string path = Path.GetFullPath(Path.Combine(Application.dataPath, "../..", relativePath));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-                scenes = new[] { Scene }, target = target, locationPathName = path, options = flags
+                scenes = new[] { scene }, target = target, locationPathName = path, options = flags
             });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new BuildFailedException($"{target} failed with {report.summary.totalErrors} errors.");

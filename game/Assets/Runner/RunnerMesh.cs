@@ -1,0 +1,232 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ShadowRunner
+{
+    // Every vertex has a rigid joint index and an emissive weight. A whole runner
+    // (including visor, backpack, gloves and scarf) is one GPU submission.
+    internal sealed class RunnerMesh
+    {
+        readonly List<Vector3> positions=new List<Vector3>(), normals=new List<Vector3>();
+        readonly List<Vector2> uv=new List<Vector2>();
+        readonly List<Color32> colors=new List<Color32>();
+        readonly List<int> indices=new List<int>();
+        public int Bone;
+        public static Color32 RGB(int rgb) => new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
+        public Mesh Finish(string name)
+        {
+            var mesh=new Mesh{name=name};
+            if(positions.Count>65535) mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.SetVertices(positions); mesh.SetNormals(normals); mesh.SetUVs(0,uv);
+            mesh.SetColors(colors); mesh.SetTriangles(indices,0);
+            mesh.bounds=new Bounds(Vector3.zero,new Vector3(4100,2500,500));
+            mesh.UploadMeshData(true);
+            return mesh;
+        }
+        void Vertex(Vector3 v,Vector3 n,int color,float shine)
+        {
+            positions.Add(v); normals.Add(n); colors.Add(RGB(color)); uv.Add(new Vector2(Bone,shine));
+        }
+        static float Pow(float x,float p) => Mathf.Sign(x)*Mathf.Pow(Mathf.Abs(x),p);
+        static Vector3 Shape(float a,float b,float p) => new Vector3(Pow(Mathf.Cos(a)*Mathf.Cos(b),p),Pow(Mathf.Sin(b),p),Pow(Mathf.Sin(a)*Mathf.Cos(b),p));
+        public void Form(float x,float y,float z,float rx,float ry,float rz,int color,float round=1,float tilt=0,float yaw=0,float glow=0,int n=12)
+        {
+            Quaternion rot=Quaternion.Euler(0,yaw,tilt);
+            Vector3 centre=new Vector3(x,y,z), radii=new Vector3(rx,ry,rz);
+            var inv=new Vector3(1/rx,1/ry,1/rz);
+            int first=positions.Count, steps=n/2;
+            for(int j=0;j<=steps;j++)
+            for(int i=0;i<n;i++)
+            {
+                float a=i*Mathf.PI*2/n, b=(j/(float)steps-.5f)*Mathf.PI;
+                Vector3 v=Shape(a,b,1);
+                for(int k=0;k<3;k++) if(Mathf.Abs(v[k])<.0001f) v[k]=0;
+                Vector3 s=new Vector3(Pow(v.x,round),Pow(v.y,round),Pow(v.z,round));
+                Vector3 norm=new Vector3(Pow(v.x,2-round),Pow(v.y,2-round),Pow(v.z,2-round));
+                Vertex(centre+rot*Vector3.Scale(s,radii),rot*Vector3.Scale(norm,inv).normalized,color,glow);
+                if(j==steps) continue;
+                int l=first+j*n+i, r=first+j*n+(i+1)%n;
+                indices.Add(l); indices.Add(l+n); indices.Add(r);
+                indices.Add(r); indices.Add(l+n); indices.Add(r+n);
+            }
+        }
+        public void Bar(float x,float y,float z,float w,float h,float d,int c,float angle=0,float glow=0)
+        {
+            Form(x,y,z,w*.5f,h*.5f,d*.5f,c,.22f,angle,0,glow,8);
+        }
+        void Tri(Vector3 a,Vector3 b,Vector3 c,int color,float glow=0)
+        {
+            Vector3 n=Vector3.Cross(b-a,c-a).normalized;
+            int i=positions.Count;
+            Vertex(a,n,color,glow); Vertex(b,n,color,glow); Vertex(c,n,color,glow);
+            indices.Add(i); indices.Add(i+1); indices.Add(i+2);
+        }
+        public static Mesh Crystal()
+        {
+            var m=new RunnerMesh();
+            Vector3 top=new Vector3(0,29),bottom=new Vector3(0,-29);
+            for(int i=0;i<6;i++)
+            {
+                Vector3 a=Quaternion.Euler(0,i*60,0)*new Vector3(0,0,-17);
+                Vector3 b=Quaternion.Euler(0,(i+1)*60,0)*new Vector3(0,0,-17);
+                Vector3 d=Vector3.up*8;
+                m.Tri(a+d,b+d,top,i%2==0?0xffda48:0xff9b0a,.62f);
+                m.Tri(a+d,a-d,b+d,i%2==0?0xff9c05:0xff7d03,.62f);
+                m.Tri(a-d,b-d,b+d,i%2==0?0xff9c05:0xff7d03,.62f);
+                m.Tri(a-d,bottom,b-d,i%2==0?0xffcc12:0xffad00,.7f);
+                m.Bar(a.x,0,a.z,1.1f,17,1.1f,0xfff491,0,1);
+            }
+            return m.Finish("Sunstone");
+        }
+
+        const int Dark=0x20233a, Coal=0x101626, Steel=0x8591a9, Ice=0xf0f5ff, Gold=0xffae18, Teal=0x13bbbf;
+        public static Mesh Courier()
+        {
+            var m=new RunnerMesh();
+            m.Bone=1;
+            m.Form(0,12,0,14,18,12,Dark,.7f);
+            m.Form(1,20,0,14,10,13,Teal,.65f);
+            m.Form(0,3,0,13,6,13,0x383c58,.5f);
+            m.Bar(2,6,-13,8,6,3,Gold);
+            m.Form(-14,12,-8,11,13,9,0x733715,.35f,-12);
+            m.Form(-15,13,-10,10,12,9,0xf5a120,.38f,-12);
+            m.Bar(-15,17,-19,19,4,3,0xffcf49,-12);
+            m.Bar(-14,14,-21,5,8,2,Dark,-12);
+            m.Form(0,28,0,18,7,15,0xff6410,.64f,-13);
+            m.Form(2,31,0,17,4,14,0xffa120,.56f,7);
+            m.Bone=2;
+            // Pearl ceramic shell, inset smoked visor, light-up cyan optics and audio ports.
+            m.Form(0,0,0,32,32,31,0xf4eef9,.94f,0,0,0,28);
+            m.Form(16,-2,-14,24,22,13,0x282238,.78f,0,-46,0,24);
+            m.Form(16.8f,-2,-15,23,21,13,0x050d22,.78f,0,-46,.58f,24);
+            m.Form(-9,-3,-29,11,12,5,Dark,.95f,0,0,0,20);
+            m.Form(-9,-3,-32,9,10,4,0xbacadd,.96f);
+            m.Form(-9,-3,-35,6,7,2,0x21f9fe,1,0,0,.74f);
+            m.Form(-9,-3,-36,4,5,2,0x18516b);
+            for(int side=-1;side<=1;side+=2)
+            {
+                float z=side*14;
+                m.Form(-26,20,z,22,6,6,Ice,.8f,-31);
+                m.Form(-37,27,z,14,3.5f,4,0xffbb31,.7f,-31);
+                m.Form(-47,33,z,7,1.7f,2,Ice,.9f,-31);
+            }
+            m.Bone=20;
+            m.Form(20,-2,-30,3.8f,8.8f,3.1f,0x00fcff,.85f,-5,-39,1,16);
+            m.Form(33,-2,-15,3,8.5f,3.6f,0x00f6ff,.85f,-5,-44,1,16);
+            for(int i=0;i<2;i++)
+            {
+                int b=3+i*5;
+                m.Bone=b;
+                m.Form(0,0,0,7,7,7,Steel);
+                m.Form(0,-11,0,5,10,5,0x484768,.45f);
+                m.Bone=b+1;
+                m.Form(0,0,0,6,6,6,Dark);
+                m.Form(0,-12,0,5,11,5,0x72758c,.52f);
+                m.Bar(0,-18,0,11,6,12,Gold);
+                m.Bone=b+2;
+                m.Form(5,0,0,15,8,9,Teal,.56f,6);
+                m.Form(6,-5,0,16,3,10,Ice,.43f,5);
+                m.Form(6,-7,0,16,2,10,Dark,.41f,5);
+                m.Bar(6,3,-8,3,7,2,Gold,-24);
+                m.Bar(0,3,-8,3,8,2,Gold,-24);
+                m.Bone=b+3;
+                m.Form(0,0,0,7,7,8,0xb0bfd6);
+                m.Form(0,-8,0,4,9,4,Dark,.55f);
+                m.Bone=b+4;
+                m.Form(0,0,0,5,5,5,Coal);
+                m.Form(0,-8,0,5,8,5,0xa6acbf,.6f);
+                m.Form(0,-19,0,7,7,7,Dark,.55f);
+                for(int j=0;j<3;j++) m.Bar(-4+4*j,-22,-5,2.4f,6,4,0xbcc4d8);
+            }
+            for(int i=0;i<7;i++)
+            {
+                m.Bone=13+i;
+                m.Form(-8,0,0,10,7-i*.53f,2.8f, i%2==0?0xff8412:0xff7610,.37f,0,0,.36f);
+                m.Bar(-8,4-i*.28f,-2,17,1.6f,2,0xffbd38,0,.55f);
+            }
+            return m.Finish("Relay courier");
+        }
+        public static Mesh Hunter()
+        {
+            var m=new RunnerMesh(); int red=0xcf3036;
+            m.Bone=1;
+            m.Form(0,9,0,29,19,22,Dark,.55f);
+            m.Form(1,31,0,51,29,27,red,.47f,0,0,0,20);
+            m.Form(33,27,-12,26,17,20,0x2b1121,.46f,0,-15);
+            m.Form(40,27,-19,20,5.8f,14,0xff202c,.31f,0,-19,1);
+            m.Bar(43,27,-30,32,5,6,0xffede0,0,1);
+            m.Form(-15,30,-26,38,23,6,0xb42d35,.33f,-6);
+            for(int i=0;i<3;i++) m.Bar(-38+i*20,30,-33,10,30,2,0xffd6c1,-38);
+            m.Bar(-10,62,0,32,6,11,Coal,-6);
+            m.Bar(-2,58,0,7,11,7,Dark);
+            for(int i=-1;i<=1;i+=2) for(int j=-1;j<=1;j+=2)
+                m.Form(-15+i*31,30+j*16,-33,2.5f,2.5f,2,Steel);
+            for(int side=0;side<2;side++)
+            {
+                int b=3+5*side; m.Bone=b;
+                m.Form(0,0,0,12,12,12,Coal);
+                m.Form(0,-13,0,10,13,11,red,.38f);
+                m.Bone=b+1;
+                m.Form(0,0,0,10,10,10,Dark);
+                m.Form(0,0,-9,6,6,3,Steel);
+                m.Form(0,-14,0,6,12,7,Coal,.45f);
+                m.Bar(0,-22,0,15,9,15,red);
+                m.Bone=b+2;
+                m.Form(6,1,0,21,8,13,red,.55f);
+                m.Bar(5,-5,0,43,8,26,Dark);
+                m.Bar(7,-3,-13,35,3,2,Steel);
+            }
+            return m.Finish("Patrol bot");
+        }
+        public static Mesh Scenery(bool hot)
+        {
+            var m=new RunnerMesh();
+            float x=hot?1281:650, top=hot?501:601, bottom=hot?729:802;
+            for(int side=-1;side<=1;side+=2)
+            {
+                m.Bar(x+side*21,-(top+bottom)/2,-3,10,bottom-top+12,11,0xffaf14);
+                m.Bar(x+side*21-2,-(top+bottom)/2,-9,2,bottom-top+7,2,0xffdc74,0,.8f);
+            }
+            for(float y=top+14;y<bottom;y+=31) m.Bar(x,-y,-2,42,7,9,0xffb520);
+            return m.Finish("Maintenance ladder");
+        }
+        public static Mesh Elevator()
+        {
+            var m=new RunnerMesh();
+            m.Bar(0,-52,0,274,94,32,0x201e29);
+            m.Bar(0,-49,-17,266,80,12,0x484656);
+            for(int i=-1;i<=1;i+=2)
+            {
+                m.Bar(i*114,-47,-21,43,80,12,0xd77b0b);
+                for(int j=0;j<3;j++) m.Bar(i*114,-21-j*25,-29,49,12,3,0x171c2a,37);
+                m.Bar(i*80,-50,-23,11,88,9,0x282331);
+                for(int j=0;j<3;j++) m.Form(i*80,-19-30*j,-29,3,3,3,0xd3c7ad);
+                m.Bar(i*14,-38,-31,37,8,4,0x32fdff,-i*36,1);
+                m.Bar(i*14,-62,-31,37,8,4,0x32fdff,-i*36,1);
+                m.Bar(i*118,9,0,24,24,16,0xaa752d);
+            }
+            m.Bar(0,-4,-11,280,13,45,0xdbc5a3);
+            m.Bar(0,-94,-12,231,7,38,0xa45e29);
+            m.Bar(0,-100,-17,93,5,11,0xffb439,0,1);
+            return m.Finish("Freight lift");
+        }
+        public static Mesh Chains()
+        {
+            var m=new RunnerMesh();
+            for(int i=-1;i<=1;i+=2)
+            {
+                for(int j=0;j<45;j++)
+                {
+                    float x=i*118,y=23+17*j;
+                    m.Bar(x,y,0,7,20,7,0x2b2121);
+                    if(j%2==0)
+                    {
+                        m.Bar(x-6,y,-4,5,22,5,0x807267); m.Bar(x+6,y,-4,5,22,5,0x423433);
+                        m.Bar(x,y-11,-4,15,5,5,0xb99a72); m.Bar(x,y+11,-4,15,5,5,0x635048);
+                    }
+                }
+            }
+            return m.Finish("Lift chains");
+        }
+    }
+}

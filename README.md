@@ -1,5 +1,22 @@
 # Shadow Partner — Reactor Zero
 
+## Shadow Runner
+
+[Play Shadow Runner in landscape](https://complexsource.github.io/shadowpartner/runner/). The same Unity project now also contains a separate two-stage platform game. The original Reactor Zero campaign stays at the root URL.
+
+- **Skyline Relay** has eight crystals, a rooftop jump and a lower maintenance route. **Molten Vault** has ten crystals and a moving lift across the lava.
+- Drag on the lower left to run. Push up or down beside a ladder to climb. Tap the playfield to jump. Running toward designated gaps triggers an automatic leap. Use the cyan button to dash through a patrol or the purple button to send a decoy.
+- Collect every crystal and enter the green portal. Quick consecutive pickups increase the score. A hit costs 100 points, and a fall returns you to a safe spot. Finishing, beating the time target and avoiding hits each earn one star. Best scores stay in browser storage when available.
+- Tap pause or the stage name to switch stages, retry or change sound. On a keyboard, use arrows or WASD, Space to jump, Shift to dash, E for the decoy, Esc to pause and 1 or 2 to switch.
+
+The scene is `game/Assets/Runner/ShadowRunner.unity`. Its fixed-camera presentation combines original pre-rendered scenery with 3D articulated characters, spinning collectibles, a moving lift, dynamic lights and particle effects. The PNG scenery is stored as Unity TextAssets with the extension `.png.bytes` to preserve the original pixels on WebGL. The browser controls live under `web/runner`.
+
+Build with `./tools/build-web.ps1 -Runner` or choose **Shadow Runner → Build Web Player** with Web active in the Editor. Serve `Builds/Runner` over HTTP. Publish only its contents to `runner/` in the Pages branch. Use the default build without the switch for Reactor Zero.
+
+Run the deterministic pickup, platform, lift and portal checks with `dotnet run --project tests/Runner.Tests -c Release`. With Python Playwright and WebKit installed, run `python tests/runner_web.py https://complexsource.github.io/shadowpartner/runner/` to exercise the browser UI.
+
+## Reactor Zero
+
 Reactor Zero 0.2.0 is a ten-level, portrait 3D campaign for Android, iPhone and the web. Open the [Unity project](game/) with Unity **6000.3.18f1** (revision `5ebeb53e4c07`). The rules in `game/Assets/ShadowPartner/Rules` compile into both Unity and the headless test runner. The first layout lives in `game/Assets/ShadowPartner/Resources/ReactorZero.json`. The other chambers, par times and example routes are in [Campaign.cs](game/Assets/ShadowPartner/Rules/Campaign.cs).
 
 ## Play on iPhone
