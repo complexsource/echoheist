@@ -17,13 +17,14 @@ static class Checks
     static Level LoadLevel() =>
         JsonSerializer.Deserialize<Level>(File.ReadAllText(Path.Combine(Data, "ReactorZero.json")), Json);
 
-    static Mission PlayExample(Level map, int fps)
+    static Mission PlayExample(Level map, int fps, Chamber chamber = null)
     {
         var mission = new Mission(map);
-        var route = new ExampleRoute();
+        var route = new ExampleRoute(chamber);
         var clock = new TickClock();
         var traces = new List<List<Point>>();
-        bool gateOpened = false, coreCollected = false;
+        bool gateOpened = false, coreCollected = false, rodeOut = false, rodeBack = false;
+        bool waitedForPulse = false;
         for (int run = 0; run < 3; run++)
         {
             mission.StartSegment();
@@ -43,6 +44,18 @@ static class Checks
                     }
                     bool before = mission.GateOpen;
                     mission.Step(route.Next(mission));
+                    if (mission.Riding)
+                    {
+                        Equal(mission.Player.Equals(mission.FerryPosition), "Player left the moving platform.");
+                        if (mission.HasCore) rodeBack = true;
+                        else rodeOut = true;
+                    }
+                    if (map.PulsePeriod != 0 && run == 2 && !mission.PulseOpen &&
+                        mission.PlateActive(0) && mission.PlateActive(1) && !map.Gate.Contains(mission.Player))
+                    {
+                        Equal(!mission.GateOpen, "An inactive timed gate remained open.");
+                        waitedForPulse = true;
+                    }
                     trace.Add(mission.Player);
                     if (!before && mission.GateOpen && run == 2)
                     {
@@ -54,11 +67,14 @@ static class Checks
                     return mission.Phase == Phase.Playing;
                 });
 
+            Equal(mission.Hits == 0, $"Drone collision in run {run + 1}.");
             Equal(mission.Phase == (run < 2 ? Phase.Next : Phase.Extracted),
                 $"Example run {run + 1} ended in {mission.Phase}, hits {mission.Hits}, at {mission.Player.X},{mission.Player.Y}.");
             Equal(mission.Tick < Mission.Limit, "Unexpected timeout lock.");
         }
         Equal(gateOpened && coreCollected && mission.Hits == 0, "Expected clean extraction.");
+        Equal(!map.Ferry || (rodeOut && rodeBack), "Ferry crossing missed a direction.");
+        Equal(map.PulsePeriod == 0 || waitedForPulse, "Timed gate never cycled.");
         return mission;
     }
 
@@ -132,6 +148,15 @@ static class Checks
         Mission verified = Mission.Verify(replay, map);
         Equal(verified.Phase == Phase.Extracted && verified.ActiveTicks == 901 &&
             verified.Digest() == mission.Digest(), "Replay did not reproduce the retries.");
+        Equal(verified.Points == 3399, "Retry time must reduce the time bonus.");
+        Chamber first = Campaign.Create(map)[0];
+        var record = new Record();
+        record.Submit(first, verified, false);
+        Equal(record.Stars == 2, "Slow extraction should miss the par star.");
+        record.Submit(first, PlayExample(map,30), false);
+        record.Submit(first, verified, false);
+        Equal(record.Points == 4000 && record.FastestTicks == 300 && record.Stars == 3,
+            "A slower clear overwrote a personal best.");
     }
 
     static void GateSafety()
@@ -181,6 +206,25 @@ static class Checks
         Failures(LoadLevel());
         GateSafety();
         VerifyWithRetry();
+        var campaign = Campaign.Create(map);
+        Equal(campaign.Length == 10, "Missing levels.");
+        var ids = new HashSet<string>();
+        foreach (Chamber level in campaign)
+        {
+            Equal(ids.Add(level.Map.Id), "Duplicate chamber id.");
+            Mission clear = PlayExample(level.Map, 30, level);
+            Mission replayed = Mission.Verify(clear.Export(), level.Map);
+            foreach (int fps in new[] { 17, 60, 144 })
+                Equal(PlayExample(level.Map, fps, level).Digest() == clear.Digest(), level.Name);
+            var record = new Record();
+            record.Submit(level, clear, true);
+            Equal(record.Points == 0 && record.Stars == 0, "An example earned rewards.");
+            record.Submit(level, clear, false);
+            record.Submit(level, replayed, false);
+            Equal(replayed.Points == clear.Points && record.Points == clear.Points &&
+                  record.FastestTicks == clear.ActiveTicks && record.Stars == 3, "Record mismatch in " + level.Name);
+            Console.WriteLine($"PASS  {level.Name}: {clear.ActiveTicks} ticks, {clear.Points} pts, 3 stars.");
+        }
         Console.WriteLine($"PASS  Both echo traces, final holds, gate safety, failures, retry and restart.");
         Console.WriteLine($"PASS  17/30/60/144 FPS schedules: extracted at {baseline.ActiveTicks} ticks ({baseline.ActiveTicks / 30.0:0.00}s), {baseline.Hits} hits.");
         Console.WriteLine($"      SHA-256 {digest}");

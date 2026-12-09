@@ -39,6 +39,8 @@ namespace ShadowPartner
         public Box Bounds, Gate;
         public Box[] Walls;
         public int PatrolLeft, PatrolRight, PatrolY, PatrolHalfPeriod;
+        public int SecondPatrolY, PulsePeriod;
+        public bool Ferry;
         public string ContentHash => Hash(writer =>
         {
             writer.Write(Id);
@@ -50,6 +52,12 @@ namespace ShadowPartner
             foreach (Box wall in Walls) WriteBox(writer, wall);
             writer.Write(PatrolLeft); writer.Write(PatrolRight);
             writer.Write(PatrolY); writer.Write(PatrolHalfPeriod);
+            if (SecondPatrolY != 0 || PulsePeriod != 0 || Ferry)
+            {
+                writer.Write(SecondPatrolY);
+                writer.Write(PulsePeriod);
+                writer.Write(Ferry);
+            }
         });
 
         private static void WritePoint(System.IO.BinaryWriter writer, Point p)
@@ -75,7 +83,7 @@ namespace ShadowPartner
         }
         public bool Walkable(Point p, bool gate)
         {
-            if (!Bounds.Contains(p) || (!gate && Gate.Contains(p))) return false;
+            if (!Bounds.Contains(p) || ((!gate || Ferry) && Gate.Contains(p))) return false;
             foreach (Box wall in Walls)
                 if (wall.Contains(p)) return false;
             return true;
@@ -128,6 +136,15 @@ namespace ShadowPartner
         public int Cooldown { get; private set; }
         public bool GateOpen { get; private set; }
         public bool HasCore { get; private set; }
+        public const int CrossingTicks = 36;
+        public int FerryTravel { get; private set; }
+        public bool Riding => FerryTravel > 0 && FerryTravel < CrossingTicks;
+        public Point FerryPosition => new Point((Map.Gate.X + Map.Gate.Right) / 2,
+            Map.Gate.Bottom + 1300 - (Map.Gate.Bottom - Map.Gate.Y + 2600) * FerryTravel / CrossingTicks);
+        public bool PulseOpen => Map.PulsePeriod == 0 || Tick % Map.PulsePeriod < Map.PulsePeriod / 2;
+        public int Points => EchoCount * 500 + (Phase == Phase.Extracted ? 1000 + TimeBonus + CleanBonus : 0);
+        public int TimeBonus => Math.Max(0, 3 * Limit - ActiveTicks);
+        public int CleanBonus => Hits == 0 ? 500 : 0;
         public int EchoCount => echoes.Count;
         public bool CanLock => Phase == Phase.Playing && EchoCount < 2 &&
             Player.Near(Map.Plates[EchoCount], PlateRadius);
@@ -171,7 +188,7 @@ namespace ShadowPartner
         private void ResetSegment(Phase phase)
         {
             Phase = phase;
-            Tick = Cooldown = dashTicks = immunity = 0;
+            Tick = Cooldown = dashTicks = immunity = FerryTravel = 0;
             GateOpen = HasCore = false;
             Player = Map.Entry;
             input.Clear();
@@ -194,13 +211,14 @@ namespace ShadowPartner
             return false;
         }
 
-        public Point DroneAt(int tick)
+        public Point DroneAt(int tick, bool second = false)
         {
-            int period = Map.PatrolHalfPeriod * 2;
-            int phase = ((Seed % period + tick) % period + period) % period;
+            int half = Map.PatrolHalfPeriod + (second ? 13 : 0);
+            int period = half * 2;
+            int phase = ((Seed % period + tick + (second ? half : 0)) % period + period) % period;
             int leg = Math.Min(phase, period - phase);
-            int x = Map.PatrolLeft + (Map.PatrolRight - Map.PatrolLeft) * leg / Map.PatrolHalfPeriod;
-            return new Point(x, Map.PatrolY);
+            int x = Map.PatrolLeft + (Map.PatrolRight - Map.PatrolLeft) * leg / half;
+            return new Point(x, second ? Map.SecondPatrolY : Map.PatrolY);
         }
 
         public void Step(Frame frame)
@@ -218,20 +236,23 @@ namespace ShadowPartner
             if (dashing) dashTicks--;
             input.Add(frame);
             bool locking = CanLock && (frame.Actions & ActionBits.Lock) != 0;
-            if (!locking) Move(frame, dashing ? 817 : 410);
+            if (!locking && !RideFerry(frame)) Move(frame, dashing ? 817 : 410);
             Tick++;
             ActiveTicks++;
-            if (!dashing && immunity == 0 && Player.Near(DroneAt(Tick), 1900))
+            if (!dashing && immunity == 0 && (Player.Near(DroneAt(Tick), 1900) ||
+                (Map.SecondPatrolY != 0 && Player.Near(DroneAt(Tick, true), 1900))))
             {
                 Player = Map.Entry;
                 HasCore = false;
+                FerryTravel = 0;
                 immunity = 15;
                 Hits++;
                 attemptHits[EchoCount]++;
             }
 
             trace.Add(Player);
-            GateOpen = (PlateActive(0) && PlateActive(1)) || (GateOpen && Map.Gate.Contains(Player));
+            GateOpen = (PlateActive(0) && PlateActive(1) && PulseOpen) ||
+                (GateOpen && Map.Gate.Contains(Player));
             if (EchoCount == 2)
             {
                 HasCore |= Player.Near(Map.Core, 2000);
@@ -253,6 +274,20 @@ namespace ShadowPartner
         }
 
         private void SaveSegment() => history.Add(new Segment { Frames = input.ToArray() });
+
+        private bool RideFerry(Frame frame)
+        {
+            if (!Map.Ferry || EchoCount < 2 || !GateOpen) return false;
+            if (!Riding)
+            {
+                bool returning = FerryTravel == CrossingTicks;
+                if (returning != HasCore || (returning ? frame.Y <= 0 : frame.Y >= 0)) return false;
+                if (!Player.Near(FerryPosition, 1900)) return false;
+            }
+            FerryTravel += HasCore ? -1 : 1;
+            Player = FerryPosition;
+            return true;
+        }
 
         private void Move(Frame frame, int speed)
         {
@@ -290,6 +325,7 @@ namespace ShadowPartner
                 writer.Write(ActiveTicks); writer.Write(Hits); writer.Write(Player.X); writer.Write(Player.Y);
                 writer.Write(GateOpen); writer.Write(HasCore); writer.Write(Cooldown);
                 writer.Write(dashTicks); writer.Write(immunity);
+                if (Map.Ferry) writer.Write(FerryTravel);
                 writer.Write(resetTicks.Count);
                 foreach (int resetTick in resetTicks) writer.Write(resetTick);
                 foreach (int count in attemptHits) writer.Write(count);

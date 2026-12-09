@@ -1,4 +1,29 @@
-# Reactor Zero Milestone 1 build report
+# Reactor Zero build report
+
+## Version 0.2.0 • 10 December 2026
+
+The ten-level campaign uses one Unity 6000.3.18f1 C# project. The 3D station uses a tilted perspective camera, modular deck meshes, vertex shading and proximity lighting. The gameplay layer runs the original fixed 30 Hz simulation, with additional rules for the timed gates, moving ferry and second patrol. Progress is local to the device. Each chamber contributes its best score once.
+
+### Replay and scoring checks
+
+Ran `dotnet run --project tests/Simulation.Tests -c Release`. All ten authored routes finished with zero hits and three stars at 17, 30, 60 and 144 simulated FPS. The suite compares the two recorded paths at every tick, reproduces the recording through the verifier and checks gate timing, both ferry directions, time penalties for retries, personal-best retention and assisted-run exclusions. The original golden replay retained its 300-tick digest.
+
+| Chamber | Active ticks | Points |
+| --- | ---: | ---: |
+| Reactor Zero | 300 | 4,000 |
+| Split Circuit | 359 | 3,941 |
+| Switchback | 459 | 3,841 |
+| Pulse Lock | 314 | 3,986 |
+| Sky Ferry | 382 | 3,918 |
+| Crossfire | 330 | 3,970 |
+| Sidewinder | 474 | 3,826 |
+| Deep Transfer | 424 | 3,876 |
+| Double Shift | 420 | 3,880 |
+| Event Horizon | 462 | 3,838 |
+
+The reference clears total 39,076 points and 30 stars. The installed game starts with zero saved points on a fresh profile.
+
+## Version 0.1.0 • Milestone 1 history
 
 Checked on 9 December 2026. The Android build, iOS export and Windows playtest use the same Reactor Zero scene and C# rules, Unity 6000.3.18f1 (5ebeb53e4c07) and version 0.1.0. The mobile development identifier is `com.shadowpartner.reactorzero.dev`.
 

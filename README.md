@@ -1,12 +1,33 @@
 # Shadow Partner — Reactor Zero
 
-Milestone 1 is a portrait Unity C# mission. Open the [Unity project](game/) with Unity **6000.3.18f1** (revision `5ebeb53e4c07`). The rules in `game/Assets/ShadowPartner/Rules` compile into both Unity and the headless test runner. The mission layout lives in `game/Assets/ShadowPartner/Resources/ReactorZero.json`.
+Reactor Zero 0.2.0 is a ten-level, portrait 3D campaign for Android and iPhone. Open the [Unity project](game/) with Unity **6000.3.18f1** (revision `5ebeb53e4c07`). The rules in `game/Assets/ShadowPartner/Rules` compile into both Unity and the headless test runner. The first layout lives in `game/Assets/ShadowPartner/Resources/ReactorZero.json`. The other chambers, par times and example routes are in [Campaign.cs](game/Assets/ShadowPartner/Rules/Campaign.cs).
 
 ## Play in the Unity Editor
 
 1. Add the `game` folder in Unity Hub and open it with the pinned editor.
 2. Open `Assets/ShadowPartner/Scenes/ReactorZero.unity` and use a portrait Game view. Press Play.
 3. Choose **Start mission** or **Watch example**. Use WASD or the arrow keys, Space to Dash, Enter to Lock or advance, and Escape to pause. On phones, drag in the left control area and use the buttons on the right.
+
+## Campaign and scoring
+
+Lock the first route on A and the second on B. On the third run, the two echoes hold the plates so you can recover the green crystal and return to the amber exit. Each run lasts up to 20 seconds. In ferry chambers, walk toward the far side from the waiting shuttle. It returns with you after pickup. The pulsing gates show a countdown and stay open for a runner already inside the threshold.
+
+| Chamber | Challenge | Three-star time target |
+| --- | --- | --- |
+| 01 Reactor Zero | Record both routes and extract | 18 s |
+| 02 Split Circuit | Choose a lane around the divider | 19 s |
+| 03 Switchback | Zigzag through offset walls | 23 s |
+| 04 Pulse Lock | Time a three-second gate cycle | 22 s |
+| 05 Sky Ferry | Board a moving platform twice | 23 s |
+| 06 Crossfire | Dodge a second patrol | 21 s |
+| 07 Sidewinder | Cross a pulsing gate at the far end | 27 s |
+| 08 Deep Transfer | Approach a side dock through cover | 25 s |
+| 09 Double Shift | Combine two patrols with a timed gate | 27 s |
+| 10 Event Horizon | Carry the core back across the ferry and both patrols | 29 s |
+
+Each locked route earns 500 points. Returning the core earns 1,000 more. A clean clear adds 500 points. Every unused simulation tick from a 1,800-tick allowance is worth one point. Retries consume this allowance. Only completed missions bank points.
+
+One star rewards extraction, one rewards meeting par and one rewards zero hits. Every clear unlocks the next chamber. **Levels** shows the sum of the best score for each chamber and the stars earned. The game saves these records and fastest times on the device. **Watch replay** on the results screen plays the most recent clear, including retries. Examples and playback runs never add points or unlock levels.
 
 ## Headless verification
 
@@ -16,7 +37,7 @@ With the .NET 10 SDK, run:
 dotnet run --project tests/Simulation.Tests
 ```
 
-The runner compares both echoes against the source poses at corresponding ticks, checks the final pose holds and gate behavior, and verifies the committed input replay and score. It also executes the example with 17, 30, 60 and 144 FPS schedules.
+The runner checks all ten solutions at 17, 30, 60 and 144 FPS schedules, compares recorded and replayed poses tick by tick, and verifies gate timing, ferry rides, retry costs, stars and saved personal bests. It also checks the original Reactor Zero golden replay.
 
 ## Android
 
@@ -66,6 +87,6 @@ The manual **Archive an iOS export on a hosted Mac** workflow compiles the expor
 
 The source repository is `complexsource/shadowpartner`. In the Unity Dashboard, connect it under **Development → Build Automation → Source control**. Create an iOS configuration with branch `main`, project subfolder `game`, Unity `6000.3.18f1` and a compatible macOS/Xcode builder. Use the enabled Reactor Zero scene from Build Settings. Keep scheduling manual while testing. [Connect GitHub](https://docs.unity.com/en-us/build-automation/get-started-with-build-automation/connect-your-version-control-system) · [Configure the builder](https://docs.unity.com/en-us/build-automation/basic-build-configuration/overview)
 
-For TestFlight, the account owner needs an active Apple Developer Program membership, access to App Store Connect, a registered bundle ID and a matching app record. Configure the target with the approved ID, an Apple Distribution certificate and its private key in a password-protected P12, and a matching App Store provisioning profile. Store these in the builder's credential manager. Set a positive build number for the first signed build and increment it for each upload. The Windows export in this milestone uses development build number 0. From Windows, use the macOS builder or the App Store Connect API to deliver the signed IPA. After Apple processes it, assign the build to an internal tester group. Open the invitation in TestFlight on the iPhone. [Unity iOS signing](https://docs.unity.com/en-us/build-automation/sign-build-artifacts/sign-an-ios-application) · [Apple build uploads](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/) · [Apple internal testing](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)
+For TestFlight, the account owner needs an active Apple Developer Program membership, access to App Store Connect, a registered bundle ID and a matching app record. Configure the target with the approved ID, an Apple Distribution certificate and its private key in a password-protected P12, and a matching App Store provisioning profile. Store these in the builder's credential manager. Set a positive build number for the first signed build and increment it for each upload. The 0.2.0 Windows export uses iOS build number 1. From Windows, use the macOS builder or the App Store Connect API to deliver the signed IPA. After Apple processes it, assign the build to an internal tester group. Open the invitation in TestFlight on the iPhone. [Unity iOS signing](https://docs.unity.com/en-us/build-automation/sign-build-artifacts/sign-an-ios-application) · [Apple build uploads](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/) · [Apple internal testing](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)
 
 See [build status and mobile QA](docs/BUILD-STATUS.md) for verification evidence.
