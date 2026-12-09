@@ -7,6 +7,11 @@ on:
         type: choice
         default: ReactorZero
         options: [ReactorZero, EchoHeist]
+      host:
+        description: Standard Apple silicon runner
+        type: choice
+        default: macos-26
+        options: [macos-26, macos-15]
       release_id:
         description: Numeric ID of the draft release containing the generated Xcode tarball
         required: true
@@ -20,7 +25,7 @@ permissions: {}
 
 jobs:
   archive:
-    runs-on: macos-26
+    runs-on: ${{ inputs.host == 'macos-15' && 'macos-15' || 'macos-26' }}
     env:
       PRODUCT: ${{ inputs.game == 'EchoHeist' && 'EchoHeist' || 'ReactorZero' }}
     timeout-minutes: 60
@@ -51,7 +56,11 @@ jobs:
           printf '%s  %s\n' "$(echo "$EXPORT_SHA256" | tr 'A-F' 'a-f')" "$PRODUCT-Xcode.tgz" | shasum -a 256 --check
           tar -xzf "$PRODUCT-Xcode.tgz" -C "$GITHUB_WORKSPACE/Builds/iOS"
       - name: Compile the device archive
-        run: bash tools/build-ios.sh --archive-export
+        run: |
+          if [[ "${{ inputs.host == 'macos-15' }}" == true ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+          fi
+          bash tools/build-ios.sh --archive-export
       - name: Package the archive
         run: tar -czf "$RUNNER_TEMP/$PRODUCT-xcarchive.tgz" -C Builds/iOS "$PRODUCT.xcarchive"
       - uses: actions/upload-artifact@v4
