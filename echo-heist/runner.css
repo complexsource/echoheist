@@ -1,0 +1,26 @@
+@font-face{font-family:Display;src:url(BarlowCondensed-Bold.ttf)}
+@font-face{font-family:Body;src:url(Barlow-SemiBold.ttf)}
+*{box-sizing:border-box;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#04091a;color:#edf7ff;font-family:Body,sans-serif}
+body{display:grid;place-items:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{position:relative;isolation:isolate;overflow:hidden;container-type:size}
+canvas,section{position:absolute;width:100%;height:100%;inset:0;outline:0}
+canvas{display:block}
+section{display:flex;flex-direction:column;justify-content:center;align-items:center;background:radial-gradient(ellipse at 50% 20%,#1a3254 0%,#0b152d 48%,#040919 100%)}
+[hidden]{display:none!important}
+.seal{display:flex;gap:1.4cqw;transform:skewX(-28deg)}
+i{width:1.45cqw;height:4.3cqw;background:#65f7ff;animation:glow 1.2s ease-in-out infinite alternate}
+i+i{animation-delay:.2s}i:last-child{animation-delay:.4s;background:#ffc34c}
+h1{font:normal 10.2cqw/1 Display,sans-serif;margin:2.5cqw 0 4cqw;letter-spacing:-.2cqw}
+span{color:#ffc34c}
+progress{appearance:none;-webkit-appearance:none;width:35cqw;height:.6cqw;border:0;border-radius:4px;overflow:hidden;accent-color:#65f7ff;background:#263a5a}
+progress::-webkit-progress-bar{background:#263a5a}
+progress::-webkit-progress-value{background:#65f7ff;box-shadow:0 0 12px #65f7ff}
+p{font-size:max(13px,1.8cqw);color:#abc6e1;text-align:center;margin:1.6em auto 0}
+button{border:0;border-radius:10px;background:#ffc34c;color:#071329;font:26px Display;padding:.45em 2em;margin-top:.6em}
+#rotate{position:fixed;z-index:4;text-align:center;font-size:5vw}
+#rotate div{border:4px solid #67f4f7;border-radius:11px;width:83px;height:44px;margin-bottom:2rem;transform:rotate(-8deg)}
+#rotate p{font-size:4vw;margin-top:.8em}
+@media(orientation:portrait){#rotate[hidden]{display:flex!important}}
+@keyframes glow{from{opacity:.4;transform:translateY(7%)}to{opacity:1;transform:translateY(-7%)}}
+@media(prefers-reduced-motion:reduce){i{animation:none}}

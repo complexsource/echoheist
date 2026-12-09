@@ -1,0 +1,16 @@
+{
+  "name": "Echo Heist",
+  "short_name": "Echo Heist",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#04091a",
+  "theme_color": "#060c20",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "any",
+      "type": "image/png"
+    }
+  ]
+}
