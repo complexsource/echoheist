@@ -23,6 +23,28 @@ Ran `dotnet run --project tests/Simulation.Tests -c Release`. All ten authored r
 
 The reference clears total 39,076 points and 30 stars. The installed game starts with zero saved points on a fresh profile.
 
+### Native player and mobile builds
+
+The Windows Unity QA player ran the full first example through its regular update loop, replayed a recorded clear and compared the digest, then exercised the level progression and saved scores with the ten authored solutions. Each chamber unlocked in sequence, the saved scores loaded correctly, and the example left the new profile at zero points. An isolated QA profile kept the test scores separate from player progress. The final player exited normally. The first playthrough and all ten level previews are in `Builds/ReactorZero-3D.mp4`. The Windows player is `Builds/Windows3D/ReactorZero.exe`.
+
+| Check | Result |
+| --- | --- |
+| Android APK | Built `Builds/Android/ReactorZero-3D.apk` with `tools/build-android.ps1` and the user-folder Unity install. Version 0.2.0, code 2, ARM64, minimum API 26 and target API 36. |
+| Android signing | SDK apksigner verified the Android Debug certificate and v2 signature. |
+| Android phone | ADB enumerated zero Android devices. Physical install, input and performance checks remain pending. |
+| iOS export | `tools/export-ios.ps1` produced the 0.2.0 build 1 Xcode project on Windows. The exported project is packaged at `Builds/iOS/0.2.0/ReactorZero-Xcode.tgz`. |
+| iOS archive | [GitHub Actions run 48391682128](https://github.com/complexsource/shadowpartner/actions/runs/48391682128) succeeded on macOS 26 with Xcode 26.6 (17F113) and iPhoneOS SDK 26.5. The first attempt compiled successfully and stopped on an incorrect argument order in the architecture check. The corrected run passed the check and packaged the archive. The downloaded artifact digest matched GitHub. Both the game executable and UnityFramework are ARM64. |
+| iOS signing | `Builds/iOS/0.2.0/ReactorZero-xcarchive.tgz` contains an unsigned device archive. The signing and provisioning checks confirmed no embedded profile or app signature. TestFlight awaits distribution signing and Apple Developer Program access. |
+| iPhone | Physical installation, touch, backgrounding and performance checks remain pending. |
+
+Both mobile packages contain the playable Unity scene and the IL2CPP metadata entries for all ten chambers. The next verification step is the physical phone checklist below. The reference image for the ten chambers is `Builds/Campaign-QA/all-levels.png`.
+
+Android APK SHA-256 `47a9a3488d8cc36fac176f7f2a012bb7a9a139fde4c1786ac97b17737faebbec`.
+
+Xcode input SHA-256 `8af913ea99a21d626aa83fa106a89464dc6d0effb78077cfb23ae8f83a7463d2`.
+
+Unsigned archive SHA-256 `a6d9c9f9e11adb07c37acb8d442cd857fac868e856856419ba3d8e1fd2869254`, 45,161,318 bytes.
+
 ## Version 0.1.0 • Milestone 1 history
 
 Checked on 9 December 2026. The Android build, iOS export and Windows playtest use the same Reactor Zero scene and C# rules, Unity 6000.3.18f1 (5ebeb53e4c07) and version 0.1.0. The mobile development identifier is `com.shadowpartner.reactorzero.dev`.
