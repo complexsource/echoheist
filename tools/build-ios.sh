@@ -27,5 +27,5 @@ test -f "$out/ReactorZero.xcarchive/Info.plist"
 apps=("$out/ReactorZero.xcarchive/Products/Applications/"*.app)
 [[ ${#apps[@]} -eq 1 && -f "${apps[0]}/Info.plist" ]]
 executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${apps[0]}/Info.plist")
-xcrun lipo -verify_arch arm64 "${apps[0]}/$executable"
+xcrun lipo "${apps[0]}/$executable" -verify_arch arm64
 echo "Unsigned archive created at $out/ReactorZero.xcarchive"
