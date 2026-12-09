@@ -30,13 +30,14 @@ window.echoPlayer=(()=>{
   function pause(){if(instance)instance.SendMessage('Echo Heist','Suspend');}
   function fit(){
     const s=getComputedStyle(document.body);
-    const vw=window.visualViewport?.width||innerWidth, vh=window.visualViewport?.height||innerHeight;
+    // WebKit can report the old visual viewport for the first frames after rotation.
+    const vw=innerWidth, vh=innerHeight;
     const w=vw-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight);
     const h=vh-parseFloat(s.paddingTop)-parseFloat(s.paddingBottom);
     const ratio=Math.min(w/1672,h/941);
     frame.style.width=Math.round(1672*ratio)+'px';frame.style.height=Math.round(941*ratio)+'px';
-    el('rotate').hidden=vw>=vh && !matchMedia('(orientation:portrait)').matches;
-    if(!el('rotate').hidden)pause();
+    el('rotate').hidden=vw>=vh;
+    if(vw<vh)pause();
   }
   function failed(err){
     console.error(err);el('loading').hidden=false;
@@ -44,10 +45,16 @@ window.echoPlayer=(()=>{
     el('reload').hidden=false;
   }
   function boot(source,config){
-    fit();addEventListener('resize',fit);
-    window.visualViewport?.addEventListener('resize',fit);
-    matchMedia('(orientation:portrait)').addEventListener('change',fit);
-    addEventListener('orientationchange',()=>requestAnimationFrame(fit));
+    let settle,w=innerWidth,h=innerHeight;
+    function resize(){
+      w=innerWidth;h=innerHeight;
+      fit();clearTimeout(settle);settle=setTimeout(fit,260);
+    }
+    resize();addEventListener('resize',resize);
+    window.visualViewport?.addEventListener('resize',resize);
+    matchMedia('(orientation:portrait)').addEventListener('change',resize);
+    addEventListener('orientationchange',resize);
+    setInterval(()=>{if(!document.hidden && (w!==innerWidth || h!==innerHeight))resize();},500);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
     addEventListener('pagehide',pause);addEventListener('blur',pause);
     for(const type of ['touchstart','pointerdown','keydown'])addEventListener(type,unlock,{passive:true});

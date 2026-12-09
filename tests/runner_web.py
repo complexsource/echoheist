@@ -45,11 +45,54 @@ with sync_playwright() as p:
         page.wait_for_timeout(wait)
     def orient():
         page.set_viewport_size({"width":390,"height":844})
-        page.wait_for_function("()=>!document.getElementById('rotate').hidden && innerHeight>innerWidth",timeout=12000)
+        page.wait_for_timeout(880)
+        print("portrait dimensions",page.evaluate("()=>[innerWidth,innerHeight,visualViewport.width,visualViewport.height,document.getElementById('rotate').hidden]"))
+        page.wait_for_function("()=>!document.getElementById('rotate').hidden && innerHeight>innerWidth",timeout=12000,polling=200)
         expect("s.page===3")
         page.set_viewport_size({"width":844,"height":390})
         page.wait_for_selector("#rotate",state="hidden")
         page.wait_for_timeout(520)
+    from time import monotonic
+    held=None
+    def move(key):
+        global held
+        if key==held:return
+        if held:page.keyboard.up(held)
+        if key:page.keyboard.down(key)
+        held=key
+    def walk(goal):
+        t=monotonic()
+        while monotonic()-t<18:
+            st=state()
+            if st['page']==4:break
+            d=goal-st['x']
+            if abs(d)<35:
+                move(None)
+                page.wait_for_timeout(210)
+                if abs(state()['x']-goal)<44:break
+            else:move("d" if d>0 else "a")
+            page.wait_for_timeout(27)
+        move(None)
+        assert state()['page']==4 or abs(state()['x']-goal)<44,state()
+    def climb(x,y,key):
+        for attempt in range(5):
+            walk(x)
+            move(key)
+            page.wait_for_timeout(815)
+            move(None)
+            if state()['page']==4 or abs(state()['y']-y)<5:break
+        print("Ladder",x,y,state(),flush=True)
+        assert abs(state()['y']-y)<5 or state()['page']==4
+    def first_clear():
+        walk(310);climb(427,601,"s");climb(650,802,"s")
+        walk(390);page.keyboard.press("e");walk(1190);walk(649)
+        climb(650,601,"w");climb(900,416,"w");walk(1490);climb(1538,240,"w")
+        expect("s.page===4");page.wait_for_timeout(500);capture("extraction")
+        assert state()["count"]==8 and state()["lives"]>0
+        tap(770,640,2,750);expect("s.level===2");capture("unlocked")
+        tap(1596,49,3);tap(1139,743,0);tap(223,845,7);capture("ranking")
+        assert not errors
+        print("PASS via keyboard and taps: first extraction, advancing a vault, leaderboard")
     try:
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
@@ -63,6 +106,9 @@ with sync_playwright() as p:
         tap(1450,100,0);tap(332,623,6);capture("training")
         tap(845,827,2,650);capture("start")
         assert state()["lives"]==3 and state()["x"]==498
+        if "--route" in sys.argv:
+            first_clear()
+            sys.exit(0)
         tap(1540,810,wait=20)
         expect("(s.flags&8)!==0",3000)
         capture("jump")
@@ -92,6 +138,8 @@ with sync_playwright() as p:
         expect("(s.flags&1)!==0")
         capture("echo")
         tap(1340,836,wait=70);expect("(s.flags&2)!==0")
+        orient();capture("rotated")
+        tap(770,628,2)
         tap(1590,64,3);capture("pause")
         last=state()
         page.reload(wait_until="domcontentloaded",timeout=90000)
@@ -99,7 +147,7 @@ with sync_playwright() as p:
         tap(369,625,2,100)
         current=state()
         assert current["level"]==last["level"] and current["count"]==last["count"] and current["score"]==last["score"]
-        orient();capture("rotated")
+        tap(1590,64,3)
         tap(1139,746,0)
         tap(534,748,9);capture("daily")
         tap(707,706,2,500);capture("challenge")
