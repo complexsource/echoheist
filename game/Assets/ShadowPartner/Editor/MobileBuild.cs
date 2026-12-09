@@ -69,6 +69,23 @@ namespace ShadowPartner.Editor
             Build(BuildTarget.iOS, "Builds/iOS/Xcode", BuildOptions.None);
         }
 
+        [MenuItem("Reactor Zero/Build Web Player")]
+        public static void Web()
+        {
+            // Static hosts such as GitHub Pages don't offer custom Content-Encoding headers.
+            PlayerSettings.WebGL.template = "PROJECT:ReactorZero";
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.decompressionFallback = true;
+            PlayerSettings.WebGL.nameFilesAsHashes = true;
+            PlayerSettings.WebGL.initialMemorySize = 32;
+            PlayerSettings.WebGL.maximumMemorySize = 512;
+            Build(BuildTarget.WebGL, "Builds/Web", BuildOptions.None);
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Builds/Web"));
+            File.Copy(Path.Combine(Application.dataPath, "ShadowPartner/ReactorIcon.png"),
+                Path.Combine(root, "icon.png"), true);
+            File.WriteAllText(Path.Combine(root, ".nojekyll"), "");
+        }
+
         private static string Required(string name) =>
             Environment.GetEnvironmentVariable(name) ??
                 throw new BuildFailedException($"Set {name} in the build environment.");
@@ -89,7 +106,7 @@ namespace ShadowPartner.Editor
                 throw new BuildFailedException($"{target} failed with {report.summary.totalErrors} errors.");
             string artifact = target == BuildTarget.iOS
                 ? Path.Combine(path, "Unity-iPhone.xcodeproj", "project.pbxproj")
-                : path;
+                : target == BuildTarget.WebGL ? Path.Combine(path, "index.html") : path;
             if (!File.Exists(artifact))
                 throw new BuildFailedException($"{target} reported success but did not write {artifact}.");
             Debug.Log($"{target} succeeded at {path} ({report.summary.totalSize} bytes).");

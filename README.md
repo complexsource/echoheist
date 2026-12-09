@@ -1,6 +1,25 @@
 # Shadow Partner — Reactor Zero
 
-Reactor Zero 0.2.0 is a ten-level, portrait 3D campaign for Android and iPhone. Open the [Unity project](game/) with Unity **6000.3.18f1** (revision `5ebeb53e4c07`). The rules in `game/Assets/ShadowPartner/Rules` compile into both Unity and the headless test runner. The first layout lives in `game/Assets/ShadowPartner/Resources/ReactorZero.json`. The other chambers, par times and example routes are in [Campaign.cs](game/Assets/ShadowPartner/Rules/Campaign.cs).
+Reactor Zero 0.2.0 is a ten-level, portrait 3D campaign for Android, iPhone and the web. Open the [Unity project](game/) with Unity **6000.3.18f1** (revision `5ebeb53e4c07`). The rules in `game/Assets/ShadowPartner/Rules` compile into both Unity and the headless test runner. The first layout lives in `game/Assets/ShadowPartner/Resources/ReactorZero.json`. The other chambers, par times and example routes are in [Campaign.cs](game/Assets/ShadowPartner/Rules/Campaign.cs).
+
+## Play on iPhone
+
+Open [Reactor Zero in Safari](https://complexsource.github.io/shadowpartner/) in portrait. No Apple Developer membership, installation or TestFlight invitation is required. For a Home Screen shortcut, use **Share → Add to Home Screen**. The game needs an internet connection to load. [Unity supports iOS Safari 15 and newer](https://docs.unity3d.com/6000.3/Documentation/Manual/webgl-browsercompatibility.html).
+
+Choose **Levels** to jump to any of the ten chambers in the web player. **Watch example** demonstrates the whole three-run solution without awarding points. Drag on the left to steer, then tap **Lock Run** on A and B in turn. On the third run, collect the core and return to the exit. Scores and stars are local to this browser. Clearing the site's data can erase them.
+
+## Build and check the browser player
+
+Install the matching Web Build Support module. Close the project in Unity before using the PowerShell build script. Alternatively, switch the Editor to Web and choose **Reactor Zero → Build Web Player**.
+
+```powershell
+./tools/build-web.ps1
+python -m http.server 8080 --bind 127.0.0.1 --directory Builds/Web
+```
+
+Open [the local player](http://127.0.0.1:8080/) on this computer. To run the browser regression suite in a second terminal, install the Python `playwright` package, run `python -m playwright install webkit`, then run `python tests/web_campaign.py http://127.0.0.1:8080/`. The test taps through the level selector and compares all ten example completions with the simulation results.
+
+GitHub Pages serves the root of the separate `gh-pages` branch. Publish only the contents of `Builds/Web`, including `.nojekyll`. Unity uses hashed filenames and a gzip fallback for hosts without custom compression headers.
 
 ## Play in the Unity Editor
 

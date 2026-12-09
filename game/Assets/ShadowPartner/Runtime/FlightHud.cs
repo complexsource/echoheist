@@ -215,7 +215,7 @@ namespace ShadowPartner
                 if (ActionButton(new Rect(90,645,210,50),example?"Stop example":"Exit replay",Pale)) Restart(false);
                 return;
             }
-            bool desktop = !Application.isMobilePlatform;
+            bool desktop = !Application.isMobilePlatform && Input.touchCount == 0;
             Fill(PauseButton,Panel,11);
             Fill(new Rect(337,29,4,16),Pale,2);
             Fill(new Rect(346,29,4,16),Pale,2);
@@ -272,13 +272,16 @@ namespace ShadowPartner
             if (!Watching && ActionButton(new Rect(38,351,152,44),"Retry run",Pale)) StartRun();
             if (ActionButton(new Rect(Watching?38:200,351,Watching?314:152,44),Watching?"Stop playback":"Restart",Pale))
                 Restart(false);
-            if (ActionButton(new Rect(38,405,152,44),sound?"Sound on":"Sound off",Cyan))
+            bool browser = Application.platform == RuntimePlatform.WebGLPlayer;
+            if (ActionButton(new Rect(38,405,browser?314:152,44),
+                plateTone == null ? "Audio unavailable" : sound ? "Sound on" : "Sound off",
+                plateTone == null ? Muted : Cyan, false, plateTone != null))
             {
                 sound = !sound;
                 PlayerPrefs.SetInt("effects",sound?1:0);
                 PlayerPrefs.Save();
             }
-            if (ActionButton(new Rect(200,405,152,44),haptics?"Haptics on":"Haptics off",Violet))
+            if (!browser && ActionButton(new Rect(200,405,152,44),haptics?"Haptics on":"Haptics off",Violet))
             {
                 haptics = !haptics;
                 PlayerPrefs.SetInt("haptics",haptics?1:0);
@@ -310,7 +313,8 @@ namespace ShadowPartner
             Sheet(136,468);
             bool assisted = Watching;
             string name = example ? "EXAMPLE COMPLETE" : playback != null ? "REPLAY COMPLETE" :
-                selected == chambers.Length-1 ? "CAMPAIGN CLEAR" : "CORE EXTRACTED";
+                selected == chambers.Length-1 && System.Array.TrueForAll(records, r => r.Stars > 0)
+                    ? "CAMPAIGN CLEAR" : "CORE EXTRACTED";
             Center(new Rect(32,154,326,47),name,Pale,heading);
             Stars(142,211,34,Current.Stars(mission));
             Center(new Rect(36,253,318,49),$"{mission.Points:N0} PTS",Sun,heading);
@@ -341,7 +345,7 @@ namespace ShadowPartner
             for (int i=0;i<chambers.Length;i++)
             {
                 Rect row = new Rect(22,104+i*56,346,51);
-                bool open = i <= unlocked;
+                bool open = CanSelect(i);
                 float y = row.y;
                 Fill(row,i==selected ? Cyan : Edge,11);
                 Fill(new Rect(23,y+1,344,49),open ? Panel : Ink,10);

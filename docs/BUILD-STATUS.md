@@ -23,6 +23,15 @@ Ran `dotnet run --project tests/Simulation.Tests -c Release`. All ten authored r
 
 The reference clears total 39,076 points and 30 stars. The installed game starts with zero saved points on a fresh profile.
 
+### Browser player
+
+[Play Reactor Zero](https://complexsource.github.io/shadowpartner/) on GitHub Pages. Unity produced the 3D WebAssembly player from the same scene and rules as the native builds. The web selector opens all ten chambers immediately. The native players retain their progressive unlocks. The seven served files at Pages commit `b1329b9` matched the local build byte for byte. Together they total about 4.86 MB.
+
+- The mobile WebKit test on Windows selected each chamber by touch and completed all ten examples. Each finished at the tick count above with zero hits. The Windows WebKit test browser lacks Web Audio, so this run also checked the silent fallback.
+- Chrome with mobile touch emulation completed the first and last examples. Additional checks covered simultaneous steering and dash, pause and the portrait prompt after rotation.
+- On the public site, a simulated touch playthrough of Reactor Zero locked both plates in order, returned the core in 385 ticks and earned 3,915 points with three stars. The replay reproduced the same final state digest. Reloading the site preserved the record.
+- No physical iPhone or native Safari session was used for these checks. This browser release involves no Apple signing or TestFlight upload.
+
 ### Native player and mobile builds
 
 The Windows Unity QA player ran the full first example through its regular update loop, replayed a recorded clear and compared the digest, then exercised the level progression and saved scores with the ten authored solutions. Each chamber unlocked in sequence, the saved scores loaded correctly, and the example left the new profile at zero points. An isolated QA profile kept the test scores separate from player progress. The final player exited normally. The first playthrough and all ten level previews are in `Builds/ReactorZero-3D.mp4`. The Windows player is `Builds/Windows3D/ReactorZero.exe`.

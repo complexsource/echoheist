@@ -53,7 +53,8 @@ namespace ShadowPartner
             gameCamera.allowMSAA = true;
             gameObject.AddComponent<AudioListener>();
             Application.targetFrameRate = 60;
-            Screen.orientation = ScreenOrientation.Portrait;
+            if (Application.platform != RuntimePlatform.WebGLPlayer)
+                Screen.orientation = ScreenOrientation.Portrait;
             TextAsset level = Resources.Load<TextAsset>("ReactorZero");
             chambers = Campaign.Create(JsonUtility.FromJson<Level>(level.text));
             records = new Record[chambers.Length];
@@ -99,13 +100,19 @@ namespace ShadowPartner
                 samples[i] = Mathf.Sin(i * 2 * Mathf.PI * frequency / rate) *
                     Mathf.Min(1, i / 150f) * (1 - (float)i / samples.Length) * 0.22f;
             AudioClip clip = AudioClip.Create("Reactor feedback", samples.Length, 1, rate, false);
-            clip.SetData(samples, 0);
+            // WebKit can expose a zero-length clip when Web Audio is unavailable.
+            // A blocked feedback sound must never interrupt scene initialization.
+            if (clip == null || clip.samples == 0 || !clip.SetData(samples, 0))
+            {
+                if (clip != null) Destroy(clip);
+                return null;
+            }
             return clip;
         }
 
         private void Feedback(AudioClip clip, bool vibrate = false)
         {
-            if (sound) speaker.PlayOneShot(clip);
+            if (sound && clip != null) speaker.PlayOneShot(clip);
 #if UNITY_ANDROID || UNITY_IOS
             if (vibrate && haptics && Application.isMobilePlatform) Handheld.Vibrate();
 #endif
@@ -128,11 +135,20 @@ namespace ShadowPartner
         private void OnApplicationFocus(bool focused) { if (!focused) Suspend(); }
         private void OnApplicationPause(bool suspended) { if (suspended) Suspend(); }
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // The browser can rotate or hide the page without a Unity focus event.
+        [UnityEngine.Scripting.Preserve]
+        public void SuspendBrowserGame() => Suspend();
+#endif
+
         private string RecordKey(int index) => "campaign.v1." + chambers[index].Map.Id;
+
+        private bool CanSelect(int index) => index >= 0 && index < chambers.Length &&
+            (index <= unlocked || Application.platform == RuntimePlatform.WebGLPlayer);
 
         private void SelectChamber(int next)
         {
-            if (next < 0 || next > unlocked) return;
+            if (!CanSelect(next)) return;
             selected = next;
             choosing = false;
             lastReplay = null;
