@@ -1,71 +1,131 @@
-"""Smoke-test the real Unity Web build through the landscape touch UI."""
+"""Exercise a real Unity build with phone dimensions. Only send player inputs."""
+import datetime
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 url=sys.argv[1]
 engine=sys.argv[2] if len(sys.argv)>2 else "webkit"
-out=Path("Builds")/("RunnerQA-"+engine)
-out.mkdir(parents=True, exist_ok=True)
+out=Path("Builds")/("EchoQA-"+engine)
+out.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as p:
     browser=p.webkit.launch() if engine=="webkit" else p.chromium.launch(
-        channel="chrome",args=['--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
-    page=browser.new_page(**{**p.devices["iPhone 13"],"viewport":{"width":844,"height":390},"device_scale_factor":2})
+        channel="chrome",args=["--enable-unsafe-swiftshader","--ignore-gpu-blocklist"])
+    phone=p.devices["iPhone 13" if engine=="webkit" else "Pixel 5"]
+    page=browser.new_page(**{**phone,"viewport":{"width":844,"height":390},"device_scale_factor":2})
     errors=[]
     def console(m):
         if m.type=="error" or "Exception:" in m.text or "Shader error" in m.text:
-            errors.append(m.text[:300])
-            print(m.text[:300],flush=True)
+            errors.append(m.text[:290])
+            print(m.text[:290],flush=True)
     page.on("console",console)
     page.on("pageerror",lambda e:errors.append(str(e)))
     def dismiss(dialog):
-        print(dialog.message[:150],flush=True)
-        if "Web Audio API" not in dialog.message: errors.append(dialog.message)
+        if "Web Audio API" not in dialog.message:errors.append(dialog.message)
+        print(dialog.message[:140],flush=True)
         dialog.dismiss()
     page.on("dialog",dismiss)
+    def state():
+        return page.evaluate("()=>({...window.echoPlayer.status})")
+    def expect(expression,timeout=9000):
+        page.wait_for_function("()=>{const s=window.echoPlayer.status;return "+expression+"}",timeout=timeout)
+    def ready():
+        page.wait_for_selector("#loading[hidden]",state="attached",timeout=150000)
+        # A slow first frame can consume the short menu reporting window.
+        page.wait_for_timeout(1450)
     def capture(name):
-        page.screenshot(path=out/(name+".png"))
-        print(name,page.locator("#count").text_content(),page.locator("#score").text_content(),flush=True)
-    def tap(name):
-        page.locator("#"+name).tap(timeout=5000)
-        page.wait_for_timeout(380)
+        page.screenshot(path=out/(name+".png"),scale="css")
+        print(name,state(),flush=True)
+    def coords(x,y):
+        box=page.locator("#frame").bounding_box()
+        return box["x"]+x*box["width"]/1672,box["y"]+y*box["height"]/941
+    def tap(x,y,dest=None,wait=320):
+        page.touchscreen.tap(*coords(x,y))
+        if dest is not None:expect("s.page==="+str(dest))
+        page.wait_for_timeout(wait)
+    def orient():
+        page.set_viewport_size({"width":390,"height":844})
+        page.wait_for_function("()=>!document.getElementById('rotate').hidden && innerHeight>innerWidth",timeout=12000)
+        expect("s.page===3")
+        page.set_viewport_size({"width":844,"height":390})
+        page.wait_for_selector("#rotate",state="hidden")
+        page.wait_for_timeout(520)
     try:
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
-        page.wait_for_selector("#hud:visible",timeout=100000)
-        page.wait_for_timeout(1300)
-        capture("skyline")
-        assert page.locator("#count").text_content()=="0 / 8"
-        page.touchscreen.tap(420,202)
-        page.wait_for_timeout(230)
+        ready()
+        capture("home")
+        tap(280,739,1);capture("levels")
+        tap(1227,341,1)
+        tap(1468,88,0);tap(520,845,5);capture("settings")
+        tap(500,552,5);tap(500,552,5)
+        tap(1467,96,0)
+        tap(217,845,7);tap(780,840,8);capture("medals")
+        tap(1450,100,0);tap(332,623,6);capture("training")
+        tap(845,827,2,650);capture("start")
+        assert state()["lives"]==3 and state()["x"]==498
+        tap(1540,810,wait=20)
+        expect("(s.flags&8)!==0",3000)
         capture("jump")
-        page.wait_for_timeout(600)
-        tap("echo")
-        capture("shadow")
-        tap("dash")
-        tap("pause")
-        capture("pause")
-        assert page.locator("#overlay").is_visible()
-        tap("swap")
-        page.wait_for_timeout(900)
-        assert page.locator("#name").text_content()=="MOLTEN VAULT"
-        capture("molten")
-        page.keyboard.down("ArrowRight")
-        page.wait_for_timeout(590)
-        page.keyboard.up("ArrowRight")
-        page.wait_for_timeout(300)
-        capture("collect")
-        assert page.locator("#score").text_content()!="0"
-        page.set_viewport_size({"width":390,"height":844})
-        page.wait_for_timeout(700)
-        print("Portrait check",page.evaluate("() => [innerWidth,innerHeight,visualViewport.width,visualViewport.height,document.querySelector('#rotate').hidden]"),flush=True)
-        page.locator("#rotate").wait_for(state="visible",timeout=3500)
-        page.set_viewport_size({"width":844,"height":390})
-        page.wait_for_timeout(700)
-        assert page.locator("#overlay").is_visible()
-        tap("retry")
-        assert page.locator("#count").text_content()=="0 / 10"
-        assert not errors,errors
-        print("PASS",engine,flush=True)
+        page.wait_for_timeout(950)
+        if engine!="webkit":
+            session=page.context.new_cdp_session(page)
+            def multi(*points):
+                touches=[dict(zip(("x","y"),coords(*pt)),id=i) for i,pt in enumerate(points)]
+                session.send("Input.dispatchTouchEvent",{"type":"touchStart" if not multi.active else ("touchMove" if points else "touchEnd"),"touchPoints":touches})
+                multi.active=bool(points)
+            multi.active=False
+            multi((235,768))
+            page.wait_for_timeout(175)
+            multi((122,768))
+            expect("s.x<454")
+            x,y=coords(1541,805)
+            session.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y,"id":1}]})
+            expect("s.x<445 && (s.flags&8)!==0",3500)
+            multi()
+            capture("multitouch")
+        else:
+            page.keyboard.down("a")
+            expect("s.x<360")
+            page.keyboard.up("a")
+        page.wait_for_timeout(800)
+        tap(1490,608,wait=60)
+        expect("(s.flags&1)!==0")
+        capture("echo")
+        tap(1340,836,wait=70);expect("(s.flags&2)!==0")
+        tap(1590,64,3);capture("pause")
+        last=state()
+        page.reload(wait_until="domcontentloaded",timeout=90000)
+        ready();capture("resume")
+        tap(369,625,2,100)
+        current=state()
+        assert current["level"]==last["level"] and current["count"]==last["count"] and current["score"]==last["score"]
+        orient();capture("rotated")
+        tap(1139,746,0)
+        tap(534,748,9);capture("daily")
+        tap(707,706,2,500);capture("challenge")
+        tap(1594,67,3);tap(1140,750,0)
+        tap(389,649,2);assert state()["level"]==1
+        capture("restored")
+        if "--all-vaults" in sys.argv:
+            tap(1594,65,3);tap(1150,750,0)
+            seen=set()
+            for i in range(10):
+                date=datetime.datetime(2026,1,1,tzinfo=datetime.timezone.utc)+datetime.timedelta(days=i)
+                page.clock.set_fixed_time(date)
+                tap(531,735,9)
+                tap(715,703,2,540)
+                page.clock.set_fixed_time(date+datetime.timedelta(seconds=1))
+                page.wait_for_timeout(520)
+                n=state()["level"]
+                seen.add(n)
+                capture("vault-%02d"%n)
+                tap(1591,47,3);tap(1140,748,0)
+            assert seen==set(range(1,11)),seen
+        assert not errors,errors[:4]
+        print("PASS",engine,"landscape menus, manual jump, echo, dash, pause, reload, rotation and daily isolation")
+    except Exception:
+        print("Errors",errors[:4])
+        capture("failure")
+        raise
     finally:
-        capture("final")
         browser.close()

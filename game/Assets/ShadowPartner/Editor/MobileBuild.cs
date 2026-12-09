@@ -86,31 +86,92 @@ namespace ShadowPartner.Editor
             File.WriteAllText(Path.Combine(root, ".nojekyll"), "");
         }
 
-        [MenuItem("Shadow Runner/Build Web Player")]
-        public static void RunnerWeb()
+        private const string HeistScene="Assets/Runner/EchoHeist.unity";
+
+        [MenuItem("Echo Heist/Build Web Player")]
+        public static void RunnerWeb() => Heist(BuildTarget.WebGL, "Builds/EchoWeb");
+        [MenuItem("Echo Heist/Build Android APK")]
+        public static void EchoAndroid() => Heist(BuildTarget.Android,"Builds/EchoHeist/Android/EchoHeist.apk");
+        [MenuItem("Echo Heist/Export iOS")]
+        public static void EchoIos() => Heist(BuildTarget.iOS,"Builds/EchoHeist/iOS/Xcode");
+        static void Heist(BuildTarget target,string path)
         {
-            var orientation = PlayerSettings.defaultInterfaceOrientation;
-            var template = PlayerSettings.WebGL.template;
+            bool web=target==BuildTarget.WebGL, android=target==BuildTarget.Android;
+            var platform=android?NamedBuildTarget.Android:NamedBuildTarget.iOS;
+            var orientation=PlayerSettings.defaultInterfaceOrientation;
+            var template=PlayerSettings.WebGL.template;
+            var memory=PlayerSettings.WebGL.initialMemorySize;
+            string id=PlayerSettings.GetApplicationIdentifier(platform), name=PlayerSettings.productName, version=PlayerSettings.bundleVersion;
+            var previous=new System.Collections.Generic.Dictionary<PlatformIconKind,PlatformIcon[]>();
+            bool splash=PlayerSettings.SplashScreen.show;
+            var icon=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Runner/EchoIcon.png");
+            if(!icon) throw new BuildFailedException("Echo Heist icon missing.");
             try
             {
-                PlayerSettings.WebGL.template = "PROJECT:ShadowRunner";
-                PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
-                PlayerSettings.WebGL.decompressionFallback = true;
-                PlayerSettings.WebGL.nameFilesAsHashes = true;
-                Build(BuildTarget.WebGL, "Builds/Runner", BuildOptions.None, "Assets/Runner/ShadowRunner.unity");
-                string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Builds/Runner"));
-                string assets = Path.Combine(Application.dataPath, "ShadowPartner");
+                PlayerSettings.productName="Echo Heist";
+                PlayerSettings.bundleVersion="1.0.0";
+                PlayerSettings.SplashScreen.show=false;
+                if(!web)
+                {
+                    PlayerSettings.SetApplicationIdentifier(platform,"com.complexsource.echoheist");
+                    PlayerSettings.SetScriptingBackend(platform,ScriptingImplementation.IL2CPP);
+                    foreach(var kind in PlayerSettings.GetSupportedIconKinds(platform))
+                    {
+                        previous[kind]=PlayerSettings.GetPlatformIcons(platform,kind);
+                        var icons=PlayerSettings.GetPlatformIcons(platform,kind);
+                        foreach(var slot in icons)
+                        {
+                            var layers=new Texture2D[slot.minLayerCount];
+                            for(int j=0;j<layers.Length;j++)layers[j]=icon;
+                            slot.SetTextures(layers);
+                        }
+                        PlayerSettings.SetPlatformIcons(platform,kind,icons);
+                    }
+                    if(android)
+                    {
+                        EditorUserBuildSettings.buildAppBundle=false;
+                        PlayerSettings.Android.useCustomKeystore=false;
+                        PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
+                    }
+                    else
+                    {
+                        PlayerSettings.iOS.appleEnableAutomaticSigning=false;
+                        PlayerSettings.iOS.appleDeveloperTeamID="";
+                    }
+                }
+                else
+                {
+                    PlayerSettings.WebGL.template="PROJECT:EchoHeist";
+                    PlayerSettings.WebGL.compressionFormat=WebGLCompressionFormat.Gzip;
+                    PlayerSettings.WebGL.decompressionFallback=true;
+                    PlayerSettings.WebGL.nameFilesAsHashes=true;
+                    PlayerSettings.WebGL.initialMemorySize=64;
+                    PlayerSettings.WebGL.maximumMemorySize=512;
+                }
+                Build(target,path,BuildOptions.None,HeistScene);
+                if(!web)return;
+                string root=Path.GetFullPath(Path.Combine(Application.dataPath,"../..",path));
+                string assets=Path.Combine(Application.dataPath,"ShadowPartner");
                 foreach(string font in new[] { "BarlowCondensed-Bold.ttf", "Barlow-SemiBold.ttf" })
-                    File.Copy(Path.Combine(assets,"Resources",font), Path.Combine(root,font), true);
+                    File.Copy(Path.Combine(assets,"Resources",font),Path.Combine(root,font),true);
                 foreach(string file in new[] { "barlow-OFL.txt", "barlowcondensed-OFL.txt" })
                     File.Copy(Path.Combine(assets,file),Path.Combine(root,file),true);
-                foreach(string file in Directory.GetFiles(Path.Combine(Application.dataPath, "../../web/runner")))
+                File.Copy(Path.Combine(Application.dataPath,"Runner/EchoIcon.png"),Path.Combine(root,"icon.png"),true);
+                foreach(string file in Directory.GetFiles(Path.Combine(Application.dataPath,"../../web/runner")))
                     File.Copy(file,Path.Combine(root,Path.GetFileName(file)),true);
             }
             finally
             {
-                PlayerSettings.defaultInterfaceOrientation = orientation;
-                PlayerSettings.WebGL.template = template;
+                if(!web)
+                {
+                    foreach(var pair in previous)PlayerSettings.SetPlatformIcons(platform,pair.Key,pair.Value);
+                    PlayerSettings.SetApplicationIdentifier(platform,id);
+                }
+                PlayerSettings.SplashScreen.show=splash;
+                PlayerSettings.productName=name;PlayerSettings.bundleVersion=version;
+                PlayerSettings.defaultInterfaceOrientation=orientation;
+                PlayerSettings.WebGL.template=template;
+                PlayerSettings.WebGL.initialMemorySize=memory;
             }
         }
 

@@ -8,7 +8,7 @@ GameObject:
   - component: {fileID: 1001}
   - component: {fileID: 1002}
   m_Layer: 0
-  m_Name: Shadow Runner
+  m_Name: Echo Heist
   m_TagString: Untagged
   m_IsActive: 1
 --- !u!4 &1001
@@ -34,6 +34,10 @@ MonoBehaviour:
   Alloy: {fileID: 4800000, guid: 1d9d9e3b31db4f15a2078da48225ff6c, type: 3}
   Backdrop: {fileID: 4800000, guid: f76383690463493fa9cdf6ed706c6680, type: 3}
   Halo: {fileID: 4800000, guid: e42ec6895e714d1687b125b2d0ae37d0, type: 3}
+  Transit: {fileID: 4900000, guid: 66b593967a99418fa4fb13b49a46ce17, type: 3}
+  Orbital: {fileID: 4900000, guid: 34bf09ce67ce43d69c59a73bd416d8c5, type: 3}
+  Arctic: {fileID: 4900000, guid: c88d818137ca45ddbf57f93593ec40e0, type: 3}
+  Cover: {fileID: 4900000, guid: 69a8d85c609d4c16bb0dc8e160226c3d, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

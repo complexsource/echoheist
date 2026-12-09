@@ -11,7 +11,7 @@ $module = Join-Path (Split-Path $UnityEditor) 'Data/PlaybackEngines/WebGLSupport
 if (-not (Test-Path $UnityEditor) -or -not (Test-Path $module)) {
     throw "Install Unity $version with Web Build Support or supply -UnityEditor."
 }
-$target = if ($Runner) { 'Runner' } else { 'Web' }
+$target = if ($Runner) { 'EchoWeb' } else { 'Web' }
 $method = if ($Runner) { 'RunnerWeb' } else { 'Web' }
 $log = "$root/Builds/unity-$target.log"
 $out = "$root/Builds/$target"
@@ -27,7 +27,7 @@ if (-not (Test-Path "$out/index.html") -or (Get-Item "$out/index.html").LastWrit
 $page = Get-Content "$out/index.html" -Raw
 $files = [regex]::Matches($page,"'Build/([^']+)'")
 if ($files.Count -ne 4) { throw 'Expected one loader, framework, data file and WebAssembly module.' }
-$required = if ($Runner) { @('runner.js','runner.css','runner.svg','game.webmanifest') } else { @('icon.png','game.webmanifest','.nojekyll') }
+$required = if ($Runner) { @('runner.js','runner.css','icon.png','game.webmanifest') } else { @('icon.png','game.webmanifest','.nojekyll') }
 foreach ($file in $required + @($files | ForEach-Object { "Build/" + $_.Groups[1].Value })) {
     if (-not (Test-Path -LiteralPath "$out/$file" -PathType Leaf)) { throw "Web player is missing $file." }
 }

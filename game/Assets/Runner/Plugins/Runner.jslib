@@ -1,7 +1,7 @@
 mergeInto(LibraryManager.library, {
-  RunnerRead: function () { return window.shadowRunner.read(); },
-  RunnerHud: function (level,score,count,state,dash,echo,hits,elapsed,chain,stars) {
-    window.shadowRunner.hud(level,score,count,state,dash,echo,hits,elapsed,chain,stars);
+  EchoReport: function (p,l,s,c,x,y,f,h) {
+    var state=window.echoPlayer.status;
+    state.page=p;state.level=l;state.score=s;state.count=c;state.x=x;state.y=y;state.flags=f;state.lives=h;
   },
-  RunnerFx: function (id) { window.shadowRunner.fx(id); }
+  EchoFeedback: function (effect,sound,vibrate) { window.echoPlayer.feedback(effect,sound,vibrate); }
 });

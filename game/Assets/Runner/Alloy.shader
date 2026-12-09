@@ -11,7 +11,8 @@ Shader "Runner/Alloy"
    #pragma target 3.0
    #include "UnityCG.cginc"
    float4x4 _Rig[26];
-   float _Ghost, _Hot, _Flash;
+   float _Ghost, _Hot, _Flash, _Variant;
+   float4 _Suit;
    struct V { float4 pos:SV_POSITION; float3 norm:TEXCOORD0; fixed4 c:COLOR; float2 info:TEXCOORD1; };
    V vert(appdata_full v){
     V o;
@@ -31,6 +32,9 @@ Shader "Runner/Alloy"
     half shine=pow(max(0,dot(n,normalize(key+view))),32);
     half3 ambient=lerp(half3(.42,.45,.63),half3(.95,.67,.51),_Hot*saturate(-n.y+.1));
     half3 paint=v.c.rgb;
+    if (_Variant>.5 && paint.r>.52 && paint.g<.29 && paint.b<.34 && v.info.x<.2)
+     paint=_Variant<1.5 ? half3(.13,.39,.91) : _Variant<2.5 ? half3(.99,.31,.07) : _Variant<3.5 ? half3(.69,.11,.97) : half3(1,.61,.09);
+    if (_Suit.a>.5 && paint.r>.92 && paint.g>.35 && paint.g<.62 && paint.b<.16 && v.info.x<.5) paint=_Suit.rgb;
     half3 c=paint*(ambient+half3(.74,.66,.55)*d) + shine*.46 + back*back*half3(.43,.62,.98) + rim*half3(.22,.23,.37);
     c+=pow(saturate(dot(n,half3(.83,.5,-.24))),8)*half3(.66,.37,.15);
     c=lerp(c,paint,v.info.x);

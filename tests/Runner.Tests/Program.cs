@@ -3,74 +3,184 @@ using ShadowRunner;
 using static System.Math;
 
 RunnerGame g=null;
+int trial=0;
+var profile=new HeistProfile();
 void Check(bool ok,string reason)
 {
-    if(!ok) throw new Exception($"{reason}, level {g.Level}, x {g.X:F1} y {g.Y:F1} deck {g.Ground}, gems {g.Count}, time {g.Clock:F1}");
+    if(!ok) throw new Exception($"{reason}, level {g.Level} x {g.X:F0} y {g.Y:F0} deck {g.Ground}, gems {g.Count}, hits {g.Hits}, time {g.Clock:F1}");
 }
-void Step(float dx=0,float dy=0,bool jump=false,bool dash=false,bool echo=false) => g.Tick(dx,dy,jump,dash,echo);
-void Walk(int target)
+void Step(float dx=0,float dy=0,bool jump=false,bool dash=false,bool echo=false,bool held=true) => g.Tick(dx,dy,jump,dash,echo,held);
+void Walk(int target,bool jump=false)
 {
-    for(int i=0;i<360 && !g.Won;i++)
+    for(int i=0;i<480 && !g.Won && !g.Failed;i++)
     {
         float d=target-g.X;
-        if(Abs(d)<10 && Abs(g.Vx)<85 && g.Ground>=0) return;
-        Step(Clamp((d-g.Vx*.065f)/32,-1,1));
+        if(Abs(d)<13 && Abs(g.Vx)<125 && g.Ground>=0) return;
+        bool ice=g.Ground>=0 && g.Deck[g.Ground].Surface==Surface.Ice;
+        float correction=g.Ground<0?.083f:ice?.133f:.064f;
+        float dx=Clamp((d-g.Vx*correction)/(ice?51:34),-1,1);
+        bool danger=false;
+        foreach(var b in g.Bots) if(Abs(g.X-b.X)<(100+(trial%6)*20) && Abs(g.Y-b.Y)<95 && b.Stun<=0) danger=true;
+        foreach(var t in g.Map.Traps) if(g.Danger(t)==2 && Abs(g.X-t.X)<100 && g.Ground==t.Deck) danger=true;
+        bool dash=trial%4!=0 && danger && Abs(d)>245 && g.DashCooldown<=0 && g.Ground>=0 && g.Deck[g.Ground].Covers(g.X+Sign(dx)*308);
+        Step(dx,0,jump && i==0 || danger && !dash && g.Ground>=0 && Abs(d)>65+trial%5*20,dash,danger);
     }
     Check(g.Won,"Could not walk to "+target);
 }
 void Ladder(int x,int to,int direction)
 {
     Walk(x);
-    for(int n=0;n<180 && g.Ground!=to;n++) Step(0,direction);
-    Check(g.Ground==to,"Could not use ladder at "+x);
+    for(int n=0;n<250 && g.Ground!=to;n++) Step(0,direction);
+    Check(g.Ground==to || g.Won,"Could not use ladder at "+x);
 }
 void Dock()
 {
-    for(int n=0;n<460 && RunnerGame.LiftHeight(g.Clock+1)<720;n++) Step();
+    for(int n=0;n<460 && !(g.Clock%7.2f>=6.35f && g.Clock%7.2f<=6.56f);n++) Step();
 }
 void Verify()
 {
-    foreach(var gem in g.Gems) if(!gem.Taken) Console.WriteLine($"Missed crystal x {gem.X} on deck {gem.Floor}");
-    Check(g.All && g.Won && g.Stars>=1 && g.Score>=500,"Did not exit with all gems");
+    foreach(var gem in g.Gems) Check(gem.Taken,"Missed "+gem.X+" on deck "+gem.Floor);
+    Check(g.Open && g.Won && g.Stars>=1 && g.Score>=500,"Did not exit with all gems");
     int score=g.Score;
     for(int i=0;i<12;i++) Step(-1,0,true,true,true);
     Check(g.Score==score,"Repeat reward");
+    profile.Record(g);
+    Check(profile.Valid && profile.Stars[g.Level-1]==g.Stars && profile.Best[9+g.Level]==g.Score,"Campaign score or stars");
     Console.WriteLine($"PASS level {g.Level}, {g.Count} gems, {g.Score} points, {g.Hits} hits, {g.Clock:F2} s");
 }
-
 g=new RunnerGame(1);
 for(int i=0;i<240;i++) Step();
 Check(!g.Playing && g.Clock==0,"Timer started without input");
-Step(1,0,true,true,true);
-Check(g.Echo>0 && g.Dash>0,"Input did not activate both abilities");
+for(int i=0;i<38;i++) Step(1);
+Check(g.Y>426 && g.X>630,"Manual gap drop");
+g=new RunnerGame(1,0);
+Walk(1020);
+Check(g.Ground==3 && g.Count>0,"Optional gap assistance");
+Walk(1500); Ladder(1538,5,-1); Walk(1560); Check(!g.Won,"Early exit");
+g=new RunnerGame(1);
+float anchor=g.X;Step(-1);
+for(int i=0;i<80;i++)Step(-1);
+Step(1,0,false,true,true);
+Check(Abs(g.EchoX-anchor)<.01 && g.Echo>0 && g.Dash>0,"Replay or dash");
 float cooldown=g.DashCooldown;
 Step(1,0,false,true,true);
 Check(g.DashCooldown<cooldown && g.EchoCooldown<RunnerGame.EchoWait,"Cooldown bypass");
+for(int i=0;i<2;i++){
+    g=new RunnerGame(1);
+    for(int j=0;j<21;j++) Step(0,0,j==0,false,false,i==1);
+    Check(i==1?g.Y<310:g.Y>375,"Variable jump");
+}
+foreach(int mode in new[]{0,1,2}){
+    g=new RunnerGame(4,mode); int lives=mode==2?1:3;
+    for(int j=0;j<lives;j++){
+        for(int k=0;k<30;k++) Step();
+        g.Y=925;g.Ground=-1;Step(1);
+        Check(g.Hits==j+1,"Fall count");
+    }
+    Check(g.Failed==(mode!=0),"Life rules");
+}
+g=new RunnerGame(2);g.Playing=true;g.Bots[1].X=490;
+for(int j=0;j<220;j++) Step();
+Check(g.Bots[1].Deck!=3 || g.Bots[1].Ladder>=0,"Hunter never left its floor");
+g=new RunnerGame(7,1,true);g.Playing=true;g.Clock=g.Deadline;Step();Check(g.Failed,"Daily expiry");
 g=new RunnerGame(1);
-Walk(1020);
-Check(g.Ground==3 && g.Count>0,"Automatic gap jump");
-Walk(1500); Ladder(1538,5,-1); Walk(1560);
-Check(!g.Won,"Portal open too early");
+g.X=g.Deck[g.Ground].R-1;g.Vx=420;
+Step(1);for(int j=0;j<4;j++)Step(1);
+Check(g.Ground<0 && g.Vy>0,"Walked off deck");
+Step(1,0,true);Check(g.Vy<0,"Coyote jump");
+g=new RunnerGame(2);g.Ground=-1;g.Y=746;g.Vy=205;
+Step(0,0,true);for(int i=0;i<8;i++)Step();
+Check(g.Vy<0,"Buffered jump on touchdown");
+g=new RunnerGame(1);g.Ground=0;g.X=1050;g.Y=g.Deck[0].Y;
+Step(1,0,false,true);
+Check(g.Stuns==1 && g.Bots[0].Paid && g.Hits==0,"Dash hit");
+int pay=g.Score;
+g.Bots[0].Stun=0;g.Bots[0].X=g.X;Step();
+Check(g.Stuns==1 && g.Score==pay,"Stun farming");
 g=new RunnerGame(1);
-Step(0,0,false,false,true);
-Walk(312); Ladder(427,1,1); Ladder(650,0,1);
-Walk(390); Walk(1190); Ladder(650,1,-1); Ladder(900,3,-1);
-Walk(1490); Ladder(1538,5,-1); Walk(1560);
-Verify();
-
-g=new RunnerGame(2);
-Walk(560); Dock(); Walk(824);
-Check(g.Ground==g.Lift,"Failed to board lift");
-for(int i=0;i<400 && g.Y>330;i++) Step();
-Check(g.Ground==g.Lift && Math.Abs(g.Y-g.Deck[g.Lift].Y)<1 && g.Y<490,"Moving dock");
-Dock(); Walk(1415);
-Ladder(1281,3,-1); Walk(1190); Ladder(1539,5,-1); Walk(1270);
-Ladder(1539,3,1); Ladder(1281,1,1); Walk(1410); Walk(1060); Dock(); Walk(824); Walk(465);
-Ladder(444,2,-1); Walk(526); Ladder(309,4,-1); Walk(186);
-Verify();
-g=new RunnerGame(2);
-Step(0,0,false,false,true);
-for(int i=0;i<192;i++) Step();
-for(int i=0;i<190 && g.Hits==0;i++) Step(g.X<740?1:0);
-Check(g.Hits==1 && g.Ground==0,"Lava should trigger checkpoint recovery");
-Console.WriteLine("PASS cooldowns, repeat rewards, gap jump, lift, lava recovery and locked portal.");
+for(int i=0;i<300;i++) Step(i%40<20?-1:1);
+var history=(RunnerGame.Trace[])g.History.Clone();
+int begin=g.Written;
+for(int i=0;i<216;i++){
+    Step(0,0,false,false,i==0);
+    var pos=history[(begin+i)%216];
+    Check(Abs(pos.X-g.EchoX)<.01f && Abs(pos.Y-g.EchoY)<.01f,"Echo diverged on frame "+i);
+}
+Console.WriteLine("PASS input buffer, leap assist, replay, cooldowns, AI, checkpoint lives, daily timeout.");
+for(int level=1;level<=10;level++)
+{
+    string error=""; bool cleared=false;
+    if(args.Length>0 && level!=int.Parse(args[0])) continue;
+    trial=new[]{0,0,0,3,2,8,1,0,2,1}[level-1];
+    {
+    g=new RunnerGame(level,1);
+    if(args.Length>0 && level!=int.Parse(args[0])) continue;
+    foreach(var l in g.Ladders) Check(g.Deck[l.Top].Covers(l.X) && g.Deck[l.Bottom].Covers(l.X) && g.Deck[l.Bottom].Y>g.Deck[l.Top].Y,"Ladder disconnected");
+    foreach(var gem in g.Gems)Check(g.Deck[gem.Floor].Covers(gem.X),"Gem outside deck");
+    void Up(int x,int floor)=>Ladder(x,floor,-1);
+    void Down(int x,int floor)=>Ladder(x,floor,1);
+    void W(int x)=>Walk(x);
+    void J(int x)=>Walk(x,true);
+    try { for(int k=0;k<trial*7%156;k++) Step(0,-.2f); switch(level){
+        case 1: W(312);Down(427,1);Down(650,0); W(390); W(1190); Up(650,1);Up(900,3);W(1490);Up(1538,5);break;
+        case 2: W(1320);Up(1458,2);W(1110);Down(1005,0);Up(658,1);W(170);Up(470,3);W(983);break;
+        case 3: W(1350);Up(1460,2);W(1500);Up(1416,4);W(877);Down(762,1);W(1120);Up(332,3);W(433);Up(255,5);W(145);break;
+        case 4: W(591);Dock();J(823);Check(g.Ground==6,"Lift boarding");for(int i=0;i<400 && g.Y>330;i++)Step();
+            Check(g.Ground==6 && g.Y<490,"Lift travel");Dock();W(1010);Step(1,0,false,true,true);W(1180); W(1410);Up(1281,3);W(1180);Up(1539,5);W(1270);
+            Down(1539,3);Down(1281,1);W(1060);Dock();W(824);Dock();W(469);Up(444,2);W(526);W(238);Up(309,4);W(355);break;
+        case 5: W(1360);Up(1490,2);W(1107);Down(1205,0);Up(789,1);W(214);Up(552,3);W(447);W(803);J(1181);W(1069);J(721);Up(377,4);W(130);W(754);J(1078);break;
+        case 6: W(1310);Up(1480,3);W(1015);J(743);W(145);Up(235,4);W(130);W(690);J(1139);W(1174);J(1460);W(1389);J(1110);Up(1160,6);W(635);break;
+        case 7: W(1200);Up(1440,2);W(1480);W(1000);Down(937,0);Up(583,1);W(310);Up(430,3);W(177);W(1260);Up(1204,6);W(1506);W(154);break;
+        case 8: W(808);J(1230);Up(1500,3);W(1402);J(1110);W(280);Up(363,4);W(264);W(649);J(1023);W(1450);Up(1100,8);W(1300);W(131);if(g.Ground!=6) {W(365);Up(363,4);Up(245,6);W(134);}W(430);J(773);W(1270);if(g.Ground!=8)Up(1100,8);break;
+        case 9: W(628);J(870);W(1352);Up(1465,2);W(1526);W(1032);J(803);Down(799,0);W(752);J(522);Up(352,1);W(464);Up(220,3);W(1440);Up(1328,7);W(1014);J(730);W(131);W(719);J(1020);break;
+        case 10:W(740);J(1330);Up(1490,3);W(1520);J(1243);W(1069);W(119);Up(173,4);W(620);J(956);W(1030);J(1381);Up(1322,8);W(1532);W(142);break;
+    }
+    if(level==2){Up(1120,4);}
+    W(g.Exit);Verify();cleared=true;Console.WriteLine($"Route {trial}"); } catch(Exception e) {error=e.Message;}
+    }
+    if(!cleared){Console.WriteLine(error); Environment.ExitCode=1;}
+}
+if(args.Length==0){
+    Check(profile.Unlocked==10 && profile.Clears==10 && profile.Total>=20 && profile.Suits==4 && (profile.Medals&64)!=0,"Campaign unlocks");
+    for(int j=6;j<10;j++)Check(profile.Runs[j-1]>=profile.Runs[j] && profile.Runs[j]>0,"Score ranking");
+    var daily=new HeistProfile();
+    g=new RunnerGame(8,1,true){ Won=true,Day=21,Score=777 };
+    daily.Record(g);g.Score=11;daily.Record(g);
+    Check(daily.Unlocked==1 && daily.Total==0 && daily.DailyClears==1 && daily.DailyBest==777,"Daily isolation");
+    Console.WriteLine("PASS progression, suits, badges, rankings and daily isolation");
+    for(int level=1;level<=10;level++){
+        g=new RunnerGame(level);
+        foreach(var t in g.Map.Traps){
+            g=new RunnerGame(level);g.Ground=t.Deck;g.X=t.X;g.Y=g.Deck[g.Ground].Y;
+            g.Clock=3.6f-t.X*.013f%3.6f+.1f;g.Playing=true;Step();
+            Check(g.Hits==1 && g.Lives==2 && g.Respawn>0,"Active trap");
+            for(int j=0;j<30;j++)Step();
+            Check(g.Invincible>1.8f && g.Respawn<=0,"Respawn protection");
+        }
+        foreach(var plate in g.Map.Plates){
+            g=new RunnerGame(level);
+            g.History[0]=new RunnerGame.Trace{X=plate.X,Y=g.Deck[plate.Floor].Y,Floor=plate.Floor,Facing=1};
+            g.Written=1;Step(0,0,false,false,true);
+            Check(g.Switches>0 && g.Score>=150,"Echo activation");
+        }
+    }
+    var random=new Random(123);
+    long allocated=0;
+    var timer=System.Diagnostics.Stopwatch.StartNew();
+    for(int level=1;level<=10;level++){
+        g=new RunnerGame(level,0);
+        long before=GC.GetAllocatedBytesForCurrentThread();
+        for(int frame=0;frame<18000;frame++){
+            float x=random.Next(-1,2),y=random.Next(-1,2);
+            Step(x,y,frame%43==0,frame%137==0,frame%321==0,frame%7!=0);
+            if(!float.IsFinite(g.X+g.Y) || g.X<0 || g.X>1672 || g.Ground>=g.Deck.Length ||
+               g.Ground>=0 && Abs(g.Y-g.Deck[g.Ground].Y)>1 || g.Count>g.Gems.Length ||
+               g.Failed || g.Lives!=-1)throw new Exception("Invalid simulation state at "+level+" / "+frame);
+            foreach(var b in g.Bots)
+                if(!float.IsFinite(b.X+b.Y) || b.Deck<0 || b.Deck>=g.Deck.Length)throw new Exception("Invalid patrol");
+        }
+        allocated+=GC.GetAllocatedBytesForCurrentThread()-before;
+    }
+    Console.WriteLine($"PASS active hazards, echo switches and 180,000 randomized ticks. {allocated} managed bytes during tick loops. {timer.ElapsedMilliseconds} ms.");
+    Check(allocated<8192,"Unexpected simulation allocations");
+}

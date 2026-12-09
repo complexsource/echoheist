@@ -5,5 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../game/Assets/Runner/RunnerGame.cs" Link="RunnerGame.cs"/>
+    <Compile Include="../../game/Assets/Runner/HeistProfile.cs" Link="HeistProfile.cs" />
+    <Compile Include="../../game/Assets/Runner/Vaults.cs" Link="Vaults.cs" />
   </ItemGroup>
 </Project>

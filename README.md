@@ -1,19 +1,41 @@
-# Shadow Partner — Reactor Zero
+# Echo Heist
 
-## Shadow Runner
+[Play Echo Heist in landscape](https://complexsource.github.io/shadowpartner/echo-heist/) on a phone or desktop. Open the link in Safari on iPhone and choose **Share → Add to Home Screen** for a shortcut. The first load requires internet access. A native install is separate.
 
-[Play Shadow Runner in landscape](https://complexsource.github.io/shadowpartner/runner/). The same Unity project now also contains a separate two-stage platform game. The original Reactor Zero campaign stays at the root URL.
+## Your first heist
 
-- **Skyline Relay** has eight crystals, a rooftop jump and a lower maintenance route. **Molten Vault** has ten crystals and a moving lift across the lava.
-- Drag on the lower left to run. Push up or down beside a ladder to climb. Tap the playfield to jump. Running toward designated gaps triggers an automatic leap. Use the cyan button to dash through a patrol or the purple button to send a decoy.
-- Collect every crystal and enter the green portal. Quick consecutive pickups increase the score. A hit costs 100 points, and a fall returns you to a safe spot. Finishing, beating the time target and avoiding hits each earn one star. Best scores stay in browser storage when available.
-- Tap pause or the stage name to switch stages, retry or change sound. On a keyboard, use arrows or WASD, Space to jump, Shift to dash, E for the decoy, Esc to pause and 1 or 2 to switch.
+Collect all the crystals and activate any amber floor switches. The exit lights up when the vault is ready. The three stars reward escape, a clean run and beating the target time. The ten vaults introduce ladders, rail crossings, a lift, ice, conveyors, timed hazards, collapsing decks and a Warden who gets faster as you collect crystals.
 
-The scene is `game/Assets/Runner/ShadowRunner.unity`. Its fixed-camera presentation combines original pre-rendered scenery with 3D articulated characters, spinning collectibles, a moving lift, dynamic lights and particle effects. The PNG scenery is stored as Unity TextAssets with the extension `.png.bytes` to preserve the original pixels on WebGL. The browser controls live under `web/runner`.
+| Action | Touch | Keyboard |
+| --- | --- | --- |
+| Move | Drag on the lower left | A / D or horizontal arrows |
+| Climb | Push vertically near a ladder | W / S or vertical arrows |
+| Jump | Tap for a hop or hold for height | Space |
+| Dash | Cyan chevrons stun a patrol or pass through a trap | Shift |
+| Echo | Purple diamonds replay up to 3.6 seconds of movement to lure patrols | E |
+| Pause | Top right | P or Escape |
 
-Build with `./tools/build-web.ps1 -Runner` or choose **Shadow Runner → Build Web Player** with Web active in the Editor. Serve `Builds/Runner` over HTTP. Publish only its contents to `runner/` in the Pages branch. Use the default build without the switch for Reactor Zero.
+Ordinary drops onto a deck are safe. Missing the floor, contact with an active trap or touching an unstunned patrol costs a life and up to 100 points. Nonfatal hits return you to the last safe spot with two seconds of protection. Chain pickups within 2.25 seconds for increasing rewards. Each patrol pays one stun bonus per run.
 
-Run the deterministic pickup, platform, lift and portal checks with `dotnet run --project tests/Runner.Tests -c Release`. With Python Playwright and WebKit installed, run `python tests/runner_web.py https://complexsource.github.io/shadowpartner/runner/` to exercise the browser UI.
+Normal has three lives. Relaxed provides unlimited retries, slower opponents and assisted gap jumps. Expert gives you one life. Settings include optional jump assistance, mirrored actions, larger buttons, a fixed joystick, a 30 fps battery mode, effects, haptics where supported and suit colors unlocked with stars. Daily runs use Normal rules with a time limit and no assisted jumps.
+
+The campaign, personal top five per difficulty, achievements, daily best and settings live on the current device in the app or browser profile. Clearing site data removes web progress. A daily run leaves the campaign slot intact. No account, advertising or online score service is involved.
+
+## Building Echo Heist
+
+The Unity **6000.3.18f1** project under `game` contains the scene [EchoHeist.unity](game/Assets/Runner/EchoHeist.unity), shared C# rules and rendering. Select **Echo Heist** in the Unity editor menu after switching target, or use PowerShell on Windows.
+
+```powershell
+./tools/build-echo.ps1 WebGL
+./tools/build-echo.ps1 Android
+./tools/build-echo.ps1 iOS
+```
+
+Serve `Builds/EchoWeb` over HTTP or copy its contents to the Pages branch under `echo-heist/`. Android outputs an ARM64 test APK in `Builds/EchoHeist/Android` with the local Android debug certificate. The iOS export is in `Builds/EchoHeist/iOS/Xcode`. The hosted Mac workflow accepts the generated `EchoHeist-Xcode.tgz` from a draft release by numeric ID and SHA-256 with game set to EchoHeist. It produces an unsigned device archive. Store releases require owner signing credentials and separate device QA.
+
+Run `dotnet run --project tests/Runner.Tests -c Release` for the deterministic gameplay routes. With Python Playwright and browser binaries installed, run `python tests/runner_web.py http://127.0.0.1:8769/ webkit` or use `chrome` as the last argument. Test an HTTP-served build with a fresh browser profile. Browser emulation cannot validate physical touch ergonomics, battery life or the native application.
+
+The [earlier two-vault prototype](https://complexsource.github.io/shadowpartner/runner/) and original Reactor Zero campaign remain available at their previous URLs.
 
 ## Reactor Zero
 

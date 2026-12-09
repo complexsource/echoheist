@@ -11,12 +11,13 @@ Shader "Runner/Stage"
    #include "UnityCG.cginc"
    sampler2D _MainTex;
    float _Heat, _Moment, _Unlocked;
+   float4 _Gate;
    struct V {float4 pos:SV_POSITION; float2 uv:TEXCOORD0;};
    V vert(appdata_base v){ V o; o.pos=UnityObjectToClipPos(v.vertex); o.uv=v.texcoord.xy; return o; }
    fixed4 frag(V v):SV_Target{
     float2 p=float2(v.uv.x,1-v.uv.y)*float2(1672,941);
     half3 c=tex2D(_MainTex,v.uv).rgb;
-    float2 q=p-lerp(float2(1567,164),float2(192,145),_Heat);
+    float2 q=p-_Gate.xy;
     float mask=1-smoothstep(70.,104.,length(q));
     float glow=.5+.5*cos(length(q)*.1-_Moment*4);
     c+=half3(.14,.83,.7)*glow*mask*.32;

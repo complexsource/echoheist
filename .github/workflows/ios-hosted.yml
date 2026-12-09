@@ -2,8 +2,13 @@ name: Archive an iOS export on a hosted Mac
 on:
   workflow_dispatch:
     inputs:
+      game:
+        description: Unity export
+        type: choice
+        default: ReactorZero
+        options: [ReactorZero, EchoHeist]
       release_id:
-        description: Numeric ID of the draft release containing ReactorZero-Xcode.tgz
+        description: Numeric ID of the draft release containing the generated Xcode tarball
         required: true
         type: string
       export_sha256:
@@ -16,6 +21,8 @@ permissions: {}
 jobs:
   archive:
     runs-on: macos-26
+    env:
+      PRODUCT: ${{ inputs.game == 'EchoHeist' && 'EchoHeist' || 'ReactorZero' }}
     timeout-minutes: 60
     permissions:
       # GitHub only shows draft releases to collaborators with push access.
@@ -37,21 +44,21 @@ jobs:
           mkdir -p Builds/iOS
           cd "$RUNNER_TEMP"
           asset_id=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
-            --jq 'select(.draft) | .assets[] | select(.name=="ReactorZero-Xcode.tgz") | .id')
+            --jq "select(.draft) | .assets[] | select(.name==\"${PRODUCT}-Xcode.tgz\") | .id")
           [[ "$asset_id" =~ ^[0-9]+$ ]]
           gh api -H 'Accept: application/octet-stream' \
-            "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" > ReactorZero-Xcode.tgz
-          printf '%s  ReactorZero-Xcode.tgz\n' "$(echo "$EXPORT_SHA256" | tr 'A-F' 'a-f')" | shasum -a 256 --check
-          tar -xzf ReactorZero-Xcode.tgz -C "$GITHUB_WORKSPACE/Builds/iOS"
+            "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" > "$PRODUCT-Xcode.tgz"
+          printf '%s  %s\n' "$(echo "$EXPORT_SHA256" | tr 'A-F' 'a-f')" "$PRODUCT-Xcode.tgz" | shasum -a 256 --check
+          tar -xzf "$PRODUCT-Xcode.tgz" -C "$GITHUB_WORKSPACE/Builds/iOS"
       - name: Compile the device archive
         run: bash tools/build-ios.sh --archive-export
       - name: Package the archive
-        run: tar -czf "$RUNNER_TEMP/ReactorZero-xcarchive.tgz" -C Builds/iOS ReactorZero.xcarchive
+        run: tar -czf "$RUNNER_TEMP/$PRODUCT-xcarchive.tgz" -C Builds/iOS "$PRODUCT.xcarchive"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: reactor-zero-ios-device-archive
+          name: ${{ env.PRODUCT }}-ios-device-archive
           retention-days: 3
           path: |
-            ${{ runner.temp }}/ReactorZero-xcarchive.tgz
+            ${{ runner.temp }}/${{ env.PRODUCT }}-xcarchive.tgz
             Builds/iOS/xcode-archive.log

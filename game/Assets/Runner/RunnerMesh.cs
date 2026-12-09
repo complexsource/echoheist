@@ -178,17 +178,86 @@ namespace ShadowRunner
             }
             return m.Finish("Patrol bot");
         }
-        public static Mesh Scenery(bool hot)
+        public static Mesh Scenery(RunnerGame game)
         {
             var m=new RunnerMesh();
-            float x=hot?1281:650, top=hot?501:601, bottom=hot?729:802;
+            bool painted=game.Level==1 || game.Level==4;
+            for(int j=painted?3:0;j<game.Ladders.Length;j++)
+            {
+            var link=game.Ladders[j];
+            float x=link.X, top=game.Deck[link.Top].Y, bottom=game.Deck[link.Bottom].Y;
             for(int side=-1;side<=1;side+=2)
             {
                 m.Bar(x+side*21,-(top+bottom)/2,-3,10,bottom-top+12,11,0xffaf14);
                 m.Bar(x+side*21-2,-(top+bottom)/2,-9,2,bottom-top+7,2,0xffdc74,0,.8f);
             }
             for(float y=top+14;y<bottom;y+=31) m.Bar(x,-y,-2,42,7,9,0xffb520);
-            return m.Finish("Maintenance ladder");
+            }
+            return m.Finish("Maintenance ladders");
+        }
+        public static Mesh Platform(RunnerGame.Floor f,int theme)
+        {
+            var m=new RunnerMesh(); float w=f.R-f.L;
+            int alloy=theme==3?0x37769c:theme==4?0x52455f:0x265279;
+            int light=f.Surface==Surface.Ice?0x92fbff:f.Surface==Surface.Phase?0xff672e:theme==1?0xffbf63:0x5cfffc;
+            if(f.Surface==Surface.Rail)
+            {
+                m.Bar(0,-3,0,w,8,12,0xffaa32);m.Bar(0,-14,2,w,5,8,0x935138);
+                for(float x=15;x<w;x+=47)m.Bar(x-w/2,-9,-3,7,19,9,0xffd186);
+                return m.Finish("Tension rail");
+            }
+            m.Bar(0,-21,0,w,43,45,Dark);
+            m.Bar(0,-17,-18,w-4,33,19,alloy);
+            m.Bar(0,-2,-12,w,8,60,f.Surface==Surface.Ice?0x92edff:0xb4cde0);
+            m.Bar(0,-38,-21,w-4,6,6,0x101928);
+            int panels=Mathf.Max(1,Mathf.RoundToInt(w/142));
+            for(int i=0;i<panels;i++)
+            {
+                float x=-w/2+(i+.5f)*w/panels;
+                m.Bar(x,-22,-27,w/panels-8,20,6,alloy);
+                m.Bar(x,-20,-31,61,10,6,Dark);
+                m.Bar(x,-19,-34,48,4,4,light,0,1);
+                m.Bar(x-w/panels*.48f,-18,-28,5,26,5,0x7588a4);
+                m.Bar(x+42,-16,-32,5,5,4,Steel);
+                m.Bar(x-42,-16,-32,5,5,4,Steel);
+                if(f.Surface==Surface.Left || f.Surface==Surface.Right)
+                {
+                    float sign=f.Surface==Surface.Left?-1:1;
+                    for(int z=-1;z<=1;z+=2)m.Bar(x+sign*46,-19+z*5,-35,16,5,4,light,-z*sign*35,1);
+                }
+                if(f.Surface==Surface.Phase)for(int a=-2;a<=2;a++)m.Bar(x+a*18,-21,-35,8,26,3,0xff8230,-30,.6f);
+            }
+            for(int k=-1;k<=1;k+=2){
+                m.Bar(k*(w/2-23),-33,2,45,33,26,0x263d62);
+                m.Bar(k*(w/2-18),-19,-33,16,32,6,0xc47a2a);
+            }
+            return m.Finish("Deck");
+        }
+        public static Mesh Portal()
+        {
+            var m=new RunnerMesh();
+            for(int k=0;k<6;k++){
+                float a=k*60*Mathf.Deg2Rad;
+                for(int l=0;l<3;l++){
+                    float r=72-8*l;
+                    m.Bar(Mathf.Sin(a)*r,Mathf.Cos(a)*r,-l*6,r*1.21f,11,13,l==0?0x7582a2:l==1?0x163653:0x44ffe1,-60*k,l==2?1:0);
+                }
+            }
+            return m.Finish("Exit gate");
+        }
+        public static Mesh Piston()
+        {
+            var m=new RunnerMesh();
+            m.Bar(0,63,10,37,93,29,Steel);m.Bar(0,31,0,102,48,39,0x2d3856);
+            m.Bar(0,10,-9,113,18,42,0xb14339);
+            for(int i=-2;i<=2;i++)m.Bar(i*18,28,-21,10,25,5,0xff9934,-30);
+            return m.Finish("Press");
+        }
+        public static Mesh Pad()
+        {
+            var m=new RunnerMesh();
+            m.Bar(0,4,0,101,10,12,Dark);m.Bar(0,10,-4,83,8,12,Gold,0,.6f);
+            return m.Finish("Trigger");
         }
         public static Mesh Elevator()
         {
