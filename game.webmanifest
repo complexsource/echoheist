@@ -1,0 +1,11 @@
+{
+  "name": "Reactor Zero",
+  "short_name": "Reactor Zero",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080f19",
+  "theme_color": "#080f19",
+  "icons": [{"src":"icon.png", "sizes":"1024x1024", "type":"image/png"}]
+}

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#080f19">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Reactor Zero">
+  <meta name="description" content="Record two echoes, unlock the gate and extract the core across ten 3D levels.">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="icon" href="icon.png">
+  <link rel="manifest" href="game.webmanifest">
+  <title>Reactor Zero · Shadow Partner</title>
+  <style>
+    :root { color-scheme:dark; background:#080f19; color:#e5f4f9; font: 1rem/1.45 system-ui,sans-serif }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; touch-action:none }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; overscroll-behavior:none }
+    main { position:absolute; top:env(safe-area-inset-top,0px); bottom:env(safe-area-inset-bottom,0px);
+           left:env(safe-area-inset-left,0px); right:env(safe-area-inset-right,0px); display:grid; place-items:center }
+    canvas { display:block; width:100%; max-width:720px; height:100%; min-height:0; min-width:0; outline:none; -webkit-touch-callout:none }
+    section { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+              background:radial-gradient(ellipse at 50% 44%,#112f42 0%,#080f19 65%); padding:1.5rem; text-align:center }
+    [hidden] { display:none }
+    img { width:min(32vw,8rem); border-radius:24%; margin-bottom:1.75rem; box-shadow:0 12px 60px #041018 }
+    h1 { font-size:clamp(1.55rem,8vw,2.65rem); margin:0 0 1.6rem; font-weight:850; letter-spacing:-.04em }
+    small { color:#92c4d6; font-size:.8rem; font-weight:600; letter-spacing:.24em }
+    progress { accent-color:#61e8f4; width:min(17rem,75vw); height:.45rem; border:none; border-radius:1rem; overflow:hidden }
+    progress::-webkit-progress-bar { background:#223b50 }
+    progress::-webkit-progress-value { background:#61e8f4 }
+    p { max-width:23rem; color:#bcd6e3; margin:.8rem 0 }
+    button { padding:.9rem 2rem; background:#ffbf45; color:#080f19; border:none; border-radius:.75rem; font:inherit; font-weight:bold }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="game" tabindex="0" aria-label="Reactor Zero 3D game. Drag the left stick to move. Use Lock Run and Dash on the right."></canvas>
+    <section id="loading" role="status">
+      <img src="icon.png" alt="">
+      <small>SHADOW PARTNER</small>
+      <h1>REACTOR ZERO</h1>
+      <progress max="1" value="0" aria-label="Loading game"></progress>
+      <p id="status">Starting the reactor…</p>
+      <button hidden onclick="location.reload()">Reload game</button>
+      <noscript>Enable JavaScript to play.</noscript>
+    </section>
+    <section id="rotate" hidden><h1>Rotate your phone</h1><p>Play in portrait to see the full deck and controls.</p></section>
+  </main>
+  <script>
+    const canvas = document.querySelector('#game');
+    const loading = document.querySelector('#loading');
+    const statusText = document.querySelector('#status');
+    const progress = document.querySelector('progress');
+    const rotate = document.querySelector('#rotate');
+    const landscape = matchMedia('(orientation: landscape) and (pointer: coarse) and (max-height: 600px)');
+    let player;
+    function checkView() {
+      rotate.hidden = !landscape.matches;
+      if (player && (document.hidden || landscape.matches)) player.SendMessage('Reactor Zero', 'SuspendBrowserGame');
+    }
+    document.addEventListener('visibilitychange', checkView);
+    landscape.addEventListener('change', checkView);
+    checkView();
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('gesturestart', e => e.preventDefault(), {passive:false});
+    canvas.addEventListener('webglcontextlost', () => fail('Graphics paused. Reload to restart the game.'));
+    function fail(message) {
+      loading.hidden = false;
+      progress.hidden = true;
+      statusText.textContent = message;
+      loading.querySelector('button').hidden = false;
+    }
+    const loader = document.createElement('script');
+    loader.src = 'Build/8bb4fbffc4c233a5f8c51e386ad8231b.loader.js';
+    loader.onerror = () => fail('Couldn’t download the game. Check your connection and try again.');
+    loader.onload = async () => {
+      try {
+        player = await createUnityInstance(canvas, {
+          dataUrl: 'Build/994627d85ba01ebaaddf501a2277e381.data.unityweb',
+          frameworkUrl: 'Build/3082ccfdd51aceab8a8512f2adb4a168.framework.js.unityweb',
+          codeUrl: 'Build/fb00510eb9ca3506346a3793e8334b12.wasm.unityweb',
+          streamingAssetsUrl: 'StreamingAssets',
+          companyName: 'Shadow Partner', productName: 'Reactor Zero', productVersion: '0.2.0',
+          devicePixelRatio: Math.min(2, window.devicePixelRatio || 1),
+          showBanner(message, type) {
+            if (type === 'error') fail('The game could not start. Try reloading in an up-to-date Safari tab.');
+            console.warn(message);
+          }
+        }, value => {
+          progress.value = value;
+          statusText.textContent = value >= .9 ? 'Preparing the deck…' : 'Loading game · ' + Math.round(value * 100) + '%';
+        });
+        loading.hidden = true;
+        canvas.focus({preventScroll:true});
+        checkView();
+      } catch (error) {
+        console.error(error);
+        fail('Couldn’t start the game. Check your connection and use a browser with WebGL 2 enabled.');
+      }
+    };
+    document.body.appendChild(loader);
+  </script>
+</body>
+</html>
