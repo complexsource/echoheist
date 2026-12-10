@@ -173,7 +173,51 @@ with sync_playwright() as p:
             capture(f"landscape-{w}")
         assert not errors,errors
         print("PASS mirrored large input at maximum inset, relay isolation and three aspect ratios")
+    def practice():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        tap(340,624,6);tap(840,829,2,580)
+        walk(310)
+        expect("s.count===1")
+        tap(1590,60,3)
+        saved=state()
+        tap(1147,745,0)
+        for i in (9,1,7,2,3,4,5,6,8,0):
+            tap(223,735,1)
+            tap(1144,100,1)
+            tap(220+(i if i<5 else 9-i)*307,300 if i<5 else 480,1)
+            if i==9:capture("practice-map")
+            tap(1287,677,2,550)
+            expect(f"s.level==={i+1} && s.lives===-1 && s.count===0")
+            capture(f"practice-{i+1:02d}")
+            if i==1:
+                # Tap and hold the visible stick arrow. Let go to stop.
+                touch=page.context.new_cdp_session(page)
+                x,y=coords(195,808)
+                touch.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y,"id":5}]})
+                expect("s.x>=290")
+                touch.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+                page.wait_for_timeout(350)
+                stopped=state()['x']
+                page.wait_for_timeout(200)
+                assert stopped==state()['x'],state()
+                touch.detach()
+            tap(1594,63,3)
+            if i==9:
+                tap(530,741,2)
+                expect("s.level===10 && s.lives===-1")
+                tap(1594,63,3)
+            tap(1140,735,0)
+        tap(350,614,2)
+        restored=state()
+        for key in ('level','x','y','count','score','lives'):
+            assert restored[key]==saved[key],(saved,restored)
+        assert not errors,errors
+        print("PASS all ten practice vaults, unlimited lives, restart, thumb press/release and campaign restoration")
     try:
+        if "--practice" in sys.argv:
+            practice()
+            sys.exit(0)
         if "--bridge" in sys.argv:
             bridge()
             sys.exit(0)

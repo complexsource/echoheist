@@ -9,7 +9,7 @@
 <meta name="description" content="A rooftop heist through ten vaults. Outrun the patrols and send a time echo to pull off your escape.">
 <title>Echo Heist</title>
 <link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
-<link rel="manifest" href="game.webmanifest"><link rel="stylesheet" href="runner.css">
+<link rel="manifest" href="game.webmanifest"><link rel="stylesheet" href="runner.css?v={{{ PRODUCT_VERSION }}}">
 </head>
 <body>
 <main id="frame">
@@ -22,7 +22,7 @@
 </section>
 </main>
 <section id="rotate" hidden><div></div><strong>Turn your phone sideways</strong><p>Echo Heist plays in landscape.</p></section>
-<script src="runner.js"></script>
+<script src="runner.js?v={{{ PRODUCT_VERSION }}}"></script>
 <script>
 window.echoPlayer.boot('Build/{{{ LOADER_FILENAME }}}',{
   dataUrl:'Build/{{{ DATA_FILENAME }}}',frameworkUrl:'Build/{{{ FRAMEWORK_FILENAME }}}',codeUrl:'Build/{{{ CODE_FILENAME }}}',

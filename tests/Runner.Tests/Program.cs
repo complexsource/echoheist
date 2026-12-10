@@ -133,7 +133,7 @@ int begin=g.Written;
 for(int i=0;i<216;i++){
     Step(0,0,false,false,i==0);
     var pos=history[(begin+i)%216];
-    Check(pos.Stride==g.Double.Stride && pos.Speed==g.Double.Speed && pos.Facing==g.Double.Facing,"Replay pose");
+    Check(pos.Stride==g.Double.Stride && pos.Speed==g.Double.Speed && pos.Facing==g.Double.Facing && pos.Turn==g.Double.Turn && pos.Air==g.Double.Air && pos.Offset==g.Double.Offset && pos.Gait==g.Double.Gait && pos.Brake==g.Double.Brake,"Replay pose");
     Check(Abs(pos.X-g.EchoX)<.01f && Abs(pos.Y-g.EchoY)<.01f,"Echo diverged on frame "+i);
 }
 Console.WriteLine("PASS input buffer, leap assist, replay, cooldowns, AI, checkpoint lives, daily timeout.");
@@ -194,10 +194,39 @@ if(args.Length==0){
         double x=HeistRules.ButtonX(i,large)-HeistRules.ButtonX(j,large),y=HeistRules.ButtonY(i,large)-HeistRules.ButtonY(j,large);
         Check(Sqrt(x*x+y*y)>HeistRules.Target(i,large)+HeistRules.Target(j,large),"Touch overlap");
     }
-    for(int span=38;span<=68;span++)for(int d=0;d<40;d++){
+    for(int span=38;span<=82;span++)for(int d=0;d<40;d++){
         HeistRules.Sole((float)PI*d/span,span,1,out var x,out var y,out _);
         Check(Abs(x+d-20)<.001 && y==0,"Support foot drift");
     }
+    var stick=new HeistRules.Stick();
+    stick.Move(.07f,.11f,false);Check(stick.X==0 && stick.Y==0,"Idle stick");
+    stick.Move(.21f,.04f,false);Check(stick.X>.17f && stick.X<.32f && stick.Y==0,"Low speed");
+    stick.Move(.95f,.85f,false);Check(stick.X==1 && stick.Y==0,"Run bias");
+    stick.Move(.53f,.93f,false);Check(stick.X==0 && stick.Y==1,"Intentional climb");
+    stick.Move(.8f,.78f,true);Check(stick.X==0 && stick.Y>.7f,"Rung hold");
+    stick.Move(-1,.04f,false);Check(stick.X==-1 && stick.Y==0,"Reverse");
+    stick.Move(.05f,-.03f,false);Check(stick.X==0 && stick.Y==0,"Release");
+    var buffer=new HeistRules.ActionQueue();
+    Check(buffer.Consume(7,.12f,.12f)==1,"Early activation");
+    for(int i=1;i<=8;i++){
+        float cd=.12f-i*RunnerGame.Step;
+        Check(buffer.Consume(0,cd,cd)==(i==7?6:0),"Buffered tap must fire exactly once");
+    }
+    Check(buffer.Consume(6,.13f,.14f)==0 && buffer.Consume(0,0,0)==0,"Tap too early");
+    for(int sign=-1;sign<=1;sign+=2)for(int j=-4;j<=4;j++)for(int d=0;d<31;d++){
+        float phase=(j*2+(sign<0?1:0)+d/31f)*(float)PI;
+        HeistRules.Rung(phase,sign,out var height,out var reach);
+        Check(Abs(height-d-9)<.001 && Abs(reach-15)<.001,"Support boot drift on rung");
+    }
+    Check(HeistRules.StepLength(441)==82 && HeistRules.StepLength(20)==40,"Stride range");
+    g=new RunnerGame(2);g.X=263;
+    Step(0,-1);
+    Check(g.Climbing>=0 && Abs(g.AlignX)>0 && g.LadderBlend<1,"Ladder entry");
+    for(int j=0;j<6;j++)Step(0,-1);
+    Check(g.AlignX==0 && g.LadderBlend==1,"Ladder alignment");
+    Step(0,0,true);
+    Check(g.Climbing<0 && g.Vy<0 && g.AirBlend>0 && g.AirBlend<1,"Vault from ladder");
+    Console.WriteLine("PASS thumb deadzone, axis lock, buffered actions, rung contacts and jump transitions");
     Check(HeistRules.Decode("!invalid",input)==0 && HeistRules.Decode("AAAAAA==",input)==0,"Tape bounds");
     Console.WriteLine("PASS support feet, action zones, rewards, relay, gear and verified input races.");
     Console.WriteLine("PASS progression, suits, badges, rankings and daily isolation");

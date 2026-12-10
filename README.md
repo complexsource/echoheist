@@ -2,6 +2,8 @@
 
 [Play Echo Heist in landscape](https://complexsource.github.io/shadowpartner/echo-heist/) on a phone or desktop. Open the link in Safari on iPhone and choose **Share → Add to Home Screen** for a shortcut. The first load requires internet access. A native install is separate.
 
+[Try the 1.2 playtest](https://complexsource.github.io/shadowpartner/echo-heist/1.2/) for the revised movement and controls. The original link stays on 1.1 during testing. Treat the two browser paths as separate save locations.
+
 ## Your first heist
 
 Collect all the crystals and activate any amber floor switches. The exit lights up when the vault is ready. The three stars reward escape, a clean run and beating the target time. The ten vaults introduce ladders, rail crossings, a lift, ice, conveyors, timed hazards, collapsing decks and a Warden who gets faster as you collect crystals.
@@ -10,12 +12,16 @@ In Neon Junction, step on the left violet pad, dash right past the patrol, stop 
 
 | Action | Touch | Keyboard |
 | --- | --- | --- |
-| Move | Drag on the lower left | A / D or horizontal arrows |
+| Move | Drag on the lower left, or hold a direction on the stick | A / D or horizontal arrows |
 | Climb | Push vertically near a ladder | W / S or vertical arrows |
 | Jump | Tap for a hop or hold for height | Space |
 | Dash | The cyan sprint icon lets you stun a patrol or pass through a trap | Shift |
 | Echo | The violet double replays up to 3.6 seconds of movement to lure patrols | E |
 | Pause | Top right | P or Escape |
+
+In 1.2, the stick keeps the current axis through a slight diagonal. Look for cyan lights on the ladder rails before moving vertically. Dash and Echo remember a press during the final 125 milliseconds of recharge. Jump takes priority if you swipe toward a ladder and tap Jump together.
+
+Choose **Vaults → Practice** in 1.2 to try any of the ten vaults with unlimited lives. Difficulty still changes patrol speed and jump assistance. Practice keeps campaign saves, badges, stars, personal records and leaderboard scores untouched.
 
 Ordinary drops onto a deck are safe. Missing the floor, contact with an active trap or touching an unstunned patrol costs a life and up to 100 points. Nonfatal hits return you to the last safe spot with two seconds of protection. Chain pickups within 2.25 seconds for increasing rewards. Each patrol pays one stun bonus per run.
 
@@ -49,7 +55,7 @@ The Unity **6000.3.18f1** project under `game` contains the scene [EchoHeist.uni
 
 Serve `Builds/EchoWeb` over HTTP or copy its contents to the Pages branch under `echo-heist/`. Android outputs an ARM64 test APK in `Builds/EchoHeist/Android` with the local Android debug certificate. The iOS export is in `Builds/EchoHeist/iOS/Xcode`. The hosted Mac workflow accepts the generated `EchoHeist-Xcode.tgz` from a draft release by numeric ID and SHA-256 with game set to EchoHeist. It produces an unsigned device archive. Store releases require owner signing credentials and separate device QA.
 
-Run `dotnet run --project tests/Runner.Tests -c Release` for the deterministic gameplay routes. With Python Playwright and browser binaries installed, run `python tests/runner_web.py http://127.0.0.1:8769/ webkit` or use `chrome` as the last argument. Test an HTTP-served build with a fresh browser profile. Append `--all-vaults` to the Chrome test to exercise every daily map using simulated dates. Use `--route` separately to play Skyline Relay with keyboard and touch events, trigger a real extraction and open the leaderboard. Run Chrome with `--bridge` to test the Neon Junction shortcut, or `--layout` for mirrored touch controls, a weekly attempt and three landscape sizes. Use `--route --hub` on the local hub to verify a backup and a downloaded ghost. Browser emulation cannot validate physical touch ergonomics, battery life or the native application.
+Run `dotnet run --project tests/Runner.Tests -c Release` for the deterministic gameplay routes. With Python Playwright and browser binaries installed, run `python tests/runner_web.py http://127.0.0.1:8769/ webkit` or use `chrome` as the last argument. Test an HTTP-served build with a fresh browser profile. Append `--all-vaults` to the Chrome test to exercise every daily map using simulated dates. Use `--route` separately to play Skyline Relay with keyboard and touch events, trigger a real extraction and open the leaderboard. Use Chrome with `--practice` to enter every vault, restart with unlimited lives, test stick release and verify campaign progress. Run Chrome with `--bridge` to test the Neon Junction shortcut, or `--layout` for mirrored touch controls, a weekly attempt and three landscape sizes. Use `--route --hub` on the local hub to verify a backup and a downloaded ghost. Browser emulation cannot validate physical touch ergonomics, battery life or the native application.
 
 The [earlier two-vault prototype](https://complexsource.github.io/shadowpartner/runner/) and original Reactor Zero campaign remain available at their previous URLs.
 

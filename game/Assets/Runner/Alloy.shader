@@ -29,7 +29,7 @@ Shader "Runner/Alloy"
     half3 view=half3(0,0,-1);
     half d=max(0,dot(n,key));
     half back=max(0,dot(n,normalize(half3(.52,.74,.42))));
-    half rim=pow(1-saturate(-n.z),3);
+    half rim=1-saturate(-n.z); rim=rim*rim*rim;
     half shine=pow(max(0,dot(n,normalize(key+view))),32);
     half3 ambient=lerp(half3(.42,.45,.63),half3(.95,.67,.51),_Hot*saturate(-n.y+.1));
     half3 paint=v.c.rgb;
@@ -41,7 +41,7 @@ Shader "Runner/Alloy"
     half3 c=paint*(ambient+half3(.74,.66,.55)*d) + shine*.46 + back*back*half3(.43,.62,.98) + rim*half3(.22,.23,.37);
     c+=pow(saturate(dot(n,half3(.83,.5,-.24))),8)*half3(.66,.37,.15);
     c=lerp(c,paint,v.info.x);
-    c=lerp(c,_Copy.rgb*half3(.7,.45,.94)+half3(.4,.46,.45)*(d*.58+rim*1.9+v.info.x)+.06*sin(v.info.y*1.15),_Ghost);
+    if(_Ghost>.5)c=lerp(c,_Copy.rgb*half3(.7,.45,.94)+half3(.4,.46,.45)*(d*.58+rim*1.9+v.info.x)+.06*sin(v.info.y*1.15),_Ghost);
     c+=_Flash*.58;
     return fixed4(c,1-.22*_Ghost-.37*_Rival);
    }

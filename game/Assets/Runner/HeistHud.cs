@@ -23,7 +23,7 @@ namespace ShadowRunner
                 float a=Abs(Repeat(Atan2(p.x,p.y)+PI/5,2*PI/5)-PI/5);
                 star.SetPixel(x,y,Dim(Color.white,Clamp01(32-p.magnitude*(Cos(a)+1.92f*Sin(a)))));
             }
-            star.Apply(false,true);glyphs=new[]{Glyph(0),Glyph(1),Glyph(2)};
+            star.Apply(false,true);glyphs=new[]{Glyph(0),Glyph(1),Glyph(2),Bezel(0),Bezel(1),Bezel(2),Bezel(3),Bezel(4),Bezel(5),Recharge()};
         }
         static void Box(float x,float y,float w,float h,Color c,float r=0)=>
             GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,c,0,r);
@@ -116,7 +116,10 @@ namespace ShadowRunner
         }
         void Levels()
         {
-            if(Header("VAULT NETWORK","Earn a star for the escape, one for beating the target and one for taking no damage.",Page.Home))return;
+            if(Header(browsingPractice?"PRACTICE":"VAULT NETWORK",browsingPractice?"Try any vault with unlimited lives. No rewards or changes to your campaign.":"Earn stars for escaping, beating the target and taking no damage.",Page.Home))return;
+            if(Button(1014,61,315,84,browsingPractice?"CAMPAIGN":"PRACTICE",browsingPractice,33)){
+                browsingPractice=!browsingPractice;focusVault=Min(focusVault,profile.Unlocked-1);
+            }
             for(int j=0;j<9;j++){
                 float px=220+(j<5?j:9-j)*307,py=j<5?300:480;
                 if(j==4)Box(px-3,py,6,180,profile.Unlocked>5?Ice:Line);
@@ -125,7 +128,7 @@ namespace ShadowRunner
             for(int i=0;i<10;i++)
             {
                 int x=220+(i<5?i:9-i)*307,y=i<5?300:480;
-                bool open=i<profile.Unlocked, active=i==focusVault;
+                bool open=browsingPractice || i<profile.Unlocked, active=i==focusVault;
                 Color tint=i<3?Ice:i<6?Gold:Lilac;
                 if(active)Dot(x,y,65+(profile.Reduced?0:Sin(Time.unscaledTime*3)*5),Dim(tint,.27f));
                 Dot(x,y,53,active?Gold:open?tint:Line);Dot(x,y,48,active?Gold:Ink);
@@ -138,13 +141,15 @@ namespace ShadowRunner
             Box(86,621,1498,119,Slate,22);
             Text(115,626,934,55,Vault.Hints[n],28,White,false,true);
             Text(116,679,946,49,Vault.Par[n]+"s TARGET    /    "+(profile.Best[id]==0?"UNRANKED":profile.Best[id]+" PTS     "+(profile.Times[id]*.001f).ToString("F2")+"s")+"    /    CACHE "+((profile.Caches&(1<<n))!=0?"FOUND":"HIDDEN"),30,Ice);
-            if(Button(1132,637,428,86,"PLAY VAULT "+(n+1).ToString("00"),true))Select(n+1);
+            if(Button(1132,637,428,86,(browsingPractice?"PRACTICE ":"PLAY VAULT ")+(n+1).ToString("00"),true)){
+                if(browsingPractice)StartRun(n+1,training:true);else Select(n+1);
+            }
             Modes(768);
         }
         void Modes(int y)
         {
             for(int i=0;i<3;i++){
-                string t=HeistProfile.Modes[i]+(i==0?"    /    UNLIMITED":i==1?"    /    3 LIVES":"    /    1 LIFE");
+                string t=HeistProfile.Modes[i]+(page==Page.Levels && browsingPractice?"    /    UNLIMITED":i==0?"    /    UNLIMITED":i==1?"    /    3 LIVES":"    /    1 LIFE");
                 if(Button(85+i*511,y,480,94,t,profile.Mode==i,34)){profile.Mode=i;SavePrefs();}
             }
         }
@@ -162,7 +167,7 @@ namespace ShadowRunner
                     switch(i){
                         case 0:profile.Audio=!on;break;case 1:profile.Buzz=!on;break;
                         case 2:profile.Mirror=!on;break;case 3:profile.Fixed=!on;break;
-                        case 4:profile.Assist=!on;if(game!=null){game.AutoJump=Campaign && (game.Mode==0 || profile.Assist);if(game.AutoJump && game.Mode>0)eligible=false;}break;
+                        case 4:profile.Assist=!on;if(game!=null){game.AutoJump=(Campaign || practice) && (game.Mode==0 || profile.Assist);if(game.AutoJump && game.Mode>0)eligible=false;}break;
                         case 5:profile.Large=!on;break;case 6:profile.Saver=!on;break;case 7:profile.Reduced=!on;break;
                     }
                     SavePrefs();art.Quiet=profile.Saver || profile.Reduced;

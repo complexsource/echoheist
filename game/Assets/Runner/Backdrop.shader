@@ -21,20 +21,26 @@ Shader "Runner/Stage"
     half3 c=tex2D(_MainTex,v.uv+float2(_Shift*(.6+.4*v.uv.y),0)*art*_Motion).rgb;
     float2 q2=(v.uv-.5)*float2(1.18,1);
     c*=1-.34*smoothstep(.26,.65,length(q2));
+    if(art*_Motion>.5){
     float mist=sin(6*v.uv.x+_Moment*.35)*.025;
     c+=art*_Motion*half3(.018,.049,.068)*(1-smoothstep(.07,.41+mist,v.uv.y));
     float2 ship=p-float2(frac(_Moment*.034)*2020-170,139+sin(_Moment*.43)*13);
     c+=_Motion*art*half3(.17,.7,1)*saturate(1-length(ship/float2(61,2.4)))*.9;
+    }
     float2 q=p-_Gate.xy;
+    if(dot(q,q)<10816.0){
     float mask=1-smoothstep(70.,104.,length(q));
     float glow=.5+.5*cos(length(q)*.1-_Moment*4);
     c+=half3(.14,.83,.7)*glow*mask*.32;
     c=lerp(c,c*.55+half3(.08,.06,.13),mask*(1-_Unlocked)*.87);
+    }
+    if(_Heat>.5 && _Motion>.5){
     // Warm light from the furnace and reflected sky light change independently.
     float flicker=.065*sin(_Moment*5+p.x*.022)+.047*cos(_Moment*8+p.y*.051);
     float heat=saturate(c.r-c.b)*saturate((p.y-550)/200.);
     c+=_Heat*heat*float3(.3,1,.18)*(flicker+.035);
     c+=_Heat*float3(.11,.048,.006)*(.6+.4*sin(_Moment*3))*saturate(1-length(p-float2(1055,198))/274);
+    }
     return fixed4(c,1);
    }
    ENDCG

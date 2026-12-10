@@ -72,10 +72,60 @@ namespace ShadowRunner
             float t=(d-plant)/(2*span-plant);
             float a=(float)Sin(PI*t);
             x=-20+40*t*t*(3-2*t);
-            lift=(10+.32f*(span-38))*a*(1.18f-.36f*t);
+            lift=(10+.31f*(span-40))*a*(1.18f-.36f*t);
             toe=a*(-42+58*t);
         }
-        public static float StepLength(float speed)=>38+30*Max(0,Min(1,(Abs(speed)-80)/350));
+        public static void Rung(float phase,int sign,out float height,out float reach)
+        {
+            float cycle=phase/(2*(float)PI)+(sign<0?.5f:0);
+            cycle-=(float)Floor(cycle);
+            // On the support half the ankle tracks the rung in world space.
+            height=9+31*(cycle<.5f?cycle*2:(1-cycle)*2);
+            reach=15+11*Max(0,-(float)Sin(2*PI*cycle));
+        }
+        public static float StepLength(float speed)=>40+42*Max(0,Min(1,(Abs(speed)-80)/350));
+        // Stick is in units of thumb travel. Keep an established axis through the
+        // diagonal band until the player deliberately changes direction.
+        public struct Stick
+        {
+            public float X,Y;
+            public void Move(float x,float y,bool attached)
+            {
+                float ax=Abs(x),ay=Abs(y),mag=Max(ax,ay);
+                if(mag<(X==0 && Y==0?.14f:.10f)){ X=Y=0;return; }
+                float bias=Y!=0 || attached?.78f:X!=0?1.32f:1.09f;
+                if(ay>ax*bias){
+                    X=0;Y=Sign(y)*Scale(ay);
+                }else{
+                    X=Sign(x)*Scale(ax);Y=0;
+                }
+            }
+            static float Scale(float amount)
+            {
+                float a=Max(0,Min(1,(amount-.1f)/.80f));
+                // Fine adjustments by the centre, full tilt before the rim.
+                return a<=0?0:Min(1,.18f+.82f*a*(.7f+.30f*a));
+            }
+        }
+        public struct ActionQueue
+        {
+            int dash,echo;
+            static bool Ready(int requested,float cooldown,ref int ticks)
+            {
+                if(requested!=0 && cooldown<=.125f)ticks=9;
+                if(ticks<=0)return false;
+                ticks--;
+                if(cooldown>RunnerGame.Step)return false;
+                ticks=0;return true;
+            }
+            public int Consume(int pressed,float dashCooldown,float echoCooldown)
+            {
+                int result=pressed&1;
+                if(Ready(pressed&2,dashCooldown,ref dash))result|=2;
+                if(Ready(pressed&4,echoCooldown,ref echo))result|=4;
+                return result;
+            }
+        }
         public static float ButtonRadius(int i,bool large)=>(i==0?80:64)*(large?1.14f:1);
         public static float Target(int i,bool large)=>ButtonRadius(i,large)+13;
         public static float ButtonX(int i,bool large)=>i==0?1546:i==1?(large?1327:1345):1478;
