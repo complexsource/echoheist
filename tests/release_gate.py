@@ -1,0 +1,40 @@
+"""Reproduce the release baseline without any live account, production API or test data."""
+from pathlib import Path
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+TESTS = ROOT / "tests/Runner.Tests"
+
+
+def run(*args, env=None):
+    subprocess.run(args, check=True, cwd=ROOT, env=env)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--staging", action="store_true", help="Test the committed hosting tree in temporary Linux containers")
+    opts = parser.parse_args()
+    expected = json.loads((TESTS / "legacy-v6.json").read_text())
+    if opts.staging:
+        run("git", "diff", "--exit-code", "--quiet", "HEAD", "--", "hosting", "game/Assets/Runner")
+    run("dotnet", "build", "tests/Runner.Tests", "-c", "Release", "--nologo", "--verbosity", "quiet")
+    with tempfile.TemporaryDirectory(prefix="echo-tapes-") as tape_dir:
+        env = {**os.environ, "ECHO_TEST_TAPES": tape_dir}
+        run("dotnet", str(TESTS / "bin/Release/net10.0/Runner.Tests.dll"), env=env)
+        for level, reference in expected["runs"].items():
+            tape = (Path(tape_dir) / (level + ".tape")).read_bytes()
+            if hashlib.sha256(tape).hexdigest() != reference["sha256"]:
+                raise SystemExit(f"Unreviewed replay change at vault {level} against {expected['base']}")
+        print("PASS all ten historical input streams match", flush=True)
+        if opts.staging:
+            import sys
+            run(sys.executable, "-B", "hosting/tests/linux.py", "--repo", env=env)
+
+
+if __name__ == "__main__":
+    main()

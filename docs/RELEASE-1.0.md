@@ -1,0 +1,18 @@
+# Echo Heist 1.0.0 release record
+
+1.0.0 is the public release line following internal 1.6.0 builds. Preserve the application ID, storage keys and competitive rules independently of the marketing label. Advance platform build counters beyond Android 12 and iOS 11. Do not use a lexicographic version comparison to decide whether a save can load.
+
+## Reference and recovery
+
+Reference commit `cfdcc0c` has a matching Unity WebGL release and rules pack under `hosting/release`. The 6th input protocol runs at 60 Hz with a 14,400 tick limit. The 216-sample Echo, ten vault order, legacy campaign records and original 50 mastery marks form the compatibility baseline. Preserve `echo.profile.1`, `echo.run.1`, `echo.level.1`, `echo.tape.6` and the per-mode personal tapes. Do not renumber existing bits. A rules-breaking change needs a separate version and a migration test.
+
+Run `python -B tests/release_gate.py` to build and execute the simulation through the .NET host. The SHA-256 fixtures cover all ten full Normal input streams. Add `--staging` on a committed candidate to exercise the exact Git hosting tree in temporary Linux containers on loopback, with random test credentials. This checks server replay, host boundaries, admin sessions and an actual dump and restore into a second schema. Requires the .NET 10 runtime and SDK support, Docker with Node 24 and MariaDB 11.4, and free loopback port 18772. No player database is used. The restored database is discarded with the test container.
+
+Keep feature branches out of automatic production publishing. Only promote a matching player, API and verifier after both gates, native artifacts, physical play evidence and a deployment recovery check. Emergency recovery uses a reviewed revert on the release branch and a compatible data snapshot. Never overwrite live transactions with a test dump.
+
+## Evidence register
+
+- 11 Dec 2026. Reference simulation passed all 30 vault and mode combinations, 24 achievements, ten guide runs, 50 objectives, 4,800 layout edits and 180,000 randomized ticks with zero managed allocation in the measured loops.
+- Isolated Node 24 and MariaDB passed all ten replay comparisons, tamper rejection, duplicate best prevention, proxy and session controls and a disposable database restore. This does not establish production backup access or disaster recovery time.
+- Preserve offline play. Keep collection of new analytics, push, ads and payment offers off by default. Use opt-in, pseudonymous event records without input tapes, device IDs, email, player names or tokens. Before activation approve audience and countries, processor terms and retention.
+- Pending gates include a fresh matched native and web candidate, a real iOS and Android device matrix, signing and store accounts, provider configuration, production recovery evidence, independent sensitive-change review and player validation. No public release is certified here.

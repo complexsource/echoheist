@@ -3,6 +3,10 @@ import hashlib,http.client,json,os,secrets,subprocess,sys,time
 from pathlib import Path
 root=Path(__file__).resolve().parents[2]
 pkg=root/'Builds/Hosting17/EchoHeist-Hostinger.zip'
+if not __debug__: raise RuntimeError('Run this test without Python optimization')
+pkg.parent.mkdir(parents=True,exist_ok=True)
+tapes=Path(os.environ.get('ECHO_TEST_TAPES',root/'Builds/Link16'))
+expected=json.loads((root/'tests/Runner.Tests/legacy-v6.json').read_text())
 repo='--repo' in sys.argv
 if repo:
     pkg=pkg.with_name('Git-checkout.zip')
@@ -14,7 +18,7 @@ db='echo-db-'+suffix
 app='echo-app-'+suffix
 key=secrets.token_urlsafe(32)
 pwd=secrets.token_hex(32)
-env={**os.environ,'MARIADB_PASSWORD':pwd,'DB_PASSWORD':pwd,'ADMIN_KEY_HASH':hashlib.sha256(key.encode()).hexdigest().upper()}
+env={**os.environ,'MARIADB_ROOT_PASSWORD':secrets.token_hex(32),'MARIADB_PASSWORD':pwd,'DB_PASSWORD':pwd,'ADMIN_KEY_HASH':hashlib.sha256(key.encode()).hexdigest().upper()}
 def docker(*args,check=True):
     p=subprocess.run(['docker',*args],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     if check and p.returncode:raise RuntimeError('Docker '+args[0]+' failed. '+p.stdout[-400:].replace(pwd,'[redacted]'))
@@ -29,7 +33,7 @@ def req(method,path,body=None,headers=None):
     return result
 docker('network','create',net)
 try:
-    docker('run','--rm','--network',net,'--name',db,'-e','MARIADB_RANDOM_ROOT_PASSWORD=1','-e','MARIADB_USER=echo','-e','MARIADB_DATABASE=echoheist','-e','MARIADB_PASSWORD','-d','mariadb:11.4')
+    docker('run','--rm','--network',net,'--name',db,'-e','MARIADB_ROOT_PASSWORD','-e','MARIADB_USER=echo','-e','MARIADB_DATABASE=echoheist','-e','MARIADB_PASSWORD','-d','mariadb:11.4')
     docker('run','--rm','--network',net,'--name',app,'-p','127.0.0.1:18772:3000','--cpus=1','--memory=1g',
       '-e','DB_HOST='+db,'-e','DB_NAME=echoheist','-e','DB_USER=echo','-e','DB_PASSWORD','-e','ADMIN_KEY_HASH',
       '-e','NODE_ENV=production','-e','ECHO_ORIGIN='+origin,'-w','/app','-d','node:24-bookworm','sleep','900')
@@ -62,9 +66,31 @@ try:
     auth={'Authorization':'Bearer '+account['token']}
     start=time.perf_counter()
     for level in range(1,11):
-        tape=(root/('Builds/Link16/%d.tape'%level)).read_text()
+        tape=(tapes/f'{level}.tape').read_text()
         response=req('POST','/api/race',{'kind':'campaign','mode':1,'level':level,'tape':tape},auth)
-        assert response[0]==200 and json.loads(response[1])['points']>0
+        assert response[0]==200, (level,response[0])
+        result=json.loads(response[1])
+        golden=expected['runs'][str(level)]
+        assert result['points']==golden['points'] and abs(result['ms']/1000-golden['seconds'])<.006, (level,result)
+    # Never accept a claimed score, duplicate best, malformed tape or trailing input.
+    def submit(t):
+        return req('POST','/api/race',{'kind':'campaign','mode':1,'level':10,'tape':t,'points':99999999},auth)
+    repeat=submit(tape)
+    assert repeat[0]==200 and json.loads(repeat[1])=={**result,'changed':False}
+    for bad in ['',tape[:-5],tape+'!',tape+tape]:
+        assert 400 <= submit(bad)[0] < 500
+    # Restore only the ephemeral Linux test database into a separate schema.
+    recovery='''set -eu
+export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"
+mariadb -uroot -e 'CREATE DATABASE rehearsal'
+mariadb-dump -uroot --single-transaction echoheist >/tmp/fixture.sql
+mariadb -uroot rehearsal </tmp/fixture.sql
+for schema in echoheist rehearsal; do
+  mariadb -uroot -N "$schema" -e 'SELECT COUNT(*),SUM(points),SUM(ms),BIT_XOR(CRC32(tape)) FROM scores; SELECT COUNT(*) FROM players; SELECT COUNT(*) FROM wins'
+done'''
+    rows=docker('exec',db,'sh','-ec',recovery).splitlines()
+    assert len(rows)==6 and rows[:3]==rows[3:] and rows[0].split()[0]=='20' and rows[2]=='10',rows
+    print('PASS C# vs WASM score/time parity, rejection, deduplication and isolated database restore')
     print('PASS Linux package, HTTPS proxy checks, admin session, all 10 verified levels in %.2f seconds'%(time.perf_counter()-start))
     print(docker('stats','--no-stream','--format','{{.MemUsage}}',app))
 finally:
