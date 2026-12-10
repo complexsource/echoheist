@@ -22,11 +22,19 @@ def exercise_ui(req, origin, key):
                 url = urlsplit(request.url)
                 forwarded = {k.title():v for k,v in request.all_headers().items()
                              if k in ("cookie","origin","x-echo-admin","content-type")}
+                # During interception WebKit can omit the Cookie header. Forward
+                # only same-origin secure cookies accepted by this isolated browser.
+                if "Cookie" not in forwarded:
+                    forwarded["Cookie"]="; ".join(c["name"]+"="+c["value"] for c in context.cookies(request.url))
                 status, data, headers = req(request.method,url.path + ("?" + url.query if url.query else ""),
                                             request.post_data_buffer,forwarded)
                 if status >= 400 and status != 401: errors.append((url.path,status))
                 result = {k:v for k,v in headers.items()
-                          if k.lower() in ("content-type","cache-control","content-security-policy")}
+                          if k.lower() in ("content-type","cache-control","content-security-policy","set-cookie")}
+                if "Set-Cookie" in headers and status==204:
+                    cookie=headers["Set-Cookie"].split(";",1)[0].split("=",1)
+                    context.add_cookies([{"name":cookie[0],"value":cookie[1],"url":origin+"/",
+                                          "secure":True,"httpOnly":True,"sameSite":"Strict"}])
                 route.fulfill(status=status,headers=result,body=data)
             context.route("**/*",dispatch)
             page=context.new_page()
