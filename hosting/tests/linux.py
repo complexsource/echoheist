@@ -39,7 +39,7 @@ try:
     for i in range(60):
         if docker('exec',db,'sh','-c','healthcheck.sh --connect --innodb_initialized >/dev/null && echo READY',check=False)=='READY':break
         time.sleep(1)
-    docker('exec','-d',app,'sh','-c','npm start >/tmp/start.log 2>&1')
+    docker('exec','-d',app,'sh','-c',"""node -e "require('./server.js')" >/tmp/start.log 2>&1""")
     for i in range(80):
         try:
             if req('GET','/health')[0]==200:break

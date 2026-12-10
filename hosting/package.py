@@ -44,7 +44,7 @@ dest.parent.mkdir(parents=True,exist_ok=True)
 with zipfile.ZipFile(dest.with_suffix('.zip.tmp'),'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     z.writestr('package.json',json.dumps(manifest,indent=2))
     z.writestr('package-lock.json',json.dumps(lock,indent=2))
-    z.writestr('server.js',"import './server.mjs';\n")
+    z.write(base/'server.js','server.js')
     for name in ['server.mjs','accounts.mjs','competition.mjs','db.mjs','admin.mjs','providers.mjs','schema.sql',
                  'dist/index.html','dist/admin.js','dist/admin.css']:
         z.write(base/name,name)
