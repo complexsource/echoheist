@@ -4,8 +4,8 @@ window.echoPlayer=(()=>{
   const frame=el('frame'), canvas=el('game');
   let instance,audio;
   const effects=[];
-  const durations=[.105,.11,.23,.26,.15,.22,.38,.074,.28,.054,.069,.38,.252,.147,.083,.175,.32,.245];
-  const bands=[5400,1050,2900,1450,470,200,3100,300,4100,650,2350,1650,6110,970,410,235,720,2350];
+  const durations=[.105,.11,.23,.26,.15,.22,.38,.074,.28,.054,.069,.38,.252,.147,.083,.175,.32,.245,.048];
+  const bands=[5400,1050,2900,1450,470,200,3100,300,4100,650,2350,1650,6110,970,410,235,720,2350,2600];
   function unlock(){
     if(!(window.AudioContext||window.webkitAudioContext))return;
     try{
@@ -14,19 +14,23 @@ window.echoPlayer=(()=>{
     }catch{}
   }
   function feedback(id,sound,vibrate){
-    if(vibrate && navigator.vibrate)navigator.vibrate(id===5?40:id===6?22:id===11?14:8);
+    if(vibrate && navigator.vibrate)try{navigator.vibrate(id===5?36:id===6?22:id===11?14:8);}catch{}
     if(!sound || !audio || audio.state!=='running')return;
     const length=durations[id];if(!length)return;
     if(!effects[id]){
       const buffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*length),audio.sampleRate);
       const data=buffer.getChannelData(0);
-      for(let i=0;i<data.length;i++)data[i]=(2*Math.random()-1)*Math.pow(1-i/data.length,2)*(id===9||id===10?.065:.35);
+      for(let i=0;i<data.length;i++){
+        const t=i/data.length,env=(id===2||id===3)?Math.sin(t*Math.PI)*(1-t):(1-t)*(1-t);
+        const volume=id===9||id===10?.071:id===18?.105:id===5||id===7?.41:.30;
+        data[i]=(2*Math.random()-1)*Math.min(1,i*.022)*env*volume;
+      }
       effects[id]=buffer;
     }
     const s=audio.createBufferSource(),f=audio.createBiquadFilter();
     f.type='bandpass';f.frequency.value=bands[id];
-    f.Q.value=id===0?5:1.4;
-    f.frequency.exponentialRampToValueAtTime(id===0?7900:142,audio.currentTime+length);
+    f.Q.value=id===0?4:id===18?.7:1.4;
+    f.frequency.exponentialRampToValueAtTime(id===0?7900:id===1?3500:id===3?5300:id===18?850:142,audio.currentTime+length);
     s.buffer=effects[id];s.connect(f).connect(audio.destination);s.onended=()=>{s.disconnect();f.disconnect();};s.start();
   }
   function pause(){if(instance)instance.SendMessage('Echo Heist','Suspend');}
@@ -71,11 +75,38 @@ window.echoPlayer=(()=>{
     for(const type of ['touchstart','pointerdown','keydown'])addEventListener(type,unlock,{passive:true});
     canvas.addEventListener('contextmenu',e=>e.preventDefault());
     el('reload').onclick=()=>location.reload();
+    // Start caching after first paint so the initial download stays on the critical path.
+    function cachePlayer(){
+      if(!('serviceWorker' in navigator) || !isSecureContext || window.echoHub)return;
+      const build=/Build\/([a-f0-9]{32})\.loader/.exec(source);
+      if(build)navigator.serviceWorker.register('./offline.js?v='+build[1],{scope:'./',updateViaCache:'none'})
+        .catch(()=>{ /* Storage may be restricted. The online player remains available. */ });
+    }
     const script=document.createElement('script');script.src=source;script.onerror=failed;
-    script.onload=()=>createUnityInstance(canvas,config,n=>{
-      document.querySelector('progress').value=n;
-      el('message').textContent=(n>.88?'Opening the vault':'Loading Echo Heist')+'   /   '+Math.round(n*100)+'%';
-    }).then(player=>{instance=player;el('loading').hidden=true;canvas.focus({preventScroll:true});fit();}).catch(failed);
+    script.onload=async()=>{
+      // Unity uses a blocking alert for browsers without Web Audio. Keep the game playable.
+      const original=window.alert;
+      let silent=false;
+      function unityAlert(message){
+        if(message==='Web Audio API is not supported in this browser'){silent=true;return;}
+        original.call(window,message);
+      }
+      window.alert=unityAlert;
+      try{
+        instance=await createUnityInstance(canvas,config,n=>{
+          document.querySelector('progress').value=n;
+          el('message').textContent=(n>.88?'Opening the vault':'Loading Echo Heist')+'   /   '+Math.round(n*100)+'%';
+        });
+        el('loading').hidden=true;canvas.focus({preventScroll:true});fit();cachePlayer();
+        if(silent){
+          const notice=document.createElement('div');
+          notice.className='audio-notice';notice.setAttribute('role','status');
+          notice.textContent='Audio unavailable on this browser';
+          frame.appendChild(notice);setTimeout(()=>notice.remove(),2600);
+        }
+      }catch(err){failed(err);}
+      finally{if(window.alert===unityAlert)window.alert=original;}
+    };
     document.head.appendChild(script);
   }
   return {boot,feedback,status:{},local:(method,value)=>{
