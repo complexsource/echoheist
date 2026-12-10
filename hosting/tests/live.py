@@ -1,0 +1,39 @@
+"""Read-only HTTPS checks. No credentials or player accounts are needed."""
+import http.client
+import json
+import re
+import ssl
+
+HOST = 'play.cxsource.tech'
+
+def check(path, status=200, method='GET'):
+    connection = http.client.HTTPSConnection(HOST, timeout=30, context=ssl.create_default_context())
+    try:
+        connection.request(method, path, headers={'Cache-Control': 'no-cache'})
+        response = connection.getresponse()
+        assert response.status == status, (path, response.status)
+        data = response.read()
+        return response.headers, data
+    finally:
+        connection.close()
+
+if __name__ == '__main__':
+    headers, data = check('/health')
+    assert json.loads(data) == {'game': 'Echo Heist', 'version': '1.6.0', 'rules': 6}
+    print('PASS trusted HTTPS and live database connection')
+    _, home = check('/')
+    assert b"src='/hub.js'" in home and b'echoPlayer.boot' in home
+    assets = set(re.findall(rb"Build/[0-9a-f]{32}\.(?:loader\.js|(?:data|wasm|framework\.js)\.unityweb)", home))
+    assert len(assets) == 4
+    for asset in assets:
+        headers, _ = check('/' + asset.decode(), method='HEAD')
+        assert int(headers.get('Content-Length', 1)) > 0
+    for path in ['/icon.png', '/hub.js', '/offline.js', '/game.webmanifest', '/admin/', '/admin/admin.js', '/admin/admin.css']:
+        assert check(path)[1], path
+    print('PASS web player, game assets, offline support and dashboard shell')
+    for path in ['/api/me', '/admin/data/overview', '/admin/data/players']:
+        headers, _ = check(path, 401)
+        assert 'no-store' in headers.get('Cache-Control', ''), path
+    for path in ['/schema.sql', '/server.mjs', '/package.json']:
+        check(path, 404, 'HEAD')
+    print('PASS login required for private endpoints and internal files inaccessible')

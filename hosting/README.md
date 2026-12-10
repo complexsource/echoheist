@@ -1,0 +1,68 @@
+# Echo Heist hosting
+
+The hosted game, API and operator dashboard share one Express process and one MariaDB database. The existing Unity project still supplies the Android, iOS and browser players. The server runs the game's C# verifier through WebAssembly. The older .NET and SQLite service can still run separately.
+
+## On this Windows PC
+
+Start Docker Desktop and double-click **Start Dashboard.cmd**. Open [the game](http://127.0.0.1:18770/) or [the dashboard](http://127.0.0.1:18770/admin/). The local access key is in `%LOCALAPPDATA%\EchoHeist\local-dashboard-key.txt`. Keep this file private. Sign out when finished. The figures come from the separate development database and include test players. The listener is restricted to this PC.
+
+The browser's Crew page supports guest accounts, recovery and device codes, one-time daily check-ins, cloud saves, optional linked identities, friends, ghost challenges and verified rankings. Only use the same origin when comparing sessions. Local browser storage, the old SQLite database, and the new MariaDB database are separate. A previously installed game does not automatically switch its server or upload its progress.
+
+The admin view shows check-ins indirectly through last activity, recent record-setting players, a level breakdown, active challenges, friendships and the current daily and weekly choices. A record is a personal best in a category. It does not count every play attempt. Activity timestamps update at most every five minutes. A moderator can hide or restore rankings and ghosts by player ID. Each change requires a reason and creates an audit entry. Hiding a player preserves their saves and account. Avoid personal information in the reason.
+
+## GitHub deployment
+
+Hostinger should import the existing `complexsource/shadowpartner` repository directly from GitHub. Select the `main` branch, the `hosting` project directory, Express, Node.js 24, npm, build command `npm run build`, and entry file `server.js`. Enable automatic deployments on push. This serves the game at the root of the new subdomain. Keep credentials in hPanel environment variables. Do not put credentials in Git or the Unity client.
+
+Server code and dashboard changes take effect on a successful deployment. For changes to Unity gameplay, C# rules or the browser launcher, first export a fresh matching WebGL player, then run the following from the repository root. Commit the updated files in `hosting/release` alongside the source. The two ZIPs contain the player and server-side WebAssembly runtime only. Hostinger does not need a Unity license or .NET SDK. The build checks both SHA-256 values and, when the full repository is present, compares the C# rules sources too.
+
+```powershell
+python -B hosting/package.py --web Builds/Hosting17/Web --sync
+npm --prefix hosting run build
+```
+
+If an export lands in another directory, pass its actual path to `--web`. Use `python -B hosting/tests/linux.py --repo` to verify a committed release on a clean Node 24 Linux container. Run this before pushing a release. Check the live app with `python -B hosting/tests/live.py` once DNS and TLS are active. Rolling back through the deployment panel leaves the database untouched.
+
+## Rebuild a fallback deployment package
+
+Use Node.js 24, the .NET 11 SDK, Python 3 and an exported Unity WebGL build. The package builder takes the game resources from the export and the web shell from `web/runner`. Keep the export and source on the same revision. Build from the repository root.
+
+```powershell
+npm --prefix hosting ci --ignore-scripts
+python -B hosting/package.py --web Builds/Hosting17/Web
+```
+
+The builder compiles the React dashboard and shared C# verification code. It writes `Builds/Hosting17/EchoHeist-Hostinger.zip` with the production dependency lock. There are no credentials, local databases, tests, admin keys or development servers in this archive. Do not upload the project directory or the Builds directory.
+
+## Hostinger deployment
+
+See Hostinger's [Node.js app setup](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/) and [environment variable guide](https://www.hostinger.com/support/how-to-add-environment-variables-during-node-js-application-deployment/). The app expects the hosting proxy to pass the original Host and X-Forwarded-Proto headers. Set up HTTPS before testing browser or native accounts.
+
+1. Use a dedicated Node.js website on the existing plan for `play.cxsource.tech`. Preserve the root domain and its files. Use a separate empty MySQL database and its own database user. Check the full prefixed names in hPanel. Keep database access local to the hosting account.
+2. Prepare a private environment file outside the repository using the variables below. Generate a **new** production admin key once with `node hosting/keygen.mjs "<private env file>" production`. The script saves the raw key only in `%LOCALAPPDATA%\EchoHeist\production-dashboard-key.txt` and adds its SHA-256 digest to the private environment file. Use a password manager for the raw key. Do not send keys through chat. Do not reuse the local database password or local admin key.
+3. Use the GitHub configuration above. If deploying a prebuilt ZIP for recovery, use the root of that archive, entry `server.js`, start command `npm start` and no build step. Import the private environment file into the **environment variables** panel. Keep that file outside the uploaded site and ZIP. Hostinger supplies PORT. Confirm the correct hostname, HTTPS and HTTP-to-HTTPS redirect before sign-in.
+4. Verify `/health` reports Echo Heist 1.6.0 with rules 6. Check the game's loading screen at `/`, a guest backup on Crew, a replay submission, and authenticated access at `/admin/`. Unauthenticated `/admin/data/overview` must return 401. Verify static paths cannot serve credentials. Confirm the platform supplies the client IP via a trusted reverse proxy before opening public registration.
+5. Back up the database before updates. Test restoration on a separate database. Roll back code via the previous deployment if needed. A code rollback does not restore data. Use the hosting panel's database export and backup tools for that.
+
+| Variable | Value |
+|---|---|
+| ECHO_ORIGIN | https://play.cxsource.tech |
+| NODE_ENV | production |
+| DB_HOST | 127.0.0.1 for a local hosting database, or the hostname provided by hPanel |
+| DB_PORT | 3306 unless hPanel specifies another port |
+| DB_NAME, DB_USER, DB_PASSWORD | Dedicated database details from hPanel |
+| ADMIN_KEY_HASH | Generated by keygen.mjs. Missing or malformed values disable the dashboard. |
+| PROXY_HOPS | Defaults to 1. Match the verified proxy chain. |
+| DB_TLS | Set to 1 for a remote TLS database with a trusted certificate. |
+
+Apple and Google sign-in are off until the appropriate client ID and secret are configured. Use GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET with `/callback/Google`, or APPLE_CLIENT_ID and APPLE_CLIENT_SECRET with `/callback/Apple`. Register exact HTTPS redirect URLs at the provider. Rotate Apple's signed client secret before expiry. Test real account linking and recovery before enabling these providers for players. No third-party secrets are needed for guest play.
+
+## Native builds
+
+Set `$env:ECHO_HOSTED='1'` for the build process and run `./tools/build-echo.ps1 Android` or `./tools/build-echo.ps1 iOS`. These builds use https://play.cxsource.tech. Clear the variable when finished. Ordinary builds retain their existing configuration. The WebGL client uses the same-origin hub marker and keeps the static offline fallback. The Android development APK uses debug signing. The iOS export still needs macOS/Xcode and signing before it can run on a phone. Do not distribute these candidates until the live server is reachable.
+
+## Import and validation
+
+For a **fresh private target only**, run `node --env-file="<private env file>" hosting/import.mjs "<path to echo.db>" --check`. This verifies integrity and row counts and rolls back inserted rows. It creates missing tables. Use `--apply` only with an authorized migration and a backup, with the old writer stopped. The import carries hashed sessions and codes, so protect it like production data. It refuses nonempty player databases. It does not transfer device-local browser or Unity saves.
+
+Run the API suite only against a test instance. Set ECHO_TEST_URL to the local base URL with trailing slash and ECHO_TEST_TAPES to the directory with 1.tape through 10.tape. Run `python -B tests/hub_test.py`, `node hosting/tests/concurrency.mjs`, and `python -B hosting/tests/dashboard.py` with Playwright and its browsers available. The last two expect this PC's loopback configuration and Builds/Link16 fixture files. The Linux smoke test `python -B hosting/tests/linux.py` uses temporary containers, a fresh database and the exact upload ZIP. It does not contact Hostinger.

@@ -57,10 +57,17 @@ namespace ShadowRunner
         void InitClub(){
             var file=Resources.Load<TextAsset>("EchoNetwork");
             if(file)JsonUtility.FromJsonOverwrite(file.text,config);
+#if ECHO_HOSTED && !UNITY_WEBGL
+            config.origin="https://play.cxsource.tech";
+            config.publicGame=config.origin+"/";
+#endif
             origin=(config.origin??"").TrimEnd('/');
 #if UNITY_WEBGL && !UNITY_EDITOR
             string here=EchoServer();
-            if(!string.IsNullOrEmpty(here))origin=here;
+            if(!string.IsNullOrEmpty(here)){
+                origin=here;
+                if(here.StartsWith("https://",StringComparison.OrdinalIgnoreCase))config.publicGame=here.TrimEnd('/')+"/";
+            }
 #endif
             if(!Uri.TryCreate(origin,UriKind.Absolute,out var addr) || addr.Scheme!="https" && !(addr.Scheme=="http" && addr.IsLoopback))origin="";
             token=origin==""?"":ReadAccess(AccountKey+"session");

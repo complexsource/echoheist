@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <OutputType>Exe</OutputType>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <PathMap>$(MSBuildProjectDirectory)=/_/verifier</PathMap>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <WasmBuildNative>false</WasmBuildNative>
+    <PublishTrimmed>false</PublishTrimmed>
+    <WasmFingerprintAssets>false</WasmFingerprintAssets>
+    <WasmMainJSPath>main.mjs</WasmMainJSPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../game/Assets/Runner/RunnerGame.cs;../../game/Assets/Runner/Vaults.cs;../../game/Assets/Runner/HeistProfile.cs;../../game/Assets/Runner/HeistRules.cs"/>
+  </ItemGroup>
+</Project>

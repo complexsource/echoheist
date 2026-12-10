@@ -1,0 +1,9 @@
+node_modules/
+.env*
+dist/
+runtime/
+web/
+*.log
+*.zip
+!release/player.zip
+!release/rules.zip

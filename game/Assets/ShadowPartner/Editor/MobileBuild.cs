@@ -252,8 +252,9 @@ namespace ShadowPartner.Editor
             {
                 PlayerSettings.productName="Echo Heist";
                 PlayerSettings.bundleVersion="1.6.0";
-                if(android)PlayerSettings.Android.bundleVersionCode=9;
-                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber="8";
+                bool hosted=Environment.GetEnvironmentVariable("ECHO_HOSTED")=="1";
+                if(android)PlayerSettings.Android.bundleVersionCode=hosted?10:9;
+                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber=hosted?"9":"8";
                 PlayerSettings.SplashScreen.show=false;
                 if(!web)
                 {
@@ -361,7 +362,9 @@ namespace ShadowPartner.Editor
             string path = Path.GetFullPath(Path.Combine(Application.dataPath, "../..", relativePath));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-                scenes = new[] { scene }, target = target, locationPathName = path, options = flags
+                scenes = new[] { scene }, target = target, locationPathName = path, options = flags,
+                extraScriptingDefines = scene==HeistScene && Environment.GetEnvironmentVariable("ECHO_HOSTED")=="1"
+                    ? new[] { "ECHO_HOSTED" } : System.Array.Empty<string>()
             });
             if (report.summary.result != BuildResult.Succeeded)
                 throw new BuildFailedException($"{target} failed with {report.summary.totalErrors} errors.");
