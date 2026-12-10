@@ -66,6 +66,7 @@ def exercise_ui(req, origin, key):
                 button("Save policy").click()
                 expect(page.get_by_text("Staging review for Canada",exact=True)).to_be_visible()
                 page.reload()
+                button("Launch policy").click()
                 expect(page.get_by_label("Canada")).not_to_be_checked()
             button("Activity log").click()
             expect(page.get_by_role("heading",name="Activity log")).to_be_visible()
