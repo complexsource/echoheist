@@ -13,6 +13,39 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 public final class CrewDevice {
+    private static final android.media.AudioAttributes tactile=new android.media.AudioAttributes.Builder()
+        .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+    private static final int[] length={0,7,11,16,21,14,8,25,32,24,12};
+    private static final int[] force={0,62,124,152,193,138,84,225,255,187,116};
+    private static final int[] gap={0,0,0,0,0,53,0,0,70,93,58};
+    public static void feedback(Activity host,int kind,int strength){
+        if(host==null || host.isFinishing())return;
+        host.runOnUiThread(()->{
+            try{
+                android.os.Vibrator motor=(android.os.Vibrator)host.getSystemService(Activity.VIBRATOR_SERVICE);
+                if(motor==null || !motor.hasVibrator())return;
+                if(kind<=0 || strength<=0){motor.cancel();return;}
+                android.view.View view=host.getWindow().getDecorView();
+                if(kind>=length.length || !view.hasWindowFocus() || !view.isHapticFeedbackEnabled() ||
+                    android.provider.Settings.System.getInt(host.getContentResolver(),
+                        android.provider.Settings.System.HAPTIC_FEEDBACK_ENABLED,1)==0)return;
+                int ms=length[kind]*(strength+2)/4;
+                int power=force[kind]*(strength==1?40:strength==2?72:100)/100;
+                if(android.os.Build.VERSION.SDK_INT>=26){
+                    boolean scaled=motor.hasAmplitudeControl();
+                    if(gap[kind]==0){
+                        motor.vibrate(android.os.VibrationEffect.createOneShot(ms,scaled?power:-1),tactile);
+                    }else{
+                        motor.vibrate(android.os.VibrationEffect.createWaveform(
+                            new long[]{0,ms,gap[kind],kind==9?ms+6:ms/2+2},
+                            new int[]{0,scaled?power:-1,0,scaled?(kind==9?Math.min(255,power+31):power/2):-1},-1),tactile);
+                    }
+                }else view.performHapticFeedback(kind>=7?0:3);
+            }catch(SecurityException ignored){ /* System policy can deny vibration. */ }
+        });
+    }
+
     private static final String ALIAS="echo.crew.1";
     public static String access(Activity host,String name,String value,int write){
         SharedPreferences prefs=host.getSharedPreferences(ALIAS,0);

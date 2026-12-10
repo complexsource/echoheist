@@ -16,7 +16,7 @@ namespace ShadowRunner
         RunnerArt art;
         RunnerGame game;
         HeistProfile profile;
-        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club }
+        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club, Sound }
         Page page, back;
         const string Preferences="echo.profile.1", Run="echo.run.1", Slot="echo.level.1";
         const float Width=1672, Height=941;
@@ -51,6 +51,15 @@ namespace ShadowRunner
         static readonly string[] Causes={"RESET","LOST IN THE PIT","CAUGHT BY PATROL","ELECTRIC ARC","CAUGHT IN PRESS","LASER GRID","TIME UP"};
         string BestTape=>"echo.fast.6."+game.Mode+"."+game.Level;
         bool Campaign=>!practice && !game.Daily && !game.Weekly;
+        void ResetRival(){
+            raceFrame=0;art.Rival=null;
+            raceSize=!guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(BestTape,""),race):0;
+            guestTape=null;
+            if(raceSize>0){
+                art.Rival=new RunnerGame(game.Level,game.Mode);
+                while(raceFrame<frames && raceFrame<raceSize)HeistRules.Apply(art.Rival,race[raceFrame++]);
+            }
+        }
         void Look(){
             art.Suit=profile.Style>0?5+profile.Style:profile.Suit;art.Armor=profile.Style>0?4+profile.Style:profile.Gear[1];art.Visor=profile.Gear[2];
             art.Trail=profile.Gear[3];art.Projection=profile.Gear[4];art.Emote=profile.Gear[5];
@@ -148,13 +157,16 @@ namespace ShadowRunner
             float side=Max(0,(w-Width)*.5f);
             float cx=Clamp(trackX,w*.5f-side,Width-w*.5f+side);
             float low=game.Ascending?game.Map.Top:-30;
-            float high=game.Map.Bottom+21;
+            // Keep a stable runway above the thumbs. Chasing an active stick here causes camera oscillation.
+            float reserve=Clamp(Height-Pad.y+StickRadius+22,300,354);
+            float floorPad=(view.yMax-Height-extraY+reserve)*h/view.height;
+            float high=game.Map.Bottom+floorPad;
             float cy=Clamp(trackY,Min((high+low)*.5f,low+h*.5f),Max((high+low)*.5f,high-h*.5f));
             // Account for asymmetric camera islands, the HUD and gesture strip even at world limits.
             float mx=72*w/Width;
             cx=Clamp(cx,game.X-w*.5f+mx+(view.xMax-Width-extraX)*w/view.width,
                         game.X+w*.5f-mx+(view.xMin+extraX)*w/view.width);
-            cy=Clamp(cy,game.Y-h*.5f+(view.yMax-Height-extraY+102)*h/view.height,
+            cy=Clamp(cy,game.Y-h*.5f+floorPad,
                         game.Y+h*.5f+(view.yMin+extraY-102)*h/view.height-125);
             if(profile.Shake && !profile.Reduced && !profile.Saver && alert>0 && dt>0 && !snap)
                 cx+=Sin(alert*92)*Min(3,alert*8);
@@ -196,7 +208,10 @@ namespace ShadowRunner
                 cam.orthographicSize=view.height*.5f;
                 cam.transform.position=new Vector3(view.center.x,-view.center.y,-2000);
             }
-            page=target; changed=Time.unscaledTime; click=down=false;pending=0;stickId=jumpId=-1;
+            var previous=page;
+            page=target;RefreshMix();
+            if(previous!=target && target!=Page.Result && target!=Page.Pause)NavigateSound();
+            changed=Time.unscaledTime; click=down=false;pending=0;stickId=jumpId=-1;
             EndLayoutEdit();axis=rawStick=knobVector=Vector2.zero;stick=default;queued=default;elapsed=0;
             Application.targetFrameRate=profile.Saver || page!=Page.Play ? 30:60;
             art.Quiet=profile.Saver || profile.Reduced; Look();
@@ -244,13 +259,8 @@ namespace ShadowRunner
             game.Day=HeistProfile.Today;game.AutoJump=!guide && (practice || Campaign) && (profile.Assist || game.Mode==0); game.Emit=Feedback;
             frames=resume?HeistRules.Decode(PlayerPrefs.GetString(TapeKey,""),tape):0;
             eligible=(!resume || !game.Playing || frames>0) && (!game.AutoJump || game.Mode==0);
-            raceFrame=0;art.Rival=null;art.Victory=0;
-            raceSize=!guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(BestTape,""),race):0;
-            guestTape=null;
-            if(raceSize>0){
-                art.Rival=new RunnerGame(level,game.Mode);
-                while(raceFrame<frames && raceFrame<raceSize)HeistRules.Apply(art.Rival,race[raceFrame++]);
-            }
+            ResetRival();art.Victory=0;
+            ResetNearby();
             if(theme!=game.Map.Theme)
             {
                 theme=game.Map.Theme; if(stage!=null)Destroy(stage);
@@ -277,11 +287,16 @@ namespace ShadowRunner
         }
         [Preserve] public void Suspend()
         {
+            EndLayoutEdit();
             if(page==Page.Play) { Store(); Show(Page.Pause); }
         }
-        void OnApplicationFocus(bool focus){if(!focus)Suspend();}
-        void OnApplicationPause(bool pause){if(pause)Suspend();}
-        void OnApplicationQuit(){ if(page==Page.Play)Store(); }
+        void OnApplicationFocus(bool focus){lostFocus=!focus;HandleInterruption();}
+        void OnApplicationPause(bool pause){appPaused=pause;HandleInterruption();}
+        void HandleInterruption(){
+            if(lostFocus || appPaused){EndLayoutEdit();Suspend();}
+            RefreshMix();
+        }
+        void OnApplicationQuit(){EndLayoutEdit();if(page==Page.Play)Store();}
         void OnDestroy(){foreach(var diagram in diagrams)if(diagram)Destroy(diagram);if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(atlas)Destroy(atlas);if(glaze)Destroy(glaze);if(veil)Destroy(veil);if(star)Destroy(star);art?.Dispose();if(hero)Destroy(hero);if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
         void Finish()
         {
@@ -309,6 +324,8 @@ namespace ShadowRunner
             if(reward=="" && badges!=profile.Medals)
                 for(int i=0;i<24;i++)if(((badges^profile.Medals)&(1<<i))!=0){reward="BADGE    /    "+HeistProfile.Badges[i].ToUpperInvariant();break;}
             SavePrefs();Show(Page.Result);
+            if(game.Failed)PlayCue(Over,.86f,game.DeathCause==6?Damage:0,game.DeathCause==6?0:.18f);
+            else if(badges!=profile.Medals || newMission || owned!=profile.Owned)PlayCue(Prize,.74f,0,.32f);
         }
         Vector2 Point(Vector2 p)=>new Vector2((p.x-left)/scale,(Screen.height-p.y-top)/scale);
         void Finger(int id,Vector2 p,bool start,bool end)
@@ -357,6 +374,7 @@ namespace ShadowRunner
             int touches=Input.touchCount;
             for(int i=0;i<touches;i++){
                 var t=Input.GetTouch(i);
+                if(t.phase==TouchPhase.Canceled && t.fingerId==layoutId){EndLayoutEdit();continue;}
                 Finger(t.fingerId,Point(t.position),t.phase==TouchPhase.Began,t.phase==TouchPhase.Ended || t.phase==TouchPhase.Canceled);
             }
             if(touches==0){
@@ -370,7 +388,7 @@ namespace ShadowRunner
             knobVector=profile.Reduced?knobTarget:Vector2.MoveTowards(knobVector,knobTarget,Time.unscaledDeltaTime*(knobTarget==Vector2.zero?13:30));
             if(Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.Escape)){
                 if(page==Page.Pause)Show(Page.Play);else if(page==Page.Play)Suspend();else if(page==Page.Settings || page==Page.Training)Show(back);
-                else if(page==Page.Controls)Show(Page.Settings);else Show(Page.Home);
+                else if(page==Page.Controls || page==Page.Sound)Show(Page.Settings);else Show(Page.Home);
             }
             if(page==Page.Collection){
                 if(!profile.Reduced && spin==0)turn+=Time.unscaledDeltaTime;
@@ -405,7 +423,7 @@ namespace ShadowRunner
                         }
                         int sample=race[guideTick++];
                         for(int i=0;i<3;i++)if((sample&(1<<(16+i)))!=0)pressed[i]=Time.unscaledTime;
-                        HeistRules.Apply(game,sample);
+                        AdvancePlayer(sample);
                         continue;
                     }
                     int actions=queued.Consume(pending,game.DashCooldown,game.EchoCooldown);
@@ -413,7 +431,7 @@ namespace ShadowRunner
                     float steer=x;
                     if(game.Climbing>=0 && (actions&1)!=0 && Abs(steer)<.17f && Abs(rawStick.x)>.32f)steer=rawStick.x;
                     int input=HeistRules.Pack(steer,(actions&1)!=0?0:y,actions,down);
-                    HeistRules.Apply(game,input);
+                    AdvancePlayer(input);
                     if(game.Playing){
                         if(frames<tape.Length)tape[frames++]=input;else eligible=false;
                         if(raceFrame<raceSize)HeistRules.Apply(art.Rival,race[raceFrame++]);
@@ -425,6 +443,7 @@ namespace ShadowRunner
                 if(lastDash>0 && game.DashCooldown<=0)readyAt[1]=Time.unscaledTime;
                 if(lastEcho>0 && game.EchoCooldown<=0)readyAt[2]=Time.unscaledTime;
                 lastDash=game.DashCooldown;lastEcho=game.EchoCooldown;
+                if(!game.Won && !game.Failed)NearbySounds();
                 if(game.Won || game.Failed)Finish();
                 else if(game.Playing && Campaign && game.Clock!=lastSaveClock && Time.unscaledTime-saved>6 &&
                     (game.Ground>=0 && Abs(game.Vx)<1 || Time.unscaledTime-saved>12))Store();

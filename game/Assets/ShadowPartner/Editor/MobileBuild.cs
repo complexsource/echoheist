@@ -89,6 +89,15 @@ namespace ShadowPartner.Editor
         public int callbackOrder=>999;
         public void OnPostGenerateGradleAndroidProject(string path){
             if(PlayerSettings.productName!="Echo Heist")return;
+            {
+                string file=Path.Combine(path,"src/main/AndroidManifest.xml");
+                var document=new System.Xml.XmlDocument();document.Load(file);
+                if(!document.OuterXml.Contains("android.permission.VIBRATE")){
+                    var permission=document.CreateElement("uses-permission");
+                    permission.SetAttribute("name","http://schemas.android.com/apk/res/android","android.permission.VIBRATE");
+                    document.DocumentElement.PrependChild(permission);document.Save(file);
+                }
+            }
             string java=File.ReadAllText(Path.Combine(Application.dataPath,"ShadowPartner/Editor/CrewDevice.java.txt"));
             var gameId=Environment.GetEnvironmentVariable("ECHO_PLAY_GAMES_ID");
             if(!string.IsNullOrEmpty(gameId)){
@@ -253,8 +262,8 @@ namespace ShadowPartner.Editor
                 PlayerSettings.productName="Echo Heist";
                 PlayerSettings.bundleVersion="1.6.0";
                 bool hosted=Environment.GetEnvironmentVariable("ECHO_HOSTED")=="1";
-                if(android)PlayerSettings.Android.bundleVersionCode=hosted?10:9;
-                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber=hosted?"9":"8";
+                if(android)PlayerSettings.Android.bundleVersionCode=hosted?11:9;
+                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber=hosted?"10":"8";
                 PlayerSettings.SplashScreen.show=false;
                 if(!web)
                 {

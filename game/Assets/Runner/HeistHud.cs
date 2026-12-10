@@ -46,12 +46,12 @@ namespace ShadowRunner
         {
             for(int i=0;i<3;i++) GUI.DrawTexture(new Rect(x+(i-1)*d*1.3f-d*.5f,y-d*.5f,d,d),star,ScaleMode.StretchToFill,true,0,i<count?Gold:Line,0,0);
         }
-        bool Hit(float x,float y,float w,float h)
+        bool Hit(float x,float y,float w,float h,bool quiet=false)
         {
             if(!click || !new Rect(x,y,w,h).Contains(tap))return false;
-            click=false;UiTick();return true;
+            click=false;if(!quiet)UiTick();return true;
         }
-        bool Button(float x,float y,float w,float h,string title,bool hot=false,int size=37,int symbol=-1)
+        bool Button(float x,float y,float w,float h,string title,bool hot=false,int size=37,int symbol=-1,bool quiet=false)
         {
             var hitbox=new Rect(x,y,w,h);
             float press=profile.Reduced || !hitbox.Contains(pressedPlace)?0:Clamp01(1-(Time.unscaledTime-pressedAt)*6);
@@ -78,7 +78,7 @@ namespace ShadowRunner
                 Mark(symbol,x+w*.5f-tw*.5f-pad*.5f,y+h*.5f,pad*.402f,hot?Ink:Ice);
             }
             Mid(x+pad,y-2,w-pad,h,title,size,hot?Ink:White);
-            return Hit(hitbox.x,hitbox.y,w,h);
+            return Hit(hitbox.x,hitbox.y,w,h,quiet);
         }
         readonly GUIContent measure=new GUIContent();
         float LabelWidth(string s,int size){display.fontSize=size;measure.text=s;return display.CalcSize(measure).x;}
@@ -121,6 +121,7 @@ namespace ShadowRunner
                 case Page.Club: Club();break;
                 case Page.Daily: case Page.Contracts: Contracts();break;
                 case Page.Controls: TouchSettings();break;
+                case Page.Sound: SoundSettings();break;
                 case Page.Collection: Collection();break;
                 case Page.Levels: Levels();break;
                 case Page.Play: PlayHud();break;
@@ -238,7 +239,7 @@ namespace ShadowRunner
             if(Header("SETTINGS","Applies immediately. Difficulty changes on your next heist.",back))return;
             for(int i=0;i<8;i++){
                 bool on=i==0?profile.Audio:i==1?profile.Buzz:i==2?profile.Mirror:i==3?profile.Fixed:i==4?profile.Assist:i==5?profile.Large:i==6?profile.Saver:profile.Reduced;
-                string t=i==0?"Sound effects":i==1?"Haptics if supported":i==2?"Left-handed actions":i==3?"Fixed joystick":i==4?"Auto-jump assist":i==5?"Larger buttons":i==6?"Battery saver  /  30 fps":"Reduce effects";
+                string t=i==0?"Game audio":i==1?(hasMotor?"Haptics":"Haptics unavailable"):i==2?"Left-handed actions":i==3?"Fixed joystick":i==4?"Auto-jump assist":i==5?"Larger buttons":i==6?"Battery saver  /  30 fps":"Reduce effects";
                 int x=88+(i%2)*762,y=220+(i/2)*100;
                 Panel(x,y,731,86,Dim(Slate,.92f),19);
                 Mark(i==0?22:i==1?23:i==2?9:i==3?17:i==4?0:i==5?30:i==6?1:2,x+44,y+43,23,on?Mint:Grey);
@@ -246,9 +247,10 @@ namespace ShadowRunner
                 Box(x+598,y+17,104,52,on?Mint:Line,26);
                 Dot(x+(on?675:625),y+43,20,on?Ink:White);
                 if(on)Mark(24,x+625,y+43,14,Ink);
-                if(Hit(x,y,731,86)){
+                if(i==1 && !hasMotor){Box(x+578,y+8,139,70,Slate,12);Mid(x+578,y+8,139,70,"—",30,Grey);continue;}
+                if(Hit(x,y,731,86,i<2)){
                     switch(i){
-                        case 0:profile.Audio=!on;break;case 1:profile.Buzz=!on;break;
+                        case 0:case 1:Master(i,!on);break;
                         case 2:profile.Mirror=!on;break;case 3:profile.Fixed=!on;break;
                         case 4:profile.Assist=!on;if(game!=null){game.AutoJump=!guide && (Campaign || practice) && (game.Mode==0 || profile.Assist);if(game.AutoJump && game.Mode>0)eligible=false;}break;
                         case 5:if(!profile.SetLarge(!on)){conflictUntil=Time.unscaledTime+2;Show(Page.Controls);return;}break;case 6:profile.Saver=!on;break;case 7:profile.Reduced=!on;break;
@@ -257,12 +259,12 @@ namespace ShadowRunner
                 }
             }
             if(Button(88,635,486,89,"TOUCH LAYOUT",false,34,17))Show(Page.Controls);
-            if(Button(593,635,486,89,profile.Race?"BEST GHOST   /   ON":"BEST GHOST   /   OFF",profile.Race,32)){profile.Race=!profile.Race;SavePrefs();}
+            if(Button(593,635,486,89,profile.Race?"BEST GHOST   /   ON":"BEST GHOST   /   OFF",profile.Race,32)){profile.Race=!profile.Race;if(back==Page.Pause && !guide)ResetRival();SavePrefs();}
             if(Button(1098,635,483,89,"HOW TO PLAY")) {requested=0;Show(Page.Training);}
             Modes(742);
             if(Button(88,847,439,76,profile.Wide?"WIDE CAMERA":"STANDARD CAMERA",profile.Wide,27)){profile.Wide=!profile.Wide;snap=true;SavePrefs();}
             if(Button(547,847,436,76,profile.Shake?"SHAKE   /   ON":"SHAKE   /   OFF",profile.Shake,27)){profile.Shake=!profile.Shake;SavePrefs();}
-            Mid(990,847,597,76,"Assisted Normal / Expert ghosts are off.",24,Grey);
+            if(Button(1003,847,578,76,"SOUND & HAPTICS",false,29,22))Show(Page.Sound);
         }
         void Training()
         {

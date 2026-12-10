@@ -151,6 +151,7 @@ namespace ShadowRunner
                 // Keep the physical layout, device preferences, and in-progress checkpoint local.
                 p.Touch=profile.Touch;p.Fixed=profile.Fixed;p.Large=profile.Large;p.Mirror=profile.Mirror;
                 p.Saver=profile.Saver;p.Audio=profile.Audio;p.Buzz=profile.Buzz;p.Reduced=profile.Reduced;
+                p.Wide=profile.Wide;p.Shake=profile.Shake;p.Assist=profile.Assist;p.Race=profile.Race;
                 p.Opacity=profile.Opacity;p.Sensitivity=profile.Sensitivity;p.Reach=profile.Reach;
                 profile=p;Look();
                 PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile));Ack(r>0?r:me.revision,true);

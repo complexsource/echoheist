@@ -71,7 +71,7 @@ namespace ShadowRunner
         }
         void ClaimDrop(int day,int streak){
             int prize=profile.CheckIn(day,streak);if(prize==0)return;
-            banner="Daily drop collected    /    +"+prize+" credits";SavePrefs();UiTick();
+            banner="Daily drop collected    /    +"+prize+" credits";SavePrefs();PlayCue(Prize,.75f,RewardPulse);
         }
         void MissionStat(int x,string label,int value,int goal){
             Text(x,693,271,55,label,31,White,false,true);Mid(x+228,693,94,55,Min(value,goal)+" / "+goal,31,value>=goal?Mint:Grey);
@@ -95,7 +95,7 @@ namespace ShadowRunner
             Mid(470,608,1075,62,rule,33,Grey);
             if(Button(484,754,375,88,"LOCKER",false,34,8))Show(Page.Collection);
             if(Button(880,754,649,88,profile.Style==i?"EQUIPPED":own?"EQUIP":i>2?"VIEW EVENTS":ready?"BUY & EQUIP":"EARN CREDITS",profile.Style!=i,35)){
-                if(ready && profile.Wear(i)){Look();SavePrefs();banner="Outfit equipped";}
+                if(ready && profile.Wear(i)){if(!own)PlayCue(Prize,.65f,RewardPulse);Look();SavePrefs();banner="Outfit equipped";}
                 else ChangeTab(0);
             }
         }

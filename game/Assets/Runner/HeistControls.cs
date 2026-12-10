@@ -84,21 +84,34 @@ namespace ShadowRunner
         }
         void Icon(int i,float x,float y,float r,Color color){
             if(i<3 || i==8){Mark(i==8?15:i,x,y,r,color);return;}
-            GUI.DrawTexture(new Rect(x-r,y-r,r*2,r*2),glyphs[i],ScaleMode.StretchToFill,true,0,color,0,0);
+            var before=GUI.color;
+            GUI.color*=color;
+            GUI.DrawTextureWithTexCoords(new Rect(x-r,y-r,r*2,r*2),glyphs[i],new Rect(0,0,1,1));
+            GUI.color=before;
+        }
+        // Project the animated body, not only the feet. Never move a captured touch or its hit area.
+        float Clearance(Vector2 p,float r,Vector2 feet,float zoom){
+            float dx=Max(0,Abs(p.x-feet.x)-45*zoom);
+            float dy=Max(0,Abs(p.y-feet.y+58*zoom)-67*zoom);
+            return SmoothStep(.065f,1,(Sqrt(dx*dx+dy*dy)-r)/76);
+        }
+        void ControlDot(float x,float y,float radius,Color color){
+            Dot(x,y,radius,Dim(color,color.a*GUI.color.a));
         }
         void Controls(bool preview)
         {
-            var player=preview?new Vector2(-1000,-1000):Project(game.X,game.Y-55);
+            var feet=preview?Vector2.zero:Project(game.X+game.AlignX,game.Y);
+            float zoom=preview?1:view.height/lens.height;
             var normal=GUI.color;
             float r=StickRadius;
             Vector2 p=stickId==-1?Pad:new Vector2(Clamp(baseAt.x,r-extraX,Width+extraX-r),Clamp(baseAt.y,124+r,Height+extraY-r));
             float alpha=profile.Touch[1]*.01f;
             if(preview)Selection(0,p,r);
-            GUI.color=Dim(normal,alpha*((p-player).magnitude<r+63?.33f:stickId==-1 && !preview?.82f:1));
+            GUI.color=Dim(normal,alpha*(preview?1:Clearance(p,r,feet,zoom)));
             Icon(6,p.x,p.y,r,White);
             if(stickId!=-1 && !preview && axis!=Vector2.zero){
                 Vector2 arrow=p+axis.normalized*r*.82f;
-                Dot(arrow.x,arrow.y,r*.16f,Dim(Mint,.36f));Dot(arrow.x,arrow.y,r*.055f,Mint);
+                ControlDot(arrow.x,arrow.y,r*.16f,Dim(Mint,.36f));ControlDot(arrow.x,arrow.y,r*.055f,Mint);
             }
             var knob=p+(preview?Vector2.zero:knobVector)*r*.56f;
             Icon(7,knob.x,knob.y,r*.395f,White);
@@ -110,16 +123,16 @@ namespace ShadowRunner
                 alpha=profile.Touch[5*(i+1)+1]*.01f;
                 GUI.color=normal;
                 if(preview)Selection(i+1,p,r);
-                GUI.color=Dim(normal,alpha*((p-player).magnitude<r+51?.3f:1));
+                GUI.color=Dim(normal,alpha*(preview?1:Clearance(p,r,feet,zoom)));
                 float ready=profile.Reduced || preview?0:Clamp01(1-(Time.unscaledTime-readyAt[i])*3.6f);
                 float flash=Max(pulse,ready*.85f);
                 if(i==0 && jumpId!=-1 && !preview)flash=Max(.42f,flash);
                 if(flash>0){
-                    Dot(p.x,p.y,r+17*(1-flash),Dim(accent,flash*.66f));
+                    ControlDot(p.x,p.y,r+17*(1-flash),Dim(accent,flash*.66f));
                     if(!profile.Reduced && !profile.Saver && pulse>0){
                         for(int k=-1;k<=1;k++){
                             float d=r*(1.02f+.32f*(1-pulse)),a=k*.31f+(i==1?0:-PI*.5f);
-                            Dot(p.x+Cos(a)*d,p.y+Sin(a)*d,3+3*pulse,Dim(accent,pulse));
+                            ControlDot(p.x+Cos(a)*d,p.y+Sin(a)*d,3+3*pulse,Dim(accent,pulse));
                         }
                     }
                 }
@@ -144,7 +157,10 @@ namespace ShadowRunner
         void Selection(int i,Vector2 p,float r){
             if(selectedControl!=i)return;
             float radius=r+11+(profile.Reduced?0:2*Sin(Time.unscaledTime*4));
-            Dot(p.x,p.y,radius,Highlight(i));Dot(p.x,p.y,radius-4,Ink);
+            for(int k=0;k<8;k++){
+                float a=k*PI*.25f;
+                Dot(p.x+Cos(a)*radius,p.y+Sin(a)*radius,5,Highlight(i));
+            }
         }
         void EndLayoutEdit(){
             if(layoutId==-1)return;
@@ -162,7 +178,6 @@ namespace ShadowRunner
                 }
             }
             if(id!=layoutId)return layoutId!=-1;
-            if(end){EndLayoutEdit();return true;}
             int i=selectedControl,n=i*5;
             var values=profile.Touch;
             if(slider<0){
@@ -177,6 +192,7 @@ namespace ShadowRunner
                     else profile.Large=false;
                 }else values[n+slider]=value;
             }
+            if(end)EndLayoutEdit();
             return true;
         }
         void TouchSettings()

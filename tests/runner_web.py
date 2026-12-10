@@ -506,6 +506,134 @@ with sync_playwright() as p:
             page.wait_for_timeout(990)
         assert not errors,errors
         print('PASS full canvas, safe Pause and Jump on eight landscape layouts including 874x402 and foldable')
+    def feedback_test():
+        # Tap only the real UI. Measure the final Web Audio bus and the composited controller
+        # pixels so a changed preference with a silent output or opaque bezel fails this test.
+        import io
+        from PIL import Image, ImageChops, ImageStat
+        page.add_init_script("""(()=>{
+          window.meter={cues:[],pulses:[],peak:0,beds:0};
+          if(navigator.vibrate){
+            const vibrate=navigator.vibrate.bind(navigator);
+            navigator.vibrate=p=>{meter.pulses.push(p);return vibrate(p);};
+          }
+          const connect=AudioNode.prototype.connect;
+          AudioNode.prototype.connect=function(dest,...args){
+            if(dest===this.context.destination && this instanceof DynamicsCompressorNode){
+              const a=this.context.createAnalyser(), data=new Float32Array(2048);
+              connect.call(this,a);connect.call(a,dest);
+              setInterval(()=>{
+                a.getFloatTimeDomainData(data);
+                for(const x of data)meter.peak=Math.max(meter.peak,Math.abs(x));
+              },12);
+              return dest;
+            }
+            return connect.call(this,dest,...args);
+          };
+          const start=AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start=function(...args){
+            if(this.buffer?.sampleRate===24000){
+              meter.cues.push(this.buffer.length);
+              if(this.loop)meter.beds++;
+            }
+            return start.apply(this,args);
+          };
+        })()""")
+        page.goto(url,wait_until="domcontentloaded",timeout=100000)
+        ready()
+        def meter():
+            return page.evaluate("()=>meter")
+        def pixels(i):
+            px,py=coords(*[(168,773),(1528,797),(1288,830),(1443,568)][i],
+                         "right-bottom" if i else "left-bottom")
+            im=Image.open(io.BytesIO(page.screenshot(scale="css"))).convert("RGB")
+            x,y=round(px),round(py)
+            return im.crop((x-27,y-27,x+27,y+27))
+        def delta(a,b):
+            return round(sum(ImageStat.Stat(ImageChops.difference(a,b)).mean)/3,2)
+        tap(529,845,5);tap(330,684,13)
+        low=[]
+        for i in range(4):
+            tap(250+i*378,257,13,160)
+            tap(1075,636,13,220)
+            bright=pixels(i)
+            tap(596,636,13,220)
+            low.append(pixels(i))
+            d=delta(bright,low[-1])
+            print("Opacity pixel delta",i,d)
+            assert d>8,(i,d)
+        tap(1458,97,5);tap(1280,880,16)
+        capture("sound-settings")
+        tap(770,468,16);tap(770,305,16)
+        before=meter()
+        assert before["peak"]>.005 and before["beds"]>=1,before
+        if page.evaluate("()=>typeof navigator.vibrate==='function'"):
+            tap(770,645,16)
+        tap(1458,97,5);tap(1452,99,0)
+        assert len(meter()["cues"])==len(before["cues"]),meter()
+        page.reload(wait_until="domcontentloaded",timeout=100000);ready()
+        tap(529,845,5);tap(330,684,13)
+        for i in range(4):
+            tap(250+i*378,257,13,230)
+            d=delta(low[i],pixels(i))
+            print("Saved opacity delta",i,d)
+            assert d<3,(i,d)
+        assert not meter()["cues"] and not meter()["pulses"],meter()
+        tap(840,853,13);tap(1458,97,5);tap(1280,880,16)
+        tap(1433,301,16);tap(1217,471,16)
+        if page.evaluate("()=>typeof navigator.vibrate==='function'"):
+            tap(995,645,16);tap(1433,645,16)
+            pulses=meter()["pulses"]
+            assert len(pulses)>=2 and pulses[-1][0]>pulses[-2][0],pulses
+        tap(1458,97,5);tap(1452,99,0)
+        tap(345,621,6);tap(840,828,2,1400)
+        capture("feedback-spawn")
+        # Put a real floating stick directly over the idle runner. The old disk
+        # must disappear, and the exposed hero must remain almost unchanged.
+        cdp=context.new_cdp_session(page)
+        def shot():
+            return Image.open(io.BytesIO(page.screenshot(scale="css"))).convert("RGB")
+        a=shot()
+        cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":256,"y":199,"id":41}]})
+        page.wait_for_timeout(185)
+        b=shot()
+        capture("feedback-overlap")
+        cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+        area=(235,164,281,228)
+        home=(38,291,100,351)
+        covered=delta(a.crop(area),b.crop(area))
+        moved=delta(a.crop(home),b.crop(home))
+        print("Runner and joystick deltas",covered,moved)
+        assert covered<22 and moved>18,(covered,moved)
+        page.wait_for_timeout(180)
+        before=len(meter()["cues"])
+        tap(1528,797,wait=40,anchor="right-bottom")
+        expect("s.flags&8")
+        expect("!(s.flags&8)")
+        page.wait_for_timeout(160)
+        tap(1443,568,wait=200,anchor="right-bottom")
+        tap(1288,830,wait=330,anchor="right-bottom")
+        result=meter()
+        play=result["cues"][before:]
+        print("Measured mix",result,flush=True)
+        # The bank includes each layer's starting offset as well as its duration.
+        import struct
+        bank=(Path(__file__).resolve().parents[1]/"game/Assets/Runner/Resources/HeistSounds.bytes").read_bytes()
+        rate,total=struct.unpack_from("<II",bank)
+        assert rate==24000 and total==34
+        sizes=[]
+        offset=8
+        for _ in range(total):
+            n=struct.unpack_from("<I",bank,offset)[0]
+            sizes.append(n)
+            offset+=4+n*2
+        assert offset==len(bank)
+        assert play[:4]==[sizes[i] for i in (1,7,3,2)],play
+        assert result["peak"]>.02 and result["beds"]>=2,result
+        if page.evaluate("()=>typeof navigator.vibrate==='function'"):
+            assert 14 in result["pulses"] and 26 in result["pulses"],result
+        assert not errors,errors
+        print("PASS four control opacities, restart, mute, mix preview, supported haptics, live jump, land, echo and dash audio")
     def tune():
         page.goto(url,wait_until="domcontentloaded",timeout=100000)
         ready()
@@ -611,6 +739,8 @@ with sync_playwright() as p:
             two_thumbs();sys.exit(0)
         if "--devices" in sys.argv:
             devices();sys.exit(0)
+        if "--feedback" in sys.argv:
+            feedback_test();sys.exit(0)
         if "--tune" in sys.argv:
             tune();sys.exit(0)
         if "--offline" in sys.argv:

@@ -1,14 +1,39 @@
 #import <UIKit/UIKit.h>
 
-extern "C" void EchoImpact(int intensity) {
+// UIKit owns the actuator and respects system haptic preferences. All state lives on the main queue.
+static UIImpactFeedbackGenerator *drivers[5];
+static UISelectionFeedbackGenerator *selection;
+static NSUInteger generation;
+static void strike(NSInteger style, CGFloat power) {
+    if (@available(iOS 13.0, *)) {
+        if (!drivers[style]) drivers[style]=[[UIImpactFeedbackGenerator alloc] initWithStyle:(UIImpactFeedbackStyle)style];
+        [drivers[style] impactOccurredWithIntensity:MIN(1.0,power)];
+        [drivers[style] prepare];
+    } else {
+        style=MIN(style,2);
+        if (!drivers[style]) drivers[style]=[[UIImpactFeedbackGenerator alloc] initWithStyle:(UIImpactFeedbackStyle)style];
+        [drivers[style] impactOccurred];
+        [drivers[style] prepare];
+    }
+}
+extern "C" void EchoImpact(int kind,int strength) {
     dispatch_async(dispatch_get_main_queue(), ^{
-        static UIImpactFeedbackGenerator *generators[3];
-        const NSInteger i = MIN(2, MAX(0, intensity));
-        if (!generators[i]) {
-            generators[i] = [[UIImpactFeedbackGenerator alloc] initWithStyle:(UIImpactFeedbackStyle)i];
+        NSUInteger token=++generation;
+        if(kind<1 || kind>10 || strength==0 || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
+        if(kind==1 && strength==2){
+            if(!selection)selection=[UISelectionFeedbackGenerator new];
+            [selection selectionChanged];[selection prepare];return;
         }
-        [generators[i] impactOccurred];
-        [generators[i] prepare];
+        const CGFloat weight[]={0,.32,.61,.8,.91,.65,.43,1,1,.78,.57};
+        const NSInteger styles[]={0,0,0,3,4,1,4,2,2,1,0};
+        const int gap[]={0,0,0,0,0,63,0,0,92,116,76};
+        CGFloat scale=strength==1?.46:strength==2?.78:1;
+        strike(styles[kind],weight[kind]*scale);
+        if(!gap[kind])return;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)gap[kind]*NSEC_PER_MSEC),dispatch_get_main_queue(), ^{
+            if(token!=generation || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
+            strike(kind==9?2:kind==5?3:0,scale*(kind==9?.97:kind==10?.74:.46));
+        });
     });
 }
 

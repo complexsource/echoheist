@@ -2,36 +2,108 @@
 window.echoPlayer=(()=>{
   const el=id=>document.getElementById(id);
   const frame=el('frame'), canvas=el('game');
-  let instance,audio;
-  const effects=[];
-  const durations=[.105,.11,.23,.26,.15,.22,.38,.074,.28,.054,.069,.38,.252,.147,.083,.175,.32,.245,.048];
-  const bands=[5400,1050,2900,1450,470,200,3100,300,4100,650,2350,1650,6110,970,410,235,720,2350,2600];
-  function unlock(){
-    if(!(window.AudioContext||window.webkitAudioContext))return;
-    try{
-      if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();
-      if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{});
-    }catch{}
+  let instance,audio,master,limiter,raw,bed,pending,enabled=false,airId=32,airGain=0;
+  const effects=[], voices=new Set();
+  const lengths=[0,7,11,16,21,14,8,25,32,24,12];
+  const gaps=[0,0,0,0,0,53,0,0,70,93,58];
+  function bank(bytes){
+    raw=bytes;decode();
+    return typeof navigator.vibrate==='function'?1:0;
   }
-  function feedback(id,sound,vibrate){
-    if(vibrate && navigator.vibrate)try{navigator.vibrate(id===5?36:id===6?22:id===11?14:8);}catch{}
-    if(!sound || !audio || audio.state!=='running')return;
-    const length=durations[id];if(!length)return;
-    if(!effects[id]){
-      const buffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*length),audio.sampleRate);
-      const data=buffer.getChannelData(0);
-      for(let i=0;i<data.length;i++){
-        const t=i/data.length,env=(id===2||id===3)?Math.sin(t*Math.PI)*(1-t):(1-t)*(1-t);
-        const volume=id===9||id===10?.071:id===18?.105:id===5||id===7?.41:.30;
-        data[i]=(2*Math.random()-1)*Math.min(1,i*.022)*env*volume;
-      }
-      effects[id]=buffer;
+  // Mono PCM is shared with the native player. Decode once, even after an interruption.
+  function decode(){
+    if(!raw || !audio)return;
+    const view=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);
+    const hz=view.getUint32(0,true), count=view.getUint32(4,true);
+    let offset=8;
+    for(let i=0;i<count;i++){
+      const n=view.getUint32(offset,true);offset+=4;
+      const buffer=audio.createBuffer(1,n,hz), data=buffer.getChannelData(0);
+      for(let j=0;j<n;j++,offset+=2)data[j]=view.getInt16(offset,true)/32768;
+      effects[i]=buffer;
     }
-    const s=audio.createBufferSource(),f=audio.createBiquadFilter();
-    f.type='bandpass';f.frequency.value=bands[id];
-    f.Q.value=id===0?4:id===18?.7:1.4;
-    f.frequency.exponentialRampToValueAtTime(id===0?7900:id===1?3500:id===3?5300:id===18?850:142,audio.currentTime+length);
-    s.buffer=effects[id];s.connect(f).connect(audio.destination);s.onended=()=>{s.disconnect();f.disconnect();};s.start();
+    raw=null;
+  }
+  function stop(voice){
+    if(!voice)return;
+    voice.source.onended=null;
+    try{voice.source.stop();}catch{}
+    voice.source.disconnect();voice.volume.disconnect();voice.balance?.disconnect();
+    voices.delete(voice);
+  }
+  function play(id,gain,rate=1,pan=0,delay=0,loop=false){
+    if(!effects[id])return;
+    if(!loop && voices.size>=10)stop(voices.values().next().value);
+    const source=audio.createBufferSource(),volume=audio.createGain();
+    const balance=pan && audio.createStereoPanner?audio.createStereoPanner():null;
+    const voice={source,volume,balance,id};
+    source.buffer=effects[id];source.playbackRate.value=rate;source.loop=loop;
+    volume.gain.value=loop?0:gain;
+    source.connect(volume);
+    if(balance){balance.pan.value=pan;volume.connect(balance).connect(master);}
+    else volume.connect(master);
+    source.onended=()=>stop(voice);
+    if(!loop)voices.add(voice);
+    source.start(audio.currentTime+delay);
+    return voice;
+  }
+  function sync(){
+    if(!audio)return;
+    if(!enabled || document.hidden){
+      pending=null;
+      for(const voice of voices)stop(voice);
+      stop(bed);bed=null;return;
+    }
+    if(audio.state!=='running')return;
+    if(bed && (!airGain || bed.id!==airId)){stop(bed);bed=null;}
+    if(airGain && !bed)bed=play(airId,airGain,1,0,0,true);
+    if(bed)bed.volume.gain.setTargetAtTime(airGain,audio.currentTime,.055);
+    if(pending){
+      const {args,time}=pending;pending=null;
+      if(performance.now()-time<240)play(...args);
+    }
+  }
+  function mix(on,id,gain){
+    enabled=!!on;airId=id;airGain=gain;
+    sync();
+  }
+  function unlock(){
+    const Context=window.AudioContext||window.webkitAudioContext;
+    if(!Context || document.hidden || !enabled)return;
+    try{
+      if(!audio){
+        audio=new Context({latencyHint:'interactive'});
+        master=audio.createGain();limiter=audio.createDynamicsCompressor();
+        limiter.threshold.value=-10;limiter.ratio.value=5;
+        limiter.knee.value=9;limiter.attack.value=.003;limiter.release.value=.12;
+        master.connect(limiter).connect(audio.destination);
+        audio.onstatechange=sync;decode();
+      }
+      if(audio.state!=='running')audio.resume().then(sync).catch(()=>{});
+      else if(pending || (airGain && !bed))sync();
+    }catch{ /* Reattempt on the next trusted gesture. */ }
+  }
+  function feedback(id,gain,rate,pan,pulse,strength,delay){
+    if(document.hidden)return;
+    if(pulse && navigator.vibrate){
+      const ms=Math.round(lengths[pulse]*(strength+2)/4);
+      try{navigator.vibrate(gaps[pulse]?[ms,gaps[pulse],pulse===9?ms+6:(ms>>1)+2]:ms);}catch{}
+    }
+    if(!enabled || !gain)return;
+    if(audio?.state==='running')play(id,gain,rate,pan,delay);
+    else{
+      pending={args:[id,gain,rate,pan,delay],time:performance.now()};
+      unlock();
+    }
+  }
+  function sleep(){
+    pause();pending=null;
+    if(audio){
+      stop(bed);bed=null;
+      for(const voice of voices)stop(voice);
+      audio.suspend().catch(()=>{});
+    }
+    try{navigator.vibrate?.(0);}catch{}
   }
   function pause(){if(instance)instance.SendMessage('Echo Heist','Suspend');}
   function fit(){
@@ -68,12 +140,12 @@ window.echoPlayer=(()=>{
     addEventListener('orientationchange',resize);
     setInterval(()=>{if(!document.hidden && (w!==innerWidth || h!==innerHeight))resize();},500);
     document.addEventListener('visibilitychange',()=>{
-      if(document.hidden){pause();audio?.suspend().catch(()=>{});}
+      if(document.hidden)sleep();
       else resize();
     });
     addEventListener('pageshow',resize);
-    addEventListener('pagehide',pause);addEventListener('blur',pause);
-    for(const type of ['touchstart','pointerdown','keydown'])addEventListener(type,unlock,{passive:true});
+    addEventListener('pagehide',sleep);addEventListener('blur',pause);
+    for(const type of ['touchstart','touchend','pointerdown','pointerup','click','keydown'])addEventListener(type,unlock,{capture:true,passive:true});
     canvas.addEventListener('contextmenu',e=>e.preventDefault());
     el('reload').onclick=()=>location.reload();
     // Start caching after first paint so the initial download stays on the critical path.
@@ -110,5 +182,5 @@ window.echoPlayer=(()=>{
     };
     document.head.appendChild(script);
   }
-  return {boot,feedback,status:{}};
+  return {boot,feedback,bank,mix,status:{}};
 })();

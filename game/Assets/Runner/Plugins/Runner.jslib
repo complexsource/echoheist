@@ -30,5 +30,13 @@ mergeInto(LibraryManager.library, {
     if(navigator.share)navigator.share({text:value}).catch(function(e){if(e.name!=="AbortError")fallback();});
     else fallback();
   },
-  EchoFeedback: function (effect,sound,vibrate) { window.echoPlayer.feedback(effect,sound,vibrate); }
+  EchoBank: function(ptr,size) {
+    return window.echoPlayer.bank ? window.echoPlayer.bank(HEAPU8.slice(ptr,ptr+size)) : 0;
+  },
+  EchoMix: function(enabled,bed,gain) {
+    if(window.echoPlayer.mix) window.echoPlayer.mix(enabled,bed,gain);
+  },
+  EchoFeedback: function(effect,gain,rate,pan,pulse,strength,delay) {
+    if(window.echoPlayer.bank) window.echoPlayer.feedback(effect,gain,rate,pan,pulse,strength,delay);
+  }
 });
