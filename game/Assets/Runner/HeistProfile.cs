@@ -9,6 +9,55 @@ namespace ShadowRunner
         public int Credits,Stamp, LastPaid=-1, Week=-1, Leg, WeeklyPoints, Caches, Owned, Reach, Opacity=2, Sensitivity=1;
         public int[] Gear=new int[6];
         public bool Race=true;
+        // Per-control size, opacity, response, distance from side and vertical position.
+        // Store positions relative to the safe edge so layouts survive aspect changes and mirroring.
+        public int[] Touch;
+        public void InitTouch(bool reset=false){
+            if(!reset && Touch!=null && Touch.Length==20 && TouchValid())return;
+            if(reset){Fixed=false;Large=false;Opacity=2;Sensitivity=1;Reach=0;}
+            Touch=new int[20];
+            for(int i=0;i<4;i++){
+                int n=i*5;
+                Touch[n]=Large?114:100;
+                Touch[n+1]=55+19*Opacity;
+                Touch[n+2]=i==0?75+25*Sensitivity:100;
+                Touch[n+3]=(i==0?168:i==1?144:i==2?384:229)+Reach*33;
+                Touch[n+4]=(i==0?773:i==1?797:i==2?830:568)-Reach*36;
+                Confine(i);
+            }
+        }
+        public float ControlRadius(int i)=>(i==0?128:i==1?86:70)*Touch[i*5]*.01f;
+        public float HitRadius(int i)=>ControlRadius(i)+18+(Touch[i*5+2]-100)*.30f;
+        public void Confine(int i){
+            int n=i*5, margin=(int)Math.Ceiling(ControlRadius(i))+14;
+            Touch[n+3]=Math.Max(margin,Math.Min(539-margin,Touch[n+3]));
+            Touch[n+4]=Math.Max(320+margin,Math.Min(941-margin,Touch[n+4]));
+        }
+        public bool TouchValid(){
+            for(int i=0;i<4;i++){
+                int n=i*5;
+                if(Touch[n]<80 || Touch[n]>135 || Touch[n+1]<30 || Touch[n+1]>100 || Touch[n+2]<50 || Touch[n+2]>150)return false;
+                float r=ControlRadius(i)+13;
+                if(Touch[n+3]<r || Touch[n+3]>539-r || Touch[n+4]<320+r || Touch[n+4]>941-r)return false;
+                for(int j=1;j<i;j++){
+                    float dx=Touch[n+3]-Touch[j*5+3],dy=Touch[n+4]-Touch[j*5+4],gap=ControlRadius(i)+ControlRadius(j)+9;
+                    if(dx*dx+dy*dy<gap*gap)return false;
+                }
+            }
+            return true;
+        }
+        public bool TryLayout(int i,int percent,int x,int y){
+            int n=i*5,old=Touch[n],ox=Touch[n+3],oy=Touch[n+4];
+            Touch[n]=percent;Touch[n+3]=x;Touch[n+4]=y;Confine(i);
+            if(TouchValid())return true;
+            Touch[n]=old;Touch[n+3]=ox;Touch[n+4]=oy;return false;
+        }
+        public bool SetLarge(bool large){
+            int[] original=(int[])Touch.Clone();
+            for(int i=0;i<4;i++){Touch[i*5]=large?114:100;Confine(i);}
+            if(!TouchValid()){Touch=original;return false;}
+            Large=large;return true;
+        }
         // Completion is derived from the existing save, including pre-1.3 runs.
         public int Contracts, Pin, Favorite;
         public bool Complete => Array.IndexOf(Stars,0)<0;

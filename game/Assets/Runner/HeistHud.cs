@@ -89,17 +89,18 @@ namespace ShadowRunner
             if(page==Page.Result && game.Won && !profile.Reduced && Time.unscaledTime-changed<.65f){click=false;return;}
             var matrix=GUI.matrix;
             GUI.matrix=Matrix4x4.TRS(new Vector3(left,top,0),Quaternion.identity,new Vector3(scale,scale,1));
-            if(!Active && page!=Page.Collection)GUI.DrawTexture(new Rect(0,0,Width,Height),cover);
-            if(page!=Page.Play && page!=Page.Home && page!=Page.Collection)Box(0,0,Width,Height,Dim(Ink,page==Page.Result?.54f:Active?.76f:.88f));
+            if(!Active && page!=Page.Collection)GUI.DrawTexture(view,cover,ScaleMode.ScaleAndCrop);
+            if(page!=Page.Play && page!=Page.Home && page!=Page.Collection)Box(view.x,view.y,view.width,view.height,Dim(Ink,page==Page.Result?.54f:Active?.76f:.88f));
             if(page!=Page.Play && page!=Page.Home && !Active && page!=Page.Collection){
-                GUI.DrawTexture(new Rect(0,0,Width,Height),veil);
-                Box(0,0,Width,6,Dim(Mint,.9f));
-                Box(0,6,Width,3,Dim(Ice,.16f));
+                GUI.DrawTexture(view,veil);
+                Box(view.x,view.y,view.width,6,Dim(Mint,.9f));
+                Box(view.x,view.y+6,view.width,3,Dim(Ice,.16f));
             }
             if(!profile.Reduced && page!=Page.Play){
                 float start=page==Page.Result && game.Won?.65f:0;
                 float t=1-Clamp01((Time.unscaledTime-changed-start)*4.7f);
-                GUI.matrix*=Matrix4x4.Translate(new Vector3(0,26*t*t,0));
+                float ease=t*t*(3-2*t);
+                GUI.matrix*=Matrix4x4.Translate(new Vector3(0,22*ease,0));
             }
             switch(page){
                 case Page.Home: Home();break;
@@ -116,12 +117,15 @@ namespace ShadowRunner
                 default: Overlay();break;
             }
             float fade=1-(Time.unscaledTime-changed)/.23f;
-            if(page!=Page.Result && !profile.Reduced && fade>0)Box(0,0,Width,Height,Dim(Ink,fade*.65f));
+            if(page!=Page.Result && !profile.Reduced && fade>0){
+                Box(view.x,view.y-30,view.width,view.height+60,Dim(Ink,fade*fade*.66f));
+                if(!profile.Saver)Box(view.x,view.y+(1-fade)*view.height,view.width,3,Dim(Ice,.18f*fade));
+            }
             GUI.matrix=matrix;click=false;
         }
         void Home()
         {
-            GUI.DrawTexture(new Rect(0,0,978,Height),veil,ScaleMode.StretchToFill,true,0,Dim(White,.83f),0,0);
+            GUI.DrawTexture(new Rect(view.x,view.y,978-view.x,view.height),veil,ScaleMode.StretchToFill,true,0,Dim(White,.83f),0,0);
             float offset=profile.Reduced?0:3*Sin(Time.unscaledTime*1.6f);
             var titleMatrix=GUI.matrix;
             var skew=Matrix4x4.identity;skew.m01=-.118f;skew.m03=52;
@@ -231,13 +235,14 @@ namespace ShadowRunner
                         case 0:profile.Audio=!on;break;case 1:profile.Buzz=!on;break;
                         case 2:profile.Mirror=!on;break;case 3:profile.Fixed=!on;break;
                         case 4:profile.Assist=!on;if(game!=null){game.AutoJump=!guide && (Campaign || practice) && (game.Mode==0 || profile.Assist);if(game.AutoJump && game.Mode>0)eligible=false;}break;
-                        case 5:profile.Large=!on;break;case 6:profile.Saver=!on;break;case 7:profile.Reduced=!on;break;
+                        case 5:if(!profile.SetLarge(!on)){conflictUntil=Time.unscaledTime+2;Show(Page.Controls);return;}break;case 6:profile.Saver=!on;break;case 7:profile.Reduced=!on;break;
                     }
                     SavePrefs();art.Quiet=profile.Saver || profile.Reduced;
                 }
             }
-            if(Button(88,635,731,89,"TOUCH LAYOUT  /  BEST GHOST",false,34))Show(Page.Controls);
-            if(Button(850,635,731,89,"HOW TO PLAY")) {requested=0;Show(Page.Training);}
+            if(Button(88,635,486,89,"TOUCH LAYOUT",false,34,17))Show(Page.Controls);
+            if(Button(593,635,486,89,profile.Race?"BEST GHOST   /   ON":"BEST GHOST   /   OFF",profile.Race,32)){profile.Race=!profile.Race;SavePrefs();}
+            if(Button(1098,635,483,89,"HOW TO PLAY")) {requested=0;Show(Page.Training);}
             Modes(763);
             Mid(81,864,1510,50,"Relaxed always assists jumps. Assisted Normal and Expert runs do not save ghosts.",29,Grey);
         }
@@ -246,7 +251,7 @@ namespace ShadowRunner
             Text(92,44,1300,103,requested>0?"OPERATION DAYBREAK":"HOW TO PLAY",87,White);
             Text(96,147,1470,54,requested>0?"Steal back the city’s power. Collect every gold crystal and reach the glowing exit.":"Collect the crystals, activate amber pads and link violet pairs to unlock the exit.",33,Gold,false,true);
             string[] titles={"MOVE","CLIMB","JUMP","DASH","ECHO","SURVIVE"};
-            string[] tips={"Drag the left side to run.\nRelease to brake.","Push up or down near a ladder.\nJump to let go early.","Hold Jump for more height.\nA quick tap clears small gaps.","Dash through patrols to stun them.\nWait for the button to refill.","Echo repeats your last 3.6 seconds.\nSplit up to link violet pads.","Avoid red traps and deep pits.\nA lower platform is a safe landing."};
+            string[] tips={"Drag the left side to run.\nRelease to brake.","Move up or down to grab a ladder.\nJump off or hold sideways to drop.","Hold Jump for more height.\nA quick tap clears small gaps.","Dash through patrols to stun them.\nWait for the button to refill.","Echo repeats your last 3.6 seconds.\nSplit up to link violet pads.","Avoid red traps and deep pits.\nA lower platform is a safe landing."};
             if(profile.Mirror)tips[0]=tips[0].Replace("left","right");
             for(int i=0;i<6;i++){
                 int x=92+i%2*757, y=239+i/2*163;

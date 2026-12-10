@@ -48,6 +48,9 @@ namespace ShadowRunner
         public int EchoDir, EchoDeck;
         public bool Playing, Won;
         public float coyote, jumpBuffer, grabLock;
+        // Zero means no departure, so old saves also start armed. Index + 1 otherwise.
+        public int Departed, SideTicks, NeutralTicks;
+        public float LastClimb;
         public int checkpoint;
         public float safeX;
         public readonly Vault Map;
@@ -200,26 +203,47 @@ namespace ShadowRunner
                 Dashes++; Jumping=false; Dash=.19f; DashCooldown=DashWait; Climbing=-1; Vy=0; grabLock=.2f;
                 Burst(Effect.Dash);
             }
-            if(Climbing<0 && Dash<=0 && grabLock<=0 && Math.Abs(dy)>.43f && Math.Abs(dy)>.65f*Math.Abs(dx))
+            // A held climb command must not pull a jump back to the same ladder.
+            if(Departed!=0){
+                if(Math.Abs(dy)<.18f)NeutralTicks++;else NeutralTicks=0;
+                if(NeutralTicks>=2 || dy*LastClimb<-.16f || Ground>=0)Departed=0;
+            }
+            if(Climbing<0 && Dash<=0 && grabLock<=0 && !jump && Math.Abs(dy)>.36f && Math.Abs(dy)>.65f*Math.Abs(dx))
             {
+                int pick=-1;
+                float nearest=Ground>=0?63:53;
                 for(int i=0;i<Ladders.Length;i++)
                 {
                     Ladder a=Ladders[i];
-                    if(!Solid(a.Top) || !Solid(a.Bottom) || Math.Abs(X-a.X)>52 || Y<Deck[a.Top].Y-6 || Y>Deck[a.Bottom].Y+10) continue;
-                    if(dy<0 && Y<=Deck[a.Top].Y+3 || dy>0 && Y>=Deck[a.Bottom].Y-3) continue;
-                    AlignX=X-a.X;
-                    Jumping=false; Ground=-1; Climbing=i; Vx=Vy=0; jumpBuffer=0; break;
+                    float distance=Math.Abs(X-a.X);
+                    if(i+1==Departed || distance>=nearest || !Solid(a.Top) || !Solid(a.Bottom))continue;
+                    if(Y<Deck[a.Top].Y-6 || Y>Deck[a.Bottom].Y+10)continue;
+                    if(dy<0 && Y<=Deck[a.Top].Y+3 || dy>0 && Y>=Deck[a.Bottom].Y-3)continue;
+                    if(Ground>=0 && Ground!=a.Top && Ground!=a.Bottom)continue;
+                    pick=i;nearest=distance;
+                }
+                if(pick>=0){
+                    AlignX=X-Ladders[pick].X;
+                    Jumping=false;Ground=-1;Climbing=pick;Vx=Vy=0;SideTicks=0;
+                    LastClimb=dy;Landing=0;Departed=0;
                 }
             }
-            // A deliberate horizontal push exits near the end without a second swipe.
-            if(Climbing>=0 && Math.Abs(dx)>.72f && Math.Abs(dy)<.18f && !jump){
-                var rung=Ladders[Climbing];
-                int end=Math.Abs(Y-Deck[rung.Top].Y)<=21?rung.Top:Math.Abs(Y-Deck[rung.Bottom].Y)<=21?rung.Bottom:-1;
-                if(end>=0 && Solid(end)){Ground=end;Y=Deck[end].Y;Climbing=-1;grabLock=.09f;}
-            }
-            if(Climbing>=0 && jumpBuffer>0)
-            {
-                Climbing=-1; grabLock=.25f; coyote=.1f; jumpBuffer=.1f;
+            if(Climbing>=0){
+                Ladder a=Ladders[Climbing];
+                bool sideways=Math.Abs(dx)>.54f && Math.Abs(dy)<.23f;
+                bool lost=!Solid(a.Top) || !Solid(a.Bottom);
+                if(Math.Abs(dy)>.18f)LastClimb=dy;
+                SideTicks=sideways?SideTicks+1:0;
+                int end=Math.Abs(Y-Deck[a.Top].Y)<=31?a.Top:Math.Abs(Y-Deck[a.Bottom].Y)<=31?a.Bottom:-1;
+                if(jumpBuffer>0 || lost || sideways && (end>=0 || SideTicks>=7)){
+                    Departed=Climbing+1;NeutralTicks=SideTicks=0;
+                    Climbing=-1;grabLock=.10f;coyote=.10f;
+                    if(jumpBuffer<=0 && !lost && end>=0){
+                        Ground=end;Y=Deck[end].Y;Vy=0;Stride=FootSide*(float)Math.PI;
+                    }else if(sideways){
+                        Vx=dx*165;
+                    }
+                }
             }
             if(Climbing>=0)
             {
@@ -230,7 +254,7 @@ namespace ShadowRunner
                 if(Y<=Deck[a.Top].Y || Y>=Deck[a.Bottom].Y)
                 {
                     Ground=Y<=Deck[a.Top].Y?a.Top:a.Bottom;
-                    Climbing=-1; Y=Deck[Ground].Y; grabLock=.08f;
+                    Climbing=-1; Y=Deck[Ground].Y; grabLock=.08f; SideTicks=0; Stride=FootSide*(float)Math.PI;
                 }
             }
             else
@@ -367,7 +391,7 @@ namespace ShadowRunner
         }
         void Jump()
         {
-            Jumps++;Jumping=true; Ground=-1; Vy=-746; jumpBuffer=coyote=0; grabLock=.16f;
+            Jumps++;Jumping=true; Ground=-1; Vy=-746; jumpBuffer=coyote=0; grabLock=Departed!=0?.10f:.16f;
             Emit?.Invoke(Effect.Jump,X,Y);
         }
         int Route(int from,int to,float x)
@@ -467,7 +491,7 @@ namespace ShadowRunner
             if(Lives>0 && --Lives==0) { Failed=true; return; }
             Invincible=2; Respawn=.44f; X=safeX; Ground=checkpoint; Y=Deck[Ground].Y; Vx=Vy=TravelSpeed=Stride=LadderBlend=0;
             Gait=AirBlend=RunBlend=Brake=AlignX=BoostBlend=Lean=FootLoad=0;TurnFace=Facing;
-            Written=Read=ReplayEnd=0; Echo=Dash=jumpBuffer=0; Jumping=false; Climbing=-1; grabLock=.12f;
+            Written=Read=ReplayEnd=0; Echo=Dash=jumpBuffer=0; Jumping=false; Climbing=-1; grabLock=.12f; Departed=SideTicks=NeutralTicks=0;
         }
     }
 }

@@ -65,6 +65,16 @@ namespace ShadowRunner
             plate.SetVector("_Gate",new Vector4(g.Exit,g.ExitY-70,0,0));
             System.Array.Clear(particles,0,particles.Length);
         }
+        Rect bounds;
+        public void Resize(Rect rect){
+            bounds=rect;
+            float l=rect.xMin,r=rect.xMax,t=rect.yMin,b=rect.yMax;
+            stage.vertices=new[]{new Vector3(l,-t,200),new Vector3(r,-t,200),new Vector3(l,-b,200),new Vector3(r,-b,200)};
+            stage.uv=new[]{new Vector2(l/1672,1-t/941),new Vector2(r/1672,1-t/941),new Vector2(l/1672,1-b/941),new Vector2(r/1672,1-b/941)};
+            stage.RecalculateBounds();
+            float factor=Max(rect.width/1672,rect.height/941);
+            plate.SetVector("_Framing",new Vector4(rect.center.x/1672,1-rect.center.y/941,1/factor,0));
+        }
         Mesh MakeStage()
         {
             var mesh=new Mesh {name="Painted set"};
@@ -111,18 +121,24 @@ namespace ShadowRunner
             if(!enemy && !Quiet)h+=win*(4+4*Sin(time*7));
             float lean=stun?-17:-run*(enemy?5:11)-leap*(5-air*8)+win*5+brake*12-compression*9-wind*6;
             lean=Lerp(Lerp(lean,4+Sin(phase)*3,enemy?(climb?1:0):attachAmount),-35,thrust);
+            // Follow the climbing hand through the pull. The same phase and weight are on the Echo tape.
+            if(!enemy){
+                float pull=Sin(phase*2)*attachAmount;
+                h+=pull*1.9f-Abs(air)*leap*1.6f;
+                lean+=2.8f*pull+4.5f*leap*air;
+            }
             if(stun) h=20;
             pose[1]=Joint(0,h,0,lean);
             if(!enemy)
             {
-                pose[2]=pose[1]*Joint(5,61,0,-lean*.68f+Sin(beat*3)*1.5f+compression*5-air*7+Sin(phase*2)*load*2);
+                pose[2]=pose[1]*Joint(5,61,0,-lean*.68f+Sin(beat*3)*1.5f+compression*5-air*5*leap+Sin(phase*2)*load*2-attachAmount*8+thrust*5);
                 float blink=Repeat(beat+.63f,4.3f)<.095f?.13f:1;
                 pose[20]=pose[2]*Matrix4x4.Scale(new Vector3(1,blink,1));
                 var end=pose[1]*Joint(-8,29,5);
                 for(int j=0;j<7;j++)
                 {
                     float wave=Sin(beat*6-j*.74f)+.36f*Sin(phase*2-j*.44f)*load;
-                    float angle=8+wave*Lerp(7,16,run)*(Quiet?.45f:1)-run*12-thrust*14+j*(1-run)*4.7f+air*25+brake*j*4+wind*(j-2);
+                    float angle=8+wave*Lerp(7,16,run)*(Quiet?.45f:1)-run*12-thrust*14+j*(1-run)*4.7f+air*leap*25+brake*j*4+wind*(j-2)+attachAmount*(11+Sin(beat*4-j*.58f)*5);
                     pose[13+j]=Joint(end.m03,end.m13,end.m23,angle);
                     end=pose[13+j]*Joint(-15,0,0);
                 }
@@ -246,7 +262,12 @@ namespace ShadowRunner
         }
         public void Burst(RunnerGame.Effect e,float x,float y)
         {
-            if(e==RunnerGame.Effect.Rung || e==RunnerGame.Effect.Alert || e==RunnerGame.Effect.Alarm || e==RunnerGame.Effect.Lift)return;
+            if(e==RunnerGame.Effect.Rung){
+                if(!Quiet)for(int side=-1;side<=1;side+=2)
+                    particles[cursor++%particles.Length]=new Particle{X=x+side*21,Y=y-5,Vx=side*64,Vy=-68,Life=.19f,Max=.19f,S=6,Color=0xffcc72};
+                return;
+            }
+            if(e==RunnerGame.Effect.Alert || e==RunnerGame.Effect.Alarm || e==RunnerGame.Effect.Lift)return;
             bool dust=e==RunnerGame.Effect.Jump || e==RunnerGame.Effect.Land;
             int count=e==RunnerGame.Effect.Win?76:dust?9:17;
             if(e==RunnerGame.Effect.Step || e==RunnerGame.Effect.Turn){if(Quiet)return;count=e==RunnerGame.Effect.Step?2:5;dust=true;}
@@ -270,6 +291,26 @@ namespace ShadowRunner
             plate.SetFloat("_Motion",Quiet?0:1);
             plate.SetFloat("_Shift",(g.X/1672f-.5f)*.009f); plate.SetFloat("_Unlocked",g.Open?1:0);
             Draw(stage,Matrix4x4.identity,plate);
+            if(!Quiet){
+                // Side lights and weather use the existing additive batch, including the expanded sides.
+                for(int i=0;i<14;i++){
+                    float x=bounds.x+Repeat(i*937+time*(7+i%4),bounds.width);
+                    float y=bounds.y+Repeat(231*i-time*(12+3*(i%5)),bounds.height);
+                    Light(x,y,1.7f+i%3,2+i%4,g.Map.Theme==2?0xff9957:0x84eaff,.25f+.18f*Sin(i+time*2),-42);
+                }
+                if(g.Climbing>=0){
+                    var active=g.Ladders[g.Climbing];
+                    float top=g.Deck[active.Top].Y,bottom=g.Deck[active.Bottom].Y;
+                    for(int i=-1;i<=1;i++){
+                        float y=top+14+31*(Round((g.Y-top-22)/31)+i);
+                        if(y>=top && y<=bottom)Light(active.X,y,39,8,0xffdd89,.6f*Clamp01(1-Abs(y-g.Y+9)/54),-155);
+                    }
+                }
+                if(g.Landing>0 && g.Ground>=0){
+                    float f=g.Landing/.16f;
+                    for(int side=-1;side<=1;side+=2)Light(g.X+side*(19+42*(1-f)),g.Y-2,30*f+4,5,0x89ebff,.79f*f,-338);
+                }
+            }
             props.Clear(); props.SetMatrixArray("_Rig",pose);
             Solid(ladder,0,0,0);
             if(shortcut!=null && g.Solid(g.Map.Bridge))Solid(shortcut,0,0,0);
@@ -435,6 +476,13 @@ namespace ShadowRunner
             {
                 Replay(g.Double,false);
                 float fade=Clamp01(g.Echo*4);
+                if(!Quiet && g.Echo>3.15f){
+                    float spread=(3.6f-g.Echo)/.45f;
+                    for(int k=0;k<22;k++){
+                        float a=PI*k/11+spread;
+                        Light(g.EchoX+Cos(a)*(36+78*spread),g.EchoY-56+Sin(a)*(48+80*spread),6,7,copies[Projection],.96f*(1-spread),-189);
+                    }
+                }
                 Light(g.EchoX,g.EchoY-60,96,117,copies[Projection],.43f*fade,-95);
                 if(!Quiet)for(int i=0;i<12;i++){
                     float a=2*PI*i/12+time*3;
@@ -473,7 +521,7 @@ namespace ShadowRunner
                 if(!Quiet && p.Life>p.Max*.78f)Light(p.X,p.Y,p.S*.32f,p.S*.75f,0xfff9e7,.85f);
             }
             sparks.Clear(); sparks.SetVertices(vertices); sparks.SetUVs(0,coords); sparks.SetColors(colors);
-            sparks.SetTriangles(triangles,0,false);sparks.bounds=new Bounds(new Vector3(836,-470,0),new Vector3(2000,1300,1500)); Draw(sparks,Matrix4x4.identity,halo);
+            sparks.SetTriangles(triangles,0,false);sparks.bounds=new Bounds(new Vector3(bounds.center.x,-bounds.center.y,0),new Vector3(bounds.width+200,bounds.height+200,1500)); Draw(sparks,Matrix4x4.identity,halo);
         }
     }
 }

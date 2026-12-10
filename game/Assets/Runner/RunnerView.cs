@@ -37,25 +37,40 @@ namespace ShadowRunner
         bool click, down, restoring;
         bool Active => page==Page.Play || page==Page.Pause || page==Page.Result;
         bool HasSave => PlayerPrefs.HasKey(Run);
-        float Size => profile.Large?1.14f:1;
+        Rect view;
+        float extraX,extraY;
+        Vector2 rawStick;
+        float StickRadius=>profile.ControlRadius(0);
         readonly float[] pressed=new float[3];
         readonly int[] tape=new int[HeistRules.TapeLimit], race=new int[HeistRules.TapeLimit];
-        const string TapeKey="echo.tape.4";
+        const string TapeKey="echo.tape.5";
         int frames, raceSize, raceFrame, tab, item, badgePage, focusVault, earned;
         bool eligible, faster;
         string guestTape;
         float turn;
         static readonly string[] Causes={"RESET","LOST IN THE PIT","CAUGHT BY PATROL","ELECTRIC ARC","CAUGHT IN PRESS","LASER GRID","TIME UP"};
-        string BestTape=>"echo.fast.4."+game.Mode+"."+game.Level;
+        string BestTape=>"echo.fast.5."+game.Mode+"."+game.Level;
         bool Campaign=>!practice && !game.Daily && !game.Weekly;
         void Look(){
             art.Suit=profile.Suit;art.Armor=profile.Gear[1];art.Visor=profile.Gear[2];
             art.Trail=profile.Gear[3];art.Projection=profile.Gear[4];art.Emote=profile.Gear[5];
         }
         float Side(float x)=>profile.Mirror?Width-x:x;
-        Vector2 ActionAt(int i)=>new Vector2(Side(HeistRules.ButtonX(i,profile.Large)-profile.Reach*44),HeistRules.ButtonY(i,profile.Large)-profile.Reach*36);
-        float Radius(int i)=>HeistRules.ButtonRadius(i,profile.Large);
-        Vector2 Pad => new Vector2(Side(134+profile.Reach*42),808-profile.Reach*36);
+        Vector2 ControlAt(int i){
+            float x=profile.Touch[i*5+3]-extraX;
+            return new Vector2(Side(i==0?x:Width-x),profile.Touch[i*5+4]+extraY);
+        }
+        Vector2 ActionAt(int i)=>ControlAt(i+1);
+        float Radius(int i)=>profile.ControlRadius(i+1);
+        Vector2 Pad=>ControlAt(0);
+        int ControlHit(Vector2 p,int first){
+            int found=-1;float best=float.MaxValue;
+            for(int i=first;i<4;i++){
+                float dist=Vector2.Distance(p,ControlAt(i)),edge=dist-profile.ControlRadius(i);
+                if(dist<=profile.HitRadius(i) && edge<best){found=i;best=edge;}
+            }
+            return found;
+        }
         Texture2D Decode(TextAsset image)
         {
             var tex=new Texture2D(2,2,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
@@ -63,6 +78,7 @@ namespace ShadowRunner
             return tex;
         }
 #if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")] static extern float EchoInset(int edge);
         [DllImport("__Internal")] static extern void EchoReport(int page,int level,int score,int count,int x,int y,int flags,int lives);
         void LateUpdate()
         {
@@ -76,6 +92,13 @@ namespace ShadowRunner
             try { JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(Preferences,"{}"),profile); }
             catch(ArgumentException){ profile=new HeistProfile(); }
             if(!profile.Valid) profile=new HeistProfile();
+            profile.InitTouch();
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            Screen.fullScreen=true;
+            Screen.autorotateToPortrait=Screen.autorotateToPortraitUpsideDown=false;
+            Screen.autorotateToLandscapeLeft=Screen.autorotateToLandscapeRight=true;
+            Screen.orientation=ScreenOrientation.AutoRotation;
+#endif
             cam=gameObject.AddComponent<Camera>();
             cam.transform.position=new Vector3(836,-470.5f,-2000);cam.orthographic=true;cam.orthographicSize=470.5f;
             cam.nearClipPlane=5;cam.farClipPlane=2900;cam.clearFlags=CameraClearFlags.SolidColor;
@@ -88,18 +111,33 @@ namespace ShadowRunner
         }
         void Fit()
         {
+            float w=Screen.width,h=Screen.height;
+            if(w<1 || h<1)return;
             Rect s=Screen.safeArea;
-            scale=Min(s.width/Width,s.height/Height);
-            if(scale<=0)scale=1;
-            left=s.center.x-Width*scale/2;top=Screen.height-s.center.y-Height*scale/2;
-            var rect=new Rect(left,s.center.y-Height*scale/2,Width*scale,Height*scale);
-            if(cam.pixelRect!=rect)cam.pixelRect=rect;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            s=Rect.MinMaxRect(w*EchoInset(0),h*EchoInset(3),w*(1-EchoInset(2)),h*(1-EchoInset(1)));
+#endif
+            if(s.width<1 || s.height<1)s=new Rect(0,0,w,h);
+            float fit=Min(s.width/Width,s.height/Height);
+            float origin=s.center.x-Width*fit*.5f, start=h-s.center.y-Height*fit*.5f;
+            float dx=Max(0,(s.width/fit-Width)*.5f),dy=Max(0,(s.height/fit-Height)*.5f);
+            if(scale==fit && dx==extraX && dy==extraY && origin==left && start==top && Approximately(view.width*scale,w) && Approximately(view.height*scale,h))return;
+            left=origin;top=start;scale=fit;
+            view=new Rect(-left/fit,-top/fit,w/fit,h/fit);
+            extraX=dx;extraY=dy;
+            // Only the interaction bounds are inset. The orthographic frustum spans every pixel.
+            cam.rect=new Rect(0,0,1,1);
+            cam.orthographicSize=view.height*.5f;cam.aspect=w/h;
+            cam.transform.position=new Vector3(view.center.x,-view.center.y,-2000);
+            art.Resize(view);
+            stickId=jumpId=-1;stick=default;axis=rawStick=knobVector=Vector2.zero;pending=0;queued=default;
+            EndLayoutEdit();
         }
         void Show(Page target)
         {
             if(target==Page.Home || target==Page.Levels)guestTape=null;
             page=target; changed=Time.unscaledTime; click=down=false;pending=0;stickId=jumpId=-1;
-            axis=knobVector=Vector2.zero;stick=default;queued=default;elapsed=0;
+            EndLayoutEdit();axis=rawStick=knobVector=Vector2.zero;stick=default;queued=default;elapsed=0;
             Application.targetFrameRate=profile.Saver || page!=Page.Play ? 30:60;
             art.Quiet=profile.Saver || profile.Reduced; Look();
             dragId=-1;
@@ -211,34 +249,41 @@ namespace ShadowRunner
         Vector2 Point(Vector2 p)=>new Vector2((p.x-left)/scale,(Screen.height-p.y-top)/scale);
         void Finger(int id,Vector2 p,bool start,bool end)
         {
+            if(page==Page.Controls && EditTouch(id,p,start,end))return;
             if(end && id==dragId)dragId=-1;
             if(page==Page.Collection && !end){
                 if(start && p.x>470 && p.x<1160 && p.y>225 && p.y<691){dragId=id;lastDrag=p.x;}
                 if(id==dragId){spin+=(p.x-lastDrag)*.56f;lastDrag=p.x;return;}
             }
-            if(end){ if(stickId==id){stickId=-1;axis=Vector2.zero;stick=default;} if(jumpId==id)jumpId=-1;return; }
+            if(end){ if(stickId==id){stickId=-1;axis=rawStick=Vector2.zero;stick=default;} if(jumpId==id)jumpId=-1;return; }
             if(start)
             {
                 pressedAt=Time.unscaledTime;pressedPlace=p;
-                if(page!=Page.Play || guide || p.y<108 && p.x>1535){tap=p;click=true;return;}
-                if(p.x<0 || p.x>Width || p.y<0 || p.y>Height)return;
-                if(Side(p.x)<740 && p.y>345 && stickId<0){
-                    stickId=id;
-                    // A press on a visible arrow moves immediately. Elsewhere the stick follows the thumb.
-                    float dist=(p-Pad).magnitude/Size;
-                    baseAt=profile.Fixed || dist>28 && dist<118 ? Pad:p;
+                if(page!=Page.Play || guide || p.y<108-extraY && p.x>1535+extraX){tap=p;click=true;return;}
+                int hit=ControlHit(p,1);
+                if(hit>0){
+                    int index=hit-1;pressed[index]=Time.unscaledTime;pending|=1<<index;
+                    if(index==0)jumpId=id;
+                    return;
                 }
-                else for(int i=0;i<3;i++)
-                    if((p-ActionAt(i)).magnitude<HeistRules.Target(i,profile.Large)){pressed[i]=Time.unscaledTime;pending|=1<<i;if(i==0)jumpId=id;break;}
+                if(stickId!=-1 || Side(p.x)>744 || p.y<314)return;
+                Vector2 offset=p-Pad;
+                if(profile.Fixed && offset.magnitude>StickRadius+24)return;
+                stickId=id;
+                float d=offset.magnitude/StickRadius;
+                // Preserve a direct tap on an arrow. Other floating starts always begin neutral.
+                bool arrow=d>.70f && d<1.04f && Min(Abs(offset.x),Abs(offset.y))<StickRadius*.19f;
+                baseAt=profile.Fixed || arrow?Pad:p;
             }
             if(id!=stickId)return;
-            float reach=(96-profile.Sensitivity*16)*Size;
-            var d=(p-baseAt)/reach;
-            if(!profile.Fixed && d.sqrMagnitude>1.12f*1.12f){
-                d=d.normalized*1.12f;
-                baseAt=p-d*reach;
+            float reach=StickRadius*.74f*100/profile.Touch[2];
+            Vector2 input=(p-baseAt)/reach;
+            if(!profile.Fixed && input.sqrMagnitude>1.21f){
+                input=input.normalized*1.1f;
+                baseAt=p-input*reach;
             }
-            stick.Move(d.x,d.y,game.Climbing>=0);
+            rawStick=Vector2.ClampMagnitude(input,1);
+            stick.Move(input.x,input.y,game.Climbing>=0);
             axis=new Vector2(stick.X,stick.Y);
         }
         void Update()
@@ -250,12 +295,14 @@ namespace ShadowRunner
                 Finger(t.fingerId,Point(t.position),t.phase==TouchPhase.Began,t.phase==TouchPhase.Ended || t.phase==TouchPhase.Canceled);
             }
             if(touches==0){
+                if(layoutId>=0)EndLayoutEdit();
                 if(stickId>=0)Finger(stickId,default,false,true);
                 if(jumpId>=0)jumpId=-1;
             }
             if(touches==0 && (Input.GetMouseButton(0) || Input.GetMouseButtonUp(0)))
                 Finger(-2,Point(Input.mousePosition),Input.GetMouseButtonDown(0),Input.GetMouseButtonUp(0));
-            knobVector=profile.Reduced?axis:Vector2.MoveTowards(knobVector,axis,Time.unscaledDeltaTime*(axis==Vector2.zero?13:34));
+            Vector2 knobTarget=axis==Vector2.zero?Vector2.zero:rawStick;
+            knobVector=profile.Reduced?knobTarget:Vector2.MoveTowards(knobVector,knobTarget,Time.unscaledDeltaTime*(knobTarget==Vector2.zero?13:30));
             if(Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.Escape)){
                 if(page==Page.Pause)Show(Page.Play);else if(page==Page.Play)Suspend();else if(page==Page.Settings || page==Page.Training)Show(back);
                 else if(page==Page.Controls)Show(Page.Settings);else Show(Page.Home);
@@ -298,7 +345,9 @@ namespace ShadowRunner
                     }
                     int actions=queued.Consume(pending,game.DashCooldown,game.EchoCooldown);
                     // Jump wins over a simultaneous ladder swipe, including when leaving a rung.
-                    int input=HeistRules.Pack(x,(actions&1)!=0?0:y,actions,down);
+                    float steer=x;
+                    if(game.Climbing>=0 && (actions&1)!=0 && Abs(steer)<.17f && Abs(rawStick.x)>.32f)steer=rawStick.x;
+                    int input=HeistRules.Pack(steer,(actions&1)!=0?0:y,actions,down);
                     HeistRules.Apply(game,input);
                     if(game.Playing){
                         if(frames<tape.Length)tape[frames++]=input;else eligible=false;

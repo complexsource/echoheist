@@ -36,11 +36,19 @@ with sync_playwright() as p:
     def capture(name):
         page.screenshot(path=out/(name+".png"),scale="css")
         print(name,state(),flush=True)
-    def coords(x,y):
-        box=page.locator("#frame").bounding_box()
-        return box["x"]+x*box["width"]/1672,box["y"]+y*box["height"]/941
-    def tap(x,y,dest=None,wait=320):
-        page.touchscreen.tap(*coords(x,y))
+    def coords(x,y,anchor=""):
+        w,h,(l,t,r,b)=page.evaluate("()=>[innerWidth,innerHeight,window.echoInsets||[0,0,0,0]]")
+        sw,sh=w*(1-l-r),h*(1-t-b)
+        scale=min(sw/1672,sh/941)
+        dx,dy=(sw-1672*scale)/2,(sh-941*scale)/2
+        if "right" in anchor:dx*=2
+        elif "left" in anchor:dx=0
+        if "bottom" in anchor:dy*=2
+        elif "top" in anchor:dy=0
+        return w*l+dx+x*scale,h*t+dy+y*scale
+    def tap(x,y,dest=None,wait=320,anchor=""):
+        if dest==3 and x>1535 and y<110:anchor="right-top"
+        page.touchscreen.tap(*coords(x,y,anchor))
         if dest is not None:expect("s.page==="+str(dest))
         page.wait_for_timeout(wait)
     def orient():
@@ -129,9 +137,9 @@ with sync_playwright() as p:
         capture("violet-one")
         move("d")
         page.wait_for_timeout(120)
-        tap(1345,834,wait=45)
+        tap(1345,834,wait=45,anchor="right-bottom")
         walk(610)
-        tap(1478,620,wait=60)
+        tap(1478,620,wait=60,anchor="right-bottom")
         expect("s.flags&1")
         page.wait_for_timeout(1670)
         capture("violet-synced")
@@ -149,16 +157,16 @@ with sync_playwright() as p:
         tap(330,355,5) # mirrored
         tap(1124,470,5) # larger
         tap(370,671,13)
-        tap(1260,278,13)
-        tap(1260,520,13)
+        tap(1260,260,13)
+        tap(690,377,13)
         capture("mirrored-layout")
         tap(1459,81,5);tap(1459,81,0)
         tap(300,615,6);tap(840,832,2)
         page.wait_for_timeout(700)
-        tap(212,741,wait=50);expect("s.flags&8")
+        tap(144,797,wait=50,anchor="left-bottom");expect("s.flags&8")
         page.wait_for_timeout(975)
-        tap(281,533,wait=30);expect("s.flags&1")
-        tap(433,767,wait=40);expect("s.flags&2")
+        tap(229,568,wait=30,anchor="left-bottom");expect("s.flags&1")
+        tap(384,830,wait=40,anchor="left-bottom");expect("s.flags&2")
         capture("mirrored-play")
         tap(1598,63,3);tap(1120,734,0)
         tap(1100,834,12);tap(1257,668,2)
@@ -169,10 +177,10 @@ with sync_playwright() as p:
             page.set_viewport_size({"width":w,"height":h})
             page.wait_for_timeout(1000)
             frame=page.locator("#frame").bounding_box()
-            assert frame and frame["width"]<=w+1 and frame["height"]<=h+1 and abs(frame["width"]/frame["height"]-1672/941)<.01,frame
+            assert frame and frame["width"]<=w+1 and frame["height"]<=h+1 and abs(frame["width"]-w)<1 and abs(frame["height"]-h)<1,frame
             capture(f"landscape-{w}")
         assert not errors,errors
-        print("PASS mirrored large input at maximum inset, relay isolation and three aspect ratios")
+        print("PASS mirrored large fixed input, relay isolation and three aspect ratios")
     def performance():
         # Count indexed WebGL draws grouped by animation frame. This is a desktop comparison.
         page.add_init_script("""(()=>{
@@ -232,7 +240,7 @@ with sync_playwright() as p:
             if i==1:
                 # Tap and hold the visible stick arrow. Let go to stop.
                 touch=page.context.new_cdp_session(page)
-                x,y=coords(195,808)
+                x,y=coords(272,773,"left-bottom")
                 touch.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y,"id":5}]})
                 expect("s.x>=290")
                 touch.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
@@ -274,7 +282,7 @@ with sync_playwright() as p:
         after=state()
         for key in ['level','x','y','score','count','lives']:
             assert saved[key]==after[key],(saved,after)
-        tap(1546,809,wait=80);expect('(s.flags&8)!==0')
+        tap(1546,809,wait=80,anchor="right-bottom");expect('(s.flags&8)!==0')
         capture('offline')
         assert not errors,errors
         print('PASS offline reload, restored campaign and playable cached build')
@@ -360,7 +368,80 @@ with sync_playwright() as p:
                 tap(1455,95,0);tap(1477,90,8);tap(353,291,8);tap(1461,93,0);capture("pinned")
         assert not errors,errors
         print("PASS real campaign and mastery profile restore, pursuit, favorite, achievements and unlocked gear")
+    def devices():
+        page.goto(url,wait_until="domcontentloaded",timeout=100000)
+        ready()
+        tap(340,624,6);tap(840,829,2,580)
+        # Explicit test insets, including asymmetric camera cutouts and a bottom gesture bar.
+        for w,h,l,t,r,b in [(874,402,62,0,62,21),(932,430,59,0,59,21),(812,375,44,0,44,21),
+                            (800,360,38,0,0,12),(960,432,0,0,42,18),(667,375,0,0,0,0),
+                            (1024,768,0,24,0,20),(896,824,22,12,8,22)]:
+            page.set_viewport_size({"width":w,"height":h})
+            page.evaluate("""p=>{document.body.style.padding=p.map(v=>v+'px').join(' ');
+                dispatchEvent(new Event('resize'))}""",[t,r,b,l])
+            page.wait_for_timeout(630)
+            box=page.locator("#game").bounding_box()
+            assert all(abs(box[k]-val)<1 for k,val in zip(['x','y','width','height'],[0,0,w,h])),box
+            inset=page.evaluate("window.echoInsets")
+            assert all(abs(a-b)<.001 for a,b in zip(inset,[l/w,t/h,r/w,b/h]))
+            capture(f"edge-{w}")
+            tap(1597,54,3)
+            tap(768,626,2)
+            tap(1528,797,wait=45,anchor="right-bottom")
+            expect("s.flags&8",3500)
+            page.wait_for_timeout(990)
+        assert not errors,errors
+        print('PASS full canvas, safe Pause and Jump on eight landscape layouts including 874x402 and foldable')
+    def tune():
+        page.goto(url,wait_until="domcontentloaded",timeout=100000)
+        ready()
+        tap(529,845,5);tap(330,684,13)
+        session=page.context.new_cdp_session(page)
+        def send(kind,pt=None,edge=""):
+            points=[] if not pt else [dict(zip(("x","y"),coords(*pt,edge)),id=11)]
+            session.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":points})
+            page.wait_for_timeout(110)
+        def drag(a,b,edge):
+            send("touchStart",a,edge)
+            send("touchMove",b,edge)
+            send("touchEnd")
+        # Change and move each control independently. The browser only sends player input.
+        for i,(start,end) in enumerate([((168,773),(280,603)),((1528,797),(1275,447)),
+                                        ((1288,830),(1260,756)),((1443,568),(1540,595))]):
+            side="right-bottom" if i else "left-bottom"
+            drag(start,end,side)
+            tap(914,522,13,110);tap(854,635,13,110);tap(995,752,13,110)
+        tap(690,385,13)
+        capture("tuned")
+        page.reload(wait_until="domcontentloaded",timeout=100000);ready()
+        tap(345,621,6);tap(840,828,2,600)
+        tap(1275,447,wait=60,anchor="right-bottom");expect("s.flags&8")
+        page.wait_for_timeout(930)
+        tap(1540,595,wait=40,anchor="right-bottom");expect("s.flags&1")
+        send("touchStart",(175,604),"left-bottom");expect("s.x<425")
+        send("touchEnd")
+        tap(1260,756,wait=55,anchor="right-bottom");expect("s.flags&2")
+        capture("tuned-play")
+        tap(1597,54,3);tap(1140,740,0);tap(529,845,5);tap(333,670,13)
+        tap(840,853,13);tap(1458,97,5);tap(1452,99,0);tap(344,627,2,1300)
+        x=state()["x"]
+        send("touchStart",(508,650),"left-bottom")
+        page.wait_for_timeout(220)
+        assert abs(state()["x"]-x)<3,state()
+        send("touchMove",(650,650),"left-bottom")
+        expect(f"s.x>{x+25}")
+        send("touchEnd")
+        page.wait_for_timeout(220)
+        x=state()["x"]
+        page.wait_for_timeout(200)
+        assert abs(state()["x"]-x)<2
+        assert not errors,errors
+        print("PASS four draggable control positions, sliders, fixed mode, persistence, reset and free joystick")
     try:
+        if "--devices" in sys.argv:
+            devices();sys.exit(0)
+        if "--tune" in sys.argv:
+            tune();sys.exit(0)
         if "--offline" in sys.argv:
             offline()
             sys.exit(0)
@@ -401,20 +482,20 @@ with sync_playwright() as p:
         tap(1460,93,0)
         tap(217,845,7);tap(780,840,8);capture("medals")
         tap(808,825,8);tap(1282,825,8);capture("challenges")
-        tap(1450,100,0);tap(332,623,6);capture("training")
+        tap(1450,100,0);tap(338,623,6);capture("training")
         tap(845,827,2,650);capture("start")
         assert state()["lives"]==3 and state()["x"]==498
         if "--route" in sys.argv:
             first_clear()
             sys.exit(0)
-        tap(1540,810,wait=20)
+        tap(1540,810,wait=20,anchor="right-bottom")
         expect("(s.flags&8)!==0",3000)
         capture("jump")
         page.wait_for_timeout(950)
         if engine!="webkit":
             session=page.context.new_cdp_session(page)
             def multi(*points):
-                touches=[dict(zip(("x","y"),coords(*pt)),id=i) for i,pt in enumerate(points)]
+                touches=[dict(zip(("x","y"),coords(*pt,"left-bottom")),id=i) for i,pt in enumerate(points)]
                 session.send("Input.dispatchTouchEvent",{"type":"touchStart" if not multi.active else ("touchMove" if points else "touchEnd"),"touchPoints":touches})
                 multi.active=bool(points)
             multi.active=False
@@ -422,7 +503,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(175)
             multi((122,768))
             expect("s.x<454")
-            x,y=coords(1541,805)
+            x,y=coords(1541,805,"right-bottom")
             session.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y,"id":1}]})
             expect("s.x<445 && (s.flags&8)!==0",3500)
             multi()
@@ -432,10 +513,10 @@ with sync_playwright() as p:
             expect("s.x<360")
             page.keyboard.up("a")
         page.wait_for_timeout(800)
-        tap(1490,608,wait=60)
+        tap(1490,608,wait=60,anchor="right-bottom")
         expect("(s.flags&1)!==0")
         capture("echo")
-        tap(1340,836,wait=70);expect("(s.flags&2)!==0")
+        tap(1340,836,wait=70,anchor="right-bottom");expect("(s.flags&2)!==0")
         orient();capture("rotated")
         tap(770,628,2)
         tap(1590,64,3);capture("pause")

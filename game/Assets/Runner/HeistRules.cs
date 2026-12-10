@@ -5,7 +5,7 @@ namespace ShadowRunner
 {
     public static class HeistRules
     {
-        public const int TapeLimit=60*240, Version=4;
+        public const int TapeLimit=60*240, Version=5;
         public static readonly string[] Tasks={"Escape with no hits","Leave Dash unused","Distract a patrol","Build a 5x chain","Beat the target time","Find the hidden cache","Use two echoes","Stun two different patrols","Escape at least 20% under par","Use no more than one dash","Reach a 4x chain with no hits"};
         public static readonly string[] Titles={"One chance","Quiet feet","Double agent","Gold rush","Fast exit","Hidden cargo","Seeing double","Short circuit","Lightning run","One boost","Diamond cut"};
         public static int Today => (int)(DateTime.UtcNow-new DateTime(2025,1,1)).TotalDays;
@@ -97,7 +97,7 @@ namespace ShadowRunner
             {
                 float ax=Abs(x),ay=Abs(y),mag=Max(ax,ay);
                 if(mag<(X==0 && Y==0?.125f:.085f)){ X=Y=0;return; }
-                float bias=Y!=0 || attached?.74f:X!=0?1.26f:1.08f;
+                float bias=attached?.72f:Y!=0?.81f:X!=0?1.19f:1.04f;
                 if(ay>ax*bias){
                     X=0;Y=Sign(y)*Scale(ay);
                 }else{
@@ -130,9 +130,5 @@ namespace ShadowRunner
                 return result;
             }
         }
-        public static float ButtonRadius(int i,bool large)=>(i==0?82:66)*(large?1.14f:1);
-        public static float Target(int i,bool large)=>ButtonRadius(i,large)+18;
-        public static float ButtonX(int i,bool large)=>i==0?1546:i==1?(large?1315:1342):1478;
-        public static float ButtonY(int i,bool large)=>i==0?809:i==1?834:large?589:615;
     }
 }

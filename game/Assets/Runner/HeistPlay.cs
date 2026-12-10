@@ -105,6 +105,9 @@ namespace ShadowRunner
         {
             Color shade=Dim(Ink,.90f);
             PaintAwards();
+            if(game.Map.LinkDeck>=0){LinkMarker(game.Map.LinkA);LinkMarker(game.Map.LinkB);}
+            var hudMatrix=GUI.matrix;
+            GUI.matrix*=Matrix4x4.Translate(new Vector3(0,-extraY,0));
             int seconds=CeilToInt(game.Daily?Max(0,game.Deadline-game.Clock):game.Clock);
             if(shownSeconds!=seconds){shownSeconds=seconds;timeText=seconds+"s";}
             displayPoints=profile.Reduced || profile.Saver?game.Score:MoveTowards(displayPoints,game.Score,Time.unscaledDeltaTime*Max(980,Abs(game.Score-displayPoints)*11));
@@ -112,9 +115,11 @@ namespace ShadowRunner
             if(shownPoints!=total){shownPoints=total;scoreText=total.ToString("N0");}
             if(shownCount!=game.Count){shownCount=game.Count;countText=game.Count+"/"+game.Gems.Length;}
             float w=practice?271:activity<3.6f?421:86;
+            GUI.matrix*=Matrix4x4.Translate(new Vector3(-extraX,0,0));
             Box(24,18,w,69,shade,22);
             Mid(25,15,84,69,levelId,40,Ice);
             if(w>90)Text(121,16,321,69,vaultName,35,White);
+            GUI.matrix=hudMatrix*Matrix4x4.Translate(new Vector3(0,-extraY,0));
             Box(490,18,330,69,shade,22);Mark(13,525,51,22+(profile.Reduced?0:game.Pop*19),Gold);
             Box(516,80,274,5,Line,3);if(game.Count>0)Box(516,80,274f*game.Count/game.Gems.Length,5,game.All?Mint:Gold,3);
             Mid(550,15,98,69,countText,36,White);
@@ -137,7 +142,6 @@ namespace ShadowRunner
                 Mid(sx,15,121,69,padText,28,lit==game.Map.Plates.Count?Ice:Gold);sx+=132;
             }
             if(game.Map.LinkDeck>=0){
-                LinkMarker(game.Map.LinkA);LinkMarker(game.Map.LinkB);
                 Box(sx,18,130,69,shade,19);
                 Mid(sx,15,130,69,game.Linked?"LINKED":game.Map.NeedsLink?"LINK 0/1":"BRIDGE",29,game.Linked?Ice:Lilac);
             }
@@ -155,21 +159,22 @@ namespace ShadowRunner
             if(game.Invincible>0 && game.Respawn<=0){
                 Box(854,77,185*Clamp01(game.Invincible*.5f),5,Ice,2);
             }
+            GUI.matrix=hudMatrix;
             if(alert>0 && !profile.Reduced){
-                Box(0,0,Width,12,Dim(Coral,alert*2));Box(0,Height-12,Width,12,Dim(Coral,alert*2));
+                Box(view.x,view.y,view.width,12,Dim(Coral,alert*2));Box(view.x,view.yMax-12,view.width,12,Dim(Coral,alert*2));
             }
             if(game.Echo>0 && !guide){
-                Box(31,93,176,13,shade,6);Box(34,96,170*Clamp01(game.Echo/3.6f),7,Lilac,4);
+                Box(31-extraX,93-extraY,176,13,shade,6);Box(34-extraX,96-extraY,170*Clamp01(game.Echo/3.6f),7,Lilac,4);
             }
-            Box(1545,15,103,79,shade,25);
-            Mark(14,1597,54,28,White);
-            if(Hit(1535,0,137,108)){Suspend();return;}
+            Box(1545+extraX,15-extraY,103,79,shade,25);
+            Mark(14,1597+extraX,54-extraY,28,White);
+            if(Hit(1535+extraX,-extraY,137,108)){Suspend();return;}
             if(guide){GuideControls();return;}
             string note=toast>0?caption:Coach();
             if(note!=null){
                 float width=note.Length>24?808:466;
-                Box(836-width/2,853,width,65,shade,21);
-                Mid(836-width/2,851,width,65,note,note.Length>52?26:30,game.OnLink?Lilac:White);
+                Box(836-width/2,853+extraY,width,65,shade,21);
+                Mid(836-width/2,851+extraY,width,65,note,note.Length>52?26:30,game.OnLink?Lilac:White);
             }
             Controls(false);
         }

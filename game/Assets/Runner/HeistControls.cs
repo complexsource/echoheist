@@ -90,11 +90,16 @@ namespace ShadowRunner
         {
             var player=preview?new Vector2(-1000,-1000):new Vector2(game.X,game.Y-55);
             var normal=GUI.color;
-            float alpha=.55f+.19f*profile.Opacity;
-            float r=96*Size;
-            Vector2 p=stickId==-1?Pad:new Vector2(Clamp(baseAt.x,r,Width-r),Clamp(baseAt.y,r,Height-r));
-            GUI.color=Dim(normal,alpha*((p-player).magnitude<r+63?.25f:stickId==-1?.65f:1));
+            float r=StickRadius;
+            Vector2 p=stickId==-1?Pad:new Vector2(Clamp(baseAt.x,r-extraX,Width+extraX-r),Clamp(baseAt.y,124+r,Height+extraY-r));
+            float alpha=profile.Touch[1]*.01f;
+            if(preview)Selection(0,p,r);
+            GUI.color=Dim(normal,alpha*((p-player).magnitude<r+63?.33f:stickId==-1 && !preview?.82f:1));
             Icon(6,p.x,p.y,r,White);
+            if(stickId!=-1 && !preview && axis!=Vector2.zero){
+                Vector2 arrow=p+axis.normalized*r*.82f;
+                Dot(arrow.x,arrow.y,r*.16f,Dim(Mint,.36f));Dot(arrow.x,arrow.y,r*.055f,Mint);
+            }
             var knob=p+(preview?Vector2.zero:knobVector)*r*.56f;
             Icon(7,knob.x,knob.y,r*.395f,White);
             for(int i=0;i<3;i++){
@@ -102,11 +107,22 @@ namespace ShadowRunner
                 float pulse=profile.Reduced || preview?0:Clamp01(1-(Time.unscaledTime-pressed[i])*5);
                 p=ActionAt(i);r=Radius(i)*(1-.085f*pulse);
                 Color accent=i==0?Mint:i==1?Blue:Lilac;
-                GUI.color=Dim(normal,alpha*((p-player).magnitude<r+51?.28f:1));
+                alpha=profile.Touch[5*(i+1)+1]*.01f;
+                GUI.color=normal;
+                if(preview)Selection(i+1,p,r);
+                GUI.color=Dim(normal,alpha*((p-player).magnitude<r+51?.3f:1));
                 float ready=profile.Reduced || preview?0:Clamp01(1-(Time.unscaledTime-readyAt[i])*3.6f);
                 float flash=Max(pulse,ready*.85f);
                 if(i==0 && jumpId!=-1 && !preview)flash=Max(.42f,flash);
-                if(flash>0)Dot(p.x,p.y,r+17*(1-flash),Dim(accent,flash*.66f));
+                if(flash>0){
+                    Dot(p.x,p.y,r+17*(1-flash),Dim(accent,flash*.66f));
+                    if(!profile.Reduced && !profile.Saver && pulse>0){
+                        for(int k=-1;k<=1;k++){
+                            float d=r*(1.02f+.32f*(1-pulse)),a=k*.31f+(i==1?0:-PI*.5f);
+                            Dot(p.x+Cos(a)*d,p.y+Sin(a)*d,3+3*pulse,Dim(accent,pulse));
+                        }
+                    }
+                }
                 Icon(i+3,p.x,p.y,r,cd>0?RGB(0x778399):White);
                 float move=profile.Reduced?0:Sin(pulse*PI)*r*.12f;
                 Icon(i,p.x+(i==1?move:0),p.y-(i==0?move:0),r*(.65f+flash*.04f),cd>0?Dim(White,.48f):White);
@@ -119,26 +135,83 @@ namespace ShadowRunner
             }
             GUI.color=normal;
         }
-        void TouchSettings()
-        {
-            if(Header("TOUCH LAYOUT","Move both clusters inward for a shorter reach. Changes save immediately.",Page.Settings))return;
-            for(int i=0;i<3;i++){
-                float y=243+116*i;
-                Text(232,y,355,88,i==0?"THUMB REACH":i==1?"OPACITY":"STICK RESPONSE",37,White);
-                int selected=i==0?profile.Reach:i==1?profile.Opacity:profile.Sensitivity;
-                for(int k=0;k<3;k++){
-                    string label=i==0?(k==0?"EDGE":k==1?"INSET":"CENTER"):i==1?(k==0?"55%":k==1?"74%":"93%"):(k==0?"SOFT":k==1?"NORMAL":"QUICK");
-                    if(Button(602+278*k,y,251,82,label,selected==k,32)){
-                        if(i==0)profile.Reach=k;else if(i==1)profile.Opacity=k;else profile.Sensitivity=k;
-                        SavePrefs();
-                    }
+        int selectedControl,layoutId=-1,slider=-1;
+        float conflictUntil;
+        Vector2 dragOffset;
+        static readonly string[] ControlNames={"MOVE","JUMP","DASH","ECHO"};
+        static readonly int[] MinValue={80,30,50}, MaxValue={135,100,150};
+        Color Highlight(int i)=>i==0?Ice:i==1?Mint:i==2?Blue:Lilac;
+        void Selection(int i,Vector2 p,float r){
+            if(selectedControl!=i)return;
+            float radius=r+11+(profile.Reduced?0:2*Sin(Time.unscaledTime*4));
+            Dot(p.x,p.y,radius,Highlight(i));Dot(p.x,p.y,radius-4,Ink);
+        }
+        void EndLayoutEdit(){
+            if(layoutId==-1)return;
+            layoutId=-1;slider=-1;SavePrefs();
+        }
+        bool EditTouch(int id,Vector2 p,bool start,bool end){
+            if(start && layoutId==-1){
+                int hit=ControlHit(p,0);
+                if(hit>=0){
+                    selectedControl=hit;dragOffset=ControlAt(hit)-p;
+                    slider=-1;layoutId=id;UiTick();
+                }else if(p.x>=555 && p.x<=1117 && p.y>=446 && p.y<791){
+                    slider=Clamp((int)((p.y-446)/115),0,2);
+                    layoutId=id;
                 }
             }
-            if(Button(506,706,660,86,profile.Race?"RACE MY BEST    /    ON":"RACE MY BEST    /    OFF",profile.Race,34)){
-                profile.Race=!profile.Race;SavePrefs();
+            if(id!=layoutId)return layoutId!=-1;
+            if(end){EndLayoutEdit();return true;}
+            int i=selectedControl,n=i*5;
+            var values=profile.Touch;
+            if(slider<0){
+                var v=p+dragOffset;
+                float x=Side(v.x);
+                if(!profile.TryLayout(i,values[n],RoundToInt((i==0?x:Width-x)+extraX),RoundToInt(v.y-extraY)))
+                    conflictUntil=Time.unscaledTime+.9f;
+            }else{
+                int value=RoundToInt(Lerp(MinValue[slider],MaxValue[slider],InverseLerp(600,1072,p.x))/5)*5;
+                if(slider==0){
+                    if(!profile.TryLayout(i,value,values[n+3],values[n+4]))conflictUntil=Time.unscaledTime+.9f;
+                    else profile.Large=false;
+                }else values[n+slider]=value;
             }
-            Mid(440,800,790,65,"A mint ghost follows your fastest unassisted route.",30,Grey);
+            return true;
+        }
+        void TouchSettings()
+        {
+            if(Header("TOUCH LAYOUT","Drag any control to move it. Select a control to tune it. Changes save automatically.",Page.Settings))return;
+            for(int i=0;i<4;i++){
+                if(Button(88+i*378,216,362,83,ControlNames[i],selectedControl==i,36,i==0?17:i-1))selectedControl=i;
+            }
+            var color=Highlight(selectedControl);
+            Panel(548,327,576,591,Dim(Ink,.96f),30);
+            if(Button(572,349,256,72,"FIXED",profile.Fixed,31)){profile.Fixed=true;SavePrefs();}
+            if(Button(844,349,256,72,"DYNAMIC",!profile.Fixed,31)){profile.Fixed=false;SavePrefs();}
+            for(int k=0;k<3;k++){
+                int val=profile.Touch[selectedControl*5+k];
+                float y=446+115*k;
+                string name=k==0?"SIZE":k==1?"OPACITY":selectedControl==0?"SENSITIVITY":"TOUCH AREA";
+                Text(589,y,330,49,name,33,White);
+                Mid(968,y,123,49,val+"%",33,color);
+                float x=600+472*InverseLerp(MinValue[k],MaxValue[k],val);
+                Box(600,y+70,472,12,Line,6);Box(600,y+70,x-600,12,color,6);
+                Dot(x,y+76,k==slider?28:23,color);Dot(x,y+76,10,Ink);
+            }
+            if(Button(577,812,518,76,"RESET LAYOUT",false,31,19)){
+                profile.InitTouch(true);selectedControl=0;conflictUntil=0;SavePrefs();
+            }
+            for(int side=0;side<2;side++){
+                float x=side==0?-extraX:1140;
+                Box(x+10,330,510+extraX,592+extraY,Dim(Blue,.055f),30);
+                for(int j=1;j<=3;j++)for(int k=1;k<=4;k++)
+                    Dot(x+(535+extraX)*j/4,326+(606+extraY)*k/5,3,Dim(White,.19f));
+            }
             Controls(true);
+            if(Time.unscaledTime<conflictUntil){
+                Box(477,140,719,62,Ink,20);Mid(477,140,719,62,"Move the buttons farther apart first.",31,Coral);
+            }
         }
     }
 }

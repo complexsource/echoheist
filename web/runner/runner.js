@@ -38,10 +38,11 @@ window.echoPlayer=(()=>{
     const s=getComputedStyle(document.body);
     // WebKit can report the old visual viewport for the first frames after rotation.
     const vw=innerWidth, vh=innerHeight;
-    const w=vw-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight);
-    const h=vh-parseFloat(s.paddingTop)-parseFloat(s.paddingBottom);
-    const ratio=Math.min(w/1672,h/941);
-    frame.style.width=Math.round(1672*ratio)+'px';frame.style.height=Math.round(941*ratio)+'px';
+    const w=Math.max(1,vw),h=Math.max(1,vh);
+    // The canvas paints under the cutouts. Only Unity's interaction layer uses the insets.
+    window.echoInsets=[parseFloat(s.paddingLeft)/w,parseFloat(s.paddingTop)/h,
+                       parseFloat(s.paddingRight)/w,parseFloat(s.paddingBottom)/h];
+    frame.style.width=w+'px';frame.style.height=h+'px';
     el('rotate').hidden=vw>=vh;
     if(vw<vh)pause();
   }
@@ -59,7 +60,7 @@ window.echoPlayer=(()=>{
     resize();addEventListener('resize',resize);
     // Budget the backing store on tablet-size and high-density touch displays.
     if(navigator.maxTouchPoints){
-      const width=Math.min(Math.max(innerWidth,innerHeight),Math.min(innerWidth,innerHeight)*1672/941);
+      const width=Math.max(innerWidth,innerHeight);
       config.devicePixelRatio=Math.min(config.devicePixelRatio,Math.max(1,1720/Math.max(1,width)));
     }
     window.visualViewport?.addEventListener('resize',resize);

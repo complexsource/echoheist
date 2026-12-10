@@ -21,7 +21,7 @@ namespace ShadowRunner
                 var copy=new HeistProfile();
                 JsonUtility.FromJsonOverwrite(json,copy);
                 if(!copy.Valid)return;
-                profile=copy;SavePrefs();Show(Page.Home);
+                copy.InitTouch();profile=copy;SavePrefs();Show(Page.Home);
             }catch(ArgumentException){}
         }
         [Preserve] public void RaceLocal(string data){

@@ -293,10 +293,23 @@ if(args.Length==0){
         Check(daily.Leg==leg+1 && daily.WeeklyPoints==400*(leg+1) && daily.Unlocked==1,"Relay leg isolation");
     }
     Check(daily.Credits>=credits+150 && daily.Own(3,4) && daily.Valid,"Relay payout");
-    foreach(bool large in new[]{true,false})for(int i=0;i<3;i++)for(int j=i+1;j<3;j++){
-        double x=HeistRules.ButtonX(i,large)-HeistRules.ButtonX(j,large),y=HeistRules.ButtonY(i,large)-HeistRules.ButtonY(j,large);
-        Check(Sqrt(x*x+y*y)>HeistRules.Target(i,large)+HeistRules.Target(j,large),"Touch overlap");
+    foreach(bool large in new[]{true,false})for(int inset=0;inset<3;inset++){
+        var layout=new HeistProfile{Large=large,Reach=inset};
+        layout.InitTouch();
+        Check(layout.TouchValid() && layout.ControlRadius(0)>=128,"Legacy control migration");
+        Check(!layout.TryLayout(1,100,layout.Touch[13],layout.Touch[14]),"Overlapping controls");
+        var layoutRandom=new Random(inset);
+        for(int layoutTrial=0;layoutTrial<800;layoutTrial++){
+            int key=layoutRandom.Next(4);
+            layout.TryLayout(key,layoutRandom.Next(80,136),layoutRandom.Next(-430,900),layoutRandom.Next(150,1200));
+            Check(layout.TouchValid(),"Out-of-bounds drag");
+        }
+        layout.Touch[5]=-500;layout.InitTouch();
+        Check(layout.TouchValid(),"Invalid control repair");
+        layout.InitTouch(true);
+        Check(layout.Touch[0]==100 && layout.Touch[2]==100 && layout.TouchValid(),"Reset");
     }
+    Console.WriteLine("PASS legacy layouts, 4800 size and position edits, overlap guards and reset");
     for(int span=38;span<=82;span++)for(int d=0;d<40;d++){
         HeistRules.Sole((float)PI*d/span,span,1,out var x,out var y,out _);
         Check(Abs(x+d-20)<.001 && y==0,"Support foot drift");
@@ -329,6 +342,34 @@ if(args.Length==0){
     Check(g.AlignX==0 && g.LadderBlend==1,"Ladder alignment");
     Step(0,0,true);
     Check(g.Climbing<0 && g.Vy<0 && g.AirBlend>0 && g.AirBlend<1,"Vault from ladder");
+    for(int direction=-1;direction<=1;direction+=2){
+        g=new RunnerGame(2){X=297,Invincible=5};
+        for(int j=0;j<16;j++)Step(0,-1);
+        Step(direction,0,true);
+        for(int j=0;j<14;j++)Step(0,-1);
+        Check(g.Climbing<0 && g.Vy<0,"Held up recaptured a ladder jump");
+        g=new RunnerGame(2){X=297,Invincible=5};
+        for(int j=0;j<19;j++)Step(0,-1);
+        for(int j=0;j<6;j++)Step(direction,0);
+        Check(g.Climbing>=0,"Released on a brief sideways twitch");
+        for(int j=0;j<9;j++)Step(direction,0);
+        Check(g.Climbing<0 && g.Ground<0 && g.Vy>0 && g.Vx*direction>0,"Mid-rung drop");
+        for(int j=0;j<24;j++)Step(direction,0);
+        Check(g.Ground==0 && g.Climbing<0,"Landing after side exit");
+        g=new RunnerGame(2){X=297+direction*61,Invincible=5}; Step(0,-1);
+        Check(g.Climbing==0,"Edge of ladder approach");
+        for(int j=0;j<12;j++)Step(0,-1);
+        Step(0,0,true);for(int j=0;j<7;j++)Step(0,0,false,false,false,false);
+        Step(0,-1);
+        Check(g.Climbing==0 && g.Vy==0,"Deliberate regrab after release");
+    }
+    g=new RunnerGame(2){X=297,Invincible=5};Step(0,-1,true);
+    Check(g.Climbing<0 && g.Jumping && g.Vy<0,"Jump has priority at ladder base");
+    g=new RunnerGame(2){X=297,Y=660,Ground=-1,Vy=530,Invincible=5};
+    Step(0,1); Check(g.Climbing==0 && g.Vy==0,"Falling catch");
+    g.Panels[1]=-.5f;Step(0,-1);
+    Check(g.Climbing<0 && g.Vy>0,"Invisible ladder after support loss");
+    Console.WriteLine("PASS held jump, release, intentional re-grab, mid-rung exits, falling catch and missing support");
     Console.WriteLine("PASS thumb deadzone, axis lock, buffered actions, rung contacts and jump transitions");
     Check(HeistRules.Decode("!invalid",input)==0 && HeistRules.Decode("AAAAAA==",input)==0,"Tape bounds");
     Console.WriteLine("PASS support feet, action zones, rewards, relay, gear and verified input races.");

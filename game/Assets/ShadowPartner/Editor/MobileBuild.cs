@@ -131,6 +131,9 @@ namespace ShadowPartner.Editor
             string id=PlayerSettings.GetApplicationIdentifier(platform), name=PlayerSettings.productName, version=PlayerSettings.bundleVersion;
             var previous=new System.Collections.Generic.Dictionary<PlatformIconKind,PlatformIcon[]>();
             bool splash=PlayerSettings.SplashScreen.show;
+            bool outside=PlayerSettings.Android.renderOutsideSafeArea;
+            bool portrait=PlayerSettings.allowedAutorotateToPortrait, upside=PlayerSettings.allowedAutorotateToPortraitUpsideDown;
+            bool left=PlayerSettings.allowedAutorotateToLandscapeLeft, right=PlayerSettings.allowedAutorotateToLandscapeRight;
             bool wasBundle=EditorUserBuildSettings.buildAppBundle, wasCustom=PlayerSettings.Android.useCustomKeystore;
             int code=PlayerSettings.Android.bundleVersionCode;
             string buildNumber=PlayerSettings.iOS.buildNumber;
@@ -139,12 +142,14 @@ namespace ShadowPartner.Editor
             try
             {
                 PlayerSettings.productName="Echo Heist";
-                PlayerSettings.bundleVersion="1.4.0";
-                if(android)PlayerSettings.Android.bundleVersionCode=6;
-                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber="5";
+                PlayerSettings.bundleVersion="1.4.1";
+                if(android)PlayerSettings.Android.bundleVersionCode=7;
+                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber="6";
                 PlayerSettings.SplashScreen.show=false;
                 if(!web)
                 {
+                    PlayerSettings.allowedAutorotateToLandscapeLeft=PlayerSettings.allowedAutorotateToLandscapeRight=true;
+                    PlayerSettings.allowedAutorotateToPortrait=PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
                     PlayerSettings.SetApplicationIdentifier(platform,"com.complexsource.echoheist");
                     PlayerSettings.SetScriptingBackend(platform,ScriptingImplementation.IL2CPP);
                     foreach(var kind in PlayerSettings.GetSupportedIconKinds(platform))
@@ -163,6 +168,7 @@ namespace ShadowPartner.Editor
                     {
                         EditorUserBuildSettings.buildAppBundle=path.EndsWith(".aab",StringComparison.Ordinal);
                         PlayerSettings.Android.useCustomKeystore=signedBundle;
+                        PlayerSettings.Android.renderOutsideSafeArea=true;
                         PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
                     }
                     else
@@ -198,9 +204,12 @@ namespace ShadowPartner.Editor
                 {
                     foreach(var pair in previous)PlayerSettings.SetPlatformIcons(platform,pair.Key,pair.Value);
                     PlayerSettings.SetApplicationIdentifier(platform,id);
+                    PlayerSettings.allowedAutorotateToPortrait=portrait;PlayerSettings.allowedAutorotateToPortraitUpsideDown=upside;
+                    PlayerSettings.allowedAutorotateToLandscapeLeft=left;PlayerSettings.allowedAutorotateToLandscapeRight=right;
                 }
                 PlayerSettings.SplashScreen.show=splash;
                 if(android){
+                    PlayerSettings.Android.renderOutsideSafeArea=outside;
                     PlayerSettings.Android.bundleVersionCode=code;
                     PlayerSettings.Android.useCustomKeystore=wasCustom;
                     EditorUserBuildSettings.buildAppBundle=wasBundle;
@@ -223,7 +232,7 @@ namespace ShadowPartner.Editor
                 throw new BuildFailedException($"Install Unity {Application.unityVersion} support for {target}.");
             if (EditorUserBuildSettings.activeBuildTarget != target)
                 throw new BuildFailedException($"Switch to {target} before building. Batch runs must pass -buildTarget.");
-            PlayerSettings.defaultInterfaceOrientation = scene == Scene ? UIOrientation.Portrait : UIOrientation.LandscapeLeft;
+            PlayerSettings.defaultInterfaceOrientation = scene == Scene ? UIOrientation.Portrait : target == BuildTarget.WebGL ? UIOrientation.LandscapeLeft : UIOrientation.AutoRotation;
             string path = Path.GetFullPath(Path.Combine(Application.dataPath, "../..", relativePath));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
