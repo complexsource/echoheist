@@ -16,7 +16,7 @@ namespace ShadowRunner
         RunnerArt art;
         RunnerGame game;
         HeistProfile profile;
-        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls }
+        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale }
         Page page, back;
         const string Preferences="echo.profile.1", Run="echo.run.1", Slot="echo.level.1";
         const float Width=1672, Height=941;
@@ -26,7 +26,12 @@ namespace ShadowRunner
         Vector2 tap, baseAt, axis;
         HeistRules.Stick stick;
         HeistRules.ActionQueue queued;
-        bool practice, browsingPractice;
+        bool practice, browsingPractice, guide, newMission;
+        int pace=1, dragId=-1, guideSize, guideTick;
+        string[] guides;
+        float spin, lastDrag;
+        static readonly float[] Speeds={.5f,1,2,4};
+        static readonly string[] SpeedNames={"0.5x","1x","2x","4x"};
         float lastSaveClock;
         float lastDash, lastEcho;
         bool click, down, restoring;
@@ -97,8 +102,9 @@ namespace ShadowRunner
             axis=Vector2.zero;stick=default;queued=default;elapsed=0;
             Application.targetFrameRate=profile.Saver || page!=Page.Play ? 30:60;
             art.Quiet=profile.Saver || profile.Reduced; Look();
-            if(target==Page.Collection){item=profile.Equipped(tab);turn=0;}
-            if(target==Page.Levels){browsingPractice=false;focusVault=profile.Next-1;}
+            dragId=-1;
+            if(target==Page.Collection){item=profile.Equipped(tab);turn=spin=0;}
+            if(target==Page.Levels){browsingPractice=false;focusVault=profile.Pursuit-1;}
             if(target==Page.Medals)badgePage=0;
         }
         void SavePrefs(){ PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile)); PlayerPrefs.Save(); }
@@ -111,10 +117,18 @@ namespace ShadowRunner
             PlayerPrefs.SetString(Run,JsonUtility.ToJson(game));PlayerPrefs.Save();saved=Time.unscaledTime;
         }
         void Forget(){PlayerPrefs.DeleteKey(TapeKey);PlayerPrefs.DeleteKey(Run);PlayerPrefs.DeleteKey(Slot);}
-        void StartRun(int level,bool resume=false,bool timed=false,int relay=-1,bool training=false)
+        void StartRun(int level,bool resume=false,bool timed=false,int relay=-1,bool training=false,bool watch=false)
         {
-            practice=training;
-            game=new RunnerGame(level,timed || relay>=0?1:profile.Mode,timed){Weekly=relay>=0,Leg=relay};
+            guide=watch;
+            practice=training || watch;
+            newMission=false;
+            if(watch){
+                if(guides==null)guides=Resources.Load<TextAsset>("HeistRoutes").text.Trim().Split('\n');
+                guideSize=HeistRules.Decode(guides[level-1],race);
+                guideTick=0;
+                if(guideSize==0)guide=false;
+            }
+            game=new RunnerGame(level,guide || timed || relay>=0?1:profile.Mode,timed){Weekly=relay>=0,Leg=relay};
             if(resume) {
                 try {
                     JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(Run),game);
@@ -129,11 +143,11 @@ namespace ShadowRunner
                 } catch(ArgumentException) { game=new RunnerGame(level,profile.Mode); resume=false; }
             }
             if(practice)game.Lives=-1;
-            game.Day=HeistProfile.Today;game.AutoJump=(practice || Campaign) && (profile.Assist || game.Mode==0); game.Emit=Feedback;
+            game.Day=HeistProfile.Today;game.AutoJump=!guide && (practice || Campaign) && (profile.Assist || game.Mode==0); game.Emit=Feedback;
             frames=resume?HeistRules.Decode(PlayerPrefs.GetString(TapeKey,""),tape):0;
             eligible=(!resume || !game.Playing || frames>0) && (!game.AutoJump || game.Mode==0);
             raceFrame=0;art.Rival=null;art.Victory=0;
-            raceSize=(practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(BestTape,""),race):0;
+            raceSize=!guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(BestTape,""),race):0;
             guestTape=null;
             if(raceSize>0){
                 art.Rival=new RunnerGame(level,game.Mode);
@@ -166,10 +180,10 @@ namespace ShadowRunner
         void OnApplicationFocus(bool focus){if(!focus)Suspend();}
         void OnApplicationPause(bool pause){if(pause)Suspend();}
         void OnApplicationQuit(){ if(page==Page.Play)Store(); }
-        void OnDestroy(){if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(star)Destroy(star);art?.Dispose();if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
+        void OnDestroy(){foreach(var diagram in diagrams)if(diagram)Destroy(diagram);if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(star)Destroy(star);art?.Dispose();if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
         void Finish()
         {
-            if(practice){earned=0;faster=false;reward="PRACTICE COMPLETE    /    NO RECORDS SAVED";Show(Page.Result);return;}
+            if(practice){earned=0;faster=false;reward=guide?"GUIDE COMPLETE    /    TRY THIS ROUTE IN PRACTICE":"PRACTICE COMPLETE    /    NO RECORDS SAVED";Show(Page.Result);return;}
             if(Campaign)Forget();
             int old=profile.Credits, badges=profile.Medals, owned=profile.Owned;
             int best=profile.Times[game.Mode*10+game.Level-1];
@@ -183,10 +197,12 @@ namespace ShadowRunner
                     }
                     ReportRace(packed);
                 }
+                int before=profile.Contracts;
                 profile.Record(game);
+                newMission=before!=profile.Contracts;
             }
             earned=profile.Credits-old;
-            reward=owned!=profile.Owned?"DAILY GEAR UNLOCKED":game.Weekly && game.Leg==2?"RELAY COMPLETE    /    "+profile.WeeklyPoints+" PTS":
+            reward=!game.Won?"":newMission?"CONTRACT COMPLETE    /    +50 CR INCLUDED":owned!=profile.Owned?"DAILY GEAR UNLOCKED":game.Weekly && game.Leg==2?"RELAY COMPLETE    /    "+profile.WeeklyPoints+" PTS":
                 game.Daily && HeistRules.Meets(game,HeistRules.Challenge(game.Day))?"DAILY BONUS    +500 PTS":"";
             if(reward=="" && badges!=profile.Medals)
                 for(int i=0;i<24;i++)if(((badges^profile.Medals)&(1<<i))!=0){reward="BADGE    /    "+HeistProfile.Badges[i].ToUpperInvariant();break;}
@@ -195,10 +211,15 @@ namespace ShadowRunner
         Vector2 Point(Vector2 p)=>new Vector2((p.x-left)/scale,(Screen.height-p.y-top)/scale);
         void Finger(int id,Vector2 p,bool start,bool end)
         {
+            if(end && id==dragId)dragId=-1;
+            if(page==Page.Collection && !end){
+                if(start && p.x>470 && p.x<1160 && p.y>225 && p.y<691){dragId=id;lastDrag=p.x;}
+                if(id==dragId){spin+=(p.x-lastDrag)*.56f;lastDrag=p.x;return;}
+            }
             if(end){ if(stickId==id){stickId=-1;axis=Vector2.zero;stick=default;} if(jumpId==id)jumpId=-1;return; }
             if(start)
             {
-                if(page!=Page.Play || p.y<108 && p.x>1535){tap=p;click=true;return;}
+                if(page!=Page.Play || guide || p.y<108 && p.x>1535){tap=p;click=true;return;}
                 if(p.x<0 || p.x>Width || p.y<0 || p.y>Height)return;
                 if(Side(p.x)<740 && p.y>345 && stickId<0){
                     stickId=id;
@@ -238,9 +259,9 @@ namespace ShadowRunner
                 else if(page==Page.Controls)Show(Page.Settings);else Show(Page.Home);
             }
             if(page==Page.Collection){
-                if(!profile.Reduced)turn+=Time.unscaledDeltaTime;
+                if(!profile.Reduced && spin==0)turn+=Time.unscaledDeltaTime;
                 art.Victory=tab==5?1:0;
-                art.Preview(835,682,-31+Sin(turn)*28,3.03f,Time.unscaledDeltaTime,!profile.Reduced && tab!=5);
+                art.Preview(835,682,spin-31+Sin(turn)*28,3.03f,Time.unscaledDeltaTime,!profile.Reduced && tab!=5);
             }
             if(!Active)return;
             art.Victory=page==Page.Result && game.Won?Time.unscaledTime-changed:0;
@@ -256,11 +277,21 @@ namespace ShadowRunner
                 if(Input.GetKeyDown(KeyCode.LeftShift)||Input.GetKeyDown(KeyCode.RightShift))pending|=2;
                 if(Input.GetKeyDown(KeyCode.E))pending|=4;
                 down=jumpId!=-1 || Input.GetKey(KeyCode.Space);
-                elapsed+=dt;alert-=dt;toast-=dt;
+                elapsed+=dt*(guide?Speeds[pace]:1);alert-=dt;toast-=dt;
                 if(game.Playing)activity+=dt;
                 if(game.Respawn>0)queued=default;
                 while(elapsed>=RunnerGame.Step && !game.Won && !game.Failed){
                     elapsed-=RunnerGame.Step;
+                    if(guide){
+                        if(guideTick>=guideSize){
+                            // A stale guide can only fall back to unranked play.
+                            TakeOver();break;
+                        }
+                        int sample=race[guideTick++];
+                        for(int i=0;i<3;i++)if((sample&(1<<(16+i)))!=0)pressed[i]=Time.unscaledTime;
+                        HeistRules.Apply(game,sample);
+                        continue;
+                    }
                     int actions=queued.Consume(pending,game.DashCooldown,game.EchoCooldown);
                     // Jump wins over a simultaneous ladder swipe, including when leaving a rung.
                     int input=HeistRules.Pack(x,(actions&1)!=0?0:y,actions,down);
@@ -272,6 +303,7 @@ namespace ShadowRunner
                     }
                     pending=0;
                 }
+                if(guide)pending=0;
                 if(lastDash>0 && game.DashCooldown<=0)readyAt[1]=Time.unscaledTime;
                 if(lastEcho>0 && game.EchoCooldown<=0)readyAt[2]=Time.unscaledTime;
                 lastDash=game.DashCooldown;lastEcho=game.EchoCooldown;
@@ -280,6 +312,13 @@ namespace ShadowRunner
                     (game.Ground>=0 && Abs(game.Vx)<1 || Time.unscaledTime-saved>12))Store();
             }
             art.Render(game,page==Page.Result && game.Won?Time.unscaledDeltaTime:dt);
+        }
+        void TakeOver()
+        {
+            guide=false;practice=true;game.Lives=-1;
+            pending=0;elapsed=0;queued=default;axis=default;
+            game.AutoJump=profile.Assist;
+            ResetReadouts();caption="YOUR TURN    /    UNLIMITED LIVES";toast=2;
         }
     }
 }

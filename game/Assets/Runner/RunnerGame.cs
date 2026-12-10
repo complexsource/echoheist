@@ -31,11 +31,11 @@ namespace ShadowRunner
             public int Dir, Deck;
             public Kind Kind;
             public float Y, Alert, Delay;
-            public bool Paid, Fooled;
+            public bool Paid, Fooled, Sighted;
             public int Ladder=-1, Target, Route=-1;
             public Bot(float x,int deck,int dir,Kind kind=Kind.Hunter) { Kind=kind; X=x; Deck=deck; Dir=dir; }
         }
-        public enum Effect { Pickup, Jump, Dash, Echo, Strike, Hurt, Win, Land, Open, Step, Rung, Sync, Cache, Alert, Turn, Lift, Alarm }
+        public enum Effect { Pickup, Jump, Dash, Echo, Strike, Hurt, Win, Land, Open, Step, Rung, Sync, Cache, Alert, Turn, Lift, Alarm, Scan }
         [NonSerialized] public Action<Effect,float,float> Emit;
         public readonly Floor[] Deck;
         public readonly Ladder[] Ladders;
@@ -56,6 +56,27 @@ namespace ShadowRunner
         public int Dashes, Jumps, Lures, Falls, ShieldSaves, Alarms, DeathCause, Phase, FootSide, Changes;
         public bool Secret, Linked, Detected, SawLink;
         public int AlertCount;
+        // The scout only monitors one deck. Foiling it is optional and never costs a life.
+        public float Exposure;
+        public int ScanResult;
+        public int ScanDeck=>Level==5?3:Level==8?0:Level==10?5:-1;
+        public float ScanX {
+            get {
+                var f=Deck[ScanDeck];
+                float p=(Clock/(Level==10?2.25f:3.3f))%2;
+                return f.L+105+(f.R-f.L-210)*(1-Math.Abs(1-p));
+            }
+        }
+        void Observe(){
+            if(ScanDeck<0 || ScanResult!=0)return;
+            float x=ScanX;
+            bool inside=Ground==ScanDeck && Math.Abs(X-x)<82;
+            if((Echo>0 && EchoDeck==ScanDeck && Math.Abs(EchoX-x)<82) || (inside && Dash>0)){
+                ScanResult=1;Score+=350;Exposure=0;Burst(Effect.Scan);return;
+            }
+            Exposure=inside?Exposure+Step:Math.Max(0,Exposure-Step*2);
+            if(Exposure>=.48f){ScanResult=-1;Detected=true;AlertCount++;Burst(Effect.Scan);}
+        }
         // Presentation follows the same fixed clock as the courier and the recorded double.
         public float Gait,AirBlend,AlignX,TurnFace=1,RunBlend,Brake;
         public Trace Double;
@@ -284,6 +305,7 @@ namespace ShadowRunner
                 if(clear) { checkpoint=Ground; safeX=X; }
             }
             foreach(Bot bot in Bots) { Patrol(bot); if(Respawn>0 || Failed) return; }
+            Observe();
             if(!Secret && Ground==Map.CacheDeck && Math.Abs(X-Map.CacheX)<38){
                 Secret=true; CachePop=.7f;Score+=500;Burst(Effect.Cache);
             }
@@ -388,9 +410,10 @@ namespace ShadowRunner
                     b.Alert=Math.Min(1,b.Alert+Step*2.5f);
                 else b.Alert=Dec(b.Alert);
                 bool chase=b.Alert>=.68f && goal>=0;
-                if(chase && !fooled && priorAlert<.68f){
+                if(chase && !fooled && goal==b.Deck && near && (priorAlert<.68f || !b.Sighted)){
                     Detected=true;AlertCount++;Emit?.Invoke(Effect.Alert,b.X,b.Y-80);
                 }
+                b.Sighted=chase && !fooled && goal==b.Deck && near;
                 int route=chase && b.Kind!=Kind.Guard && b.Delay<=0?Route(b.Deck,goal,b.X):-1;
                 if(route>=0) target=Ladders[route].X;
                 else if(goal!=b.Deck) chase=false;

@@ -226,7 +226,7 @@ with sync_playwright() as p:
             tap(1144,100,1)
             tap(220+(i if i<5 else 9-i)*307,300 if i<5 else 480,1)
             if i==9:capture("practice-map")
-            tap(1287,677,2,550)
+            tap(1415,677,2,550)
             expect(f"s.level==={i+1} && s.lives===-1 && s.count===0")
             capture(f"practice-{i+1:02d}")
             if i==1:
@@ -253,7 +253,71 @@ with sync_playwright() as p:
             assert restored[key]==saved[key],(saved,restored)
         assert not errors,errors
         print("PASS all ten practice vaults, unlimited lives, restart, thumb press/release and campaign restoration")
+    def tour():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        tap(1100,77,14);capture("career")
+        tap(1443,85,0);tap(217,737,1)
+        tap(1181,688,2,200)
+        tap(602,853,wait=120);tap(602,853,wait=150)
+        capture("watch")
+        expected=[4315,4178,5414,4721,4869,5318,6513,5579,6438,7541]
+        for i,score in enumerate(expected):
+            expect("s.page===4",60000)
+            page.wait_for_timeout(1320)
+            s=state()
+            assert (s["score"],s["level"],s["lives"])==(score,i+1,-1),s
+            capture("guide-%02d"%(i+1))
+            tap(787,620,2 if i<9 else 14)
+        capture("guide-end")
+        tap(1460,100,0);tap(207,737,1)
+        tap(1175,670,2);tap(620,862);tap(620,862);tap(620,862)
+        tap(1250,850,2);capture("takeover")
+        tap(1597,56,3);tap(1125,738,0)
+        tap(354,625,6) # guides have neither trained nor unlocked the campaign
+        assert not errors,errors
+        print("PASS 10 Unity route guides with exact scores, changing playback speed and taking control without campaign rewards")
+
+    def finale():
+        import json
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        for name in ["campaign-perfect","campaign-clear"]:
+            data=json.loads(Path("Builds",name+".json").read_text())
+            # Restore a separate test profile earned by the deterministic campaign.
+            token=page.evaluate("localStorage.getItem('echo.local.key')")
+            assert token
+            response=page.request.put(url+"api/save",headers={"Authorization":"Bearer "+token},data=data)
+            assert response.status==204,response.status
+            tap(218,847,7);tap(1363,825)
+            page.remove_listener("dialog",dismiss)
+            page.once("dialog",lambda dialog:dialog.accept())
+            page.locator("#restore").click()
+            expect("s.page===0")
+            page.on("dialog",dismiss)
+            page.wait_for_timeout(380)
+            capture(name+"-home")
+            tap(350,618,14);capture(name)
+            if name=="campaign-clear":
+                tap(1200,822,2)
+                assert state()["level"]==2
+                tap(1593,68,3);tap(1131,748,0)
+                # Check a saved mastery run takes priority over the end screen.
+                tap(356,625,2);assert state()["level"]==2
+                tap(1596,61,3);tap(1120,745,0)
+            else:
+                tap(689,821,11);tap(205,814,11);tap(1348,541,11);tap(847,830,11)
+                tap(582,262,11);capture("nova")
+                tap(1455,95,0);tap(1477,90,8);tap(353,291,8);tap(1461,93,0);capture("pinned")
+        assert not errors,errors
+        print("PASS real campaign and mastery profile restore, pursuit, favorite, achievements and unlocked gear")
     try:
+        if "--tour" in sys.argv:
+            tour()
+            sys.exit(0)
+        if "--finale" in sys.argv:
+            finale()
+            sys.exit(0)
         if "--bench" in sys.argv:
             performance()
             sys.exit(0)

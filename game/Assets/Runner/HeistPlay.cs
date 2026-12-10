@@ -9,11 +9,12 @@ namespace ShadowRunner
         {
             bool pause=page==Page.Pause,replace=page==Page.Replace;
             bool clear=!replace && game.Won;
-            bool next=clear && (game.Weekly?game.Leg<2:Campaign && game.Level<10);
+            bool next=clear && (guide?game.Level<10:game.Weekly?CurrentLeg<3:Campaign && game.Level<10);
+            bool final=clear && !next && (guide || Campaign);
             int n=replace?requested:game.Level;
             Box(318,91,1036,760,Line,36);Box(321,94,1030,754,Dim(Ink,.96f),33);
-            Mid(355,136,962,54,(replace?"NEW RUN":practice?"PRACTICE":game.Weekly?"WEEKLY RELAY":game.Daily?"DAILY HEIST":HeistProfile.Modes[game.Mode])+"    /    "+Vault.Names[n-1].ToUpperInvariant(),36,Ice);
-            string title=replace?"REPLACE SAVE?":pause?"PAUSED":clear?(game.Level==10 && Campaign?"CAMPAIGN CLEAR":"VAULT CLEAR"):Causes[game.DeathCause];
+            Mid(355,136,962,54,(replace?"NEW RUN":guide?"ROUTE GUIDE":practice?"PRACTICE":game.Weekly?"WEEKLY RELAY":game.Daily?"DAILY HEIST":HeistProfile.Modes[game.Mode])+"    /    "+Vault.Names[n-1].ToUpperInvariant(),36,Ice);
+            string title=replace?"REPLACE SAVE?":pause?"PAUSED":clear?(final && Campaign?"CAMPAIGN CLEAR":guide?"ROUTE COMPLETE":"VAULT CLEAR"):Causes[game.DeathCause];
             Mid(346,192,980,123,title,92,White);
             if(replace)
             {
@@ -30,14 +31,19 @@ namespace ShadowRunner
                 Mid(1027,332,265,64,earned>0?"+"+earned+" CREDITS":"",34,Gold);
             }
             else Mid(367,326,938,67,game.Count+" / "+game.Gems.Length+" CRYSTALS    /    "+game.Hits+" HITS",40,Gold);
-            Mid(353,423,966,64,(clear?RoundToInt(progress*game.Score):game.Score)+" PTS      /      "+game.Clock.ToString("F1")+"s      /      TARGET  "+Vault.Par[n-1]+"s",40,White);
-            string info=reward!=""?reward:pause?practice?"Unlimited lives. Your campaign save is safe.":!Campaign?"Returning home ends this attempt.":"Your current heist is saved.":clear?"Escape, beat the target and take no hits for three stars.":"Use Dash to stun a patrol or Echo to draw it away.";
-            Mid(343,491,986,60,info,32,Ice);
-            if(Button(409,581,854,98,pause?"RESUME":next?"NEXT VAULT":clear?"RETURN HOME":"TRY AGAIN",true,44)){
-                if(pause)Show(Page.Play);else if(next && game.Weekly)Relay();else if(next)StartRun(n+1);else if(clear)Show(Page.Home);else StartRun(n,false,game.Daily,game.Weekly?game.Leg:-1,practice);
+            Mid(353,402,966,60,(clear?RoundToInt(progress*game.Score):game.Score)+" PTS      /      "+game.Clock.ToString("F1")+"s      /      TARGET  "+Vault.Par[n-1]+"s",40,White);
+            string stats="CHAIN x"+game.PeakChain+"    /    "+game.Hits+" HITS    /    "+game.Stuns+" STUNNED    /    "+(game.Secret?"CACHE FOUND":"NO CACHE");
+            Mid(354,461,964,47,stats,29,Grey);
+            string info=reward!=""?reward:pause?practice?"Your campaign save is safe.":!Campaign?"Returning home ends this attempt.":"Contract    /    "+HeistProfile.Brief[n-1]:
+                !clear?HintsAfterLoss[game.DeathCause]:game.Weekly?"RELAY    /    "+profile.WeeklyPoints+" PTS":
+                Campaign && (profile.Contracts&(1<<(n-1)))==0?"Next goal    /    "+HeistProfile.Brief[n-1]:
+                game.Hits>0?"Escape without a hit for a clean star.":game.Clock>Vault.Par[n-1]?"Beat the target for a time star.":"ALL THREE STARS";
+            Mid(343,509,986,54,info,32,Ice);
+            if(Button(409,581,854,98,pause?"RESUME":next?guide?"NEXT GUIDE":"NEXT VAULT":final?guide?"VIEW PROGRESS":"MISSION DEBRIEF":clear?"RETURN HOME":"TRY AGAIN",true,44)){
+                if(pause)Show(Page.Play);else if(final)Show(Page.Finale);else if(next && guide)StartRun(n+1,watch:true);else if(next && game.Weekly)Relay();else if(next)StartRun(n+1);else if(clear)Show(Page.Home);else StartRun(n,false,game.Daily,game.Weekly?game.Leg:-1,practice,guide);
                 return;
             }
-            if(Button(409,707,263,82,"RESTART",false,34)){StartRun(n,false,game.Daily,game.Weekly?game.Leg:-1,practice);return;}
+            if(Button(409,707,263,82,"RESTART",false,34)){StartRun(n,false,game.Daily,game.Weekly?game.Leg:-1,practice,guide);return;}
             if(Button(693,707,287,82,pause?"SETTINGS":"VAULTS",false,34)){if(pause){back=Page.Pause;Show(Page.Settings);}else Show(Page.Levels);}
             if(Button(1001,707,262,82,"HOME",false,34))Show(Page.Home);
         }
@@ -59,7 +65,7 @@ namespace ShadowRunner
         static readonly string[] ChainLabels={"","","x2","x3","x4","x5"};
         void ResetReadouts(){
             levelId=game.Level.ToString("00");
-            vaultName=practice?"PRACTICE":Vault.Names[game.Level-1].ToUpperInvariant();
+            vaultName=guide?"GUIDE":practice?"PRACTICE":Vault.Names[game.Level-1].ToUpperInvariant();
             shownPoints=shownCount=shownSeconds=shownPads=-1;
         }
         void PlayHud()
@@ -98,6 +104,12 @@ namespace ShadowRunner
                 Box(sx,18,130,69,shade,19);
                 Mid(sx,15,130,69,game.Linked?"LINKED":game.Map.NeedsLink?"LINK 0/1":"BRIDGE",29,game.Linked?Ice:Lilac);
             }
+            if(game.Level==10){
+                Color c=game.Phase==2?RGB(0xff7583):game.Phase==1?Gold:Ice;
+                Box(1345,18,177,69,shade,19);
+                Mid(1345,15,177,54,"WARDEN",28,c);
+                for(int i=0;i<3;i++)Box(1361+i*50,65,44,7,i<=game.Phase?c:Line,3);
+            }
             if(game.Chain>1){
                 Box(686,91,119,48,shade,15);
                 Mid(688,89,50,44,ChainLabels[game.Chain],32,Gold);
@@ -110,12 +122,12 @@ namespace ShadowRunner
             Box(1545,15,103,79,shade,25);
             for(int i=0;i<2;i++)Box(1578+i*26,35,12,38,White,4);
             if(Hit(1535,0,137,108)){Suspend();return;}
-            bool link=!game.Linked && game.OnLink;
-            if(toast>0 || activity<2.5f || game.All || link){
-                string note=toast>0?caption:game.Open?"EXIT OPEN":link || game.All && !game.Synced?"Cross both pads, then tap Echo and stay on the second.":game.All?"ACTIVATE THE AMBER PADS":Vault.Hints[game.Level-1];
-                float width=note.Length>27?824:466;
+            if(guide){GuideControls();return;}
+            string note=toast>0?caption:Coach();
+            if(note!=null){
+                float width=note.Length>24?828:466;
                 Box(836-width/2,853,width,65,shade,21);
-                Mid(836-width/2,851,width,65,note,note.Length>52?27:31,link?Lilac:White);
+                Mid(836-width/2,851,width,65,note,note.Length>52?27:31,game.OnLink?Lilac:White);
             }
             Controls(false);
         }

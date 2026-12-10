@@ -1,0 +1,104 @@
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+namespace ShadowRunner
+{
+    public sealed partial class RunnerView
+    {
+        readonly Texture2D[] diagrams=new Texture2D[10];
+        readonly int[] loot=new int[10];
+        static readonly string[] HintsAfterLoss={
+            "Practice any unlocked route from the vault map.",
+            "Hold Jump for distance. Dash in the air to cross a wide pit.",
+            "Dash into a patrol or lure it away with Echo.",
+            "Wait for blue, then cross the arc. A dash also protects you.",
+            "Wait outside the striped press until its warning light turns blue.",
+            "Jump the beam or dash across while the laser is active.",
+            "Scout the route in Practice before retrying the daily timer."};
+        void Blueprint(int n,float x,float y,float width){
+            if(diagrams[n]==null){
+                var v=new Vault(n+1);
+                loot[n]=v.Gems.Count;
+                const int w=334,h=156;
+                var pixels=new Color32[w*h];
+                void Stripe(float start,float end,float row,int size,Color32 color){
+                    int a=Clamp(RoundToInt(start*.2f),0,w-1),b=Clamp(RoundToInt(end*.2f),0,w-1);
+                    int k=Clamp(h-RoundToInt((row-100)*.2f),0,h-size);
+                    for(int r=0;r<size;r++)for(int i=a;i<=b;i++)pixels[(k+r)*w+i]=color;
+                }
+                foreach(var l in v.Ladders)Stripe(l.X-5,l.X+5,v.Deck[l.Bottom].Y,RoundToInt((v.Deck[l.Bottom].Y-v.Deck[l.Top].Y)*.2f),Gold);
+                foreach(var f in v.Deck)Stripe(f.L,f.R,f.Y,5,f.Surface==Surface.Bridge?Lilac:Grey);
+                foreach(var t in v.Traps)Stripe(t.X-19,t.X+19,v.Deck[t.Deck].Y-21,7,RGB(0xff6580));
+                foreach(var c in v.Gems)Stripe(c.X-9,c.X+9,v.Deck[c.Floor].Y-36,5,Gold);
+                Stripe(v.Start-17,v.Start+17,v.Deck[v.Ground].Y-22,10,White);
+                Stripe(v.Exit-26,v.Exit+26,v.Deck[v.ExitDeck].Y-22,13,Ice);
+                var tex=new Texture2D(w,h,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
+                tex.SetPixels32(pixels);tex.Apply(false,true);diagrams[n]=tex;
+            }
+            GUI.DrawTexture(new Rect(x,y,width,width*156/334),diagrams[n]);
+        }
+        void Motes(){
+            if(profile.Reduced || profile.Saver)return;
+            float t=Time.unscaledTime;
+            for(int i=0;i<14;i++){
+                float u=Repeat(i*.37f+t*.08f,1);
+                float x=732+Repeat(i*319,849)+Sin(i+t)*11;
+                float y=786-u*631;
+                float r=Sin(u*PI)*(i%3+2);
+                if(r>.4f)Bar(x,y,r*2,r*2,45,Dim(i%2==0?Gold:Ice,r*.17f));
+            }
+        }
+        void Career(){
+            bool done=profile.Perfect, clear=profile.Complete;
+            int n=profile.Pursuit-1;
+            string ending=done?"PHANTOM RANK":clear?"THE CITY IS FREE":"OPERATION DAYBREAK";
+            string story=done?"Every secret recovered. Every contract fulfilled. The city remembers its ghost.":
+                clear?"The Warden is offline. With the crystals back in the grid, the city lights up again.":
+                "The Warden drained the city grid. Steal the crystals back from all ten vaults.";
+            if(Header(ending,story,Page.Home))return;
+            Motes();
+            Box(90,235,1492,238,Dim(Slate,.92f),29);
+            Text(130,262,890,74,profile.Rank+"    /    "+profile.Progress+" OF 50",56,White);
+            if(Button(1165,261,366,77,"ACHIEVEMENTS",false,32))Show(Page.Medals);
+            float u=profile.Reduced?1:SmoothStep(0,1,(Time.unscaledTime-changed)*1.35f);
+            for(int i=0;i<50;i++)Box(135+i*28,355,23,21,i<profile.Progress*u?i<30?Gold:Ice:Line,5);
+            Text(134,392,1390,58,profile.Total+" / 30 STARS          "+HeistProfile.Bits(profile.Caches)+" / 10 CACHES          "+HeistProfile.Bits(profile.Contracts)+" / 10 CONTRACTS",35,White);
+            Box(90,499,1492,229,Dim(Ink,.92f),26);
+            Blueprint(n,125,523,364);
+            Text(531,528,1006,58,done?"SIGNATURE REWARD":(clear?"NEXT TARGET":"NEXT VAULT")+"    /    "+Vault.Names[n].ToUpperInvariant(),42,Gold);
+            string target=!clear?Vault.Hints[n]:done?"Nova is ready in the Locker. Try it under Victory.":(profile.Contracts&(1<<n))==0?HeistProfile.Brief[n]+"   /   +50 CR":
+                (profile.Caches&(1<<n))==0?"Find the hidden cache and escape   /   +40 CR":"Escape in "+Vault.Par[n]+"s with no damage";
+            Text(532,590,1000,64,target,31,White,false,true);
+            Text(532,656,989,49,done?"ALL 50 OBJECTIVES COMPLETE":!clear?"CLEAR THE CAMPAIGN TO UNLOCK THE DAWN VISOR":
+                profile.Contracts==1023?"REACH 50 TO UNLOCK THE NOVA VICTORY POSE":HeistProfile.Bits(profile.Contracts)<5?"5 CONTRACTS UNLOCK THE JADE ECHO":"10 CONTRACTS UNLOCK THE SOLAR ECHO",30,Ice);
+            if(Button(90,778,383,99,"VAULTS"))Show(Page.Levels);
+            if(Button(494,778,365,99,"LOCKER"))Show(Page.Collection);
+            if(Button(881,778,701,99,done?"DAILY HEIST":HasSave?"RESUME HEIST":"PLAY VAULT "+(n+1).ToString("00"),true,41)){
+                if(done)Show(Page.Daily);else if(HasSave)Select(Clamp(PlayerPrefs.GetInt(Slot,1),1,10),true);else Select(n+1);
+            }
+        }
+        void GuideControls(){
+            Box(90,803,1492,112,Dim(Ink,.95f),23);
+            float u=guideTick/(float)Max(1,guideSize);
+            Text(119,812,380,52,"ROUTE GUIDE    /    "+RoundToInt(u*100)+"%",32,White);
+            Box(121,873,365,7,Line,4);Box(121,873,365*u,7,Ice,4);
+            if(Button(523,818,187,79,SpeedNames[pace],false,36))pace=(pace+1)%4;
+            if(Button(731,818,331,79,"REPLAY",false,34))StartRun(game.Level,watch:true);
+            if(Button(1083,818,477,79,"TAKE CONTROL",true,35))TakeOver();
+        }
+        string Coach(){
+            if(game.Open)return "EXIT OPEN";
+            if(game.All && !game.Synced || !game.Linked && game.OnLink)return "Cross both pads, then tap Echo and stay on the second.";
+            if(game.All)return "ACTIVATE THE AMBER PADS";
+            if(game.ScanDeck>=0 && game.ScanResult==0 && game.Ground==game.ScanDeck && Abs(game.X-game.ScanX)<349)
+                return "Dash through the scan or send your Echo for +350.";
+            if(Campaign && profile.Stars[game.Level-1]==0 && game.Level==1){
+                if(game.Count==0 && Abs(game.X-498)<165)return "Move left to collect the first crystal.";
+                if(game.Count==1 && game.Ground==2)return "Push down at the ladder to descend.";
+                if(game.Ground==0 && game.Stuns==0)return "Dash through the patrol to stun it.";
+                if(game.Ground==1 && game.Count>=5)return "Climb the right ladder toward the exit.";
+            }
+            return activity<3?Vault.Hints[game.Level-1]:null;
+        }
+    }
+}

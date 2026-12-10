@@ -294,6 +294,19 @@ namespace ShadowRunner
             m.Bar(0,-100,-17,93,5,11,0xffb439,0,1);
             return m.Finish("Freight lift");
         }
+        public static Mesh Scout()
+        {
+            var m=new RunnerMesh();
+            m.Form(0,0,0,27,18,19,0xf7b83c);
+            m.Form(0,-4,-13,23,12,12,Dark);
+            m.Bar(0,-5,-25,16,5,4,0xffffff,0,1);
+            for(int s=-1;s<=1;s+=2){
+                m.Bar(s*28,5,0,23,6,9,Steel,s*18);
+                m.Bar(s*37,9,-2,17,11,19,Gold);
+                m.Bar(s*37,1,-2,12,4,12,0x88ffff,0,1);
+            }
+            return m.Finish("Sentinel");
+        }
         public static Mesh Chains()
         {
             var m=new RunnerMesh();

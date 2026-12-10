@@ -67,6 +67,7 @@ namespace ShadowRunner
             if(page!=Page.Play && page!=Page.Home && page!=Page.Collection)Box(0,0,Width,Height,Dim(Ink,page==Page.Result?.54f:Active?.76f:.88f));
             switch(page){
                 case Page.Home: Home();break;
+                case Page.Finale: Career();break;
                 case Page.Daily: case Page.Contracts: Contracts();break;
                 case Page.Controls: TouchSettings();break;
                 case Page.Collection: Collection();break;
@@ -93,10 +94,13 @@ namespace ShadowRunner
                 Text(98,y+9,704,242,name,225,Dim(Ink,.77f));
                 Text(91,y,705,242,name,225,i==0?White:Gold);
             }
-            bool resume=HasSave;
+            Motes();
+            bool resume=HasSave,finished=profile.Complete && !HasSave;
             int n=resume?Clamp(PlayerPrefs.GetInt(Slot,1),1,10):profile.Next;
-            Text(108,496,682,53,$"VAULT {n:00}    /    {Vault.Names[n-1].ToUpperInvariant()}",32,White,false,true);
-            if(Button(107,578,549,101,resume?"RESUME HEIST":profile.Clears>0?"PLAY NEXT":"START HEIST",true,48))Select(n,resume);
+            Text(108,496,682,53,finished?profile.Perfect?"ALL 50 OBJECTIVES COMPLETE":"CAMPAIGN CLEAR    /    "+profile.Progress+" OF 50":$"VAULT {n:00}    /    {Vault.Names[n-1].ToUpperInvariant()}",32,White,false,true);
+            if(Button(107,578,549,101,finished?"MASTERY":resume?"RESUME HEIST":profile.Total>0?"PLAY NEXT":"START HEIST",true,48)){
+                if(finished)Show(Page.Finale);else Select(n,resume);
+            }
             if(Button(107,703,263,82,"VAULTS"))Show(Page.Levels);
             if(Button(391,703,265,82,"DAILY HEIST"))Show(Page.Daily);
             if(Button(107,810,263,77,"RECORDS",false,33)){aim=profile.Mode;Show(Page.Records);}
@@ -104,6 +108,9 @@ namespace ShadowRunner
             if(Button(1262,802,338,85,"LOCKER    /    "+profile.Credits,false,35))Show(Page.Collection);
             if(Button(944,802,298,85,"WEEKLY RELAY",false,34))Show(Page.Contracts);
             if(profile.LastPaid<Today)Dot(632,720,9,Gold);
+            Box(963,46,396,81,Dim(Ink,.87f),28);
+            Mid(971,43,380,81,profile.Title,profile.Title.Length>17?29:36,Ice);
+            if(Hit(963,46,396,81))Show(Page.Finale);
             Box(1374,46,230,81,Dim(Ink,.87f),41);
             GUI.DrawTexture(new Rect(1404,62,48,48),star,ScaleMode.StretchToFill,true,0,Gold,0,0);
             Mid(1454,42,126,81,profile.Total+" / 30",42,White);
@@ -116,7 +123,7 @@ namespace ShadowRunner
         }
         void Levels()
         {
-            if(Header(browsingPractice?"PRACTICE":"VAULT NETWORK",browsingPractice?"Try any vault with unlimited lives. No rewards or changes to your campaign.":"Earn stars for escaping, beating the target and taking no damage.",Page.Home))return;
+            if(Header(browsingPractice?"PRACTICE":"VAULT NETWORK",browsingPractice?"Try any vault with unlimited lives or take over a route guide. Your save stays safe.":"Earn stars for escaping, beating the target and taking no damage. Contracts pay 50 credits.",Page.Home))return;
             if(Button(1014,61,315,84,browsingPractice?"CAMPAIGN":"PRACTICE",browsingPractice,33)){
                 browsingPractice=!browsingPractice;focusVault=Min(focusVault,profile.Unlocked-1);
             }
@@ -138,13 +145,17 @@ namespace ShadowRunner
                 if(open && Hit(x-128,y-61,256,172))focusVault=i;
             }
             int n=focusVault,id=profile.Mode*10+n;
-            Box(86,621,1498,119,Slate,22);
-            Text(115,626,934,55,Vault.Hints[n],28,White,false,true);
-            Text(116,679,946,49,Vault.Par[n]+"s TARGET    /    "+(profile.Best[id]==0?"UNRANKED":profile.Best[id]+" PTS     "+(profile.Times[id]*.001f).ToString("F2")+"s")+"    /    CACHE "+((profile.Caches&(1<<n))!=0?"FOUND":"HIDDEN"),30,Ice);
-            if(Button(1132,637,428,86,(browsingPractice?"PRACTICE ":"PLAY VAULT ")+(n+1).ToString("00"),true)){
+            Box(86,613,1498,143,Slate,22);
+            Blueprint(n,99,620,259);
+            int flag=1<<n;
+            bool complete=(profile.Contracts&flag)!=0;
+            Text(376,622,744,57,(complete?"DONE    /    ":"")+HeistProfile.Brief[n],33,complete?Ice:White);
+            Text(376,677,740,57,loot[n]+" GEMS   /   "+Vault.Par[n]+"s   /   "+(profile.Best[id]==0?"NO BEST":(profile.Times[id]*.001f).ToString("F2")+"s BEST")+"   /   CACHE "+((profile.Caches&flag)!=0?"FOUND":"HIDDEN"),28,Ice);
+            if(Button(1085,636,194,90,"GUIDE",false,32)){pace=1;StartRun(n+1,watch:true);return;}
+            if(Button(1293,636,269,90,(browsingPractice?"TRY ":"PLAY ")+(n+1).ToString("00"),true)){
                 if(browsingPractice)StartRun(n+1,training:true);else Select(n+1);
             }
-            Modes(768);
+            Modes(774);
         }
         void Modes(int y)
         {
@@ -167,7 +178,7 @@ namespace ShadowRunner
                     switch(i){
                         case 0:profile.Audio=!on;break;case 1:profile.Buzz=!on;break;
                         case 2:profile.Mirror=!on;break;case 3:profile.Fixed=!on;break;
-                        case 4:profile.Assist=!on;if(game!=null){game.AutoJump=(Campaign || practice) && (game.Mode==0 || profile.Assist);if(game.AutoJump && game.Mode>0)eligible=false;}break;
+                        case 4:profile.Assist=!on;if(game!=null){game.AutoJump=!guide && (Campaign || practice) && (game.Mode==0 || profile.Assist);if(game.AutoJump && game.Mode>0)eligible=false;}break;
                         case 5:profile.Large=!on;break;case 6:profile.Saver=!on;break;case 7:profile.Reduced=!on;break;
                     }
                     SavePrefs();art.Quiet=profile.Saver || profile.Reduced;
@@ -180,8 +191,8 @@ namespace ShadowRunner
         }
         void Training()
         {
-            Text(92,44,1300,103,"HOW TO PLAY",87,White);
-            Text(96,147,1470,54,"Collect every gold crystal, activate the amber pads and reach the glowing exit.",33,Gold,false,true);
+            Text(92,44,1300,103,requested>0?"OPERATION DAYBREAK":"HOW TO PLAY",87,White);
+            Text(96,147,1470,54,requested>0?"Steal back the city’s power. Collect every gold crystal and reach the glowing exit.":"Collect the crystals, activate amber pads and link violet pairs to unlock the exit.",33,Gold,false,true);
             string[] titles={"MOVE","CLIMB","JUMP","DASH","ECHO","SURVIVE"};
             string[] tips={"Drag the left side to run.\nRelease to brake.","Push up or down near a ladder.\nJump to let go early.","Hold Jump for more height.\nA quick tap clears small gaps.","Dash through patrols to stun them.\nWait for the button to refill.","Echo repeats your last 3.6 seconds.\nSplit up to link violet pads.","Avoid red traps and deep pits.\nA lower platform is a safe landing."};
             if(profile.Mirror)tips[0]=tips[0].Replace("left","right");
@@ -214,11 +225,12 @@ namespace ShadowRunner
         }
         void Medals()
         {
-            if(Header("ACHIEVEMENTS",profile.Total+" / 30 stars     •     "+profile.Clears+" escapes     •     "+profile.Clean+" clean runs     •     "+profile.DailyClears+" dailies",Page.Home))return;
+            if(Header("ACHIEVEMENTS",profile.Total+" / 30 stars     •     "+profile.Clears+" escapes     •     "+profile.Clean+" clean runs     •     Tap a badge to pin it",Page.Home))return;
             for(int row=0;row<8;row++){
                 int i=badgePage*8+row;
                 int x=90+row%2*764,y=227+row/2*137;bool yes=(profile.Medals&(1<<i))!=0;
-                Box(x,y,724,122,Slate,17);
+                Box(x,y,724,122,profile.Pin==i+1?Line:Slate,17);
+                if(yes && Hit(x,y,724,122)){profile.Pin=profile.Pin==i+1?0:i+1;SavePrefs();}
                 GUI.DrawTexture(new Rect(x+28,y+26,69,69),star,ScaleMode.StretchToFill,true,0,yes?Gold:Line,0,0);
                 Text(x+128,y+7,580,58,HeistProfile.Badges[i].ToUpperInvariant(),42,yes?Gold:White);
                 Text(x+128,y+63,580,43,HeistProfile.Goals[i],29,Grey,false,true);

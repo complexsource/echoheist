@@ -5,7 +5,7 @@ namespace ShadowRunner
 {
     public static class HeistRules
     {
-        public const int TapeLimit=60*240, Version=2;
+        public const int TapeLimit=60*240, Version=3;
         public static readonly string[] Tasks={"Escape with no hits","Leave Dash unused","Distract a patrol","Build a 5x chain","Beat the target time","Find the hidden cache","Use two echoes"};
         public static readonly string[] Titles={"One chance","Quiet feet","Double agent","Gold rush","Fast exit","Hidden cargo","Seeing double"};
         public static int Today => (int)(DateTime.UtcNow-new DateTime(2025,1,1)).TotalDays;

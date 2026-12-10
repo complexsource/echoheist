@@ -173,10 +173,60 @@ for(int level=1;level<=10;level++)
 if(args.Length==0){
     Check(profile.Unlocked==10 && profile.Clears==10 && profile.Total>=20 && profile.Suits==4 && (profile.Medals&64)!=0,"Campaign unlocks");
     for(int j=6;j<10;j++)Check(profile.Runs[j-1]>=profile.Runs[j] && profile.Runs[j]>0,"Score ranking");
+    var career=new HeistProfile{Trained=true};
+    string project=System.IO.Path.GetFullPath(System.IO.Path.Combine(AppContext.BaseDirectory,"../../../../../"));
+    var guides=System.IO.File.ReadAllLines(System.IO.Path.Combine(project,"game/Assets/Runner/Resources/HeistRoutes.txt"));
+    var outputDirectory=Environment.GetEnvironmentVariable("ECHO_TEST_TAPES");
+    void Snapshot(string name){
+        if(!string.IsNullOrEmpty(outputDirectory))System.IO.File.WriteAllText(System.IO.Path.Combine(outputDirectory,name+".json"),
+            System.Text.Json.JsonSerializer.Serialize(career,new System.Text.Json.JsonSerializerOptions{IncludeFields=true,IgnoreReadOnlyProperties=true}));
+    }
+    void Replay(int level,string source){
+        int size=HeistRules.Decode(source,input);
+        g=new RunnerGame(level);
+        for(int i=0;i<size;i++){
+            Check(!g.Won && !g.Failed,"Extra guide input");
+            HeistRules.Apply(g,input[i]);
+        }
+        Check(g.Won && g.Open && g.Stars==3,"Unplayable route");
+        career.Record(g);
+        Check(career.Valid,"The campaign could not be saved");
+    }
+    Check(guides.Length==10 && !career.Complete,"Guide count");
+    for(int i=0;i<10;i++){
+        Check(career.Next==i+1 && career.Unlocked==i+1,"Next route");
+        Replay(i+1,guides[i]);
+        Check(HeistProfile.Mission(g),"Guide missed its contract");
+        int initial=career.Credits;
+        if(i==0){career.Record(g);Check(career.Credits==initial,"Duplicate mission reward");}
+        Console.WriteLine($"GUIDE {i+1} / {g.Score} / {g.Count} / {g.Clock:F2}s");
+    }
+    Check(career.Complete && career.Total==30 && career.Contracts==1023 && career.Pursuit==2 && career.Own(2,4) && career.Own(4,4) && !career.Own(5,3),"Campaign ending");
+    Snapshot("campaign-clear");
+    foreach(string line in System.IO.File.ReadAllLines(System.IO.Path.Combine(project,"tests/Runner.Tests/cache-routes.txt"))){
+        var parts=line.Split(' ');
+        Replay(int.Parse(parts[0]),parts[1]);
+        Check(g.Secret,"Cache unreachable");
+    }
+    Check(career.Perfect && career.Progress==50 && career.Rank=="PHANTOM" && career.Own(5,3),"Mastery route");
+    Snapshot("campaign-perfect");
+    Check(career.Equip(5,3) && career.Equip(4,4) && career.Equip(2,4),"Campaign cosmetics");
+    career.SaveLook();career.Equip(5,0);career.Equip(2,0);
+    Check(career.Recall() && career.Equipped(5)==3 && career.Equipped(2)==4 && career.Valid,"Favorite look");
+    foreach(int level in new[]{5,8,10}){
+        g=new RunnerGame(level){Playing=true,Invincible=10};
+        g.Ground=g.ScanDeck;g.Y=g.Deck[g.Ground].Y;g.X=g.ScanX;Step(1,0,false,true);
+        Check(g.ScanResult==1 && g.Score>=350,"Dash did not jam scanner");
+        g=new RunnerGame(level){Playing=true,Invincible=10};
+        g.Ground=g.ScanDeck;g.Y=g.Deck[g.Ground].Y;
+        for(int i=0;i<31;i++){g.X=g.ScanX;Step();}
+        Check(g.ScanResult==-1 && g.Detected && g.Hits==0,"Scanner alarm");
+    }
+    Console.WriteLine("PASS ten three-star guides, 50 objectives, bonus cache routes, scanner and favorite outfit");
     var daily=new HeistProfile();
     g=new RunnerGame(8,1,true){ Won=true,Day=21,Score=777 };
     daily.Record(g);g.Score=11;daily.Record(g);
-    Check(daily.Unlocked==1 && daily.Total==0 && daily.DailyClears==1 && daily.DailyBest==777,"Daily isolation");
+    Check(daily.Unlocked==1 && daily.Total==0 && daily.Contracts==0 && daily.DailyClears==1 && daily.DailyBest==777,"Daily isolation");
     int credits=daily.Credits;
     daily.Record(g);Check(daily.Credits==credits && daily.Stamp==1,"Duplicate reward");
     for(int i=1;i<7;i++){g.Day+=2;daily.Record(g);}
@@ -189,7 +239,7 @@ if(args.Length==0){
         daily.Record(g);daily.Record(g);
         Check(daily.Leg==leg+1 && daily.WeeklyPoints==400*(leg+1) && daily.Unlocked==1,"Relay leg isolation");
     }
-    Check(daily.Credits>=credits+150 && daily.Valid,"Relay payout");
+    Check(daily.Credits>=credits+150 && daily.Own(3,4) && daily.Valid,"Relay payout");
     foreach(bool large in new[]{true,false})for(int i=0;i<3;i++)for(int j=i+1;j<3;j++){
         double x=HeistRules.ButtonX(i,large)-HeistRules.ButtonX(j,large),y=HeistRules.ButtonY(i,large)-HeistRules.ButtonY(j,large);
         Check(Sqrt(x*x+y*y)>HeistRules.Target(i,large)+HeistRules.Target(j,large),"Touch overlap");

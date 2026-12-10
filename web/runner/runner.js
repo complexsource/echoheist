@@ -4,8 +4,8 @@ window.echoPlayer=(()=>{
   const frame=el('frame'), canvas=el('game');
   let instance,audio;
   const effects=[];
-  const durations=[.105,.11,.23,.26,.15,.22,.38,.074,.28,.054,.069,.38,.252,.147,.083,.175,.32];
-  const bands=[5400,1050,2900,1450,470,200,3100,300,4100,650,2350,1650,6110,970,410,235,720];
+  const durations=[.105,.11,.23,.26,.15,.22,.38,.074,.28,.054,.069,.38,.252,.147,.083,.175,.32,.245];
+  const bands=[5400,1050,2900,1450,470,200,3100,300,4100,650,2350,1650,6110,970,410,235,720,2350];
   function unlock(){
     if(!(window.AudioContext||window.webkitAudioContext))return;
     try{
@@ -14,7 +14,7 @@ window.echoPlayer=(()=>{
     }catch{}
   }
   function feedback(id,sound,vibrate){
-    if(vibrate && navigator.vibrate)navigator.vibrate(id===5?40:22);
+    if(vibrate && navigator.vibrate)navigator.vibrate(id===5?40:id===6?22:id===11?14:8);
     if(!sound || !audio || audio.state!=='running')return;
     const length=durations[id];if(!length)return;
     if(!effects[id]){

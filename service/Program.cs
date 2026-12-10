@@ -39,7 +39,7 @@ app.MapGet("/api/save",(HttpContext c)=>{
 });
 app.MapPut("/api/save",(HttpContext c,JsonElement json)=>{
     string raw=json.GetRawText();
-    if(raw.Length>18000 || !json.TryGetProperty("Best",out _) || !json.TryGetProperty("Gear",out _))return Results.BadRequest();
+    if(json.ValueKind!=JsonValueKind.Object || raw.Length>18000 || !json.TryGetProperty("Best",out _) || !json.TryGetProperty("Gear",out _))return Results.BadRequest();
     try{
         var p=json.Deserialize<HeistProfile>(options);
         if(p==null || !p.Valid || p.Routes.Any(n=>n<0 || n>10) || p.Stars.Any(n=>n<0 || n>3))return Results.BadRequest();
@@ -64,23 +64,41 @@ app.MapPost("/api/race",(HttpContext c,Submission run)=>{
     if(!sim.Won || sim.Failed || !sim.Open)return Results.BadRequest();
     var row=new Score(Who(c),run.Level,run.Mode,run.Kind,day?today:relay?week:0,sim.Score,(int)Math.Round(sim.Clock*1000),HeistRules.Encode(inputs,length));
     lock(gate){
-        var old=scores.Find(s=>s.Id==row.Id && s.Level==row.Level && s.Mode==row.Mode && s.Kind==row.Kind && s.Period==row.Period);
-        if(old==null || row.Points>old.Points || row.Points==old.Points && row.Ms<old.Ms){
-            if(old!=null)scores.Remove(old);
-            scores.Add(row);
-            Store(file,JsonSerializer.Serialize(scores));
+        bool changed=false;
+        // Each leg counts once. Replaying a leg cannot rewrite the combined weekly score.
+        if(relay){
+            int next=scores.Count(s=>s.Id==row.Id && s.Period==week && s.Kind=="relay");
+            if(run.Leg>next)return Results.BadRequest();
+            if(run.Leg==next){scores.Add(row);changed=true;}
+        }else{
+            void Keep(bool fast){
+                var old=scores.Find(s=>s.Id==row.Id && s.Level==row.Level && s.Mode==row.Mode && s.Kind==row.Kind && s.Period==row.Period && s.Fast==fast);
+                if(old!=null && (fast ? row.Ms>old.Ms || row.Ms==old.Ms && row.Points<=old.Points :
+                    row.Points<old.Points || row.Points==old.Points && row.Ms>=old.Ms))return;
+                if(old!=null)scores.Remove(old);
+                scores.Add(row with { Fast=fast });changed=true;
+            }
+            Keep(false);Keep(true);
         }
+        if(changed)Store(file,JsonSerializer.Serialize(scores));
     }
     return Results.Ok(new{row.Points,row.Ms});
 });
-app.MapGet("/api/board",(int level,int mode,string kind,string friend)=>{
-    int period=kind=="daily"?HeistRules.Today:kind=="relay"?HeistProfile.WeekOf(HeistRules.Today):0;
-    lock(gate)return scores.Where(s=>s.Kind==kind && s.Period==period && s.Level==level && s.Mode==mode && (friend=="" || s.Id==friend))
-        .OrderByDescending(s=>s.Points).ThenBy(s=>s.Ms).Take(20).Select(s=>new{s.Id,s.Points,s.Ms}).ToArray();
-});
-app.MapGet("/api/ghost/{id}",(string id,int level,int mode)=>{
+app.MapGet("/api/board",(int level,int mode,string kind,string friend,string sort="points")=>{
+    bool aggregate=kind=="weekly",fast=sort=="time";
+    int period=kind=="daily"?HeistRules.Today:aggregate || kind=="relay"?HeistProfile.WeekOf(HeistRules.Today):0;
     lock(gate){
-        var s=scores.Find(s=>s.Kind=="campaign" && s.Level==level && s.Mode==mode && s.Id==id);
+        var rows=scores.Where(s=>s.Kind==(aggregate?"relay":kind) && s.Period==period && (aggregate || s.Level==level)
+            && s.Mode==mode && (friend=="" || s.Id==friend) && s.Fast==(fast && !aggregate && kind!="relay"));
+        if(aggregate)rows=rows.GroupBy(s=>s.Id).Where(g=>g.Count()==3)
+            .Select(g=>new Score(g.Key,0,1,"weekly",period,g.Sum(s=>s.Points),g.Sum(s=>s.Ms),""));
+        return (fast?rows.OrderBy(s=>s.Ms).ThenByDescending(s=>s.Points):rows.OrderByDescending(s=>s.Points).ThenBy(s=>s.Ms))
+            .Take(20).Select(s=>new{s.Id,s.Points,s.Ms}).ToArray();
+    }
+});
+app.MapGet("/api/ghost/{id}",(string id,int level,int mode,string sort="points")=>{
+    lock(gate){
+        var s=scores.Find(s=>s.Fast==(sort=="time") && s.Kind=="campaign" && s.Level==level && s.Mode==mode && s.Id==id);
         return s==null?Results.NotFound():Results.Ok(new{s.Tape});
     }
 });
@@ -91,4 +109,4 @@ if(Directory.Exists(game)){
 app.MapGet("/hub.js",()=>Results.File(Path.Combine(app.Environment.ContentRootPath,"hub.js"),"application/javascript"));
 app.Run();
 record Submission(int Level,int Mode,string Kind,int Day,int Leg,string Tape);
-record Score(string Id,int Level,int Mode,string Kind,int Period,int Points,int Ms,string Tape);
+record Score(string Id,int Level,int Mode,string Kind,int Period,int Points,int Ms,string Tape,bool Fast=false);

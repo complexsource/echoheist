@@ -31,7 +31,8 @@
       dialog output{color:#76ffdf;margin:12px 0;display:block}
       dialog article{border-bottom:1px solid #395378;display:flex;align-items:center;justify-content:space-between;gap:10px}
     </style><button style="float:right" id="closeHub">Close</button><strong>LOCAL HUB</strong> · <b></b>
-      <output></output><select id="kind"><option>campaign</option><option>daily</option><option>relay</option></select>
+      <output></output><select id="kind"><option>campaign</option><option>daily</option><option value="weekly">Weekly total</option><option value="relay">Relay leg</option></select>
+      <select id="sort"><option value="points">High score</option><option value="time">Fastest</option></select>
       <select id="vault"></select><select id="mode"><option>Relaxed</option><option>Normal</option><option>Expert</option></select>
       <input maxlength="16" placeholder="Friend ID (optional)"><button id="find">Find runs</button><main style="isolation:auto;container-type:normal"></main>
       <button id="backup">Back up profile</button><button id="restore">Restore profile</button>`;
@@ -43,8 +44,9 @@
     $('#mode').selectedIndex=profile.Mode;
     async function list(){
       const kind=$('#kind').value,level=+$('#vault').value,mode=$('#mode').selectedIndex;
+      const sort=$('#sort').value;
       const friend=$('input').value.trim().toUpperCase();
-      const result=await api('board?'+new URLSearchParams({kind,level,mode,friend}));
+      const result=await api('board?'+new URLSearchParams({kind,level,mode,friend,sort}));
       $('main').replaceChildren();
       for(const [i,row] of result.entries()){
         const entry=document.createElement('article');
@@ -53,7 +55,7 @@
           const race=document.createElement('button');race.textContent='Race';
           race.onclick=async()=>{
             try{
-              const {tape}=await api('ghost/'+row.id+'?level='+level+'&mode='+mode);
+              const {tape}=await api('ghost/'+row.id+'?level='+level+'&mode='+mode+'&sort='+sort);
               close();window.echoPlayer.local('RaceLocal',[level,mode,tape].join('|'));
             }catch(e){message(e.message);}
           };
@@ -63,6 +65,15 @@
       }
       message(result.length?note||'Verified scores · same computer only':'No verified finishes in this category.');
     }
+    $('#kind').onchange=()=>{
+      const kind=$('#kind').value;
+      $('#vault').disabled=kind==='weekly' || kind==='daily';
+      $('#mode').disabled=kind!=='campaign';
+      if(kind!=='campaign')$('#mode').selectedIndex=1;
+      if(kind==='daily')$('#vault').value=(window.echoHubDay%10)+1;
+      list().catch(e=>message(e.message));
+    };
+    $('#sort').onchange=()=>list().catch(e=>message(e.message));
     $('#find').onclick=()=>list().catch(e=>message(e.message));
     $('#backup').onclick=()=>api('save','PUT',profile).then(()=>message('Profile saved on this computer.')).catch(e=>message(e.message));
     $('#restore').onclick=async()=>{
@@ -73,6 +84,6 @@
         }
       }catch{message('No backup found for this ID.');}
     };
-    try{$('b').textContent=(await api('me')).id;await list();}catch(e){message(e.message);}
+    try{const me=await api('me');$('b').textContent=me.id;window.echoHubDay=me.day;await list();}catch(e){message(e.message);}
   };
 })();

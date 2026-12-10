@@ -10,18 +10,18 @@ namespace ShadowRunner
         static readonly string[][] Items={
             new[]{"Tangerine","Polar","Orchid","Solar","Twilight","Mint"},
             new[]{"Porcelain","Carbon","Lagoon","Honey","Opal"},
-            new[]{"Cyan","Acid","Flare","Bloom"},
-            new[]{"Glacier","Sunset","Aurora","Cherry"},
-            new[]{"Violet","Fuchsia","Iris"},
-            new[]{"Salute","Wave","Spotlight"}
+            new[]{"Cyan","Acid","Flare","Bloom","Dawn"},
+            new[]{"Glacier","Sunset","Aurora","Cherry","Comet"},
+            new[]{"Violet","Fuchsia","Iris","Jade","Solar"},
+            new[]{"Salute","Wave","Spotlight","Nova"}
         };
         static readonly int[][] Swatch={
             new[]{0xff9327,0x65fff6,0xff58bb,0xffdc4e,0x8f89ff,0xd5ffe4},
             new[]{0xf0f5ff,0x364668,0x79ded8,0xffcb61,0xd4acff},
-            new[]{0x44faff,0x91ff90,0xffd858,0xff77db},
-            new[]{0x4afaff,0xffac34,0x77ffe1,0xff699b},
-            new[]{0xb283ff,0xf78bff,0x789aff},
-            new[]{0xff9327,0x65fff6,0xff58bb}
+            new[]{0x44faff,0x91ff90,0xffd858,0xff77db,0xfff4bf},
+            new[]{0x4afaff,0xffac34,0x77ffe1,0xff699b,0x75bcff},
+            new[]{0xb283ff,0xf78bff,0x789aff,0x77ffc7,0xffde6c},
+            new[]{0xff9327,0x65fff6,0xff58bb,0xffe690}
         };
         void PreviewGear(){
             Look();
@@ -47,6 +47,10 @@ namespace ShadowRunner
                 Mid(x+288,y-1,104,80,i==profile.Equipped(tab)?"ON":profile.Own(tab,i)?"OWNED":profile.Cost(tab,i)==0?"EARN":profile.Cost(tab,i)+"",26,i==profile.Equipped(tab)?Ice:Gold);
                 if(Hit(x,y,399,80)){item=i;PreviewGear();}
             }
+            if(Button(473,227,208,70,"SAVE LOOK",false,28)){profile.SaveLook();SavePrefs();}
+            if(profile.Favorite!=0 && Button(972,227,211,70,"RESTORE",false,28) && profile.Recall()){
+                item=profile.Equipped(tab);Look();SavePrefs();
+            }
             Color accent=RGB(Swatch[tab][item]);
             Box(636,697,402,5,Dim(accent,.65f),3);
             if(tab==3 || tab==4)for(int j=0;j<4;j++)Box(606-j*15,513+j*27,107+j*5,11,Dim(accent,.38f+j*.19f),5);
@@ -55,6 +59,7 @@ namespace ShadowRunner
             int price=profile.Cost(tab,item);
             string locked=tab==0 && item<4?(item==1?3:item==2?10:20)+" STARS TO UNLOCK":
                 "DAILY REWARD   /   DAY "+(System.Array.IndexOf(HeistProfile.Track,tab*5+item)+1);
+            if(profile.Gift(tab,item))locked=tab==2?"CLEAR THE CAMPAIGN":tab==3?"FINISH A WEEKLY RELAY":tab==5?"ALL 50 OBJECTIVES":item==3?"5 VAULT CONTRACTS":"10 VAULT CONTRACTS";
             bool ready=!equipped && (own || price>0 && price<=profile.Credits);
             string label=equipped?"EQUIPPED":own?"EQUIP":price==0?locked:ready?"BUY & EQUIP    /    "+price:"NEED "+(price-profile.Credits)+" MORE CREDITS";
             if(Button(554,794,563,86,label,ready,34) && ready && profile.Equip(tab,item)){SavePrefs();Look();}
@@ -94,7 +99,7 @@ namespace ShadowRunner
                     Mid(x,347,463,78,Vault.Names[level-1].ToUpperInvariant(),46,White);
                     Mid(x,461,463,58,i==leg?"UP NEXT":i<leg?"CLEARED":"LOCKED",31,i==leg?Gold:i<leg?Ice:Grey);
                 }
-                Text(112,637,940,78,(leg>0?profile.WeeklyPoints:0)+" PTS    /    "+(leg==3?"150 CREDITS EARNED":"FINISH ALL THREE FOR 150 CREDITS"),37,White);
+                Text(112,637,940,78,(leg>0?profile.WeeklyPoints:0)+" PTS    /    "+(leg==3?"150 CREDITS EARNED":"150 CREDITS + COMET TRAIL"),37,White);
                 if(leg<3 && Button(1048,623,527,107,leg==0?"START RELAY":"NEXT LEG",true))Relay();
             }
             if(Button(463,796,744,87,day?"VIEW WEEKLY RELAY":"VIEW DAILY HEIST"))Show(day?Page.Contracts:Page.Daily);

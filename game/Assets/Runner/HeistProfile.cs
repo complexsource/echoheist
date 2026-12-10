@@ -9,6 +9,54 @@ namespace ShadowRunner
         public int Credits,Stamp, LastPaid=-1, Week=-1, Leg, WeeklyPoints, Caches, Owned, Reach, Opacity=2, Sensitivity=1;
         public int[] Gear=new int[6];
         public bool Race=true;
+        // Completion is derived from the existing save, including pre-1.3 runs.
+        public int Contracts, Pin, Favorite;
+        public bool Complete => Array.IndexOf(Stars,0)<0;
+        public bool Perfect => Complete && Total==30 && Caches==1023 && Contracts==1023;
+        public static int Bits(int mask){int n=0;for(;mask>0;mask&=mask-1)n++;return n;}
+        public int Progress => Total+Bits(Caches)+Bits(Contracts);
+        public string Rank => Perfect?"PHANTOM":Progress>=40?"SPECTER":Complete?"VAULT ACE":Total>=12?"INFILTRATOR":Total>=3?"RUNNER":"RECRUIT";
+        public string Title => Pin>0 && Pin<=Badges.Length && (Medals&(1<<(Pin-1)))!=0?Badges[Pin-1].ToUpperInvariant():Rank;
+        public int Pursuit {
+            get {
+                if(!Complete)return Next;
+                for(int i=0;i<10;i++)if((Contracts&(1<<i))==0)return i+1;
+                for(int i=0;i<10;i++)if((Caches&(1<<i))==0)return i+1;
+                for(int i=0;i<10;i++)if(Stars[i]<3)return i+1;
+                return 10;
+            }
+        }
+        public static readonly string[] Brief={
+            "Build a 5x crystal chain","Power the optional Echo bridge","Link the pads and find the cache",
+            "Ride out in 45 seconds or less","Stun two different patrols","Beat the clock with no damage",
+            "Link the pads and use three echoes","Cross the vault in 30 seconds","Link the pads and stun two patrols","Escape the Warden with three stars"};
+        public static bool Mission(RunnerGame g){
+            switch(g.Level){
+                case 1:return g.PeakChain>=5;
+                case 2:return g.Linked;
+                case 3:return g.Linked && g.Secret;
+                case 4:return g.Clock<=45;
+                case 5:return g.Stuns>=2;
+                case 6:return g.Stars==3;
+                case 7:return g.Linked && g.Replays>=3;
+                case 8:return g.Clock<=30;
+                case 9:return g.Linked && g.Stuns>=2;
+                default:return g.Stars==3;
+            }
+        }
+        public void SaveLook(){
+            Favorite=1<<24;
+            for(int i=0;i<6;i++) Favorite|=Equipped(i)<<(i*4);
+        }
+        public bool Recall(){
+            if((Favorite&(1<<24))==0)return false;
+            for(int i=0;i<6;i++){
+                int choice=(Favorite>>(i*4))&15;
+                if(choice>=Count[i] || !Own(i,choice))return false;
+            }
+            for(int i=0;i<6;i++)Equip(i,(Favorite>>(i*4))&15);
+            return true;
+        }
         public bool Audio=true, Buzz=true, Mirror, Assist, Saver, Trained, Large, Fixed, Reduced;
         public int[] Best=new int[30], Stars=new int[10], Times=new int[30];
         public int[] Runs=new int[15], Routes=new int[15], Millis=new int[15];
@@ -22,12 +70,16 @@ namespace ShadowRunner
         public static readonly string[] Goals={"Clear a vault","Take no damage","Reach a 5x chain","Use an echo and escape","Beat a target time","Win a daily heist","Clear Chrono Core","Earn all 30 stars","Synchronize a pair of violet pads","Find a hidden cache","Find all 10 caches","Escape without raising an alert","Project three echoes in one escape","Lure two patrols in one escape","Win on Expert","Escape without jumping","Finish 20% faster than target","Escape without a dash","Meet a daily bonus goal","Complete seven daily heists","Finish the weekly relay","Beat Chrono Core on Expert","Own an upgrade in every category","Make 10 clean escapes"};
         public static int Today => HeistRules.Today;
         public static int WeekOf(int day)=>(day+2)/7; // Monday, UTC
-        public static readonly int[] Count={6,5,4,4,3,3};
+        public static readonly int[] Count={6,5,5,5,5,4};
         public static readonly int[] Payout={40,60,0,80,0,100,0};
         public static readonly int[] Track={-1,-1,4,-1,17,-1,9};
         public int Equipped(int slot)=>slot==0?Suit:Gear[slot];
-        public bool Own(int slot,int i)=>i==0 || slot==0 && i<Suits || (Owned & (1<<(slot*5+i)))!=0;
-        public int Cost(int slot,int i)=>slot==0 && i<4 || Array.IndexOf(Track,slot*5+i)>=0?0:50+i*25;
+        public bool Gift(int s,int i)=>s==2 && i==4 || s==3 && i==4 || s==4 && i>=3 || s==5 && i==3;
+        public bool Own(int slot,int i){
+            if(Gift(slot,i))return slot==2?Complete:slot==3?(Medals&(1<<20))!=0:slot==5?Perfect:i==3?Bits(Contracts)>=5:Contracts==1023;
+            return i==0 || slot==0 && i<Suits || (Owned & (1<<(slot*5+i)))!=0;
+        }
+        public int Cost(int slot,int i)=>Gift(slot,i) || slot==0 && i<4 || Array.IndexOf(Track,slot*5+i)>=0?0:50+i*25;
         bool ValidKit(){
             for(int i=1;i<6;i++)if(Gear[i]<0 || Gear[i]>=Count[i] || !Own(i,Gear[i]))return false;
             return Stamp>=0 && Stamp<7 && Leg>=0 && Leg<=3 && Reach>=0 && Reach<=2 &&
@@ -71,12 +123,14 @@ namespace ShadowRunner
                     if(item>=0)Owned|=1<<item;
                     Stamp=(Stamp+1)%7;LastPaid=g.Day;
                 }
+                if(LastDay>g.Day)return;
                 if(LastDay!=g.Day) { DailyBest=0; DailyClears++; }
                 LastDay=g.Day; DailyBest=Math.Max(DailyBest,g.Score);
             }
             else
             {
                 Unlocked=Math.Max(Unlocked,Math.Min(10,g.Level+1));
+                if((Contracts&(1<<n))==0 && Mission(g)){Contracts|=1<<n;Credits+=50;}
                 Credits+=Math.Max(0,g.Stars-Stars[n])*30;
                 Stars[n]=Math.Max(Stars[n],g.Stars);
                 Best[id]=Math.Max(Best[id],g.Score);

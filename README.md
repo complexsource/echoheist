@@ -2,7 +2,7 @@
 
 [Play Echo Heist in landscape](https://complexsource.github.io/shadowpartner/echo-heist/) on a phone or desktop. Open the link in Safari on iPhone and choose **Share → Add to Home Screen** for a shortcut. The first load requires internet access. A native install is separate.
 
-[Try the 1.2 playtest](https://complexsource.github.io/shadowpartner/echo-heist/1.2/) for the revised movement and controls. The original link stays on 1.1 during testing. Treat the two browser paths as separate save locations.
+Version 1.3 adds the Operation Daybreak campaign ending, guided practice and an optional mastery track. The [1.2 playtest](https://complexsource.github.io/shadowpartner/echo-heist/1.2/) remains available. Treat the two browser paths as separate save locations.
 
 ## Your first heist
 
@@ -19,9 +19,13 @@ In Neon Junction, step on the left violet pad, dash right past the patrol, stop 
 | Echo | The violet double replays up to 3.6 seconds of movement to lure patrols | E |
 | Pause | Top right | P or Escape |
 
-In 1.2, the stick keeps the current axis through a slight diagonal. Look for cyan lights on the ladder rails before moving vertically. Dash and Echo remember a press during the final 125 milliseconds of recharge. Jump takes priority if you swipe toward a ladder and tap Jump together.
+The stick keeps the current axis through a slight diagonal. Look for cyan lights on the ladder rails before moving vertically. Dash and Echo remember a press during the final 125 milliseconds of recharge. Jump takes priority if you swipe toward a ladder and tap Jump together.
 
-Choose **Vaults → Practice** in 1.2 to try any of the ten vaults with unlimited lives. Difficulty still changes patrol speed and jump assistance. Practice keeps campaign saves, badges, stars, personal records and leaderboard scores untouched.
+Choose **Vaults → Practice** to try any of the ten vaults with unlimited lives. Difficulty still changes patrol speed and jump assistance. Practice keeps campaign saves, badges, stars, personal records and leaderboard scores untouched.
+
+Choose **Guide** on a vault to watch a three-star route. Tap the speed to cycle through half, normal, double and quadruple speed. Choose **Take Control** to play from the current position on Normal with unlimited lives. A guide uses the actual simulation with recorded inputs. It never grants rewards. The five remaining caches require detours from these routes.
+
+A gold Sentinel scans a single platform in Frozen Circuit, Reactor Depths and Chrono Core. Dash across its beam or send your Echo through it for 350 points. Staying inside for 0.48 seconds loses the stealth bonus and costs no life. The Warden gains speed at seven and fourteen crystals.
 
 Ordinary drops onto a deck are safe. Missing the floor, contact with an active trap or touching an unstunned patrol costs a life and up to 100 points. Nonfatal hits return you to the last safe spot with two seconds of protection. Chain pickups within 2.25 seconds for increasing rewards. Each patrol pays one stun bonus per run.
 
@@ -31,13 +35,15 @@ The campaign, personal top five per difficulty, achievements, daily best and set
 
 ## Rewards and replays
 
-Each new star earns 30 credits. Finding a vault's hidden cache for the first time earns 40, and most new badges earn 15. Preview gear in the Locker. Three scarf colors unlock at 3, 10 and 20 stars. Daily Heist gives one stamp per completed UTC day, with gear on stamps 3, 5 and 7. Missed days keep your stamps. Duplicate gear converts to credits. Finish a weekly three-vault relay for 150 credits before the Monday reset. Daily and weekly escapes keep your campaign save intact.
+Tap the rank in the upper right of the home screen to open **Operation Daybreak**. Clear all ten vaults to restore the city grid and unlock the Dawn visor. **Mastery** then suggests a missing contract, cache or clean three-star time. The 50 objectives are 30 stars, 10 caches and 10 campaign contracts. Each vault lists its contract beside the map. Each pays 50 credits once. The fifth and tenth unlock the Jade and Solar projections. All 50 unlock the Nova pose and Phantom rank. Tap an earned achievement to pin it as your title. In the Locker, drag the courier to turn it and use **Save Look** to remember the equipped outfit.
+
+Each new star earns 30 credits. Finding a vault's hidden cache for the first time earns 40, and most new badges earn 15. Preview gear in the Locker. Three scarf colors unlock at 3, 10 and 20 stars. Daily Heist gives one stamp per completed UTC day, with gear on stamps 3, 5 and 7. Missed days keep your stamps. Duplicate gear converts to credits. Finish a weekly three-vault relay for 150 credits and the Comet trail before the Monday reset. Daily and weekly escapes keep your campaign save intact.
 
 **Settings → Touch Layout** changes reach, opacity, stick response and personal ghosts. A ghost follows the fastest saved input recording for the selected vault and difficulty. Runs over four minutes, recordings over 18,000 encoded characters, and optional jump assistance on Normal or Expert are excluded from personal ghost storage. Score and time records remain available.
 
 ## Local Hub
 
-After building WebGL, run `dotnet run --project service -c Release` with .NET 10 and open [the local player](http://127.0.0.1:8787/). Open Records → Local Hub. Only this local player loads the hub. The loopback service replays inputs before accepting a score. Use a second browser profile on the same computer for a separate ID, then filter by ID to race a friend's campaign ghost on an unlocked vault. Leaderboards are separate by vault, mode and event period. Weekly scores on the hub are individual legs.
+After building WebGL, run `dotnet run --project service -c Release` with .NET 10 and open [the local player](http://127.0.0.1:8787/). Open Records → Local Hub. Only this local player loads the hub. The loopback service replays inputs before accepting a score. Use a second browser profile on the same computer for a separate ID, then filter by ID to race a friend's campaign ghost on an unlocked vault. Leaderboards are separate by vault, mode and event period. Choose high score or fastest time to retrieve the corresponding verified recording. The weekly board adds each player's three ordered legs. Partial relays are visible by leg. The v3 scoring rules have a separate local ranking file.
 
 Use Back up profile to save progress, gear and records. Restore replaces those fields after confirmation. In-progress levels and local input tapes stay in browser storage. The random access key remains in that browser profile. Clearing the profile loses backup access. Files live under `Builds/local-hub`. This is a local development service with no public hosting, recovery service or cross-device account system.
 
@@ -57,7 +63,7 @@ The Android test bundle can be built with `./tools/build-echo.ps1 AndroidBundle`
 
 Serve `Builds/EchoWeb` over HTTP or copy its contents to the Pages branch under `echo-heist/`. Android outputs an ARM64 test APK in `Builds/EchoHeist/Android` with the local Android debug certificate. The iOS export is in `Builds/EchoHeist/iOS/Xcode`. The hosted Mac workflow accepts the generated `EchoHeist-Xcode.tgz` from a draft release by numeric ID and SHA-256 with game set to EchoHeist. It produces an unsigned device archive. Store releases require owner signing credentials and separate device QA.
 
-Run `dotnet run --project tests/Runner.Tests -c Release` for the deterministic gameplay routes. With Python Playwright and browser binaries installed, run `python tests/runner_web.py http://127.0.0.1:8769/ webkit` or use `chrome` as the last argument. Test an HTTP-served build with a fresh browser profile. Append `--all-vaults` to the Chrome test to exercise every daily map using simulated dates. Use `--route` separately to play Skyline Relay with keyboard and touch events, trigger a real extraction and open the leaderboard. Use Chrome with `--bench` to compare frame times, indexed draw calls and sound effects in normal and battery modes at the same viewport. Use Chrome with `--practice` to enter every vault, restart with unlimited lives, test stick release and verify campaign progress. Run Chrome with `--bridge` to test the Neon Junction shortcut, or `--layout` for mirrored touch controls, a weekly attempt and three landscape sizes. Use `--route --hub` on the local hub to verify a backup and a downloaded ghost. Browser emulation cannot validate physical touch ergonomics, battery life or the native application.
+Run `dotnet run --project tests/Runner.Tests -c Release` for the deterministic gameplay routes. With Python Playwright and browser binaries installed, run `python tests/runner_web.py http://127.0.0.1:8769/ webkit` or use `chrome` as the last argument. Test an HTTP-served build with a fresh browser profile. Append `--all-vaults` to the Chrome test to exercise every daily map using simulated dates. Use `--route` separately to play Skyline Relay with keyboard and touch events, trigger a real extraction and open the leaderboard. Use Chrome with `--bench` to compare frame times, indexed draw calls and sound effects in normal and battery modes at the same viewport. Use Chrome with `--practice` to enter every vault, restart with unlimited lives, test stick release and verify campaign progress. Run Chrome with `--bridge` to test the Neon Junction shortcut, or `--layout` for mirrored touch controls, a weekly attempt and three landscape sizes. Use `--route --hub` on the local hub to verify a backup and a downloaded ghost. Run `--tour` to verify every route guide, timing controls and practice takeover. With the local hub and the test output folder configured above, run `--finale` to restore the two simulated endgame profiles in a fresh browser and check the debrief, mastery rewards and replay flow. Browser emulation cannot validate physical touch ergonomics, battery life or the native application.
 
 The [earlier two-vault prototype](https://complexsource.github.io/shadowpartner/runner/) and original Reactor Zero campaign remain available at their previous URLs.
 

@@ -13,7 +13,7 @@ namespace ShadowRunner
         readonly Matrix4x4[] pose=new Matrix4x4[26];
         readonly Mesh courier=RunnerMesh.Courier(), hunter=RunnerMesh.Hunter(), crystal=RunnerMesh.Crystal(),
             lift=RunnerMesh.Elevator(), chains=RunnerMesh.Chains(), sparks=new Mesh { name="Glow sprites" };
-        readonly Mesh door=RunnerMesh.Portal(),piston=RunnerMesh.Piston(),pad=RunnerMesh.Pad();
+        readonly Mesh door=RunnerMesh.Portal(),piston=RunnerMesh.Piston(),scout=RunnerMesh.Scout(),pad=RunnerMesh.Pad();
         Mesh ladder,shortcut;
         Mesh[] floors;
         public int Suit, Armor, Visor, Trail, Projection, Emote;
@@ -22,9 +22,9 @@ namespace ShadowRunner
         public bool Quiet;
         static readonly int[] suitColors={0xff9327,0x65fff6,0xff58bb,0xffdc4e,0x8f89ff,0xd5ffe4};
         static readonly int[] shell={0xf0f5ff,0x364668,0x79ded8,0xffcb61,0xd4acff};
-        static readonly int[] eyes={0x44faff,0x91ff90,0xffd858,0xff77db};
-        static readonly int[] trails={0x4afaff,0xffac34,0x77ffe1,0xff699b};
-        static readonly int[] copies={0xb283ff,0xf78bff,0x789aff};
+        static readonly int[] eyes={0x44faff,0x91ff90,0xffd858,0xff77db,0xfff4bf};
+        static readonly int[] trails={0x4afaff,0xffac34,0x77ffe1,0xff699b,0x75bcff};
+        static readonly int[] copies={0xb283ff,0xf78bff,0x789aff,0x77ffc7,0xffde6c};
         readonly Mesh stage;
         readonly List<Vector3> vertices=new List<Vector3>(800);
         readonly List<Vector2> coords=new List<Vector2>(800);
@@ -44,7 +44,7 @@ namespace ShadowRunner
         }
         public void Dispose()
         {
-            DropSet(); foreach(var o in new Object[]{metal,plate,halo,stage,sparks,courier,hunter,crystal,lift,chains,door,piston,pad}) Object.Destroy(o);
+            DropSet(); foreach(var o in new Object[]{metal,plate,halo,stage,sparks,courier,hunter,crystal,lift,chains,door,piston,pad,scout}) Object.Destroy(o);
         }
         void DropSet()
         {
@@ -131,7 +131,7 @@ namespace ShadowRunner
                     arm=-6+sign*14*(1-swingWeight)-Cos(phase-.16f)*sign*(16+run*41)*swingWeight+brake*sign*25;
                     fore=24+run*57;
                     if(win>0){
-                        arm=Lerp(arm,Emote==1?139+16*Sin(time*12):sign>0?124:Emote==2?75:-28,win);
+                        arm=Lerp(arm,Emote==3?156+14*Sin(time*7):Emote==1?139+16*Sin(time*12):sign>0?124:Emote==2?75:-28,win);
                         fore=Lerp(fore,25+12*Cos(time*9),win);
                     }
                 }
@@ -353,11 +353,33 @@ namespace ShadowRunner
                 Light(g.Exit,g.ExitY-66,144,135,0x33ffe0,.25f+.1f*Sin(time*5),-54);
                 for(int j=0;j<16;j++) Light(g.Exit+Cos(time+j*2.4f)*64,g.ExitY-Repeat(17*j+time*95,132),3,7,0x68ffef,.82f);
             }
+            if(g.ScanDeck>=0 && g.ScanResult==0){
+                float x=g.ScanX,y=g.Deck[g.ScanDeck].Y,h=131+(Quiet?0:Sin(time*5)*4);
+                Solid(scout,x,y-h,-78);
+                int c=g.Exposure>.18f?0xff616a:0xffc147;
+                Light(x,y-h+6,38,17,c,.93f,-110);
+                Light(x,y-3,97,6,c,.93f,-106);
+                for(int i=1;i<=9;i++){
+                    float u=i*.1f;
+                    Light(x,y-h*(1-u),12+85*u,21,c,.13f,-93);
+                    for(int k=-1;k<=1;k+=2)Light(x+k*82*u,y-h*(1-u),3,6,c,.74f,-94);
+                }
+            }
+            if(Victory>0 && !Quiet){
+                for(int i=0;i<g.Gems.Length;i++){
+                    float u=Clamp01(Victory*2.7f-i*.032f);
+                    if(u>=1)continue;
+                    float a=6.283f*i/g.Gems.Length+u*2.8f;
+                    float x=g.Exit+Cos(a)*(1-u)*211,y=g.ExitY-63+Sin(a)*(1-u)*107;
+                    Light(x,y,22,22,0xffbf42,.72f);Light(x,y,4,10,0xffffc1,1);
+                }
+            }
             foreach(var bot in g.Bots)
             {
                 float y=bot.Y;
                 Shadow(bot.X,y,g);
                 Rig(true,bot.X,y,bot.Dir,bot.Stride,bot.Speed,0,bot.Ladder>=0,false,0,false,0,bot.Stun>0,(int)bot.Kind);
+                if(bot.Stun>0 && bot.Stun<.52f)Light(bot.X,y-114,32,10,0xff5729,Quiet?.88f:.58f+.4f*Sin(time*27));
                 if(bot.Stun<=0 && bot.Alert>.08f){
                     int c=bot.Fooled?Violet:bot.Alert>=.68f?0xff405c:0xffc64c;
                     Light(bot.X,y-123,18,16,c,.46f);
