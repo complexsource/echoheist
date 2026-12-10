@@ -1,0 +1,84 @@
+'use strict';
+window.echoPlayer=(()=>{
+  const el=id=>document.getElementById(id);
+  const frame=el('frame'), canvas=el('game');
+  let instance,audio;
+  const effects=[];
+  const durations=[.105,.11,.23,.26,.15,.22,.38,.074,.28,.054,.069,.38,.252,.147,.083,.175,.32];
+  const bands=[5400,1050,2900,1450,470,200,3100,300,4100,650,2350,1650,6110,970,410,235,720];
+  function unlock(){
+    if(!(window.AudioContext||window.webkitAudioContext))return;
+    try{
+      if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();
+      if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{});
+    }catch{}
+  }
+  function feedback(id,sound,vibrate){
+    if(vibrate && navigator.vibrate)navigator.vibrate(id===5?40:22);
+    if(!sound || !audio || audio.state!=='running')return;
+    const length=durations[id];if(!length)return;
+    if(!effects[id]){
+      const buffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*length),audio.sampleRate);
+      const data=buffer.getChannelData(0);
+      for(let i=0;i<data.length;i++)data[i]=(2*Math.random()-1)*Math.pow(1-i/data.length,2)*(id===9||id===10?.065:.35);
+      effects[id]=buffer;
+    }
+    const s=audio.createBufferSource(),f=audio.createBiquadFilter();
+    f.type='bandpass';f.frequency.value=bands[id];
+    f.Q.value=id===0?5:1.4;
+    f.frequency.exponentialRampToValueAtTime(id===0?7900:142,audio.currentTime+length);
+    s.buffer=effects[id];s.connect(f).connect(audio.destination);s.onended=()=>{s.disconnect();f.disconnect();};s.start();
+  }
+  function pause(){if(instance)instance.SendMessage('Echo Heist','Suspend');}
+  function fit(){
+    const s=getComputedStyle(document.body);
+    // WebKit can report the old visual viewport for the first frames after rotation.
+    const vw=innerWidth, vh=innerHeight;
+    const w=vw-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight);
+    const h=vh-parseFloat(s.paddingTop)-parseFloat(s.paddingBottom);
+    const ratio=Math.min(w/1672,h/941);
+    frame.style.width=Math.round(1672*ratio)+'px';frame.style.height=Math.round(941*ratio)+'px';
+    el('rotate').hidden=vw>=vh;
+    if(vw<vh)pause();
+  }
+  function failed(err){
+    console.error(err);el('loading').hidden=false;
+    el('message').textContent='Could not load the vault. Check your connection and WebGL 2 support.';
+    el('reload').hidden=false;
+  }
+  function boot(source,config){
+    let settle,w=innerWidth,h=innerHeight;
+    function resize(){
+      w=innerWidth;h=innerHeight;
+      fit();clearTimeout(settle);settle=setTimeout(fit,260);
+    }
+    resize();addEventListener('resize',resize);
+    // Budget the backing store on tablet-size and high-density touch displays.
+    if(navigator.maxTouchPoints){
+      const width=Math.min(Math.max(innerWidth,innerHeight),Math.min(innerWidth,innerHeight)*1672/941);
+      config.devicePixelRatio=Math.min(config.devicePixelRatio,Math.max(1,1720/Math.max(1,width)));
+    }
+    window.visualViewport?.addEventListener('resize',resize);
+    matchMedia('(orientation:portrait)').addEventListener('change',resize);
+    addEventListener('orientationchange',resize);
+    setInterval(()=>{if(!document.hidden && (w!==innerWidth || h!==innerHeight))resize();},500);
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){pause();audio?.suspend().catch(()=>{});}
+      else resize();
+    });
+    addEventListener('pageshow',resize);
+    addEventListener('pagehide',pause);addEventListener('blur',pause);
+    for(const type of ['touchstart','pointerdown','keydown'])addEventListener(type,unlock,{passive:true});
+    canvas.addEventListener('contextmenu',e=>e.preventDefault());
+    el('reload').onclick=()=>location.reload();
+    const script=document.createElement('script');script.src=source;script.onerror=failed;
+    script.onload=()=>createUnityInstance(canvas,config,n=>{
+      document.querySelector('progress').value=n;
+      el('message').textContent=(n>.88?'Opening the vault':'Loading Echo Heist')+'   /   '+Math.round(n*100)+'%';
+    }).then(player=>{instance=player;el('loading').hidden=true;canvas.focus({preventScroll:true});fit();}).catch(failed);
+    document.head.appendChild(script);
+  }
+  return {boot,feedback,status:{},local:(method,value)=>{
+    if(location.hostname==='localhost'||location.hostname==='127.0.0.1')instance?.SendMessage('Echo Heist',method,value);
+  }};
+})();
