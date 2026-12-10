@@ -6,20 +6,36 @@
 
 Collect all the crystals and activate any amber floor switches. The exit lights up when the vault is ready. The three stars reward escape, a clean run and beating the target time. The ten vaults introduce ladders, rail crossings, a lift, ice, conveyors, timed hazards, collapsing decks and a Warden who gets faster as you collect crystals.
 
+In Neon Junction, step on one violet pad, wait two seconds, run to the other pad and tap the violet double. Stay put as your Echo retraces your steps. Occupying both pads together powers a shortcut here and unlocks the exit in vaults 3, 7, 9 and 10. The mint racing ghost is a separate recording and cannot press a pad.
+
 | Action | Touch | Keyboard |
 | --- | --- | --- |
 | Move | Drag on the lower left | A / D or horizontal arrows |
 | Climb | Push vertically near a ladder | W / S or vertical arrows |
 | Jump | Tap for a hop or hold for height | Space |
-| Dash | Cyan chevrons stun a patrol or pass through a trap | Shift |
-| Echo | Purple diamonds replay up to 3.6 seconds of movement to lure patrols | E |
+| Dash | The cyan sprint icon lets you stun a patrol or pass through a trap | Shift |
+| Echo | The violet double replays up to 3.6 seconds of movement to lure patrols | E |
 | Pause | Top right | P or Escape |
 
 Ordinary drops onto a deck are safe. Missing the floor, contact with an active trap or touching an unstunned patrol costs a life and up to 100 points. Nonfatal hits return you to the last safe spot with two seconds of protection. Chain pickups within 2.25 seconds for increasing rewards. Each patrol pays one stun bonus per run.
 
 Normal has three lives. Relaxed provides unlimited retries, slower opponents and assisted gap jumps. Expert gives you one life. Settings include optional jump assistance, mirrored actions, larger buttons, a fixed joystick, a 30 fps battery mode, effects, haptics where supported and suit colors unlocked with stars. Daily runs use Normal rules with a time limit and no assisted jumps.
 
-The campaign, personal top five per difficulty, achievements, daily best and settings live on the current device in the app or browser profile. Clearing site data removes web progress. A daily run leaves the campaign slot intact. No account, advertising or online score service is involved.
+The campaign, personal top five per difficulty, achievements, daily best and settings live on the current device in the app or browser profile. Clearing site data removes web progress. A daily run leaves the campaign slot intact. The public game works without an account. No scores, saves or recordings are sent to an external service.
+
+## Rewards and replays
+
+Each new star earns 30 credits. Finding a vault's hidden cache for the first time earns 40, and most new badges earn 15. Preview gear in the Locker. Three scarf colors unlock at 3, 10 and 20 stars. Daily Heist gives one stamp per completed UTC day, with gear on stamps 3, 5 and 7. Missed days keep your stamps. Duplicate gear converts to credits. Finish a weekly three-vault relay for 150 credits before the Monday reset. Daily and weekly escapes keep your campaign save intact.
+
+**Settings → Touch Layout** changes reach, opacity, stick response and personal ghosts. A ghost follows the fastest saved input recording for the selected vault and difficulty. Runs over four minutes, recordings over 18,000 encoded characters, and optional jump assistance on Normal or Expert are excluded from personal ghost storage. Score and time records remain available.
+
+## Local Hub
+
+After building WebGL, run `dotnet run --project service -c Release` with .NET 10 and open [the local player](http://127.0.0.1:8787/). Open Records → Local Hub. Only this local player loads the hub. The loopback service replays inputs before accepting a score. Use a second browser profile on the same computer for a separate ID, then filter by ID to race a friend's campaign ghost on an unlocked vault. Leaderboards are separate by vault, mode and event period. Weekly scores on the hub are individual legs.
+
+Use Back up profile to save progress, gear and records. Restore replaces those fields after confirmation. In-progress levels and local input tapes stay in browser storage. The random access key remains in that browser profile. Clearing the profile loses backup access. Files live under `Builds/local-hub`. This is a local development service with no public hosting, recovery service or cross-device account system.
+
+To test, set `$env:ECHO_TEST_TAPES=(Resolve-Path Builds).Path` in PowerShell and run the simulation tests below. With the server running, `python tests/hub_test.py` checks score verification and ghost sharing. It creates test scores and profiles in that local store.
 
 ## Building Echo Heist
 

@@ -184,7 +184,7 @@ namespace ShadowRunner
             bool painted=game.Level==1 || game.Level==4;
             for(int j=painted?3:0;j<game.Ladders.Length;j++)
             {
-            var link=game.Ladders[j];
+                var link=game.Ladders[j];
             float x=link.X, top=game.Deck[link.Top].Y, bottom=game.Deck[link.Bottom].Y;
             for(int side=-1;side<=1;side+=2)
             {
@@ -199,7 +199,7 @@ namespace ShadowRunner
         {
             var m=new RunnerMesh(); float w=f.R-f.L;
             int alloy=theme==3?0x37769c:theme==4?0x52455f:0x265279;
-            int light=f.Surface==Surface.Ice?0x92fbff:f.Surface==Surface.Phase?0xff672e:theme==1?0xffbf63:0x5cfffc;
+            int light=f.Surface==Surface.Bridge?0xbd8aff:f.Surface==Surface.Ice?0x92fbff:f.Surface==Surface.Phase?0xff672e:theme==1?0xffbf63:0x5cfffc;
             if(f.Surface==Surface.Rail)
             {
                 m.Bar(0,-3,0,w,8,12,0xffaa32);m.Bar(0,-14,2,w,5,8,0x935138);

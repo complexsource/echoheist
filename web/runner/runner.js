@@ -14,15 +14,15 @@ window.echoPlayer=(()=>{
   function feedback(id,sound,vibrate){
     if(vibrate && navigator.vibrate)navigator.vibrate(id===5?40:22);
     if(!sound || !audio || audio.state!=='running')return;
-    const length=[.105,.11,.23,.26,.15,.22,.38,.074,.28][id];
+    const length=[.105,.11,.23,.26,.15,.22,.38,.074,.28,.054,.069,.38,.252,.147,.083,.175,.32][id];
     if(!effects[id]){
       const buffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*length),audio.sampleRate);
       const data=buffer.getChannelData(0);
-      for(let i=0;i<data.length;i++)data[i]=(2*Math.random()-1)*Math.pow(1-i/data.length,2)*.35;
+      for(let i=0;i<data.length;i++)data[i]=(2*Math.random()-1)*Math.pow(1-i/data.length,2)*(id===9||id===10?.065:.35);
       effects[id]=buffer;
     }
     const s=audio.createBufferSource(),f=audio.createBiquadFilter();
-    f.type='bandpass';f.frequency.value=[5400,1050,2900,1450,470,200,3100,300,4100][id];
+    f.type='bandpass';f.frequency.value=[5400,1050,2900,1450,470,200,3100,300,4100,650,2350,1650,6110,970,410,235,720][id];
     f.Q.value=id===0?5:1.4;
     f.frequency.exponentialRampToValueAtTime(id===0?7900:142,audio.currentTime+length);
     s.buffer=effects[id];s.connect(f).connect(audio.destination);s.start();
@@ -67,5 +67,7 @@ window.echoPlayer=(()=>{
     }).then(player=>{instance=player;el('loading').hidden=true;canvas.focus({preventScroll:true});fit();}).catch(failed);
     document.head.appendChild(script);
   }
-  return {boot,feedback,status:{}};
+  return {boot,feedback,status:{},local:(method,value)=>{
+    if(location.hostname==='localhost'||location.hostname==='127.0.0.1')instance?.SendMessage('Echo Heist',method,value);
+  }};
 })();

@@ -11,8 +11,7 @@ namespace ShadowRunner
         static Color Dim(Color c,float a){c.a=a;return c;}
         GUIStyle display,body;
         Texture2D star;
-        static readonly string[] SuitNames={"TANGERINE","POLAR","ORCHID","SOLAR"};
-        static readonly string[] Commands={"JUMP","DASH","ECHO"};
+
         void InitHud()
         {
             display=new GUIStyle{font=Resources.Load<Font>("BarlowCondensed-Bold"),clipping=TextClipping.Clip};
@@ -24,7 +23,7 @@ namespace ShadowRunner
                 float a=Abs(Repeat(Atan2(p.x,p.y)+PI/5,2*PI/5)-PI/5);
                 star.SetPixel(x,y,Dim(Color.white,Clamp01(32-p.magnitude*(Cos(a)+1.92f*Sin(a)))));
             }
-            star.Apply(false,true);
+            star.Apply(false,true);glyphs=new[]{Glyph(0),Glyph(1),Glyph(2)};
         }
         static void Box(float x,float y,float w,float h,Color c,float r=0)=>
             GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,c,0,r);
@@ -61,12 +60,16 @@ namespace ShadowRunner
         {
             if(Event.current.type!=EventType.Repaint)return;
             if(display==null) InitHud();
+            if(page==Page.Result && game.Won && !profile.Reduced && Time.unscaledTime-changed<.65f){click=false;return;}
             var matrix=GUI.matrix;
             GUI.matrix=Matrix4x4.TRS(new Vector3(left,top,0),Quaternion.identity,new Vector3(scale,scale,1));
-            if(!Active)GUI.DrawTexture(new Rect(0,0,Width,Height),cover);
-            if(page!=Page.Play && page!=Page.Home)Box(0,0,Width,Height,Dim(Ink,Active?.8f:.91f));
+            if(!Active && page!=Page.Collection)GUI.DrawTexture(new Rect(0,0,Width,Height),cover);
+            if(page!=Page.Play && page!=Page.Home && page!=Page.Collection)Box(0,0,Width,Height,Dim(Ink,page==Page.Result?.54f:Active?.76f:.88f));
             switch(page){
                 case Page.Home: Home();break;
+                case Page.Daily: case Page.Contracts: Contracts();break;
+                case Page.Controls: TouchSettings();break;
+                case Page.Collection: Collection();break;
                 case Page.Levels: Levels();break;
                 case Page.Play: PlayHud();break;
                 case Page.Settings: Settings();break;
@@ -76,7 +79,7 @@ namespace ShadowRunner
                 default: Overlay();break;
             }
             float fade=1-(Time.unscaledTime-changed)/.23f;
-            if(!profile.Reduced && fade>0)Box(0,0,Width,Height,Dim(Ink,fade*.65f));
+            if(page!=Page.Result && !profile.Reduced && fade>0)Box(0,0,Width,Height,Dim(Ink,fade*.65f));
             GUI.matrix=matrix;click=false;
         }
         void Home()
@@ -95,9 +98,12 @@ namespace ShadowRunner
             Text(108,496,682,53,$"VAULT {n:00}    /    {Vault.Names[n-1].ToUpperInvariant()}",32,White,false,true);
             if(Button(107,578,549,101,resume?"RESUME HEIST":profile.Clears>0?"PLAY NEXT":"START HEIST",true,48))Select(n,resume);
             if(Button(107,703,263,82,"VAULTS"))Show(Page.Levels);
-            if(Button(391,703,265,82,"DAILY HEIST")){daily=HeistProfile.Today%10+1;Show(Page.Daily);}
+            if(Button(391,703,265,82,"DAILY HEIST"))Show(Page.Daily);
             if(Button(107,810,263,77,"RECORDS",false,33)){aim=profile.Mode;Show(Page.Records);}
             if(Button(391,810,265,77,"SETTINGS",false,33)){back=Page.Home;Show(Page.Settings);}
+            if(Button(1262,802,338,85,"LOCKER    /    "+profile.Credits,false,35))Show(Page.Collection);
+            if(Button(944,802,298,85,"WEEKLY RELAY",false,34))Show(Page.Contracts);
+            if(profile.LastPaid<Today)Dot(632,720,9,Gold);
             Box(1374,46,230,81,Dim(Ink,.87f),41);
             GUI.DrawTexture(new Rect(1404,62,48,48),star,ScaleMode.StretchToFill,true,0,Gold,0,0);
             Mid(1454,42,126,81,profile.Total+" / 30",42,White);
@@ -110,18 +116,29 @@ namespace ShadowRunner
         }
         void Levels()
         {
-            if(Header("CHOOSE A VAULT","Earn stars for escaping, beating the target time and avoiding damage.",Page.Home))return;
+            if(Header("VAULT NETWORK","Earn a star for the escape, one for beating the target and one for taking no damage.",Page.Home))return;
+            for(int j=0;j<9;j++){
+                float px=220+(j<5?j:9-j)*307,py=j<5?300:480;
+                if(j==4)Box(px-3,py,6,180,profile.Unlocked>5?Ice:Line);
+                else Box(px-(j>4?307:0),py,307,6,j+1<profile.Unlocked?Ice:Line);
+            }
             for(int i=0;i<10;i++)
             {
-                int x=86+i%5*305,y=237+i/5*248; bool open=i<profile.Unlocked;int id=profile.Mode*10+i;
-                Box(x,y,280,224,open?Slate:Dim(Slate,.45f),21);
-                Box(x+21,y+19,48,6,open?Ice:Line,3);
-                Text(x+21,y+26,120,71,(i+1).ToString("00"),57,open?Ice:Grey);
-                Stars(x+196,y+61,profile.Stars[i],33);
-                Mid(x,y+93,280,58,Vault.Names[i].ToUpperInvariant(),36,open?White:Grey);
-                Mid(x,y+151,280,53,!open?"LOCKED":profile.Best[id]>0?profile.Best[id]+" PTS":Vault.Par[i]+"s TARGET",30,open?Gold:Grey);
-                if(open && Hit(x,y,280,224)){Select(i+1);return;}
+                int x=220+(i<5?i:9-i)*307,y=i<5?300:480;
+                bool open=i<profile.Unlocked, active=i==focusVault;
+                Color tint=i<3?Ice:i<6?Gold:Lilac;
+                if(active)Dot(x,y,65+(profile.Reduced?0:Sin(Time.unscaledTime*3)*5),Dim(tint,.27f));
+                Dot(x,y,53,active?Gold:open?tint:Line);Dot(x,y,48,active?Gold:Ink);
+                Mid(x-60,y-45,120,86,(i+1).ToString("00"),48,active?Ink:open?tint:Grey);
+                Stars(x,y+63,profile.Stars[i],25);
+                Mid(x-149,y+79,298,42,Vault.Names[i].ToUpperInvariant(),30,open?White:Grey);
+                if(open && Hit(x-128,y-61,256,172))focusVault=i;
             }
+            int n=focusVault,id=profile.Mode*10+n;
+            Box(86,621,1498,119,Slate,22);
+            Text(115,626,934,55,Vault.Hints[n],28,White,false,true);
+            Text(116,679,946,49,Vault.Par[n]+"s TARGET    /    "+(profile.Best[id]==0?"UNRANKED":profile.Best[id]+" PTS     "+(profile.Times[id]*.001f).ToString("F2")+"s")+"    /    CACHE "+((profile.Caches&(1<<n))!=0?"FOUND":"HIDDEN"),30,Ice);
+            if(Button(1132,637,428,86,"PLAY VAULT "+(n+1).ToString("00"),true))Select(n+1);
             Modes(768);
         }
         void Modes(int y)
@@ -145,30 +162,29 @@ namespace ShadowRunner
                     switch(i){
                         case 0:profile.Audio=!on;break;case 1:profile.Buzz=!on;break;
                         case 2:profile.Mirror=!on;break;case 3:profile.Fixed=!on;break;
-                        case 4:profile.Assist=!on;if(game!=null)game.AutoJump=!game.Daily && (game.Mode==0 || profile.Assist);break;
+                        case 4:profile.Assist=!on;if(game!=null){game.AutoJump=Campaign && (game.Mode==0 || profile.Assist);if(game.AutoJump && game.Mode>0)eligible=false;}break;
                         case 5:profile.Large=!on;break;case 6:profile.Saver=!on;break;case 7:profile.Reduced=!on;break;
                     }
                     SavePrefs();art.Quiet=profile.Saver || profile.Reduced;
                 }
             }
-            if(Button(88,635,731,89,"SUIT   /   "+SuitNames[profile.Suit]+"      "+(profile.Suit+1)+" OF "+profile.Suits,false,34)){
-                profile.Suit=(profile.Suit+1)%profile.Suits; art.Suit=profile.Suit;SavePrefs();
-            }
+            if(Button(88,635,731,89,"TOUCH LAYOUT  /  BEST GHOST",false,34))Show(Page.Controls);
             if(Button(850,635,731,89,"HOW TO PLAY")) {requested=0;Show(Page.Training);}
             Modes(763);
-            Mid(81,864,1510,50,"Relaxed always assists jumps. Unlock suit colors at 3, 10 and 20 stars.",29,Grey);
+            Mid(81,864,1510,50,"Relaxed always assists jumps. Assisted Normal and Expert runs do not save ghosts.",29,Grey);
         }
         void Training()
         {
             Text(92,44,1300,103,"HOW TO PLAY",87,White);
             Text(96,147,1470,54,"Collect every gold crystal, activate the amber pads and reach the glowing exit.",33,Gold,false,true);
             string[] titles={"MOVE","CLIMB","JUMP","DASH","ECHO","SURVIVE"};
-            string[] tips={"Drag the left side to run.\nRelease to brake.","Push up or down near a ladder.\nJump to let go early.","Hold Jump for more height.\nA quick tap clears small gaps.","Dash through patrols to stun them.\nWait for the button to refill.","Replay your last 3.6 seconds.\nBots chase your double.","Avoid red traps and deep pits.\nA lower platform is a safe landing."};
+            string[] tips={"Drag the left side to run.\nRelease to brake.","Push up or down near a ladder.\nJump to let go early.","Hold Jump for more height.\nA quick tap clears small gaps.","Dash through patrols to stun them.\nWait for the button to refill.","Echo repeats your last 3.6 seconds.\nSplit up to link violet pads.","Avoid red traps and deep pits.\nA lower platform is a safe landing."};
             if(profile.Mirror)tips[0]=tips[0].Replace("left","right");
             for(int i=0;i<6;i++){
                 int x=92+i%2*757, y=239+i/2*163;
                 Box(x,y,728,143,Dim(Slate,.94f),18);
-                Text(x+22,y+1,154,134,titles[i],38,i==4?Lilac:Ice);
+                if(i>=2 && i<=4)Icon(i-2,x+87,y+71,54,i==2?Gold:i==3?Ice:Lilac);
+                else Text(x+22,y+1,154,134,titles[i],38,Ice);
                 Text(x+182,y,539,140,tips[i],29,White,false,true);
             }
             Mid(90,714,1492,58,"KEYBOARD     /     WASD OR ARROWS     •     SPACE  JUMP     •     SHIFT  DASH     •     E  ECHO     •     P  PAUSE",29,Grey);
@@ -189,18 +205,20 @@ namespace ShadowRunner
                 if(has){Mid(880,y,270,70,(profile.Millis[j]/1000f).ToString("F2")+" s",36,White);Mid(1190,y,340,70,profile.Runs[j]+" PTS",39,Gold);}
             }
             if(Button(490,790,692,91,"ACHIEVEMENTS",true))Show(Page.Medals);
+            if(Local && Button(1210,790,366,91,"LOCAL HUB"))OpenLocal();
         }
         void Medals()
         {
             if(Header("ACHIEVEMENTS",profile.Total+" / 30 stars     •     "+profile.Clears+" escapes     •     "+profile.Clean+" clean runs     •     "+profile.DailyClears+" dailies",Page.Home))return;
-            for(int i=0;i<8;i++){
-                int x=90+i%2*764,y=227+i/2*137;bool yes=(profile.Medals&(1<<i))!=0;
+            for(int row=0;row<8;row++){
+                int i=badgePage*8+row;
+                int x=90+row%2*764,y=227+row/2*137;bool yes=(profile.Medals&(1<<i))!=0;
                 Box(x,y,724,122,Slate,17);
                 GUI.DrawTexture(new Rect(x+28,y+26,69,69),star,ScaleMode.StretchToFill,true,0,yes?Gold:Line,0,0);
                 Text(x+128,y+7,580,58,HeistProfile.Badges[i].ToUpperInvariant(),42,yes?Gold:White);
                 Text(x+128,y+63,580,43,HeistProfile.Goals[i],29,Grey,false,true);
             }
-            Mid(80,802,1512,73,"SUITS    /    POLAR  3 STARS        ORCHID  10 STARS        SOLAR  20 STARS",34,Ice);
+            for(int i=0;i<3;i++)if(Button(126+i*482,795,448,84,i==0?"BASICS":i==1?"MASTERY":"CHALLENGES",badgePage==i,34))badgePage=i;
         }
     }
 }

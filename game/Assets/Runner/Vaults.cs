@@ -4,7 +4,7 @@ using static ShadowRunner.RunnerGame;
 
 namespace ShadowRunner
 {
-    public enum Surface { Steel, Ice, Left, Right, Phase, Rail }
+    public enum Surface { Steel, Ice, Left, Right, Phase, Rail, Bridge }
     public enum Hazard { Arc, Press, Laser }
     public enum Kind { Hunter, Guard, Climber, Tracker, Warden }
     public readonly struct Trap
@@ -20,15 +20,15 @@ namespace ShadowRunner
             "Gearworks","Shadow District","Reactor Depths","Sky Fortress","Chrono Core"};
         public static readonly string[] Hints={
             "Collect all 8 crystals. Climb the yellow ladders to reach the exit.",
-            "Climb past the patrol. Dash through a bot to stun it.",
-            "Touch the amber switch. Run across the upper cable to the gate.",
+            "Link the violet pair with Echo to power a shortcut.",
+            "Cross both violet pads. Stay on the second and cast Echo.",
             "Wait for the lift to dock. Walk aboard and dash past the guard.",
             "Ice extends your slide. Brake early and jump the electric arcs.",
             "Ride the belts. Pass the presses when their lights turn blue.",
-            "Send an echo along your last route to distract the trackers.",
+            "Sync both violet pads above. Trackers see through late echoes.",
             "Striped panels fall away. Cross quickly or drop to a lower route.",
-            "Take the upper rails and find both switches before the exit.",
-            "Light both switches. The Warden accelerates as you take crystals."};
+            "Sync the top left pads and arm both amber switches.",
+            "Link the upper pads. Each alarm makes the Warden faster."};
         public static readonly int[] Par={35,42,50,52,55,58,62,68,72,85};
         public readonly List<Floor> Deck=new List<Floor>();
         public readonly List<Ladder> Ladders=new List<Ladder>();
@@ -37,6 +37,9 @@ namespace ShadowRunner
         public readonly List<Trap> Traps=new List<Trap>();
         public readonly List<Gem> Plates=new List<Gem>();
         public int Exit, ExitDeck, Start, Ground, Lift=-1, Theme;
+        public int LinkDeck=-1, LinkA, LinkB, Bridge=-1, CacheX, CacheDeck;
+        public bool NeedsLink => LinkDeck>=0 && Bridge<0;
+        void Link(int deck,int a,int b){ LinkDeck=deck;LinkA=a;LinkB=b; }
         void F(int l,int r,int y, Surface s=Surface.Steel) => Deck.Add(new Floor(l,r,y,s));
         void L(int x,int top,int bottom) => Ladders.Add(new Ladder(x,top,bottom));
         void G(int deck,params int[] xs) { foreach(int x in xs) Gems.Add(new Gem(x,deck)); }
@@ -59,7 +62,9 @@ namespace ShadowRunner
                     F(55,1617,769); F(88,736,585); F(916,1580,585); F(385,1320,395); F(1030,1608,207);
                     L(297,1,0); L(658,1,0); L(1005,2,0); L(1458,2,0); L(470,3,1); L(1224,3,2); L(1120,4,3);
                     G(0,491,877,1300); G(1,179,568); G(2,1120,1370); G(3,642,950); G(4,1300);
-                    B(2,1350,Kind.Guard); B(3,730); ExitDeck=4;break;
+                    B(2,1350,Kind.Guard); B(3,730); ExitDeck=4;
+                    Link(1,205,610); Bridge=5; F(736,916,585,Surface.Bridge);
+                    F(64,332,395); L(147,6,1); L(860,3,5); break;
                 case 3:
                     Theme=1;
                     F(50,1622,777); F(70,1190,591); F(1340,1610,591); F(165,548,408); F(698,1560,408);
@@ -120,6 +125,14 @@ namespace ShadowRunner
                     P(1,126);P(8,1530);T(0,886,Hazard.Laser);T(3,1376,Hazard.Press);T(5,1101);Exit=823;ExitDeck=7;break;
                 default: throw new ArgumentOutOfRangeException(nameof(n));
             }
+            switch(n){
+                case 3: Link(5,144,392);break;
+                case 7: Link(6,1503,1160);break;
+                case 9: Link(6,142,701);break;
+                case 10: Link(8,1520,1203);break;
+            }
+            CacheDeck=new[]{1,6,4,2,3,6,4,5,1,4}[n-1];
+            CacheX=new[]{840,221,1450,328,1330,452,285,1480,156,165}[n-1];
         }
     }
 }

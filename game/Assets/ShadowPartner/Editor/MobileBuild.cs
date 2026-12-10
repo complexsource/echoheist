@@ -104,12 +104,16 @@ namespace ShadowPartner.Editor
             string id=PlayerSettings.GetApplicationIdentifier(platform), name=PlayerSettings.productName, version=PlayerSettings.bundleVersion;
             var previous=new System.Collections.Generic.Dictionary<PlatformIconKind,PlatformIcon[]>();
             bool splash=PlayerSettings.SplashScreen.show;
+            int code=PlayerSettings.Android.bundleVersionCode;
+            string buildNumber=PlayerSettings.iOS.buildNumber;
             var icon=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Runner/EchoIcon.png");
             if(!icon) throw new BuildFailedException("Echo Heist icon missing.");
             try
             {
                 PlayerSettings.productName="Echo Heist";
-                PlayerSettings.bundleVersion="1.0.0";
+                PlayerSettings.bundleVersion="1.1.0";
+                if(android)PlayerSettings.Android.bundleVersionCode=3;
+                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber="2";
                 PlayerSettings.SplashScreen.show=false;
                 if(!web)
                 {
@@ -168,6 +172,8 @@ namespace ShadowPartner.Editor
                     PlayerSettings.SetApplicationIdentifier(platform,id);
                 }
                 PlayerSettings.SplashScreen.show=splash;
+                if(android)PlayerSettings.Android.bundleVersionCode=code;
+                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber=buildNumber;
                 PlayerSettings.productName=name;PlayerSettings.bundleVersion=version;
                 PlayerSettings.defaultInterfaceOrientation=orientation;
                 PlayerSettings.WebGL.template=template;

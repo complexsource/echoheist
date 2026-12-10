@@ -4,12 +4,20 @@ using static System.Math;
 
 RunnerGame g=null;
 int trial=0;
+bool save=false;
+int length=0;
+var input=new int[HeistRules.TapeLimit];
 var profile=new HeistProfile();
 void Check(bool ok,string reason)
 {
     if(!ok) throw new Exception($"{reason}, level {g.Level} x {g.X:F0} y {g.Y:F0} deck {g.Ground}, gems {g.Count}, hits {g.Hits}, time {g.Clock:F1}");
 }
-void Step(float dx=0,float dy=0,bool jump=false,bool dash=false,bool echo=false,bool held=true) => g.Tick(dx,dy,jump,dash,echo,held);
+void Step(float dx=0,float dy=0,bool jump=false,bool dash=false,bool echo=false,bool held=true) {
+    if(!save){g.Tick(dx,dy,jump,dash,echo,held);return;}
+    int word=HeistRules.Pack(dx,dy,(jump?1:0)|(dash?2:0)|(echo?4:0),held);
+    HeistRules.Apply(g,word);
+    if(g.Playing)input[length++]=word;
+}
 void Walk(int target,bool jump=false)
 {
     for(int i=0;i<480 && !g.Won && !g.Failed;i++)
@@ -37,10 +45,31 @@ void Dock()
 {
     for(int n=0;n<460 && !(g.Clock%7.2f>=6.35f && g.Clock%7.2f<=6.56f);n++) Step();
 }
+void Sync()
+{
+    Walk(g.Map.LinkA);
+    for(int i=0;i<305 && (g.EchoCooldown>0 || i<210);i++)Step();
+    Step(0,0,false,false,true);
+    Walk(g.Map.LinkB);
+    for(int k=0;k<205 && !g.Linked;k++)Step();
+    Check(g.Linked,"Echo link failed");
+}
 void Verify()
 {
     foreach(var gem in g.Gems) Check(gem.Taken,"Missed "+gem.X+" on deck "+gem.Floor);
     Check(g.Open && g.Won && g.Stars>=1 && g.Score>=500,"Did not exit with all gems");
+    save=false;
+    string tape=HeistRules.Encode(input,length);
+    var output=new int[input.Length];
+    var ghost=new RunnerGame(g.Level,g.Mode);
+    Check(HeistRules.Decode(tape,output)==length,"Input decode");
+    for(int j=0;j<length;j++){
+        Check(!ghost.Won && !ghost.Failed && input[j]==output[j],"Tape ended early");
+        HeistRules.Apply(ghost,output[j]);
+    }
+    Check(ghost.Won && ghost.Score==g.Score && ghost.Clock==g.Clock && ghost.Hits==g.Hits && ghost.Linked==g.Linked,"Race diverged");
+    var path=Environment.GetEnvironmentVariable("ECHO_TEST_TAPES");
+    if(!string.IsNullOrEmpty(path))System.IO.File.WriteAllText(System.IO.Path.Combine(path,g.Level+".tape"),tape);
     int score=g.Score;
     for(int i=0;i<12;i++) Step(-1,0,true,true,true);
     Check(g.Score==score,"Repeat reward");
@@ -104,16 +133,17 @@ int begin=g.Written;
 for(int i=0;i<216;i++){
     Step(0,0,false,false,i==0);
     var pos=history[(begin+i)%216];
+    Check(pos.Stride==g.Double.Stride && pos.Speed==g.Double.Speed && pos.Facing==g.Double.Facing,"Replay pose");
     Check(Abs(pos.X-g.EchoX)<.01f && Abs(pos.Y-g.EchoY)<.01f,"Echo diverged on frame "+i);
 }
 Console.WriteLine("PASS input buffer, leap assist, replay, cooldowns, AI, checkpoint lives, daily timeout.");
 for(int level=1;level<=10;level++)
 {
-    string error=""; bool cleared=false;
     if(args.Length>0 && level!=int.Parse(args[0])) continue;
-    trial=new[]{0,0,0,3,2,8,1,0,2,1}[level-1];
+    // Pin a successful fixed route so a regression can't silently choose a different path.
+    trial=new[]{0,0,0,3,2,8,1,0,2,9}[level-1];
     {
-    g=new RunnerGame(level,1);
+    save=true;length=0;g=new RunnerGame(level,1);
     if(args.Length>0 && level!=int.Parse(args[0])) continue;
     foreach(var l in g.Ladders) Check(g.Deck[l.Top].Covers(l.X) && g.Deck[l.Bottom].Covers(l.X) && g.Deck[l.Bottom].Y>g.Deck[l.Top].Y,"Ladder disconnected");
     foreach(var gem in g.Gems)Check(g.Deck[gem.Floor].Covers(gem.X),"Gem outside deck");
@@ -121,24 +151,24 @@ for(int level=1;level<=10;level++)
     void Down(int x,int floor)=>Ladder(x,floor,1);
     void W(int x)=>Walk(x);
     void J(int x)=>Walk(x,true);
-    try { for(int k=0;k<trial*7%156;k++) Step(0,-.2f); switch(level){
+    for(int k=0;k<trial*7%156;k++) Step(0,-.2f);
+    switch(level){
         case 1: W(312);Down(427,1);Down(650,0); W(390); W(1190); Up(650,1);Up(900,3);W(1490);Up(1538,5);break;
         case 2: W(1320);Up(1458,2);W(1110);Down(1005,0);Up(658,1);W(170);Up(470,3);W(983);break;
-        case 3: W(1350);Up(1460,2);W(1500);Up(1416,4);W(877);Down(762,1);W(1120);Up(332,3);W(433);Up(255,5);W(145);break;
+        case 3: W(1350);Up(1460,2);W(1500);Up(1416,4);W(877);Down(762,1);W(1120);Up(332,3);W(433);Up(255,5);W(145);Sync();break;
         case 4: W(591);Dock();J(823);Check(g.Ground==6,"Lift boarding");for(int i=0;i<400 && g.Y>330;i++)Step();
             Check(g.Ground==6 && g.Y<490,"Lift travel");Dock();W(1010);Step(1,0,false,true,true);W(1180); W(1410);Up(1281,3);W(1180);Up(1539,5);W(1270);
             Down(1539,3);Down(1281,1);W(1060);Dock();W(824);Dock();W(469);Up(444,2);W(526);W(238);Up(309,4);W(355);break;
         case 5: W(1360);Up(1490,2);W(1107);Down(1205,0);Up(789,1);W(214);Up(552,3);W(447);W(803);J(1181);W(1069);J(721);Up(377,4);W(130);W(754);J(1078);break;
         case 6: W(1310);Up(1480,3);W(1015);J(743);W(145);Up(235,4);W(130);W(690);J(1139);W(1174);J(1460);W(1389);J(1110);Up(1160,6);W(635);break;
-        case 7: W(1200);Up(1440,2);W(1480);W(1000);Down(937,0);Up(583,1);W(310);Up(430,3);W(177);W(1260);Up(1204,6);W(1506);W(154);break;
+        case 7: W(1200);Up(1440,2);W(1480);W(1000);Down(937,0);Up(583,1);W(310);Up(430,3);W(177);W(1260);Up(1204,6);W(1506);Sync();W(154);break;
         case 8: W(808);J(1230);Up(1500,3);W(1402);J(1110);W(280);Up(363,4);W(264);W(649);J(1023);W(1450);Up(1100,8);W(1300);W(131);if(g.Ground!=6) {W(365);Up(363,4);Up(245,6);W(134);}W(430);J(773);W(1270);if(g.Ground!=8)Up(1100,8);break;
-        case 9: W(628);J(870);W(1352);Up(1465,2);W(1526);W(1032);J(803);Down(799,0);W(752);J(522);Up(352,1);W(464);Up(220,3);W(1440);Up(1328,7);W(1014);J(730);W(131);W(719);J(1020);break;
-        case 10:W(740);J(1330);Up(1490,3);W(1520);J(1243);W(1069);W(119);Up(173,4);W(620);J(956);W(1030);J(1381);Up(1322,8);W(1532);W(142);break;
+        case 9: W(628);J(870);W(1352);Up(1465,2);W(1526);W(1032);J(803);Down(799,0);W(752);J(522);Up(352,1);W(464);Up(220,3);W(1440);Up(1328,7);W(1014);J(730);W(131);Sync();W(719);J(1020);break;
+        case 10:W(740);J(1330);Up(1490,3);W(1520);J(1243);W(1069);W(119);Up(173,4);W(620);J(956);W(1030);J(1381);Up(1322,8);W(1532);Sync();W(142);break;
     }
     if(level==2){Up(1120,4);}
-    W(g.Exit);Verify();cleared=true;Console.WriteLine($"Route {trial}"); } catch(Exception e) {error=e.Message;}
+    W(g.Exit);Verify();
     }
-    if(!cleared){Console.WriteLine(error); Environment.ExitCode=1;}
 }
 if(args.Length==0){
     Check(profile.Unlocked==10 && profile.Clears==10 && profile.Total>=20 && profile.Suits==4 && (profile.Medals&64)!=0,"Campaign unlocks");
@@ -147,6 +177,29 @@ if(args.Length==0){
     g=new RunnerGame(8,1,true){ Won=true,Day=21,Score=777 };
     daily.Record(g);g.Score=11;daily.Record(g);
     Check(daily.Unlocked==1 && daily.Total==0 && daily.DailyClears==1 && daily.DailyBest==777,"Daily isolation");
+    int credits=daily.Credits;
+    daily.Record(g);Check(daily.Credits==credits && daily.Stamp==1,"Duplicate reward");
+    for(int i=1;i<7;i++){g.Day+=2;daily.Record(g);}
+    Check(daily.Stamp==0 && daily.Own(0,4) && daily.Own(1,4) && daily.Own(3,2),"Daily gear");
+    Check(!daily.Equip(0,1) && !daily.Equip(10,0) && daily.Equip(1,1),"Gear eligibility");
+    credits=daily.Credits;
+    Check(daily.Equip(1,1) && daily.Credits==credits && daily.Valid,"Repeat purchase");
+    for(int leg=0;leg<3;leg++){
+        g=new RunnerGame(HeistRules.WeeklyVault(6,leg)){Weekly=true,Day=41,Leg=leg,Won=true,Score=400};
+        daily.Record(g);daily.Record(g);
+        Check(daily.Leg==leg+1 && daily.WeeklyPoints==400*(leg+1) && daily.Unlocked==1,"Relay leg isolation");
+    }
+    Check(daily.Credits>=credits+150 && daily.Valid,"Relay payout");
+    foreach(bool large in new[]{true,false})for(int i=0;i<3;i++)for(int j=i+1;j<3;j++){
+        double x=HeistRules.ButtonX(i,large)-HeistRules.ButtonX(j,large),y=HeistRules.ButtonY(i,large)-HeistRules.ButtonY(j,large);
+        Check(Sqrt(x*x+y*y)>HeistRules.Target(i,large)+HeistRules.Target(j,large),"Touch overlap");
+    }
+    for(int span=38;span<=68;span++)for(int d=0;d<40;d++){
+        HeistRules.Sole((float)PI*d/span,span,1,out var x,out var y,out _);
+        Check(Abs(x+d-20)<.001 && y==0,"Support foot drift");
+    }
+    Check(HeistRules.Decode("!invalid",input)==0 && HeistRules.Decode("AAAAAA==",input)==0,"Tape bounds");
+    Console.WriteLine("PASS support feet, action zones, rewards, relay, gear and verified input races.");
     Console.WriteLine("PASS progression, suits, badges, rankings and daily isolation");
     for(int level=1;level<=10;level++){
         g=new RunnerGame(level);

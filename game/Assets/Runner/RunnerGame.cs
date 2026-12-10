@@ -31,11 +31,11 @@ namespace ShadowRunner
             public int Dir, Deck;
             public Kind Kind;
             public float Y, Alert, Delay;
-            public bool Paid;
+            public bool Paid, Fooled;
             public int Ladder=-1, Target, Route=-1;
             public Bot(float x,int deck,int dir,Kind kind=Kind.Hunter) { Kind=kind; X=x; Deck=deck; Dir=dir; }
         }
-        public enum Effect { Pickup, Jump, Dash, Echo, Strike, Hurt, Win, Land, Open }
+        public enum Effect { Pickup, Jump, Dash, Echo, Strike, Hurt, Win, Land, Open, Step, Rung, Sync, Cache, Alert, Turn, Lift, Alarm }
         [NonSerialized] public Action<Effect,float,float> Emit;
         public readonly Floor[] Deck;
         public readonly Ladder[] Ladders;
@@ -52,15 +52,27 @@ namespace ShadowRunner
         public float safeX;
         public readonly Vault Map;
         public int Lives, Mode, Switches, PeakChain, Stuns, Replays, Day;
-        public float Respawn;
-        public bool Failed, AutoJump, Jumping, Daily;
+        public float Respawn, TravelSpeed, Span=38, Pivot, LinkGrace, CachePop, FootTimer, LadderBlend, WardenPulse;
+        public int Dashes, Jumps, Lures, Falls, ShieldSaves, Alarms, DeathCause, Phase, FootSide, Changes;
+        public bool Secret, Linked, Detected, SawLink;
+        public int AlertCount;
+        public Trace Double;
+        public bool Synced => Linked || !Map.NeedsLink;
+        public bool OnPad(int x)=>Ground==Map.LinkDeck && Math.Abs(X-x)<54;
+        public bool CopyOnPad(int x)=>Echo>0 && EchoDeck==Map.LinkDeck && Math.Abs(EchoX-x)<54;
+        public bool OnLink => Map.LinkDeck>=0 && (OnPad(Map.LinkA)||OnPad(Map.LinkB));
+        public int ComboPercent=>100+25*Math.Max(0,Chain-1);
+        public bool Failed, AutoJump, Jumping, Daily, Weekly;
+        public int Leg;
         public float[] Panels;
-        public bool Open => All && Switches==(1<<Map.Plates.Count)-1;
+        public bool Open => All && Synced && Switches==(1<<Map.Plates.Count)-1;
         public float Deadline => Vault.Par[Level-1]*1.5f;
         [Serializable] public struct Trace
         {
             public float X,Y;
             public int Facing,Floor;
+            public float Stride,Speed,Span,Vertical,Climb,Compression;
+            public bool Dashing;
         }
         public Trace[] History=new Trace[216];
         public int Written, Read, ReplayEnd;
@@ -85,7 +97,7 @@ namespace ShadowRunner
         {
             if(Lift>=0) Deck[Lift]=Car();
         }
-        public bool Solid(int i) => Panels[i]>=0;
+        public bool Solid(int i) => Panels[i]>=0 && (i!=Map.Bridge || Linked || LinkGrace>0);
         public int Danger(Trap t)
         {
             float phase=(Clock+t.X*.013f)%(Mode==0?4.5f:3.6f);
@@ -112,7 +124,13 @@ namespace ShadowRunner
             if(!Playing && !jump && !dash && !echo && Math.Abs(dx)+Math.Abs(dy)<.15f) return;
             Playing=true;
             Clock+=Step;
-            if(Daily && Clock>Deadline) { Failed=true; return; }
+            float lastX=X,lastY=Y;
+            Pivot=Dec(Pivot); CachePop=Dec(CachePop); FootTimer=Dec(FootTimer); WardenPulse=Dec(WardenPulse);
+            if(LinkGrace>0){
+                LinkGrace=Dec(LinkGrace);
+                if(!Linked && LinkGrace<=0 && Map.Bridge>=0 && Ground==Map.Bridge)Ground=-1;
+            }
+            if(Daily && Clock>Deadline) { DeathCause=6; Failed=true; return; }
             for(int i=0;i<Deck.Length;i++)
             {
                 if(Panels[i]<0) Panels[i]=Math.Min(0,Panels[i]+Step);
@@ -129,6 +147,7 @@ namespace ShadowRunner
             {
                 oldLift=Deck[Lift].Y;
                 Deck[Lift]=Car();
+                if(Ground==Lift && Math.Abs(oldLift-Deck[Lift].Y)>.0001f && (Deck[Lift].Y<=295 || Deck[Lift].Y>=727)) Burst(Effect.Lift);
                 if(Ground==Lift) { Y=Deck[Lift].Y; X=Math.Max(Deck[Lift].L,Math.Min(Deck[Lift].R,X)); }
             }
             Landing=Dec(Landing); Invincible=Dec(Invincible); Dash=Dec(Dash); DashCooldown=Dec(DashCooldown);
@@ -136,21 +155,25 @@ namespace ShadowRunner
             ChainTime=Dec(ChainTime); if(ChainTime<=0) Chain=0;
             coyote=Ground>=0 ? .115f : Dec(coyote);
             jumpBuffer=jump ? .14f : Dec(jumpBuffer);
-            if(Math.Abs(dx)>.17f && Dash<=0) Facing=dx>0?1:-1;
+            if(Math.Abs(dx)>.17f && Dash<=0){
+                int direction=dx>0?1:-1;
+                if(Facing!=direction && Ground>=0 && Math.Abs(Vx)>80){ Pivot=.115f; Changes++;Burst(Effect.Turn); }
+                Facing=direction;
+            }
             if(echo && EchoCooldown<=0)
             {
-                Echo=3.6f; EchoCooldown=EchoWait; EchoX=X; EchoY=Y; EchoDir=-Facing; EchoDeck=Ground;
+                Echo=3.6f; EchoCooldown=EchoWait; EchoX=X; EchoY=Y; EchoDir=Facing; EchoDeck=Ground; Double=Capture();
                 Read=Math.Max(0,Written-History.Length); ReplayEnd=Written; Replays++; Burst(Effect.Echo);
             }
             if(Echo>0 && Read<ReplayEnd)
             {
                 var p=History[Read++%History.Length];
-                EchoX=p.X; EchoY=p.Y; EchoDir=p.Facing; EchoDeck=p.Floor;
+                Double=p; EchoX=p.X; EchoY=p.Y; EchoDir=p.Facing; EchoDeck=p.Floor;
             }
-            History[Written++%History.Length]=new Trace{X=X,Y=Y,Facing=Facing,Floor=Ground};
+            History[Written++%History.Length]=Capture();
             if(dash && DashCooldown<=0)
             {
-                Jumping=false; Dash=.19f; DashCooldown=DashWait; Climbing=-1; Vy=0; grabLock=.2f;
+                Dashes++; Jumping=false; Dash=.19f; DashCooldown=DashWait; Climbing=-1; Vy=0; grabLock=.2f;
                 Burst(Effect.Dash);
             }
             if(Climbing<0 && Dash<=0 && grabLock<=0 && Math.Abs(dy)>.43f && Math.Abs(dy)>.65f*Math.Abs(dx))
@@ -158,7 +181,7 @@ namespace ShadowRunner
                 for(int i=0;i<Ladders.Length;i++)
                 {
                     Ladder a=Ladders[i];
-                    if(Math.Abs(X-a.X)>52 || Y<Deck[a.Top].Y-6 || Y>Deck[a.Bottom].Y+10) continue;
+                    if(!Solid(a.Top) || !Solid(a.Bottom) || Math.Abs(X-a.X)>52 || Y<Deck[a.Top].Y-6 || Y>Deck[a.Bottom].Y+10) continue;
                     if(dy<0 && Y<=Deck[a.Top].Y+3 || dy>0 && Y>=Deck[a.Bottom].Y-3) continue;
                     Jumping=false; Ground=-1; Climbing=i; Vx=Vy=0; jumpBuffer=0; break;
                 }
@@ -170,7 +193,8 @@ namespace ShadowRunner
             if(Climbing>=0)
             {
                 Ladder a=Ladders[Climbing]; X=a.X; Y+=dy*325*Step;
-                Stride+=Math.Abs(dy)*Step*15;
+                Stride=(Y-Deck[a.Top].Y-14)*(float)Math.PI/31;
+                if((int)(lastY/31)!=(int)(Y/31))Emit?.Invoke(Effect.Rung,X,Y);
                 if(Y<=Deck[a.Top].Y || Y>=Deck[a.Bottom].Y)
                 {
                     Ground=Y<=Deck[a.Top].Y?a.Top:a.Bottom;
@@ -210,13 +234,31 @@ namespace ShadowRunner
                         Ground=i; Jumping=false; Y=deck.Y; Vy=0; break;
                     }
                 }
-                if(Ground>=0) Stride+=Math.Abs(Vx)*Step*.044f;
+                if(Ground>=0 && Dash<=0){
+                    float distance=X-lastX-belt*Step;
+                    if(surface==Surface.Ice && Math.Abs(dx)<.12f) distance=0;
+                    TravelSpeed=distance/Step;
+                    if(Math.Abs(distance)>.02f){
+                        if(Span<38)Span=38;
+                        float half=Stride/(float)Math.PI;
+                        float nextPhase=half+distance*Facing/Span;
+                        if(Math.Floor(nextPhase)!=Math.Floor(half)){
+                            float newSpan=HeistRules.StepLength(TravelSpeed);
+                            float knot=distance*Facing>=0?(float)Math.Floor(nextPhase):(float)Math.Ceiling(nextPhase);
+                            nextPhase=knot+(nextPhase-knot)*Span/newSpan;Span=newSpan;
+                            if(FootTimer<=0){ FootTimer=.09f;FootSide^=1;Emit?.Invoke(Effect.Step,X,Y); }
+                        }
+                        Stride=(nextPhase+2)%2*(float)Math.PI;
+                    }
+                }
             }
-            if(Y>914) { Hurt(true); return; }
+            if(Ground<0 || Dash>0)TravelSpeed=0;
+            LadderBlend=Approach(LadderBlend,Climbing>=0?1:0,Step*14);
+            if(Y>914) { DeathCause=1;Falls++;Hurt(true); return; }
             foreach(Trap t in Map.Traps)
                 if(Danger(t)==2 && Math.Abs(X-t.X)<(t.Type==Hazard.Press?56:37) &&
                     Math.Abs(Y-Deck[t.Deck].Y)<(t.Type==Hazard.Press?85:42) && Invincible<=0 && Dash<=0)
-                { Hurt(false); return; }
+                { DeathCause=3+(int)t.Type; Hurt(false); return; }
             if(Ground>=0 && Ground!=Lift && Invincible<=0 && Deck[Ground].L+60<X && X<Deck[Ground].R-60)
             {
                 bool clear=Deck[Ground].Surface!=Surface.Phase && Deck[Ground].Surface!=Surface.Rail;
@@ -225,6 +267,16 @@ namespace ShadowRunner
                 if(clear) { checkpoint=Ground; safeX=X; }
             }
             foreach(Bot bot in Bots) { Patrol(bot); if(Respawn>0 || Failed) return; }
+            if(!Secret && Ground==Map.CacheDeck && Math.Abs(X-Map.CacheX)<38){
+                Secret=true; CachePop=.7f;Score+=500;Burst(Effect.Cache);
+            }
+            if(Map.LinkDeck>=0 && !Linked){
+                if(OnLink)SawLink=true;
+                if(CopyOnPad(Map.LinkA) || CopyOnPad(Map.LinkB))LinkGrace=1.25f;
+                if(OnPad(Map.LinkA) && CopyOnPad(Map.LinkB) || OnPad(Map.LinkB) && CopyOnPad(Map.LinkA)){
+                    Linked=true; Score+=300;Burst(Effect.Sync);
+                }
+            }
             for(int i=0;i<Map.Plates.Count;i++)
             {
                 var plate=Map.Plates[i];
@@ -243,10 +295,14 @@ namespace ShadowRunner
             if(!wasOpen && Open) Emit?.Invoke(Effect.Open,Exit,ExitY-64);
             if(Open && Ground==ExitDeck && Math.Abs(X-Exit)<61)
             {
-                Won=true; Score+=1000+Math.Max(0,1000-(int)(Clock*15))+(Hits==0?500:0);
+                Won=true;
+                Score+=1000+Math.Max(0,1000-(int)(Clock*15))+(Hits==0?750:0)+(!Detected?500:0);
+                if(Daily && HeistRules.Meets(this,HeistRules.Challenge(Day)))Score+=500;
                 Burst(Effect.Win);
             }
         }
+        public Trace Capture()=>new Trace{X=X,Y=Y,Facing=Facing,Floor=Ground,Stride=Stride,Speed=TravelSpeed,
+            Span=Span,Vertical=Ground<0 && Climbing<0?Vy==0?1:Vy:0,Climb=LadderBlend,Compression=Landing/.16f,Dashing=Dash>0};
         bool AutoLeap()
         {
             float flightSpeed=Vx;
@@ -261,7 +317,7 @@ namespace ShadowRunner
         }
         void Jump()
         {
-            Jumping=true; Ground=-1; Vy=-746; jumpBuffer=coyote=0; grabLock=.16f;
+            Jumps++;Jumping=true; Ground=-1; Vy=-746; jumpBuffer=coyote=0; grabLock=.16f;
             Emit?.Invoke(Effect.Jump,X,Y);
         }
         int Route(int from,int to,float x)
@@ -294,6 +350,7 @@ namespace ShadowRunner
             b.Stun=Dec(b.Stun);
             if(b.Stun>0) { b.Speed=0; return; }
             bool fooled=Echo>0 && !(b.Kind==Kind.Tracker && Echo<2.2f);
+            b.Fooled=fooled;
             float target=fooled?EchoX:X;
             int goal=fooled?EchoDeck:Ground;
             float scale=Mode==0?.69f:Mode==2?1.14f:1;
@@ -307,17 +364,25 @@ namespace ShadowRunner
             {
                 Floor f=Deck[b.Deck]; b.Y=f.Y;
                 b.Delay=Dec(b.Delay);
+                float priorAlert=b.Alert;
                 bool near=Math.Abs(target-b.X)<(b.Kind==Kind.Tracker?800:530) || fooled || b.Kind==Kind.Warden;
                 if(near && goal>=0 && (goal==b.Deck || b.Kind!=Kind.Guard))
                     b.Alert=Math.Min(1,b.Alert+Step*2.5f);
                 else b.Alert=Dec(b.Alert);
                 bool chase=b.Alert>=.68f && goal>=0;
+                if(chase && !fooled && priorAlert<.68f){
+                    Detected=true;AlertCount++;Emit?.Invoke(Effect.Alert,b.X,b.Y-80);
+                }
                 int route=chase && b.Kind!=Kind.Guard && b.Delay<=0?Route(b.Deck,goal,b.X):-1;
                 if(route>=0) target=Ladders[route].X;
                 else if(goal!=b.Deck) chase=false;
                 if(chase && Math.Abs(target-b.X)>3) b.Dir=target>b.X?1:-1;
                 float speed=chase?177+Level*3:95;
-                if(b.Kind==Kind.Warden) speed+=Count*3;
+                if(b.Kind==Kind.Warden){
+                    int phase=Count>=14?2:Count>=7?1:0;
+                    if(phase>Phase){Phase=phase;Alarms++;WardenPulse=1.1f;Burst(Effect.Alarm);}
+                    speed+=phase*30;
+                }
                 b.Speed=speed*scale*b.Dir;
                 if(route>=0 && Math.Abs(b.X-target)<6)
                 {
@@ -337,16 +402,16 @@ namespace ShadowRunner
             if(lure || Dash>0)
             {
                 b.Stun=b.Kind==Kind.Warden?1.1f:2.5f;
-                if(!b.Paid) { Score+=lure?100:150; b.Paid=true; Stuns++; }
+                if(!b.Paid) { Score+=lure?150:100; b.Paid=true; Stuns++;if(lure)Lures++; }
                 Emit?.Invoke(Effect.Strike,b.X,b.Y-52);
             }
-            else if(Invincible<=0) Hurt(false);
+            else if(Invincible<=0) {DeathCause=2;Hurt(false);}
         }
         void Hurt(bool fall)
         {
             Burst(Effect.Hurt); Hits++; Chain=0; ChainTime=0; Score=Math.Max(0,Score-100);
             if(Lives>0 && --Lives==0) { Failed=true; return; }
-            Invincible=2; Respawn=.44f; X=safeX; Ground=checkpoint; Y=Deck[Ground].Y; Vx=Vy=0;
+            Invincible=2; Respawn=.44f; X=safeX; Ground=checkpoint; Y=Deck[Ground].Y; Vx=Vy=TravelSpeed=Stride=LadderBlend=0;
             Written=Read=ReplayEnd=0; Echo=Dash=jumpBuffer=0; Jumping=false; Climbing=-1; grabLock=.12f;
         }
     }

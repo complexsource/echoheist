@@ -6,6 +6,9 @@ namespace ShadowRunner
     public sealed class HeistProfile
     {
         public int Unlocked=1, Mode=1, Suit, LastDay, DailyBest, Clears, Clean, Medals, DailyClears;
+        public int Credits,Stamp, LastPaid=-1, Week=-1, Leg, WeeklyPoints, Caches, Owned, Reach, Opacity=2, Sensitivity=1;
+        public int[] Gear=new int[6];
+        public bool Race=true;
         public bool Audio=true, Buzz=true, Mirror, Assist, Saver, Trained, Large, Fixed, Reduced;
         public int[] Best=new int[30], Stars=new int[10], Times=new int[30];
         public int[] Runs=new int[15], Routes=new int[15], Millis=new int[15];
@@ -13,24 +16,68 @@ namespace ShadowRunner
         public int Suits => Total>=20?4:Total>=10?3:Total>=3?2:1;
         public bool Valid => Unlocked>=1 && Unlocked<=10 && Mode>=0 && Mode<=2 && Best?.Length==30 &&
             Times?.Length==30 && Stars?.Length==10 && Runs?.Length==15 && Routes?.Length==15 &&
-            Millis?.Length==15 && Suit>=0 && Suit<Suits;
+            Millis?.Length==15 && Gear?.Length==6 && Suit>=0 && Suit<6 && Own(0,Suit) && ValidKit();
         public static readonly string[] Modes={"RELAXED","NORMAL","EXPERT"};
-        public static readonly string[] Badges={"First extraction","Clean getaway","Chain reaction","Misdirection","Quick hands","Against the clock","Master thief","Perfect score"};
-        public static readonly string[] Goals={"Clear a vault","Take no damage","Reach a 5x chain","Use an echo and escape","Beat a target time","Win a daily heist","Clear Chrono Core","Earn all 30 stars"};
-        public static int Today => (int)(DateTime.UtcNow-new DateTime(2025,1,1)).TotalDays;
+        public static readonly string[] Badges={"First extraction","Clean getaway","Chain reaction","Misdirection","Quick hands","Against the clock","Master thief","Perfect score","Twin signal","Collector","Full manifest","Silent route","Ghost story","Diversion","Against the odds","Grounded","Under par","No shortcuts","Overtime","Seven mornings","Relay crew","Last light","Master of disguise","Perfect ten"};
+        public static readonly string[] Goals={"Clear a vault","Take no damage","Reach a 5x chain","Use an echo and escape","Beat a target time","Win a daily heist","Clear Chrono Core","Earn all 30 stars","Synchronize a pair of violet pads","Find a hidden cache","Find all 10 caches","Escape without raising an alert","Project three echoes in one escape","Lure two patrols in one escape","Win on Expert","Escape without jumping","Finish 20% faster than target","Escape without a dash","Meet a daily bonus goal","Complete seven daily heists","Finish the weekly relay","Beat Chrono Core on Expert","Own an upgrade in every category","Make 10 clean escapes"};
+        public static int Today => HeistRules.Today;
+        public static int WeekOf(int day)=>(day+2)/7; // Monday, UTC
+        public static readonly int[] Count={6,5,4,4,3,3};
+        public static readonly int[] Payout={40,60,0,80,0,100,0};
+        public static readonly int[] Track={-1,-1,4,-1,17,-1,9};
+        public int Equipped(int slot)=>slot==0?Suit:Gear[slot];
+        public bool Own(int slot,int i)=>i==0 || slot==0 && i<Suits || (Owned & (1<<(slot*5+i)))!=0;
+        public int Cost(int slot,int i)=>slot==0 && i<4 || Array.IndexOf(Track,slot*5+i)>=0?0:50+i*25;
+        bool ValidKit(){
+            for(int i=1;i<6;i++)if(Gear[i]<0 || Gear[i]>=Count[i] || !Own(i,Gear[i]))return false;
+            return Stamp>=0 && Stamp<7 && Leg>=0 && Leg<=3 && Reach>=0 && Reach<=2 &&
+                Opacity>=0 && Opacity<=2 && Sensitivity>=0 && Sensitivity<=2;
+        }
+        public bool Equip(int slot,int index)
+        {
+            if(slot<0 || slot>=Count.Length || index<0 || index>=Count[slot])return false;
+            if(!Own(slot,index)){
+                int cost=Cost(slot,index);
+                if(cost==0 || Credits<cost)return false;
+                Credits-=cost; Owned|=1<<(slot*5+index);
+            }
+            if(slot==0)Suit=index;else Gear[slot]=index;
+            bool set=true;
+            for(int s=0;s<6;s++){
+                bool ok=false;for(int i=1;i<Count[s];i++)ok|=Own(s,i);
+                set&=ok;
+            }
+            if(set)Medals|=1<<22;
+            return true;
+        }
         public int Next { get { for(int i=0;i<10;i++) if(Stars[i]==0)return i+1;return 10; } }
         public void Record(RunnerGame g)
         {
             if(!g.Won || g.Failed) return;
             int n=g.Level-1, id=g.Mode*10+n, time=(int)Math.Round(g.Clock*1000);
-            if(g.Daily)
+            int before=Medals;
+            if(g.Weekly){
+                int week=WeekOf(g.Day);
+                if(week<Week || g.Level!=HeistRules.WeeklyVault(week,g.Leg) || g.Leg!=(Week==week?Leg:0) || g.Leg>=3)return;
+                if(Week!=week){ Leg=WeeklyPoints=0; Week=week; }
+                WeeklyPoints+=g.Score;
+                if(++Leg==3){Credits+=150;Medals|=1<<20;}
+            }
+            else if(g.Daily)
             {
+                if(g.Day>LastPaid){
+                    int item=Track[Stamp];
+                    Credits+=Payout[Stamp]+(item>=0 && (Owned&(1<<item))!=0?120:0);
+                    if(item>=0)Owned|=1<<item;
+                    Stamp=(Stamp+1)%7;LastPaid=g.Day;
+                }
                 if(LastDay!=g.Day) { DailyBest=0; DailyClears++; }
                 LastDay=g.Day; DailyBest=Math.Max(DailyBest,g.Score);
             }
             else
             {
                 Unlocked=Math.Max(Unlocked,Math.Min(10,g.Level+1));
+                Credits+=Math.Max(0,g.Stars-Stars[n])*30;
                 Stars[n]=Math.Max(Stars[n],g.Stars);
                 Best[id]=Math.Max(Best[id],g.Score);
                 if(Times[id]==0 || time<Times[id]) Times[id]=time;
@@ -48,8 +95,26 @@ namespace ShadowRunner
             if(g.Replays>0) Medals|=8;
             if(g.Clock<=Vault.Par[n]) Medals|=16;
             if(g.Daily) Medals|=32;
-            if(g.Level==10 && !g.Daily) Medals|=64;
+            if(g.Level==10 && !g.Daily && !g.Weekly) Medals|=64;
             if(Total==30) Medals|=128;
+            if(g.Linked)Medals|=1<<8;
+            if(g.Secret){
+                if((Caches&(1<<n))==0)Credits+=40;
+                Caches|=1<<n;Medals|=1<<9;
+            }
+            if(Caches==1023)Medals|=1<<10;
+            if(!g.Detected)Medals|=1<<11;
+            if(g.Replays>=3)Medals|=1<<12;
+            if(g.Lures>=2)Medals|=1<<13;
+            if(g.Mode==2)Medals|=1<<14;
+            if(g.Jumps==0)Medals|=1<<15;
+            if(g.Clock<=Vault.Par[n]*.8f)Medals|=1<<16;
+            if(g.Dashes==0)Medals|=1<<17;
+            if(g.Daily && HeistRules.Meets(g,HeistRules.Challenge(g.Day)))Medals|=1<<18;
+            if(DailyClears>=7)Medals|=1<<19;
+            if(g.Level==10 && g.Mode==2)Medals|=1<<21;
+            if(Clean>=10)Medals|=1<<23;
+            for(int b=0;b<24;b++)if(((Medals^before)&(1<<b))!=0)Credits+=15;
         }
     }
 }

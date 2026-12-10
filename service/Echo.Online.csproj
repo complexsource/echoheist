@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../game/Assets/Runner/RunnerGame.cs;../game/Assets/Runner/Vaults.cs;../game/Assets/Runner/HeistProfile.cs;../game/Assets/Runner/HeistRules.cs"/>
+  </ItemGroup>
+</Project>
