@@ -71,6 +71,9 @@ def exercise_ui(req, origin, key):
                 expect(page.get_by_label("Canada")).not_to_be_checked()
             button("Activity log").click()
             expect(page.get_by_role("heading",name="Activity log")).to_be_visible()
+            expect(page.get_by_role("cell",name="Rate limit review",exact=True)).to_have_count(2)
+            expect(page.get_by_role("cell",name="bootstrap",exact=True)).to_have_count(2)
+            context.unroute_all(behavior="wait")
             assert not errors,errors
             browser.close()
             print("PASS dashboard reports, launch restrictions, layout and audit",engine,flush=True)
