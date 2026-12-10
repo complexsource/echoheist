@@ -18,9 +18,12 @@ def run(*args, env=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--staging", action="store_true", help="Test the committed hosting tree in temporary Linux containers")
+    parser.add_argument("--package", type=Path, help="Test the exact prebuilt hosting ZIP instead of the Git checkout")
     opts = parser.parse_args()
+    if opts.package and (opts.staging or not opts.package.is_file()):
+        parser.error("Use either --staging or --package with a valid ZIP")
     expected = json.loads((TESTS / "legacy-v6.json").read_text())
-    if opts.staging:
+    if opts.staging or opts.package:
         run("git", "diff", "--exit-code", "--quiet", "HEAD", "--", "hosting", "game/Assets/Runner")
     run("dotnet", "build", "tests/Runner.Tests", "-c", "Release", "--nologo", "--verbosity", "quiet")
     with tempfile.TemporaryDirectory(prefix="echo-tapes-") as tape_dir:
@@ -33,9 +36,10 @@ def main():
             if hashlib.sha256(tape).hexdigest() != reference["sha256"]:
                 raise SystemExit(f"Unreviewed replay change at vault {level} against {expected['base']}")
         print("PASS all ten historical input streams match", flush=True)
-        if opts.staging:
+        if opts.staging or opts.package:
             import sys
-            run(sys.executable, "-B", "hosting/tests/linux.py", "--repo", env=env)
+            source = ["--repo"] if opts.staging else ["--package", str(opts.package.resolve())]
+            run(sys.executable, "-B", "hosting/tests/linux.py", *source, env=env)
 
 
 if __name__ == "__main__":

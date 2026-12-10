@@ -32,7 +32,12 @@ if __name__ == '__main__':
     for path in ['/icon.png', '/favicon.ico', '/hub.js', '/offline.js', '/game.webmanifest', '/admin/', '/admin/admin.js', '/admin/admin.css']:
         assert check(path)[1], path
     print('PASS web player, game assets, offline support and dashboard shell')
-    for path in ['/api/me', '/admin/data/overview', '/admin/data/players']:
+    for page in ['/delete-account/','/delete-account/withdraw']:
+        headers,body=check(page)
+        assert b'<form' in body and 'no-store' in headers.get('Cache-Control','')
+    headers,_=check('/api/me',403)
+    assert 'no-store' in headers.get('Cache-Control','')
+    for path in ['/admin/data/overview', '/admin/data/players']:
         headers, _ = check(path, 401)
         assert 'no-store' in headers.get('Cache-Control', ''), path
     for path in ['/schema.sql', '/server.mjs', '/package.json']:
