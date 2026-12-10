@@ -133,7 +133,7 @@ int begin=g.Written;
 for(int i=0;i<216;i++){
     Step(0,0,false,false,i==0);
     var pos=history[(begin+i)%216];
-    Check(pos.Stride==g.Double.Stride && pos.Speed==g.Double.Speed && pos.Facing==g.Double.Facing && pos.Turn==g.Double.Turn && pos.Air==g.Double.Air && pos.Offset==g.Double.Offset && pos.Gait==g.Double.Gait && pos.Brake==g.Double.Brake,"Replay pose");
+    Check(pos.Boost==g.Double.Boost && pos.Lean==g.Double.Lean && pos.Beat==g.Double.Beat && pos.Load==g.Double.Load && pos.Stride==g.Double.Stride && pos.Speed==g.Double.Speed && pos.Facing==g.Double.Facing && pos.Turn==g.Double.Turn && pos.Air==g.Double.Air && pos.Offset==g.Double.Offset && pos.Gait==g.Double.Gait && pos.Brake==g.Double.Brake,"Replay pose");
     Check(Abs(pos.X-g.EchoX)<.01f && Abs(pos.Y-g.EchoY)<.01f,"Echo diverged on frame "+i);
 }
 Console.WriteLine("PASS input buffer, leap assist, replay, cooldowns, AI, checkpoint lives, daily timeout.");
@@ -171,6 +171,39 @@ for(int level=1;level<=10;level++)
     }
 }
 if(args.Length==0){
+    int maintenance=0;
+    for(int level=1;level<=10;level++){
+        g=new RunnerGame(level);
+        for(int j=g.Map.PatrolRoutes;j<g.Ladders.Length;j++){
+            maintenance++;
+            var ladder=g.Ladders[j];
+            g=new RunnerGame(level){Invincible=12};g.X=ladder.X;g.Ground=ladder.Bottom;g.Y=g.Deck[g.Ground].Y;
+            for(int i=0;i<95 && g.Ground!=ladder.Top;i++)Step(0,-1);
+            Check(g.Ground==ladder.Top,"Teal ladder ascent");
+            for(int i=0;i<95 && g.Ground!=ladder.Bottom;i++)Step(0,1);
+            Check(g.Ground==ladder.Bottom,"Teal ladder descent");
+            foreach(var bot in g.Bots)Check(bot.Ladder<g.Map.PatrolRoutes,"Private shortcut used by bot");
+        }
+    }
+    Check(maintenance==8,"Missing escape routes");
+    g=new RunnerGame(2);g.X=297;
+    for(int i=0;i<31;i++)Step(0,-1);
+    Check(g.Climbing>=0 && g.Y<606,"Ladder exit setup");
+    Step(1,0);Check(g.Climbing<0 && g.Ground==1 && g.Vx>0,"Horizontal top dismount");
+    g=new RunnerGame(1);
+    Step(1,0,false,true);Check(g.BoostBlend>0 && g.BoostBlend<1,"Dash hard cut");
+    for(int j=0;j<5;j++)Step(1);
+    Check(g.Capture().Boost==1 && g.Capture().Beat==g.Clock,"Dash animation phase");
+    for(int j=0;j<20;j++)Step();
+    Check(g.BoostBlend==0,"Dash failed to release");
+    var goals=new System.Collections.Generic.HashSet<int>();
+    for(int i=0;i<110;i++){
+        int task=HeistRules.Challenge(i);
+        goals.Add(task);
+        if(task==7)Check(new Vault(HeistRules.DailyVault(i)).Bots.Count>=2,"Impossible daily target");
+    }
+    Check(goals.Count==11,"Daily variety");
+    Console.WriteLine("PASS eight maintenance ladders, dismount, special pose timing and 11 daily goals");
     Check(profile.Unlocked==10 && profile.Clears==10 && profile.Total>=20 && profile.Suits==4 && (profile.Medals&64)!=0,"Campaign unlocks");
     for(int j=6;j<10;j++)Check(profile.Runs[j-1]>=profile.Runs[j] && profile.Runs[j]>0,"Score ranking");
     var career=new HeistProfile{Trained=true};

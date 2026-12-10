@@ -6,6 +6,30 @@ namespace ShadowRunner
     public sealed partial class RunnerView
     {
         Texture2D[] glyphs;
+        Texture2D atlas,glaze,veil;
+        Vector2 knobVector;
+        float pressedAt=-9;
+        Vector2 pressedPlace;
+        static readonly Color Mint=RGB(0x50f5ce), Coral=RGB(0xff727d), Blue=RGB(0x63bdff);
+        static Texture2D Ramp(bool horizontal){
+            int n=96;
+            var tint=new Texture2D(horizontal?n:1,horizontal?1:n,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
+            for(int i=0;i<n;i++){
+                float a=i/(n-1f);
+                tint.SetPixel(horizontal?i:0,horizontal?0:i,horizontal?Dim(Ink,1-SmoothStep(0,1,a)):Dim(White,a*a));
+            }
+            tint.Apply(false,true);return tint;
+        }
+        void Mark(int id,float x,float y,float r,Color tint){
+            Color before=GUI.color;
+            GUI.color*=tint;
+            GUI.DrawTextureWithTexCoords(new Rect(x-r,y-r,r*2,r*2),atlas,new Rect(id%8*.125f,(3-id/8)*.25f,.125f,.25f));
+            GUI.color=before;
+        }
+        void Panel(float x,float y,float w,float h,Color c,float r=18){
+            Box(x,y,w,h,c,r);
+            GUI.DrawTexture(new Rect(x,y,w,h),glaze,ScaleMode.StretchToFill,true,0,Dim(White,.055f),0,r);
+        }
         readonly float[] readyAt={-10,-10,-10};
         // Baking the joystick, bezels and the 32 recharge states once keeps a cooldown
         // to one extra draw, regardless of how full it is.
@@ -14,33 +38,32 @@ namespace ShadowRunner
             const int size=160;
             var tex=new Texture2D(size,size,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
             var pixels=new Color32[size*size];
-            Color accent=kind==0?Gold:kind==2?Lilac:Ice;
+            Color accent=kind==0?Mint:kind==2?Lilac:Blue;
             for(int j=0;j<size;j++)for(int i=0;i<size;i++){
                 float u=(i-79.5f)/79f,v=(j-79.5f)/79f,d=Sqrt(u*u+v*v);
                 float a=Abs(u),b=Abs(v),hi=Max(a,b),lo=Min(a,b);
                 Color c=Color.Lerp(Ink,accent,.06f+.085f*(1-d)+.044f*v);
+                float sector=Abs(Repeat(Atan2(u,v)*2/PI+.5f,1)-.5f);
                 if(kind==3){
-                    c=Color.Lerp(Ink,Slate,.23f+.52f*(1-d));
-                    if(d>.967f)c=Color.Lerp(Slate,Ice,.68f);
-                    if(lo<.16f && Abs(hi+.84f*lo-.84f)<.047f)c=White;
-                    if(d>.52f && d<.54f)c=Color.Lerp(Slate,Ice,.23f);
+                    c=Dim(Color.Lerp(Ink,Blue,d*.15f),.86f);
+                    if(d>.959f)c=Dim(Ice,.59f);
+                    if(d>.53f && d<.552f)c=Line;
+                    if(d>.56f && d<.93f && sector<.13f)c=Color.Lerp(c,Blue,.18f);
+                    if(lo<.14f && Abs(hi+.83f*lo-.854f)<.045f)c=White;
+                }else if(kind==4){
+                    c=Color.Lerp(RGB(0x0d4264),Mint,.21f+.26f*v+.23f*(1-d));
+                    if(d>.893f)c=Ice;
+                    if(d<.24f)c=White;
+                }else{
+                    float shine=Clamp01(.46f+v*.55f-u*.16f);
+                    c=Color.Lerp(Ink,accent,.125f+.21f*shine+.08f*(1-d));
+                    if(d>.78f)c=Color.Lerp(c,accent,.19f);
+                    if(d>.821f)c=Color.Lerp(Ink,accent,.10f);
+                    if(d>.865f && d<.957f && sector>.035f)c=Color.Lerp(accent,White,.04f+.35f*shine);
+                    if(d>.977f)c=Color.Lerp(Ink,accent,.62f);
+                    if(d>.774f && d<.793f)c=Color.Lerp(c,White,.27f*shine);
                 }
-                else if(kind==4){
-                    c=Color.Lerp(Slate,Ice,.125f+.20f*v+.12f*(1-d));
-                    if(d>.88f || d<.2f)c=Ice;
-                }
-                else if(kind==5){
-                    // Two lobes and a tapered point for a legible heart at small sizes.
-                    float x=u*1.12f,y=(v+.02f)*1.14f,q=x*x+y*y-1;
-                    c=Dim(White,Clamp01(.5f-(q*q*q-x*x*y*y*y)*200));
-                }
-                else{
-                    if(d>.92f)c=Dim(accent,.37f);
-                    if(d>.944f)c=Color.Lerp(accent,White,.15f+.135f*v);
-                    if(d>.825f && d<.846f)c=Color.Lerp(c,accent,.44f);
-                    if(d<.825f)c=Color.Lerp(c,accent,.065f+.14f*Max(0,v));
-                }
-                if(kind!=5)c.a=Clamp01((1-d)*75);
+                c.a*=Clamp01((1-d)*75);
                 pixels[j*size+i]=c;
             }
             tex.SetPixels32(pixels);tex.Apply(true,true);return tex;
@@ -59,55 +82,8 @@ namespace ShadowRunner
             }
             tex.SetPixels32(pixels);tex.Apply(false,true);return tex;
         }
-        // Signed distance strokes, rasterized once and shared by the tutorial and HUD.
-        static Texture2D Glyph(int i)
-        {
-            const int N=128;
-            var tex=new Texture2D(N,N,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
-            var pixels=new Color32[N*N];
-            for(int y=0;y<N;y++)for(int x=0;x<N;x++){
-                float d=1000;
-                float Stroke(float ax,float ay,float bx,float by,float r){
-                    float u=bx-ax,v=by-ay;
-                    float t=Clamp01(((x-ax)*u+(y-ay)*v)/Max(1,u*u+v*v));
-                    float a=x-ax-t*u,b=y-ay-t*v;
-                    return Sqrt(a*a+b*b)-r;
-                }
-                void Line(float ax,float ay,float bx,float by,float r){d=Min(d,Stroke(ax,ay,bx,by,r));}
-                float alpha=1;
-                if(i==0){
-                    Line(65,29,65,29,12);Line(62,52,51,77,10);
-                    Line(62,51,83,44,6);Line(83,44,95,18,6);
-                    Line(58,52,36,56,6);Line(36,56,23,72,6);
-                    Line(53,76,79,69,7);Line(79,69,90,89,7);
-                    Line(51,77,39,96,7);Line(39,96,18,94,7);
-                    Line(63,103,80,103,3);Line(55,114,101,114,3);
-                }else if(i==1){
-                    Line(89,31,89,31,12);Line(73,51,49,76,10);
-                    Line(72,51,49,42,6);Line(49,42,34,50,6);
-                    Line(69,52,85,67,6);Line(85,67,107,51,6);
-                    Line(49,76,77,82,7);Line(77,82,64,106,7);
-                    Line(49,76,32,94,7);Line(32,94,12,94,7);
-                    Line(13,62,36,62,3); Line(6,75,24,75,3);Line(31,26,63,26,3);
-                }else{
-                    for(int k=0;k<3;k++){
-                        float u=31+23*k;
-                        float outer=Stroke(u-9,65,u+9,65,26);
-                        if(outer>4)continue;
-                        d=outer;alpha=.31f+.345f*k;
-                        if(k==2){
-                            Line(u-17,48,u-24,28,4);
-                            Line(u-24,28,u-24,28,6);
-                            d=Max(d,-Stroke(u-4,65,u+13,65,16));
-                            Line(u-3,62,u-3,68,3.5f);Line(u+13,62,u+13,68,3.5f);
-                        }
-                    }
-                }
-                pixels[(N-1-y)*N+x]=new Color(1,1,1,alpha*Clamp01(.6f-d));
-            }
-            tex.SetPixels32(pixels);tex.Apply(true,true);return tex;
-        }
         void Icon(int i,float x,float y,float r,Color color){
+            if(i<3 || i==8){Mark(i==8?15:i,x,y,r,color);return;}
             GUI.DrawTexture(new Rect(x-r,y-r,r*2,r*2),glyphs[i],ScaleMode.StretchToFill,true,0,color,0,0);
         }
         void Controls(bool preview)
@@ -115,27 +91,29 @@ namespace ShadowRunner
             var player=preview?new Vector2(-1000,-1000):new Vector2(game.X,game.Y-55);
             var normal=GUI.color;
             float alpha=.55f+.19f*profile.Opacity;
-            float r=91*Size;
+            float r=96*Size;
             Vector2 p=stickId==-1?Pad:new Vector2(Clamp(baseAt.x,r,Width-r),Clamp(baseAt.y,r,Height-r));
             GUI.color=Dim(normal,alpha*((p-player).magnitude<r+63?.25f:stickId==-1?.65f:1));
             Icon(6,p.x,p.y,r,White);
-            var knob=p+axis*r*.56f;
-            Icon(7,knob.x,knob.y,r*.35f,White);
+            var knob=p+(preview?Vector2.zero:knobVector)*r*.56f;
+            Icon(7,knob.x,knob.y,r*.395f,White);
             for(int i=0;i<3;i++){
                 float cd=preview || i==0?0:i==1?game.DashCooldown/RunnerGame.DashWait:game.EchoCooldown/RunnerGame.EchoWait;
                 float pulse=profile.Reduced || preview?0:Clamp01(1-(Time.unscaledTime-pressed[i])*5);
                 p=ActionAt(i);r=Radius(i)*(1-.085f*pulse);
-                Color accent=i==0?Gold:i==1?Ice:Lilac;
+                Color accent=i==0?Mint:i==1?Blue:Lilac;
                 GUI.color=Dim(normal,alpha*((p-player).magnitude<r+51?.28f:1));
                 float ready=profile.Reduced || preview?0:Clamp01(1-(Time.unscaledTime-readyAt[i])*3.6f);
                 float flash=Max(pulse,ready*.85f);
+                if(i==0 && jumpId!=-1 && !preview)flash=Max(.42f,flash);
                 if(flash>0)Dot(p.x,p.y,r+17*(1-flash),Dim(accent,flash*.66f));
                 Icon(i+3,p.x,p.y,r,cd>0?RGB(0x778399):White);
-                Icon(i,p.x,p.y,r*.75f,cd>0?Dim(White,.48f):White);
+                float move=profile.Reduced?0:Sin(pulse*PI)*r*.12f;
+                Icon(i,p.x+(i==1?move:0),p.y-(i==0?move:0),r*(.65f+flash*.04f),cd>0?Dim(White,.48f):White);
                 if(cd>0){
                     int k=Clamp(FloorToInt(32*(1-cd)),0,31);
                     GUI.color*=accent;
-                    GUI.DrawTextureWithTexCoords(new Rect(p.x-r,p.y-r,2*r,2*r),glyphs[9],
+                    GUI.DrawTextureWithTexCoords(new Rect(p.x-r,p.y-r,2*r,2*r),glyphs[8],
                         new Rect(k%8*.125f,k/8*.25f,.125f,.25f));
                 }
             }

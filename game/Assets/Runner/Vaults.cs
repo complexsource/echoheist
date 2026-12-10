@@ -36,7 +36,7 @@ namespace ShadowRunner
         public readonly List<Bot> Bots=new List<Bot>();
         public readonly List<Trap> Traps=new List<Trap>();
         public readonly List<Gem> Plates=new List<Gem>();
-        public int Exit, ExitDeck, Start, Ground, Lift=-1, Theme;
+        public int Exit, ExitDeck, Start, Ground, Lift=-1, Theme, PatrolRoutes;
         public int LinkDeck=-1, LinkA, LinkB, Bridge=-1, CacheX, CacheDeck;
         public bool NeedsLink => LinkDeck>=0 && Bridge<0;
         void Link(int deck,int a,int b){ LinkDeck=deck;LinkA=a;LinkB=b; }
@@ -130,6 +130,18 @@ namespace ShadowRunner
                 case 7: Link(6,1503,1160);break;
                 case 9: Link(6,142,701);break;
                 case 10: Link(8,1520,1203);break;
+            }
+            // Maintenance ladders sit outside the patrol network. Append so old ladder indices stay valid.
+            PatrolRoutes=Ladders.Count;
+            switch(n){
+                case 2:L(948,3,2);break;
+                case 3:L(930,6,4);break;
+                case 5:L(718,4,3);break;
+                case 6:L(530,6,4);break;
+                case 7:L(869,5,3);break;
+                case 8:L(1421,8,5);break;
+                case 9:L(1094,4,2);break;
+                case 10:L(940,7,5);break;
             }
             CacheDeck=new[]{1,6,4,2,3,6,4,5,1,4}[n-1];
             CacheX=new[]{840,221,1450,328,1330,452,285,1480,156,165}[n-1];

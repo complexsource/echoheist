@@ -40,8 +40,11 @@ Shader "Runner/Alloy"
     if (_Optic.a>.5 && paint.r<.4 && paint.g>.79 && paint.b>.85 && v.info.x>.6) paint=_Optic.rgb;
     half3 c=paint*(ambient+half3(.74,.66,.55)*d) + shine*.46 + back*back*half3(.43,.62,.98) + rim*half3(.22,.23,.37);
     c+=pow(saturate(dot(n,half3(.83,.5,-.24))),8)*half3(.66,.37,.15);
+    // Cool edge on the shell, warm bounce under the feet.
+    half hero=step(.5,_Optic.a);
+    c+=hero*(half3(.08,.26,.28)*rim*saturate(n.x+.4)+half3(.16,.06,.025)*saturate(-n.y));
     c=lerp(c,paint,v.info.x);
-    if(_Ghost>.5)c=lerp(c,_Copy.rgb*half3(.7,.45,.94)+half3(.4,.46,.45)*(d*.58+rim*1.9+v.info.x)+.06*sin(v.info.y*1.15),_Ghost);
+    if(_Ghost>.5)c=lerp(c,_Copy.rgb*half3(.7,.45,.94)+half3(.4,.46,.45)*(d*.58+rim*1.9+v.info.x)+.09*sin(v.info.y*1.15)+rim*_Copy.rgb*.14,_Ghost);
     c+=_Flash*.58;
     return fixed4(c,1-.22*_Ghost-.37*_Rival);
    }

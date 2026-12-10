@@ -26,7 +26,10 @@ namespace ShadowRunner
                     int k=Clamp(h-RoundToInt((row-100)*.2f),0,h-size);
                     for(int r=0;r<size;r++)for(int i=a;i<=b;i++)pixels[(k+r)*w+i]=color;
                 }
-                foreach(var l in v.Ladders)Stripe(l.X-5,l.X+5,v.Deck[l.Bottom].Y,RoundToInt((v.Deck[l.Bottom].Y-v.Deck[l.Top].Y)*.2f),Gold);
+                for(int j=0;j<v.Ladders.Count;j++){
+                    var l=v.Ladders[j];
+                    Stripe(l.X-5,l.X+5,v.Deck[l.Bottom].Y,RoundToInt((v.Deck[l.Bottom].Y-v.Deck[l.Top].Y)*.2f),j>=v.PatrolRoutes?Mint:Gold);
+                }
                 foreach(var f in v.Deck)Stripe(f.L,f.R,f.Y,5,f.Surface==Surface.Bridge?Lilac:Grey);
                 foreach(var t in v.Traps)Stripe(t.X-19,t.X+19,v.Deck[t.Deck].Y-21,7,RGB(0xff6580));
                 foreach(var c in v.Gems)Stripe(c.X-9,c.X+9,v.Deck[c.Floor].Y-36,5,Gold);
@@ -57,13 +60,13 @@ namespace ShadowRunner
                 "The Warden drained the city grid. Steal the crystals back from all ten vaults.";
             if(Header(ending,story,Page.Home))return;
             Motes();
-            Box(90,235,1492,238,Dim(Slate,.92f),29);
+            Panel(90,235,1492,238,Dim(Slate,.92f),29);
             Text(130,262,890,74,profile.Rank+"    /    "+profile.Progress+" OF 50",56,White);
             if(Button(1165,261,366,77,"ACHIEVEMENTS",false,32))Show(Page.Medals);
             float u=profile.Reduced?1:SmoothStep(0,1,(Time.unscaledTime-changed)*1.35f);
             for(int i=0;i<50;i++)Box(135+i*28,355,23,21,i<profile.Progress*u?i<30?Gold:Ice:Line,5);
             Text(134,392,1390,58,profile.Total+" / 30 STARS          "+HeistProfile.Bits(profile.Caches)+" / 10 CACHES          "+HeistProfile.Bits(profile.Contracts)+" / 10 CONTRACTS",35,White);
-            Box(90,499,1492,229,Dim(Ink,.92f),26);
+            Panel(90,499,1492,229,Dim(Ink,.92f),26);
             Blueprint(n,125,523,364);
             Text(531,528,1006,58,done?"SIGNATURE REWARD":(clear?"NEXT TARGET":"NEXT VAULT")+"    /    "+Vault.Names[n].ToUpperInvariant(),42,Gold);
             string target=!clear?Vault.Hints[n]:done?"Nova is ready in the Locker. Try it under Victory.":(profile.Contracts&(1<<n))==0?HeistProfile.Brief[n]+"   /   +50 CR":
@@ -98,6 +101,9 @@ namespace ShadowRunner
                 if(game.Ground==0 && game.Stuns==0)return "Dash through the patrol to stun it.";
                 if(game.Ground==1 && game.Count>=5)return "Climb the right ladder toward the exit.";
             }
+            if(game.Level==2 && game.Count>=2 && game.Ground==2 && !game.Linked && game.X<1130)return "Teal ladders are yours alone. Patrols take the long way.";
+            if(game.Level==3 && !game.Linked && game.Ground==game.Map.LinkDeck)return "Walk from one violet pad to the other, then tap Echo.";
+            if(game.Daily && activity<3)return HeistRules.Tasks[HeistRules.Challenge(game.Day)];
             return activity<3?Vault.Hints[game.Level-1]:null;
         }
     }

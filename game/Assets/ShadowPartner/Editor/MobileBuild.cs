@@ -139,9 +139,9 @@ namespace ShadowPartner.Editor
             try
             {
                 PlayerSettings.productName="Echo Heist";
-                PlayerSettings.bundleVersion="1.3.0";
-                if(android)PlayerSettings.Android.bundleVersionCode=5;
-                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber="4";
+                PlayerSettings.bundleVersion="1.4.0";
+                if(android)PlayerSettings.Android.bundleVersionCode=6;
+                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber="5";
                 PlayerSettings.SplashScreen.show=false;
                 if(!web)
                 {

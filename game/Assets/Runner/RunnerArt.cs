@@ -26,10 +26,10 @@ namespace ShadowRunner
         static readonly int[] trails={0x4afaff,0xffac34,0x77ffe1,0xff699b,0x75bcff};
         static readonly int[] copies={0xb283ff,0xf78bff,0x789aff,0x77ffc7,0xffde6c};
         readonly Mesh stage;
-        readonly List<Vector3> vertices=new List<Vector3>(800);
-        readonly List<Vector2> coords=new List<Vector2>(800);
-        readonly List<Color32> colors=new List<Color32>(800);
-        readonly List<int> triangles=new List<int>(1200);
+        readonly List<Vector3> vertices=new List<Vector3>(1600);
+        readonly List<Vector2> coords=new List<Vector2>(1600);
+        readonly List<Color32> colors=new List<Color32>(1600);
+        readonly List<int> triangles=new List<int>(2400);
         struct Particle { public float X,Y,Vx,Vy,Life,Max,S; public int Color; }
         readonly Particle[] particles=new Particle[96];
         int cursor;
@@ -87,6 +87,9 @@ namespace ShadowRunner
             float compression=0,bool ghost=false,float flash=0,bool stun=false,int variant=0,float span=38,float attachAmount=0,bool rival=false,float displayScale=1,float previewAngle=0,RunnerGame.Trace motion=default)
         {
             bool timed=!enemy && motion.Facing!=0;
+            float beat=timed?motion.Beat:time;
+            float thrust=timed?SmoothStep(0,1,motion.Boost):dash?1:0;
+            if(timed)compression=motion.Load;
             float run=timed?motion.Run:Clamp01(Abs(speed)/(enemy?120:415));
             float swingWeight=timed?SmoothStep(0,1,motion.Gait):SmoothStep(0,1,Clamp01(Abs(speed)/78f));
             float brake=timed?motion.Brake:0;
@@ -96,26 +99,30 @@ namespace ShadowRunner
             float stride=Sin(phase), swing=Cos(phase);
             float leap=timed?SmoothStep(0,1,motion.Air):air==0?0:1;
             float h=(enemy?54:51)+2*Sin(time*4+x*.01f)+run*4*Abs(swing)-compression*14;
-            if(!enemy && !dash){
+            if(!enemy){
                 float contact=Repeat(phase/PI,1)*span;
                 float flight=span<=40?0:Sin(Clamp01((contact-40)/(span-40))*PI);
-                float walk=Lerp(51+Sin(time*3)*1.25f,49-3*Sin(Clamp01(contact/40)*PI)+flight*5*run,swingWeight);
+                float walk=Lerp(51+Sin(beat*3)*1.25f,49-3*Sin(Clamp01(contact/40)*PI)+flight*5*run,swingWeight);
                 h=Lerp(Lerp(walk,52+run*2,leap),51,attachAmount)-compression*10-brake*4;
             }
-            if(dash) h-=11;
-            float lean=dash?-32:climb?6:stun?-17:-run*(enemy?5:13)-3*leap+win*5+brake*15-compression*8;
+            h=Lerp(h,38,thrust);
+            float wind=timed?motion.Lean:0;
+            float load=run*swingWeight;
+            if(!enemy && !Quiet)h+=win*(4+4*Sin(time*7));
+            float lean=stun?-17:-run*(enemy?5:11)-leap*(5-air*8)+win*5+brake*12-compression*9-wind*6;
+            lean=Lerp(Lerp(lean,4+Sin(phase)*3,enemy?(climb?1:0):attachAmount),-35,thrust);
             if(stun) h=20;
             pose[1]=Joint(0,h,0,lean);
             if(!enemy)
             {
-                pose[2]=pose[1]*Joint(5,61,0,-lean*.64f+Sin(time*3)*1.5f+compression*4+air*6);
-                float blink=Repeat(time,4.3f)<.095f?.13f:1;
+                pose[2]=pose[1]*Joint(5,61,0,-lean*.68f+Sin(beat*3)*1.5f+compression*5-air*7+Sin(phase*2)*load*2);
+                float blink=Repeat(beat+.63f,4.3f)<.095f?.13f:1;
                 pose[20]=pose[2]*Matrix4x4.Scale(new Vector3(1,blink,1));
                 var end=pose[1]*Joint(-8,29,5);
                 for(int j=0;j<7;j++)
                 {
-                    float wave=Sin(time*(5+run*4)-j*.82f);
-                    float angle=8+wave*Lerp(7,16,run)*(Quiet?.45f:1)-run*12-(dash?8:0)+j*(1-run)*5-air*21+brake*j*4;
+                    float wave=Sin(beat*6-j*.74f)+.36f*Sin(phase*2-j*.44f)*load;
+                    float angle=8+wave*Lerp(7,16,run)*(Quiet?.45f:1)-run*12-thrust*14+j*(1-run)*4.7f+air*25+brake*j*4+wind*(j-2);
                     pose[13+j]=Joint(end.m03,end.m13,end.m23,angle);
                     end=pose[13+j]*Joint(-15,0,0);
                 }
@@ -128,8 +135,8 @@ namespace ShadowRunner
                 float arm=-15-sign*15*(1-run)-run*r*56, fore=34+run*42;
                 float attach=enemy?(climb?1:0):attachAmount;
                 if(!enemy){
-                    arm=-6+sign*14*(1-swingWeight)-Cos(phase-.16f)*sign*(16+run*41)*swingWeight+brake*sign*25;
-                    fore=24+run*57;
+                    arm=-8+sign*(15+2*Sin(beat*3))*(1-swingWeight)-Cos(phase-.2f)*sign*(21+run*34)*swingWeight+brake*sign*31-compression*19;
+                    fore=24+run*52+Sin(phase-.38f)*sign*load*13+compression*19;
                     if(win>0){
                         arm=Lerp(arm,Emote==3?156+14*Sin(time*7):Emote==1?139+16*Sin(time*12):sign>0?124:Emote==2?75:-28,win);
                         fore=Lerp(fore,25+12*Cos(time*9),win);
@@ -137,9 +144,9 @@ namespace ShadowRunner
                 }
                 const float a=24;
                 float toe=0;
-                if(!enemy && !dash){
+                if(!enemy){
                     HeistRules.Sole(phase,span,sign,out float stepX,out float liftSole,out float roll);
-                    stepX=Lerp(sign*(9+brake*7),stepX,swingWeight);
+                    stepX=Lerp(sign*(10+brake*8),stepX,swingWeight)-wind*2*(1-swingWeight);
                     toe=roll*swingWeight;
                     float down=Clamp(h-9-liftSole*swingWeight,10,47.5f);
                     float bend=Acos(Clamp(Sqrt(stepX*stepX+down*down)/48,0,1))*Rad2Deg;
@@ -148,9 +155,10 @@ namespace ShadowRunner
                 }
                 if(leap>0){
                     toe=Lerp(toe,sign*16-12*air,leap);
-                    float descending=SmoothStep(0,1,Clamp01(.46f+air*.66f));
-                    thigh=Lerp(thigh,Lerp(sign>0?87:-42,sign>0?37:-4,descending),leap);
-                    calf=Lerp(calf,Lerp(sign>0?-54:-34,-22,descending),leap);
+                    float descending=SmoothStep(0,1,Clamp01(.5f+air*.68f));
+                    float tuck=(1-Abs(air))*leap;
+                    thigh=Lerp(thigh,Lerp(sign>0?87:-42,sign>0?32:-7,descending)+tuck*17,leap);
+                    calf=Lerp(calf,Lerp(sign>0?-62:-42,-20,descending)-tuck*22,leap);
                     arm=Lerp(arm,Lerp(sign>0?-73:36,sign>0?-105:81,descending),leap);
                     fore=Lerp(fore,Lerp(sign>0?16:84,24,descending),leap);
                 }
@@ -169,7 +177,10 @@ namespace ShadowRunner
                     float shoulder=Atan2(extension,-up)-Atan2(19*Sin(elbow),17+19*Cos(elbow));
                     arm=Lerp(arm,shoulder*Rad2Deg,attach);fore=Lerp(fore,elbow*Rad2Deg,attach);
                 }
-                if(dash){thigh=sign>0?84:-41;calf=-54;arm=-85;fore=24;toe=-16;}
+                if(thrust>0){
+                    thigh=Lerp(thigh,sign>0?89:-38,thrust);calf=Lerp(calf,sign>0?-89:-23,thrust);
+                    arm=Lerp(arm,sign>0?31:-99,thrust);fore=Lerp(fore,sign>0?81:24,thrust);toe=Lerp(toe,-17,thrust);
+                }
                 if(stun){thigh=sign*76;calf=-10;}
                 pose[i]=Joint(0,h,sign*(enemy?15:9),thigh);
                 pose[i+1]=pose[i]*Joint(0,-a,0,calf);
@@ -189,7 +200,7 @@ namespace ShadowRunner
             props.SetFloat("_Rival",rival?1:0);
             props.SetColor("_Suit",enemy?Color.clear:RunnerMesh.RGB(suitColors[Suit]));
             float size=enemy?(variant==4?1.29f:1.02f):displayScale;
-            var turn=enemy?Quaternion.identity:Quaternion.Euler(0,(1-Abs(turnFace))*sideView*86+previewAngle+attachAmount*sideView*-17,0);
+            var turn=enemy?Quaternion.identity:Quaternion.Euler(0,(1-Sin(Abs(turnFace)*PI*.5f))*sideView*90+previewAngle+attachAmount*sideView*-25,0);
             Draw(enemy?hunter:courier,Matrix4x4.TRS(new Vector3(x,-y,ghost?-130:enemy?-210:-320),
                 turn,new Vector3(sideView*size,size,size)),metal,props);
         }
@@ -225,7 +236,11 @@ namespace ShadowRunner
                 var f=g.Deck[i];if(g.Solid(i) && f.Covers(x) && f.Y>=y-2)ground=Min(ground,f.Y);
             }
             if(ground==999)return;
-            float fade=1-Clamp01((ground-y)/280);
+            float fade=1-Clamp01((ground-y)/320);
+            if(!Quiet && ground-y>46 && Abs(g.X+g.AlignX-x)<1){
+                Light(x,ground-3,28,5,0x68ffe8,.58f*fade,-104);
+                for(int side=-1;side<=1;side+=2)Light(x+side*25,ground-3,4,7,0xbdfff4,.66f*fade,-105);
+            }
             Light(x,ground+1,75,12,0x100b28,.78f*fade,-76);
             Light(x,ground,43,8,0x100718,.62f*fade,-77);
         }
@@ -240,7 +255,7 @@ namespace ShadowRunner
                 e==RunnerGame.Effect.Pickup?0xffc220:Cyan;
             for(int i=0;i<count;i++)
             {
-                float a=Random.value*PI*2, force=Random.Range(75,350)*(dust?.5f:1);
+                float a=Random.value*PI*2, force=Random.Range(75,350)*(dust?.5f:e==RunnerGame.Effect.Pickup?.59f:1);
                 float life=Random.Range(.24f,.64f)*(count>50?2:1);
                 particles[cursor++%particles.Length]=new Particle {X=x,Y=y,Vx=Cos(a)*force,Vy=Sin(a)*force-(dust?95:125),
                     Max=life,Life=life,Color=i%4==0?0xffffff:rgb,S=dust?18:Random.Range(3,11)};
@@ -265,7 +280,11 @@ namespace ShadowRunner
                     var f=g.Deck[i]; float cx=(f.L+f.R)/2;
                     if(!g.Solid(i)){ Light(cx,f.Y,(f.R-f.L)*.5f,5,i==g.Map.Bridge?Violet:0xff5622,.8f);continue; }
                     if(floors[i]!=null)Solid(floors[i],cx,f.Y+(g.Panels[i]>0?Sin(time*45)*3:0),34);
-                    if(g.Panels[i]>0) Light(cx,f.Y,(f.R-f.L)*.6f,22,0xff4616,.65f);
+                    if(g.Panels[i]>0){
+                        Light(cx,f.Y,(f.R-f.L)*.6f,22,0xff4616,.65f);
+                        int left=CeilToInt(g.Panels[i]*9);
+                        for(int pip=0;pip<left;pip++)Light(f.L+(pip+.5f)*(f.R-f.L)*.1f,f.Y+10,12,6,0xffb44b,.96f,-94);
+                    }
                     if(f.Surface==Surface.Left || f.Surface==Surface.Right)
                         for(int j=0;j<6;j++)Light(f.L+Repeat(j*.167f+time*(f.Surface==Surface.Left?-.35f:.35f),1)*(f.R-f.L),f.Y,22,6,0x70ffff,.86f);
                 }
@@ -279,6 +298,11 @@ namespace ShadowRunner
                     Solid(pad,t.X,y,-30);
                     if(t.Type==Hazard.Press) Solid(piston,t.X,y-(danger==2?2:danger==1?99:149),-42);
                     Light(t.X,y-17,67,35,danger==0?0x42ccf0:danger==1?0xffa822:0xff1029,.82f,-61);
+                    if(danger==1){
+                        float spread=Quiet?38:26+12*Sin(time*13);
+                        Light(t.X-spread,y-19,6,24,0xff991e,1,-70);
+                        Light(t.X+spread,y-19,6,24,0xff991e,1,-70);
+                    }
                     if(danger==2) for(int j=-2;j<=2;j++) Light(t.X+j*15,y-17,9,40+Sin(time*25+j)*11,0xff101a,.93f,-63);
                 }
             }
@@ -328,8 +352,13 @@ namespace ShadowRunner
             }
             else
             {
-                for(int i=0;i<(Quiet?0:22);i++)
-                    Light(Repeat(71*i+time*29,1672),145+Repeat(i*183-time*12,593),3,3,0xffedcf,.53f,-50);
+                bool snow=g.Map.Theme==3,orbit=g.Map.Theme==4;
+                for(int i=0;i<(Quiet?0:26);i++){
+                    float f=1+i%3;
+                    float x=Repeat(719*i+time*(orbit?-48:snow?12:19)*f,1672);
+                    float y=118+Repeat(i*183+time*(snow?25:orbit?-4:-9)*f,684);
+                    Light(x,y,orbit?8:1.5f+f,snow?f*2:3,orbit?0x79dbff:snow?0xe5ffff:0xffedcf,.26f+f*.1f,-50);
+                }
             }
             for(int i=0;i<g.Gems.Length;i++)
             {
@@ -377,6 +406,12 @@ namespace ShadowRunner
             foreach(var bot in g.Bots)
             {
                 float y=bot.Y;
+                if(!Quiet && bot.Alert>0 && bot.Stun<=0 && bot.Ladder<0){
+                    int tone=bot.Fooled?Violet:bot.Alert>=.68f?0xff405c:0xffc64c;
+                    var deck=g.Deck[bot.Deck];
+                    float distance=Min(159,bot.Dir>0?deck.R-bot.X:bot.X-deck.L);
+                    for(int beam=1;beam<=6;beam++)Light(bot.X+bot.Dir*distance*beam/6f,y-9,19,4,tone,.61f-.065f*beam,-92);
+                }
                 Shadow(bot.X,y,g);
                 Rig(true,bot.X,y,bot.Dir,bot.Stride,bot.Speed,0,bot.Ladder>=0,false,0,false,0,bot.Stun>0,(int)bot.Kind);
                 if(bot.Stun>0 && bot.Stun<.52f)Light(bot.X,y-114,32,10,0xff5729,Quiet?.88f:.58f+.4f*Sin(time*27));
@@ -399,8 +434,13 @@ namespace ShadowRunner
             if(g.Echo>0)
             {
                 Replay(g.Double,false);
-                Light(g.EchoX,g.EchoY-60,96,117,Violet,.38f,-95);
-                for(int j=0;j<10;j++) Light(g.EchoX-g.EchoDir*j*12,g.EchoY-40+Sin(j*.55f+time*10)*9,31,8,Violet,.64f-.055f*j,-105);
+                float fade=Clamp01(g.Echo*4);
+                Light(g.EchoX,g.EchoY-60,96,117,copies[Projection],.43f*fade,-95);
+                if(!Quiet)for(int i=0;i<12;i++){
+                    float a=2*PI*i/12+time*3;
+                    Light(g.EchoX+Cos(a)*48,g.EchoY-55+Sin(a)*67,3,5,copies[Projection],fade*.72f,-179);
+                }
+                for(int j=0;j<10;j++) Light(g.EchoX-g.EchoDir*j*12,g.EchoY-40+Sin(j*.55f+time*10)*9,31,8,copies[Projection],(.64f-.055f*j)*fade,-105);
             }
             if(g.Respawn<=0){
             Shadow(g.X+g.AlignX,g.Y,g);
@@ -413,10 +453,10 @@ namespace ShadowRunner
             float air=g.Ground<0 && g.Climbing<0?Clamp((g.Vy==0?1:g.Vy)/530,-1,1):0;
             Rig(false,g.X+g.AlignX,g.Y,g.Facing,g.Stride,g.TravelSpeed,air,g.Climbing>=0,g.Dash>0,g.Landing/.16f,false,
                 g.Invincible>0?.32f+.29f*Sin(time*32):0,false,0,Max(40,g.Span),g.LadderBlend,motion:g.Capture());
-            if(!Quiet && g.Dash>0){
+            if(!Quiet && g.BoostBlend>0){
                 for(int i=0;i<6;i++){
                     float d=Repeat(time*4.2f+i*.39f,1);
-                    Light(g.X-g.Facing*(56+d*137),g.Y-17-i*13,29+d*47,3,trails[Trail],.84f*(1-d),-286);
+                    Light(g.X-g.Facing*(56+d*137),g.Y-17-i*13,29+d*47,3,trails[Trail],g.BoostBlend*.84f*(1-d),-286);
                 }
             }
             if(!Quiet && (g.Dash>0 || air!=0 && Abs(g.Vx)>320))
@@ -429,7 +469,8 @@ namespace ShadowRunner
             {
                 ref Particle p=ref particles[i]; if(p.Life<=0) continue;
                 p.Life-=delta; p.X+=p.Vx*delta; p.Y+=p.Vy*delta; p.Vy+=530*delta;
-                Light(p.X,p.Y,p.S,p.S,p.Color,p.Life/p.Max);
+                Light(p.X,p.Y,p.S*(1+Abs(p.Vx)*.0015f),p.S,p.Color,p.Life/p.Max);
+                if(!Quiet && p.Life>p.Max*.78f)Light(p.X,p.Y,p.S*.32f,p.S*.75f,0xfff9e7,.85f);
             }
             sparks.Clear(); sparks.SetVertices(vertices); sparks.SetUVs(0,coords); sparks.SetColors(colors);
             sparks.SetTriangles(triangles,0,false);sparks.bounds=new Bounds(new Vector3(836,-470,0),new Vector3(2000,1300,1500)); Draw(sparks,Matrix4x4.identity,halo);

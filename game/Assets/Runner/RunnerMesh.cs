@@ -186,15 +186,16 @@ namespace ShadowRunner
             for(int j=painted?3:0;j<game.Ladders.Length;j++)
             {
                 var link=game.Ladders[j];
+                bool service=j>=game.Map.PatrolRoutes;
                 bool hidden=link.Top==game.Map.Bridge || link.Bottom==game.Map.Bridge;
                 if(hidden!=bridge)continue;
             float x=link.X, top=game.Deck[link.Top].Y, bottom=game.Deck[link.Bottom].Y;
             for(int side=-1;side<=1;side+=2)
             {
-                m.Bar(x+side*21,-(top+bottom)/2,-3,10,bottom-top+12,11,0xffaf14);
-                m.Bar(x+side*21-2,-(top+bottom)/2,-9,2,bottom-top+7,2,0xffdc74,0,.8f);
+                m.Bar(x+side*21,-(top+bottom)/2,-3,10,bottom-top+12,11,service?0x22dec5:0xffaf14);
+                m.Bar(x+side*21-2,-(top+bottom)/2,-9,2,bottom-top+7,2,service?0x99fff7:0xffdc74,0,.8f);
             }
-            for(float y=top+14;y<bottom;y+=31) m.Bar(x,-y,-2,42,7,9,0xffb520);
+            for(float y=top+14;y<bottom;y+=31) m.Bar(x,-y,-2,42,7,9,service?0x38ead9:0xffb520);
             }
             // Bake fixed geometry directly into one GPU submission. Only decks that
             // move, disappear or unlock during play require separate objects.

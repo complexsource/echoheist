@@ -21,6 +21,10 @@ Shader "Runner/Stage"
     half3 c=tex2D(_MainTex,v.uv+float2(_Shift*(.6+.4*v.uv.y),0)*art*_Motion).rgb;
     float2 q2=(v.uv-.5)*float2(1.18,1);
     c*=1-.34*smoothstep(.26,.65,length(q2));
+    c=lerp(c,dot(c,half3(.25,.6,.15)).xxx,.08);
+    c*=half3(.91,.945,.99);
+    half band=saturate(1-abs(v.uv.y-.17)*6.);
+    c+=half3(.014,.038,.068)*band;
     if(art*_Motion>.5){
     float mist=sin(6*v.uv.x+_Moment*.35)*.025;
     c+=art*_Motion*half3(.018,.049,.068)*(1-smoothstep(.07,.41+mist,v.uv.y));
@@ -30,7 +34,8 @@ Shader "Runner/Stage"
     float2 q=p-_Gate.xy;
     if(dot(q,q)<10816.0){
     float mask=1-smoothstep(70.,104.,length(q));
-    float glow=.5+.5*cos(length(q)*.1-_Moment*4);
+    float glow=.5+.5*cos(length(q)*.1-_Moment*4*_Motion);
+    c+=_Unlocked*half3(.03,.27,.22)*mask*glow;
     c+=half3(.14,.83,.7)*glow*mask*.32;
     c=lerp(c,c*.55+half3(.08,.06,.13),mask*(1-_Unlocked)*.87);
     }

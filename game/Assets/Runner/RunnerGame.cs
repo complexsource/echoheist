@@ -78,7 +78,7 @@ namespace ShadowRunner
             if(Exposure>=.48f){ScanResult=-1;Detected=true;AlertCount++;Burst(Effect.Scan);}
         }
         // Presentation follows the same fixed clock as the courier and the recorded double.
-        public float Gait,AirBlend,AlignX,TurnFace=1,RunBlend,Brake;
+        public float Gait,AirBlend,AlignX,TurnFace=1,RunBlend,Brake,BoostBlend,Lean,FootLoad;
         public Trace Double;
         public bool Synced => Linked || !Map.NeedsLink;
         public bool OnPad(int x)=>Ground==Map.LinkDeck && Math.Abs(X-x)<54;
@@ -95,7 +95,7 @@ namespace ShadowRunner
             public float X,Y;
             public int Facing,Floor;
             public float Stride,Speed,Span,Vertical,Climb,Compression;
-            public float Gait,Air,Offset,Turn,Run,Brake;
+            public float Gait,Air,Offset,Turn,Run,Brake,Boost,Lean,Load,Beat;
             public bool Dashing;
         }
         public Trace[] History=new Trace[216];
@@ -148,7 +148,7 @@ namespace ShadowRunner
             if(!Playing && !jump && !dash && !echo && Math.Abs(dx)+Math.Abs(dy)<.15f) return;
             Playing=true;
             Clock+=Step;
-            float lastX=X,lastY=Y;
+            float lastX=X,lastY=Y,previousVx=Vx;
             Pivot=Dec(Pivot); CachePop=Dec(CachePop); FootTimer=Dec(FootTimer); WardenPulse=Dec(WardenPulse);
             if(LinkGrace>0){
                 LinkGrace=Dec(LinkGrace);
@@ -210,6 +210,12 @@ namespace ShadowRunner
                     AlignX=X-a.X;
                     Jumping=false; Ground=-1; Climbing=i; Vx=Vy=0; jumpBuffer=0; break;
                 }
+            }
+            // A deliberate horizontal push exits near the end without a second swipe.
+            if(Climbing>=0 && Math.Abs(dx)>.72f && Math.Abs(dy)<.18f && !jump){
+                var rung=Ladders[Climbing];
+                int end=Math.Abs(Y-Deck[rung.Top].Y)<=21?rung.Top:Math.Abs(Y-Deck[rung.Bottom].Y)<=21?rung.Bottom:-1;
+                if(end>=0 && Solid(end)){Ground=end;Y=Deck[end].Y;Climbing=-1;grabLock=.09f;}
             }
             if(Climbing>=0 && jumpBuffer>0)
             {
@@ -292,6 +298,10 @@ namespace ShadowRunner
             Gait=Approach(Gait,speed>10 && !airborne?1:0,Step*(speed>10?20:10));
             RunBlend=Approach(RunBlend,Math.Min(1,speed/425),Step*7);
             Brake=Approach(Brake,Ground>=0 && (Pivot>0 || Math.Abs(dx)<.12f && speed>85)?1:0,Step*12);
+            BoostBlend=Approach(BoostBlend,Dash>0?1:0,Step*(Dash>0?23:10));
+            float acceleration=Math.Max(-1,Math.Min(1,(Vx-previousVx)*Facing/63));
+            Lean=Approach(Lean,Ground>=0 && Dash<=0?acceleration:0,Step*11);
+            FootLoad=Approach(FootLoad,Landing>0?Math.Min(1,Landing*9):0,Step*21);
             if(Y>914) { DeathCause=1;Falls++;Hurt(true); return; }
             foreach(Trap t in Map.Traps)
                 if(Danger(t)==2 && Math.Abs(X-t.X)<(t.Type==Hazard.Press?56:37) &&
@@ -299,7 +309,7 @@ namespace ShadowRunner
                 { DeathCause=3+(int)t.Type; Hurt(false); return; }
             if(Ground>=0 && Ground!=Lift && Invincible<=0 && Deck[Ground].L+60<X && X<Deck[Ground].R-60)
             {
-                bool clear=Deck[Ground].Surface!=Surface.Phase && Deck[Ground].Surface!=Surface.Rail;
+                bool clear=Ground!=Map.Bridge && Deck[Ground].Surface!=Surface.Phase && Deck[Ground].Surface!=Surface.Rail;
                 foreach(Trap t in Map.Traps) if(t.Deck==Ground && Math.Abs(t.X-X)<115) clear=false;
                 foreach(Bot b in Bots) if(b.Deck==Ground && Math.Abs(b.X-X)<180) clear=false;
                 if(clear) { checkpoint=Ground; safeX=X; }
@@ -341,7 +351,7 @@ namespace ShadowRunner
             }
         }
         public Trace Capture()=>new Trace{X=X,Y=Y,Facing=Facing,Floor=Ground,Stride=Stride,Speed=TravelSpeed,
-            Gait=Gait,Air=AirBlend,Offset=AlignX,Turn=TurnFace,Run=RunBlend,Brake=Brake,
+            Gait=Gait,Air=AirBlend,Offset=AlignX,Turn=TurnFace,Run=RunBlend,Brake=Brake,Boost=BoostBlend,Lean=Lean,Load=FootLoad,Beat=Clock,
             Span=Span,Vertical=Ground<0 && Climbing<0?Vy==0?1:Vy:0,Climb=LadderBlend,Compression=Landing/.16f,Dashing=Dash>0};
         bool AutoLeap()
         {
@@ -369,15 +379,16 @@ namespace ShadowRunner
             while(head<tail)
             {
                 int d=queue[head++];
-                foreach(var a in Ladders)
+                for(int j=0;j<Map.PatrolRoutes;j++)
                 {
+                    var a=Ladders[j];
                     int f=a.Top==d?a.Bottom:a.Bottom==d?a.Top:-1;
                     if(f<0 || costs[f]!=99 || !Solid(f)) continue;
                     costs[f]=costs[d]+1; queue[tail++]=f;
                 }
             }
             int pick=-1; float best=float.MaxValue;
-            for(int i=0;i<Ladders.Length;i++)
+            for(int i=0;i<Map.PatrolRoutes;i++)
             {
                 var a=Ladders[i]; int f=a.Top==from?a.Bottom:a.Bottom==from?a.Top:-1;
                 if(f<0 || costs[f]>=costs[from]) continue;
@@ -439,7 +450,9 @@ namespace ShadowRunner
                 }
             }
             bool lure=fooled && Math.Abs(EchoX-b.X)<52 && Math.Abs(EchoY-b.Y)<69;
-            if(!lure && (Math.Abs(b.X-X)>49 || Math.Abs(b.Y-Y)>73)) return;
+            float across=Math.Abs(b.X-X),above=Math.Abs(b.Y-Y);
+            // Round the top corners of the harm volume. A boot just skimming a visor is safe.
+            if(!lure && (across>49 || above>73 || Dash<=0 && across+above>116))return;
             if(lure || Dash>0)
             {
                 b.Stun=b.Kind==Kind.Warden?1.1f:2.5f;
@@ -453,7 +466,7 @@ namespace ShadowRunner
             Burst(Effect.Hurt); Hits++; Chain=0; ChainTime=0; Score=Math.Max(0,Score-100);
             if(Lives>0 && --Lives==0) { Failed=true; return; }
             Invincible=2; Respawn=.44f; X=safeX; Ground=checkpoint; Y=Deck[Ground].Y; Vx=Vy=TravelSpeed=Stride=LadderBlend=0;
-            Gait=AirBlend=RunBlend=Brake=AlignX=0;TurnFace=Facing;
+            Gait=AirBlend=RunBlend=Brake=AlignX=BoostBlend=Lean=FootLoad=0;TurnFace=Facing;
             Written=Read=ReplayEnd=0; Echo=Dash=jumpBuffer=0; Jumping=false; Climbing=-1; grabLock=.12f;
         }
     }

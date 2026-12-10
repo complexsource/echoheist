@@ -40,13 +40,13 @@ namespace ShadowRunner
         float Size => profile.Large?1.14f:1;
         readonly float[] pressed=new float[3];
         readonly int[] tape=new int[HeistRules.TapeLimit], race=new int[HeistRules.TapeLimit];
-        const string TapeKey="echo.tape.2";
+        const string TapeKey="echo.tape.4";
         int frames, raceSize, raceFrame, tab, item, badgePage, focusVault, earned;
         bool eligible, faster;
         string guestTape;
         float turn;
         static readonly string[] Causes={"RESET","LOST IN THE PIT","CAUGHT BY PATROL","ELECTRIC ARC","CAUGHT IN PRESS","LASER GRID","TIME UP"};
-        string BestTape=>"echo.fast.2."+game.Mode+"."+game.Level;
+        string BestTape=>"echo.fast.4."+game.Mode+"."+game.Level;
         bool Campaign=>!practice && !game.Daily && !game.Weekly;
         void Look(){
             art.Suit=profile.Suit;art.Armor=profile.Gear[1];art.Visor=profile.Gear[2];
@@ -99,7 +99,7 @@ namespace ShadowRunner
         {
             if(target==Page.Home || target==Page.Levels)guestTape=null;
             page=target; changed=Time.unscaledTime; click=down=false;pending=0;stickId=jumpId=-1;
-            axis=Vector2.zero;stick=default;queued=default;elapsed=0;
+            axis=knobVector=Vector2.zero;stick=default;queued=default;elapsed=0;
             Application.targetFrameRate=profile.Saver || page!=Page.Play ? 30:60;
             art.Quiet=profile.Saver || profile.Reduced; Look();
             dragId=-1;
@@ -180,7 +180,7 @@ namespace ShadowRunner
         void OnApplicationFocus(bool focus){if(!focus)Suspend();}
         void OnApplicationPause(bool pause){if(pause)Suspend();}
         void OnApplicationQuit(){ if(page==Page.Play)Store(); }
-        void OnDestroy(){foreach(var diagram in diagrams)if(diagram)Destroy(diagram);if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(star)Destroy(star);art?.Dispose();if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
+        void OnDestroy(){foreach(var diagram in diagrams)if(diagram)Destroy(diagram);if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(atlas)Destroy(atlas);if(glaze)Destroy(glaze);if(veil)Destroy(veil);if(star)Destroy(star);art?.Dispose();if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
         void Finish()
         {
             if(practice){earned=0;faster=false;reward=guide?"GUIDE COMPLETE    /    TRY THIS ROUTE IN PRACTICE":"PRACTICE COMPLETE    /    NO RECORDS SAVED";Show(Page.Result);return;}
@@ -219,19 +219,20 @@ namespace ShadowRunner
             if(end){ if(stickId==id){stickId=-1;axis=Vector2.zero;stick=default;} if(jumpId==id)jumpId=-1;return; }
             if(start)
             {
+                pressedAt=Time.unscaledTime;pressedPlace=p;
                 if(page!=Page.Play || guide || p.y<108 && p.x>1535){tap=p;click=true;return;}
                 if(p.x<0 || p.x>Width || p.y<0 || p.y>Height)return;
                 if(Side(p.x)<740 && p.y>345 && stickId<0){
                     stickId=id;
                     // A press on a visible arrow moves immediately. Elsewhere the stick follows the thumb.
                     float dist=(p-Pad).magnitude/Size;
-                    baseAt=profile.Fixed || dist>38 && dist<104 ? Pad:p;
+                    baseAt=profile.Fixed || dist>28 && dist<118 ? Pad:p;
                 }
                 else for(int i=0;i<3;i++)
                     if((p-ActionAt(i)).magnitude<HeistRules.Target(i,profile.Large)){pressed[i]=Time.unscaledTime;pending|=1<<i;if(i==0)jumpId=id;break;}
             }
             if(id!=stickId)return;
-            float reach=(100-profile.Sensitivity*15)*Size;
+            float reach=(96-profile.Sensitivity*16)*Size;
             var d=(p-baseAt)/reach;
             if(!profile.Fixed && d.sqrMagnitude>1.12f*1.12f){
                 d=d.normalized*1.12f;
@@ -254,6 +255,7 @@ namespace ShadowRunner
             }
             if(touches==0 && (Input.GetMouseButton(0) || Input.GetMouseButtonUp(0)))
                 Finger(-2,Point(Input.mousePosition),Input.GetMouseButtonDown(0),Input.GetMouseButtonUp(0));
+            knobVector=profile.Reduced?axis:Vector2.MoveTowards(knobVector,axis,Time.unscaledDeltaTime*(axis==Vector2.zero?13:34));
             if(Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.Escape)){
                 if(page==Page.Pause)Show(Page.Play);else if(page==Page.Play)Suspend();else if(page==Page.Settings || page==Page.Training)Show(back);
                 else if(page==Page.Controls)Show(Page.Settings);else Show(Page.Home);
@@ -279,7 +281,9 @@ namespace ShadowRunner
                 down=jumpId!=-1 || Input.GetKey(KeyCode.Space);
                 elapsed+=dt*(guide?Speeds[pace]:1);alert-=dt;toast-=dt;
                 if(game.Playing)activity+=dt;
-                if(game.Respawn>0)queued=default;
+                if(game.Respawn>0){queued=default;pending=0;}
+                // Prioritize an intentional jump on a simultaneous two-finger press.
+                if((pending&3)==3 && game.DashCooldown<=0)pending&=~2;
                 while(elapsed>=RunnerGame.Step && !game.Won && !game.Failed){
                     elapsed-=RunnerGame.Step;
                     if(guide){

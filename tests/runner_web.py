@@ -253,6 +253,55 @@ with sync_playwright() as p:
             assert restored[key]==saved[key],(saved,restored)
         assert not errors,errors
         print("PASS all ten practice vaults, unlimited lives, restart, thumb press/release and campaign restoration")
+    def offline():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        page.wait_for_function("navigator.serviceWorker.controller!==null",timeout=90000)
+        cached=page.evaluate("""async()=>{
+            const names=(await caches.keys()).filter(k=>k.startsWith('echo-heist:'))
+            const c=await caches.open(names[0])
+            return (await c.keys()).map(r=>new URL(r.url).pathname)
+        }""")
+        assert sum('/Build/' in p for p in cached)==4,cached
+        assert any('runner.css' in p for p in cached)
+        tap(350,625,6);tap(840,830,2,550)
+        walk(310);expect('s.count===1')
+        tap(1595,55,3);saved=state()
+        page.wait_for_timeout(680)
+        page.context.set_offline(True)
+        page.reload(wait_until="domcontentloaded",timeout=60000);ready()
+        tap(350,625,2)
+        after=state()
+        for key in ['level','x','y','score','count','lives']:
+            assert saved[key]==after[key],(saved,after)
+        tap(1546,809,wait=80);expect('(s.flags&8)!==0')
+        capture('offline')
+        assert not errors,errors
+        print('PASS offline reload, restored campaign and playable cached build')
+
+    def presentation():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        tap(212,734,1);tap(1315,817,1)
+        tap(1420,676,6);tap(866,823,2,520)
+        expect("s.lives===1")
+        walk(310);climb(427,601,"s");climb(650,802,"s")
+        move("d");expect("s.page===4",18000);move(None)
+        page.wait_for_timeout(720);capture("caught")
+        tap(530,751,2)
+        expect('s.lives===-1');tap(1200,849,2)
+        tap(1599,57,3);tap(1150,743,0)
+        tap(525,850,5)
+        tap(1117,554,5);tap(252,465,5)
+        tap(870,800,5);tap(1455,87,0)
+        tap(337,628,2);tap(1598,60,3);tap(1126,745,0)
+        tap(220,742,1);tap(1436,671,10);capture("replace")
+        tap(1095,688,1);tap(1459,99,0)
+        tap(317,623,2);expect("s.level===1 && s.lives===3")
+        capture("reduced")
+        assert not errors,errors
+        print("PASS one-life defeat, guide recovery, saved-run confirmation, reduced effects and settings")
+
     def tour():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
@@ -312,6 +361,12 @@ with sync_playwright() as p:
         assert not errors,errors
         print("PASS real campaign and mastery profile restore, pursuit, favorite, achievements and unlocked gear")
     try:
+        if "--offline" in sys.argv:
+            offline()
+            sys.exit(0)
+        if "--presentation" in sys.argv:
+            presentation()
+            sys.exit(0)
         if "--tour" in sys.argv:
             tour()
             sys.exit(0)

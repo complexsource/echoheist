@@ -41,7 +41,8 @@ namespace ShadowRunner
                 if(Button(89,239+109*s,355,87,Slots[s],s==tab,34)){tab=s;item=profile.Equipped(s);PreviewGear();}
             for(int i=0;i<Items[tab].Length;i++){
                 int x=1188,y=233+i*91;
-                Box(x,y,399,80,item==i?Line:Slate,19);
+                Panel(x,y,399,80,item==i?Line:Slate,19);
+                if(item==i)Box(x,y+14,6,52,Ice,3);
                 Dot(x+41,y+40,17,RGB(Swatch[tab][i]));
                 Text(x+82,y-1,234,80,Items[tab][i],33,White,false,true);
                 Mid(x+288,y-1,104,80,i==profile.Equipped(tab)?"ON":profile.Own(tab,i)?"OWNED":profile.Cost(tab,i)==0?"EARN":profile.Cost(tab,i)+"",26,i==profile.Equipped(tab)?Ice:Gold);
@@ -53,6 +54,7 @@ namespace ShadowRunner
             }
             Color accent=RGB(Swatch[tab][item]);
             Box(636,697,402,5,Dim(accent,.65f),3);
+            Mark(10,568,505,24,Dim(Grey,.67f));Mark(25,1102,505,24,Dim(Grey,.67f));
             if(tab==3 || tab==4)for(int j=0;j<4;j++)Box(606-j*15,513+j*27,107+j*5,11,Dim(accent,.38f+j*.19f),5);
             Mid(480,716,710,60,Items[tab][item].ToUpperInvariant(),47,Color.Lerp(accent,White,.36f));
             bool own=profile.Own(tab,item),equipped=profile.Equipped(tab)==item;
@@ -75,9 +77,11 @@ namespace ShadowRunner
             bool day=page==Page.Daily;
             int today=Today,week=HeistProfile.WeekOf(today), n=HeistRules.DailyVault(today),task=HeistRules.Challenge(today);
             if(Header(day?"DAILY HEIST":"WEEKLY RELAY",day?"A new vault at 00:00 UTC. Missed days keep your progress.":"Three vaults, one score. Each completed leg is saved until Monday at 00:00 UTC.",Page.Home))return;
-            Box(88,231,1496,359,Slate,30);
+            Panel(88,231,1496,359,Slate,30);
             if(day){
                 Text(135,251,920,99,Vault.Names[n-1].ToUpperInvariant(),72,White);
+                Mark(5,1101,288,23,Ice);
+                Text(1142,259,402,58,HeistRules.Titles[task].ToUpperInvariant(),34,Ice);
                 Text(139,348,975,56,"NORMAL     /     "+Vault.Par[n-1]*1.5f+"s LIMIT     /     NO ASSIST",34,Gold);
                 Text(139,420,927,69,HeistRules.Tasks[task]+"   +500 pts",39,Ice,false,true);
                 Text(139,501,970,47,profile.LastDay==today?"TODAY'S BEST    /    "+profile.DailyBest+" PTS":"FINISH TO CLAIM TODAY'S REWARD",28,Grey);
@@ -85,7 +89,8 @@ namespace ShadowRunner
                     int x=88+i*216,code=HeistProfile.Track[i];
                     bool done=i<profile.Stamp || profile.LastPaid==today && profile.Stamp==0;
                     bool hot=!done && i==profile.Stamp && profile.LastPaid!=today;
-                    Box(x,616,200,136,hot?Gold:Slate,20);
+                    Panel(x,616,200,136,hot?Gold:Slate,20);
+                    Mark(done?11:26,x+100,614,19,done?Mint:hot?White:Grey);
                     Mid(x,623,200,58,done?"CLAIMED":"DAY "+(i+1),30,hot?Ink:done?Ice:Grey);
                     string name=code<0?HeistProfile.Payout[i]+" CR":(profile.Own(code/5,code%5) && !done?"120 CR":Items[code/5][code%5].ToUpperInvariant());
                     Mid(x,679,200,63,name,36,hot?Ink:White);
@@ -95,9 +100,11 @@ namespace ShadowRunner
                 int leg=CurrentLeg;
                 for(int i=0;i<3;i++){
                     int x=116+i*485,level=HeistRules.WeeklyVault(week,i);
-                    Mid(x,258,463,72,"0"+(i+1),53,i<=leg?Ice:Grey);
+                    Blueprint(level-1,x+122,246,219);
+                    if(i>0)Box(x-11,270,2,271,Line);
                     Mid(x,347,463,78,Vault.Names[level-1].ToUpperInvariant(),46,White);
-                    Mid(x,461,463,58,i==leg?"UP NEXT":i<leg?"CLEARED":"LOCKED",31,i==leg?Gold:i<leg?Ice:Grey);
+                    Mark(i==leg?3:i<leg?11:12,x+232,449,18,i==leg?Gold:i<leg?Mint:Grey);
+                    Mid(x,472,463,58,i==leg?"UP NEXT":i<leg?"CLEARED":"LOCKED",31,i==leg?Gold:i<leg?Ice:Grey);
                 }
                 Text(112,637,940,78,(leg>0?profile.WeeklyPoints:0)+" PTS    /    "+(leg==3?"150 CREDITS EARNED":"150 CREDITS + COMET TRAIL"),37,White);
                 if(leg<3 && Button(1048,623,527,107,leg==0?"START RELAY":"NEXT LEG",true))Relay();
