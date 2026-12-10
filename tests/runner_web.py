@@ -274,6 +274,7 @@ with sync_playwright() as p:
         }""")
         assert sum('/Build/' in p for p in cached)==4,cached
         assert any('runner.css' in p for p in cached)
+        assert sum(p.endswith('/icon.png') for p in cached)==2 and any(p.endswith('/maskable.png') for p in cached),cached
         tap(350,625,6);tap(840,830,2,550)
         walk(310);expect('s.count===1')
         tap(1595,55,3);saved=state()

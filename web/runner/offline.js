@@ -10,10 +10,11 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
   const html=await response.clone().text();
   const files=[...new Set(html.match(/Build\/[a-f0-9]{32}\.(?:loader\.js|(?:data|wasm|framework\.js)\.unityweb)/g))];
   if(files.length!==4||!files.includes('Build/'+build+'.loader.js'))throw Error('Build changed during install');
-  const assets=['icon.png','maskable.png',...html.match(/icon\.png\?v=[\d.]+/g),'game.webmanifest','Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf',...files,
-     ...html.match(/runner\.(?:css|js)\?v=[\d.]+/g)];
+  // Multiple links and the loading screen share an icon. Cache.addAll rejects duplicate URLs.
+  const assets=new Set(['icon.png','maskable.png','game.webmanifest','Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf',...files,
+     ...(html.match(/(?:icon\.png|runner\.(?:css|js))\?v=[\d.]+/g)||[])]);
   const cache=await caches.open(current);
-  await cache.addAll(assets.map(file=>new Request(new URL(file,scope),{cache:'force-cache'})));
+  await cache.addAll(Array.from(assets,file=>new Request(new URL(file,scope),{cache:file.startsWith('Build/')?'force-cache':'no-cache'})));
   await cache.put(index,response);
   await self.skipWaiting();
 })()));
@@ -27,7 +28,7 @@ self.addEventListener('fetch',event=>{
   const path=new URL(req.url).pathname.slice(new URL(scope).pathname.length);
   if(!path||path==='index.html'){
     event.respondWith(fetch(req,{cache:'no-cache'}).then(async res=>res.ok?res:(await caches.match(index))||res).catch(()=>caches.match(index)));
-  }else if(/^(Build\/[a-f0-9]{32}\.|runner\.|Barlow|icon\.png|game\.webmanifest)/.test(path)){
+  }else if(/^(Build\/[a-f0-9]{32}\.|runner\.|Barlow|icon\.png|maskable\.png|game\.webmanifest)/.test(path)){
     event.respondWith(caches.open(current).then(async c=>(await c.match(req))||fetch(req)));
   }
 });
