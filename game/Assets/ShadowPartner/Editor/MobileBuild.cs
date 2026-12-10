@@ -92,9 +92,36 @@ namespace ShadowPartner.Editor
         public static void RunnerWeb() => Heist(BuildTarget.WebGL, "Builds/EchoWeb");
         [MenuItem("Echo Heist/Build Android APK")]
         public static void EchoAndroid() => Heist(BuildTarget.Android,"Builds/EchoHeist/Android/EchoHeist.apk");
+        [MenuItem("Echo Heist/Build Android test bundle")]
+        public static void EchoTestBundle() => Heist(BuildTarget.Android,"Builds/EchoHeist/AndroidBundle/EchoHeist-test.aab");
+        public static void EchoStoreBundle()
+        {
+            string store=Required("ECHO_ANDROID_KEYSTORE"), alias=Required("ECHO_ANDROID_ALIAS");
+            string password=Required("ECHO_ANDROID_STORE_PASSWORD"), keyPassword=Required("ECHO_ANDROID_KEY_PASSWORD");
+            if(!Path.IsPathRooted(store) || !File.Exists(store) ||
+               string.Equals(Path.GetFileName(store),"debug.keystore",StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(alias,"androiddebugkey",StringComparison.OrdinalIgnoreCase))
+                throw new BuildFailedException("Supply the path and alias of an Android upload key.");
+            bool custom=PlayerSettings.Android.useCustomKeystore;
+            string previous=PlayerSettings.Android.keystoreName, oldAlias=PlayerSettings.Android.keyaliasName;
+            try{
+                PlayerSettings.Android.useCustomKeystore=true;
+                PlayerSettings.Android.keystoreName=store;
+                PlayerSettings.Android.keystorePass=password;
+                PlayerSettings.Android.keyaliasName=alias;
+                PlayerSettings.Android.keyaliasPass=keyPassword;
+                Heist(BuildTarget.Android,"Builds/EchoHeist/AndroidRelease/EchoHeist-release.aab",true);
+            }
+            finally{
+                PlayerSettings.Android.keystorePass=PlayerSettings.Android.keyaliasPass="";
+                PlayerSettings.Android.keystoreName=previous;
+                PlayerSettings.Android.keyaliasName=oldAlias;
+                PlayerSettings.Android.useCustomKeystore=custom;
+            }
+        }
         [MenuItem("Echo Heist/Export iOS")]
         public static void EchoIos() => Heist(BuildTarget.iOS,"Builds/EchoHeist/iOS/Xcode");
-        static void Heist(BuildTarget target,string path)
+        static void Heist(BuildTarget target,string path,bool signedBundle=false)
         {
             bool web=target==BuildTarget.WebGL, android=target==BuildTarget.Android;
             var platform=android?NamedBuildTarget.Android:NamedBuildTarget.iOS;
@@ -104,6 +131,7 @@ namespace ShadowPartner.Editor
             string id=PlayerSettings.GetApplicationIdentifier(platform), name=PlayerSettings.productName, version=PlayerSettings.bundleVersion;
             var previous=new System.Collections.Generic.Dictionary<PlatformIconKind,PlatformIcon[]>();
             bool splash=PlayerSettings.SplashScreen.show;
+            bool wasBundle=EditorUserBuildSettings.buildAppBundle, wasCustom=PlayerSettings.Android.useCustomKeystore;
             int code=PlayerSettings.Android.bundleVersionCode;
             string buildNumber=PlayerSettings.iOS.buildNumber;
             var icon=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Runner/EchoIcon.png");
@@ -133,8 +161,8 @@ namespace ShadowPartner.Editor
                     }
                     if(android)
                     {
-                        EditorUserBuildSettings.buildAppBundle=false;
-                        PlayerSettings.Android.useCustomKeystore=false;
+                        EditorUserBuildSettings.buildAppBundle=path.EndsWith(".aab",StringComparison.Ordinal);
+                        PlayerSettings.Android.useCustomKeystore=signedBundle;
                         PlayerSettings.Android.targetArchitectures=AndroidArchitecture.ARM64;
                     }
                     else
@@ -172,7 +200,11 @@ namespace ShadowPartner.Editor
                     PlayerSettings.SetApplicationIdentifier(platform,id);
                 }
                 PlayerSettings.SplashScreen.show=splash;
-                if(android)PlayerSettings.Android.bundleVersionCode=code;
+                if(android){
+                    PlayerSettings.Android.bundleVersionCode=code;
+                    PlayerSettings.Android.useCustomKeystore=wasCustom;
+                    EditorUserBuildSettings.buildAppBundle=wasBundle;
+                }
                 if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber=buildNumber;
                 PlayerSettings.productName=name;PlayerSettings.bundleVersion=version;
                 PlayerSettings.defaultInterfaceOrientation=orientation;

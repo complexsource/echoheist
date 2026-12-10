@@ -173,6 +173,45 @@ with sync_playwright() as p:
             capture(f"landscape-{w}")
         assert not errors,errors
         print("PASS mirrored large input at maximum inset, relay isolation and three aspect ratios")
+    def performance():
+        # Count indexed WebGL draws grouped by animation frame. This is a desktop comparison.
+        page.add_init_script("""(()=>{
+          window.fxCount=0;
+          const proto=AudioBufferSourceNode.prototype, start=proto.start;
+          proto.start=function(...args){window.fxCount++;return start.apply(this,args)};
+          window.framesDrawn=[];window.drawCounts=[];window.drawing=false;
+          let proto2=WebGL2RenderingContext.prototype,draw=proto2.drawElements;
+          proto2.drawElements=function(...args){
+            if(!window.drawing){
+              window.drawing=true;window.drawCounts.push(0);
+              window.framesDrawn.push(performance.now());
+              requestAnimationFrame(()=>{window.drawing=false;});
+            }
+            window.drawCounts[window.drawCounts.length-1]++;return draw.apply(this,args)
+          }
+        })()""")
+        page.goto(url,wait_until="domcontentloaded",timeout=100000)
+        ready()
+        tap(370,629,6);tap(815,825,2,850)
+        page.keyboard.press("Space")
+        page.wait_for_timeout(700)
+        for mode in ["default","battery"]:
+            if mode=="battery":
+                tap(1598,65,3);tap(846,747,5);tap(430,557,5);tap(1460,97,3);tap(730,626,2,700)
+            page.evaluate("window.framesDrawn.length=0;window.drawCounts.length=0")
+            for key in ['Space','e','Space','Space','Space','Space']:
+                page.keyboard.press(key)
+                page.wait_for_timeout(875)
+            info=page.evaluate("""()=>{let f=window.framesDrawn, dt=f.slice(1).map((t,i)=>t-f[i]).sort((a,b)=>a-b);
+            const gl=document.querySelector('#game').getContext('webgl2'), ext=gl.getExtension('WEBGL_debug_renderer_info');
+            return {avgDraws:window.drawCounts.reduce((a,b)=>a+b,0)/f.length,maxDraws:Math.max(...window.drawCounts),width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,gpu:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):"unknown",frames:f.length,ms:f.at(-1)-f[0],p50:dt[Math.floor(dt.length*.5)],p95:dt[Math.floor(dt.length*.95)],effects:window.fxCount,heap:performance.memory?.usedJSHeapSize}}""")
+            print(mode,info,flush=True)
+            assert info["effects"]>0 and info["frames"]>5
+        tap(1590,67,3);tap(846,747,5);tap(500,266,5);tap(1460,107,3);tap(795,632,2,750)
+        previous=page.evaluate("window.fxCount")
+        page.keyboard.press('Space');page.wait_for_timeout(1200)
+        assert page.evaluate("window.fxCount")==previous and not errors,errors
+        print("PASS Web Audio started and mute suppressed further effects")
     def practice():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
@@ -215,6 +254,9 @@ with sync_playwright() as p:
         assert not errors,errors
         print("PASS all ten practice vaults, unlimited lives, restart, thumb press/release and campaign restoration")
     try:
+        if "--bench" in sys.argv:
+            performance()
+            sys.exit(0)
         if "--practice" in sys.argv:
             practice()
             sys.exit(0)
