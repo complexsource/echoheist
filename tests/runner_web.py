@@ -115,6 +115,8 @@ with sync_playwright() as p:
         if "--hub" in sys.argv:
             tap(1450,98,0,1800)
             myself=page.request.get(url+'api/me',headers=crew_auth).json()
+            choices=page.request.get(url+'api/privacy',headers=crew_auth).json()
+            assert page.request.put(url+'api/privacy',headers=crew_auth,data={**choices,'rankings':True}).ok
             result=page.request.get(url+'api/board?level=1&mode=1&kind=campaign&friend='+myself['id'],headers=crew_auth).json()
             assert len(result)==1 and result[0]['points']>0,result
             assert page.request.get(url+'api/save',headers=crew_auth).json()['Unlocked']>=2

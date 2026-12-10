@@ -1,3 +1,4 @@
+import {setSharing} from './sharing.mjs';
 import {Router, urlencoded} from 'express';
 import {check, now, hash, query, transaction} from './db.mjs';
 
@@ -45,13 +46,16 @@ export function releaseGuard(origin) {
   const sandbox=['localhost','127.0.0.1'].includes(origin.hostname) ||
     origin.origin==='https://staging.echo.invalid' && process.env.ECHO_ISOLATED_TEST==='1';
   return async function guard(req,res,next) {
-    if(req.method==='DELETE' && req.originalUrl.split('?')[0]==='/api/account')return next();
+    const path=req.originalUrl.split('?')[0];
+    if(req.method==='DELETE' && ['/api/account','/api/privacy'].includes(path))return next();
+    if(req.method==='GET' && path==='/api/privacy')return next();
     if(!sandbox)return res.status(403).json({error:'private_play'});
     // Local integration clients are synthetic. The stop switches are exercised
     // here too, after the first explicit operator configuration.
     const p=await policy();
     if(p.revision>0){
       if(!p.accounts)return res.sendStatus(403);
+      if(!p.social && /^\/privacy\/?$/i.test(req.path) && (req.body?.social || req.body?.rankings))return res.sendStatus(403);
       if(/^\/(?:friends?|challenges?|ghost|board)(?:\/|$)/i.test(req.path) && !p.social)return res.sendStatus(403);
       if(!p.events && (req.path==='/checkin' || req.body?.kind && req.body.kind!=='campaign'))return res.sendStatus(403);
     }
@@ -66,10 +70,25 @@ export function privacy(origin,limit){
     res.set({'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"});next();
   });
   router.get('/',(req,res)=>res.type('html').send(head+
-    '<h1>Delete your online account</h1><p>This permanently removes your cloud save, friends, account links, sessions and scores. Local progress on your devices stays separate. Security reports may be retained without your account link. Backup copies expire under the backup retention policy.</p>'+
+    '<h1>Manage your online account</h1><p><a href="/delete-account/withdraw">Stop sharing and keep your save</a></p><h2>Delete your online account</h2><p>This permanently removes your cloud save, friends, account links, sessions and scores. Local progress on your devices stays separate. Security reports may be retained without your account link. Backup copies expire under the backup retention policy.</p>'+
     '<p>On a signed-in device, go to Crew, then Account and Delete account. You can also confirm here with your 32-character recovery code. Device pairing codes cannot delete accounts.</p>'+
     '<form method="post" action="/delete-account/"><label>Recovery code<input type="password" autocomplete="off" required name="code" maxlength="32" minlength="32" pattern="[a-fA-F0-9]{32}"></label>'+
     '<label><input type="checkbox" required name="confirm" value="yes"> I understand that I cannot undo this.</label><button>Delete online account</button></form></main></html>'));
+  router.get('/withdraw',(req,res)=>res.type('html').send(head+
+    '<h1>Stop sharing</h1><p>Remove friend links and invitations, stop sharing replays and hide your scores from rankings. This keeps your cloud save, scores and block list. People may already have copies of previously shared information.</p>'+
+    '<form method="post" action="/delete-account/withdraw"><label>Recovery code<input type="password" autocomplete="off" required name="code" maxlength="32" minlength="32" pattern="[a-fA-F0-9]{32}"></label>'+
+    '<label><input type="checkbox" required name="confirm" value="yes"> Remove my friend links and stop sharing.</label><button>Stop sharing</button></form></main></html>'));
+  router.post('/withdraw',limit(5),urlencoded({extended:false,limit:1024,parameterLimit:2}),async(req,res)=>{
+    check(req.headers.origin===origin.origin,403);
+    const {code,confirm}=req.body||{};
+    check(confirm==='yes' && typeof code==='string' && /^[0-9a-f]{32}$/i.test(code));
+    await transaction(async q=>{
+      const [p]=await q('SELECT id FROM players WHERE recovery=? AND recoveryUntil>=? FOR UPDATE',[hash(code.toUpperCase()),now()]);
+      check(p);
+      await setSharing(q,p.id,null);
+    });
+    res.type('html').send(head+'<h1>Sharing stopped</h1><p>Your progress remains on your account.</p></main></html>');
+  });
   router.post('/',limit(5),urlencoded({extended:false,limit:1024,parameterLimit:2} ),async(req,res)=>{
     check(req.headers.origin===origin.origin,403);
     const {code,confirm}=req.body||{};

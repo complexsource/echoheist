@@ -20,8 +20,35 @@ def exercise(req, headers, account, auth, docker, app, key):
     a, b = account["id"], other["id"]
     ghost = f"/api/ghost/{a}?level=1&mode=1"
     assert req("GET", ghost, headers=second)[0] == 403
-    post("/api/friend", {"id": b, "action": "request"}, auth)
-    post("/api/friend", {"id": a, "action": "accept"}, second)
+    sharing="/api/privacy"
+    board="/api/board?kind=campaign&mode=1&level=1&details=true"
+    def fetch(path,actor):
+        status,raw,_=req("GET",path,headers=actor)
+        assert status==200,(path,status)
+        return json.loads(raw)
+    def enable(actor):
+        current=fetch(sharing,actor)
+        assert not current["social"] and not current["rankings"]
+        choice={**current,"social":True,"rankings":True}
+        assert req("PUT",sharing,{**choice,"notice":999},actor)[0]==409
+        assert req("PUT",sharing,{**choice,"advertising":True},actor)[0]==400
+        assert req("PUT",sharing,choice,actor)[0]==200
+        assert req("PUT",sharing,choice,actor)[0]==409
+    assert not fetch(board,second)["rows"]
+    enable(auth)
+    assert [r["id"] for r in fetch(board,second)["rows"]]==[a]
+    post("/api/friend", {"id": b, "action": "request"}, auth,403)
+    enable(second)
+    def become_friends():
+        post("/api/friend", {"id": b, "action": "request"}, auth)
+        post("/api/friend", {"id": a, "action": "accept"}, second)
+        assert fetch("/api/friends",auth)["rows"][0]["id"]==b
+    become_friends()
+    assert req("DELETE",sharing,headers=auth)[0]==204
+    assert not fetch(board,second)["rows"] and not fetch("/api/friends",second)["rows"]
+    assert req("GET",ghost,headers=second)[0]==403
+    enable(auth)
+    become_friends()
     post("/api/challenge", {"id": b, "level": 1, "mode": 1}, auth)
     assert req("GET", ghost + "&invite=true", headers=second)[0] == 200
     post("/api/block", {"id": a, "blocked": True}, second)
@@ -52,6 +79,10 @@ def exercise(req, headers, account, auth, docker, app, key):
     assert req("GET", page)[0] == 200
     form = {"Content-Type": "application/x-www-form-urlencoded"}
     data = ("confirm=yes&code=" + recovery).encode()
+    assert req("GET",page+"withdraw")[0]==200
+    assert req("POST",page+"withdraw",data,{**form,"Origin":"https://other.invalid"})[0]==403
+    assert req("POST",page+"withdraw",data,form)[0]==200
+    assert not fetch(sharing,second)["social"]
     assert req("POST", page, data, {**form, "Origin": "https://other.invalid"})[0] == 403
     assert req("POST", page, data, form)[0] == 200
     assert req("POST", page, data, form)[0] == 400
@@ -108,6 +139,11 @@ def exercise(req, headers, account, auth, docker, app, key):
     if os.environ.get("ECHO_DASHBOARD_QA")=="1":
         from operations_ui import exercise_ui
         exercise_ui(req,"https://staging.echo.invalid",key)
+    assert public("PUT",sharing,{"social":True},auth)[0]==403
+    assert public("DELETE",sharing,headers=auth)[0]==204
+    status,raw,_=public("GET",sharing,headers=auth)
+    assert status==200 and not json.loads(raw)["rankings"]
+    print("PASS private defaults, notice and revision checks, withdrawal, social teardown and ranking visibility")
     assert public("DELETE","/api/account",headers=auth)[0]==204
     assert public("DELETE","/api/account",headers=auth)[0]==401
     print("PASS restricted public access, MFA replay, roles, revision guard, release locks and deletion during lockdown")

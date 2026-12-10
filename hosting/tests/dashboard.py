@@ -18,6 +18,8 @@ with sync_playwright() as p:
     pid=guest['id']
     auth={'Authorization':'Bearer '+guest['token']}
     try:
+        policy=api.get('/api/privacy',headers=auth).json()
+        assert api.put('/api/privacy',data={**policy,'rankings':True},headers=auth).ok
         assert api.put('/api/profile',data={'name':'QA-River','avatar':3},headers=auth).ok
         tape=(ROOT/'Builds/Link16/1.tape').read_text()
         assert api.post('/api/race',data={'level':1,'mode':1,'kind':'campaign','tape':tape},headers=auth).ok
