@@ -198,7 +198,12 @@ namespace ShadowRunner
         void AdvancePlayer(int input){
             bool descending=game.Ground<0 && game.Climbing<0 && game.Vy>135;
             heavyContact=false;
+            bool lesson=FirstSplit;
             HeistRules.Apply(game,input);
+            if(lesson && game.LessonSolved){
+                caption="Linked! Move to the ladder and push down."; toast=2.6f;
+                PlayCue((int)RunnerGame.Effect.Sync,.65f,PushOff);
+            }
             if(!descending || heavyContact || game.Ground<0 || game.Respawn>0 || game.Failed || game.Won || guide && pace>1)return;
             lastFoot=Time.unscaledTime;
             PlayCue((int)RunnerGame.Effect.Land,.32f,guide?0:PushOff,rate:1.13f);

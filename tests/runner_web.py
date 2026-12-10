@@ -111,14 +111,14 @@ with sync_playwright() as p:
         expect("s.page===4");page.wait_for_timeout(1300);capture("extraction")
         assert state()["count"]==8 and state()["lives"]>0
         tap(770,640,2,750);expect("s.level===2");capture("unlocked")
-        tap(1596,49,3);tap(1139,743,0);tap(223,845,7);capture("ranking")
+        tap(1596,49,3);tap(1139,743,0);tap(1045,90,14);tap(1015,292,7);capture("ranking")
         if "--hub" in sys.argv:
             tap(1450,98,0,1800)
             myself=page.request.get(url+'api/me',headers=crew_auth).json()
             result=page.request.get(url+'api/board?level=1&mode=1&kind=campaign&friend='+myself['id'],headers=crew_auth).json()
             assert len(result)==1 and result[0]['points']>0,result
             assert page.request.get(url+'api/save',headers=crew_auth).json()['Unlocked']>=2
-            tap(799,844,15,900);tap(232,389,15,700)
+            tap(224,848,15,900);tap(232,389,15,700)
             # The second vault is now selected. Cycle to the first and race our verified run.
             for _ in range(9):tap(559,258,15,440)
             capture("hub")
@@ -164,7 +164,7 @@ with sync_playwright() as p:
     def layouts():
         page.goto(url, wait_until="domcontentloaded",timeout=90000)
         ready()
-        tap(525,840,5)
+        tap(1512,91,5)
         tap(330,355,5) # mirrored
         tap(1124,470,5) # larger
         tap(370,671,13)
@@ -172,7 +172,7 @@ with sync_playwright() as p:
         tap(690,377,13)
         capture("mirrored-layout")
         tap(1459,81,5);tap(1459,81,0)
-        tap(300,615,6);tap(840,832,2)
+        tap(300,615,2)
         page.wait_for_timeout(700)
         tap(144,797,wait=50,anchor="left-bottom");expect("s.flags&8")
         page.wait_for_timeout(975)
@@ -180,7 +180,7 @@ with sync_playwright() as p:
         tap(384,830,wait=40,anchor="left-bottom");expect("s.flags&2")
         capture("mirrored-play")
         tap(1598,63,3);tap(1120,734,0)
-        tap(1100,834,12);tap(1257,668,2)
+        tap(519,745,9);tap(827,834,12);tap(1257,668,2)
         expect("s.score===0")
         tap(1599,67,3);tap(1135,740,0)
         tap(333,615,2);expect("s.level===1")
@@ -211,7 +211,7 @@ with sync_playwright() as p:
         })()""")
         page.goto(url,wait_until="domcontentloaded",timeout=100000)
         ready()
-        tap(370,629,6);tap(815,825,2,850)
+        tap(370,629,2,850)
         page.keyboard.press("Space")
         page.wait_for_timeout(700)
         for mode in ["default","battery"]:
@@ -234,7 +234,7 @@ with sync_playwright() as p:
     def practice():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
-        tap(340,624,6);tap(840,829,2,580)
+        tap(340,624,2,580)
         walk(310)
         expect("s.count===1")
         tap(1590,60,3)
@@ -284,7 +284,7 @@ with sync_playwright() as p:
         assert sum('/Build/' in p for p in cached)==4,cached
         assert any('runner.css' in p for p in cached)
         assert sum(p.endswith('/icon.png') for p in cached)==2 and any(p.endswith('/maskable.png') for p in cached),cached
-        tap(350,625,6);tap(840,830,2,550)
+        tap(350,625,2,550)
         walk(310);expect('s.count===1')
         tap(1595,55,3);saved=state()
         page.wait_for_timeout(680)
@@ -303,7 +303,7 @@ with sync_playwright() as p:
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
         tap(212,734,1);tap(1315,817,1)
-        tap(1420,676,6);tap(866,823,2,520)
+        tap(1420,676,2,520)
         expect("s.lives===1")
         walk(310);climb(427,601,"s");climb(650,802,"s")
         move("d");expect("s.page===4",18000);move(None)
@@ -311,7 +311,7 @@ with sync_playwright() as p:
         tap(530,751,2)
         expect('s.lives===-1');tap(1200,849,2)
         tap(1599,57,3);tap(1150,743,0)
-        tap(525,850,5)
+        tap(1512,91,5)
         tap(1117,554,5);tap(252,465,5)
         tap(870,800,5);tap(1455,87,0)
         tap(337,628,2);tap(1598,60,3);tap(1126,745,0)
@@ -345,12 +345,12 @@ with sync_playwright() as p:
         tap(1175,670,2);tap(620,862);tap(620,862);tap(620,862)
         tap(1250,850,2);capture("takeover")
         tap(1597,56,3);tap(1125,738,0)
-        tap(354,625,6) # guides have neither trained nor unlocked the campaign
+        tap(354,625,2);expect("s.level===1 && s.count===0") # guides leave campaign untouched
         assert not errors,errors
         print("PASS 10 Unity route guides with exact scores, changing playback speed and taking control without campaign rewards")
 
     def join_crew():
-        tap(800,840,15,600)
+        tap(224,848,15,600)
         tap(220,802,15)
         with page.expect_response(lambda r:r.url.endswith("/api/guest"),timeout=16000) as reply:
             tap(720,694,15,300)
@@ -394,10 +394,10 @@ with sync_playwright() as p:
         post("challenge",dict(id=me["id"],level=1,mode=1),second)
         tap(200,395,15,780);tap(1462,263,15,700);capture("crew-ranks")
         tap(198,604,15,750);capture("crew-races")
-        tap(1459,378,6,500);tap(800,828,2,1200);capture("crew-ghost")
+        tap(1459,378,2,1200);capture("crew-ghost")
         tap(1592,60,3);tap(1158,743,0,950)
         page.reload(wait_until="domcontentloaded",timeout=90000);ready()
-        tap(801,844,15,1400);tap(205,794,15,850);capture("crew-reload")
+        tap(224,848,15,1400);tap(205,794,15,850);capture("crew-reload")
         assert call("me")["name"]=="Nova 16"
         assert not errors,errors
         print("PASS guest, backup, profile, check-in, streak, avatar, friends, filters, verified invitation, ghost race and restart")
@@ -419,11 +419,11 @@ with sync_playwright() as p:
         page.wait_for_function("navigator.serviceWorker.controller!==null",timeout=90000)
         page.context.set_offline(True)
         page.reload(wait_until="domcontentloaded",timeout=60000);ready()
-        tap(800,840,15,1300)
+        tap(224,848,15,1300)
         tap(1320,320,15,700)
         capture("crew-offline")
         page.context.set_offline(False)
-        tap(1455,93,0,300);tap(800,840,15,1900)
+        tap(1455,93,0,300);tap(224,848,15,1900)
         wait_for_credit(first+10)
         assert page.request.get(url+"api/me",headers=auth).json()["total"]==1
         code=page.request.post(url+"api/code",data={"code":"device"},headers=auth).json()["code"]
@@ -442,12 +442,12 @@ with sync_playwright() as p:
         second.close()
         # Simulate an edit on a different device while the local player is offline.
         page.context.set_offline(True)
-        tap(1455,96,0,180);tap(534,847,5);tap(382,261,5);tap(1458,101,0,1950)
+        tap(1455,96,0,180);tap(1512,91,5);tap(382,261,5);tap(1458,101,0,1950)
         page.context.set_offline(False)
         save=remote();save["Credits"]+=55
         rev=page.request.get(url+"api/me",headers=auth).json()["revision"]
         assert page.request.put(url+"api/save",headers={**auth,"If-Match":str(rev)},data=save).status==204
-        tap(800,840,15,1700);tap(200,789,15,450);capture("crew-conflict")
+        tap(224,848,15,1700);tap(200,789,15,450);capture("crew-conflict")
         assert remote()["Credits"]==first+65
         with page.expect_response(lambda r:r.url.endswith("/api/save") and r.request.method=="GET",timeout=18000):
             tap(1250,663,15);tap(1250,688,15,800)
@@ -465,7 +465,7 @@ with sync_playwright() as p:
             version=page.request.get(url+"api/me",headers=auth).json()["revision"]
             response=page.request.put(url+"api/save",headers={**auth,"If-Match":str(version)},data=data)
             assert response.status==204,response.status
-            tap(801,841,15,1700)
+            tap(224,848,15,1700)
             tap(1455,95,0,600)
             capture(name+"-home")
             tap(350,618,14);capture(name)
@@ -485,7 +485,7 @@ with sync_playwright() as p:
     def devices():
         page.goto(url,wait_until="domcontentloaded",timeout=100000)
         ready()
-        tap(340,624,6);tap(840,829,2,580)
+        tap(340,624,2,580)
         # Explicit test insets, including asymmetric camera cutouts and a bottom gesture bar.
         for w,h,l,t,r,b in [(874,402,62,0,62,21),(932,430,59,0,59,21),(812,375,44,0,44,21),
                             (800,360,38,0,0,12),(960,432,0,0,42,18),(667,375,0,0,0,0),
@@ -547,8 +547,8 @@ with sync_playwright() as p:
         page.goto(url,wait_until="domcontentloaded",timeout=100000)
         ready()
         visits=[]
-        for x,y,dest in [(529,845,5),(330,684,13),(1458,97,5),(1452,99,0),(345,621,6),
-                         (840,828,2),(1597,54,3),(846,747,5),(1450,95,3),(735,626,2)]:
+        for x,y,dest in [(1512,91,5),(330,684,13),(1458,97,5),(1300,679,6),
+                         (840,828,5),(1452,99,0),(345,621,2),(1597,54,3),(846,747,5),(1450,95,3),(735,626,2)]:
             page.evaluate("()=>{window.rows=[];window.probe=true}")
             tap(x,y,dest,440)
             samples=page.evaluate("()=>{window.probe=false;return window.rows}")
@@ -607,7 +607,7 @@ with sync_playwright() as p:
             return im.crop((x-27,y-27,x+27,y+27))
         def delta(a,b):
             return round(sum(ImageStat.Stat(ImageChops.difference(a,b)).mean)/3,2)
-        tap(529,845,5);tap(330,684,13)
+        tap(1512,91,5);tap(330,684,13)
         low=[]
         for i in range(4):
             tap(250+i*378,257,13,160)
@@ -628,7 +628,7 @@ with sync_playwright() as p:
         tap(1458,97,5);tap(1452,99,0)
         assert len(meter()["cues"])==len(before["cues"]),meter()
         page.reload(wait_until="domcontentloaded",timeout=100000);ready()
-        tap(529,845,5);tap(330,684,13)
+        tap(1512,91,5);tap(330,684,13)
         for i in range(4):
             tap(250+i*378,257,13,230)
             d=delta(low[i],pixels(i))
@@ -642,7 +642,7 @@ with sync_playwright() as p:
             pulses=meter()["pulses"]
             assert len(pulses)>=2 and pulses[-1][0]>pulses[-2][0],pulses
         tap(1458,97,5);tap(1452,99,0)
-        tap(345,621,6);tap(840,828,2,1400)
+        tap(345,621,2,1400)
         capture("feedback-spawn")
         # Put a real floating stick directly over the idle runner. The old disk
         # must disappear, and the exposed hero must remain almost unchanged.
@@ -693,7 +693,7 @@ with sync_playwright() as p:
     def tune():
         page.goto(url,wait_until="domcontentloaded",timeout=100000)
         ready()
-        tap(529,845,5);tap(330,684,13)
+        tap(1512,91,5);tap(330,684,13)
         session=page.context.new_cdp_session(page)
         def send(kind,pt=None,edge=""):
             points=[] if not pt else [dict(zip(("x","y"),coords(*pt,edge)),id=11)]
@@ -712,7 +712,7 @@ with sync_playwright() as p:
         tap(690,385,13)
         capture("tuned")
         page.reload(wait_until="domcontentloaded",timeout=100000);ready()
-        tap(345,621,6);tap(840,828,2,600)
+        tap(345,621,2,600)
         tap(1275,447,wait=60,anchor="right-bottom");expect("s.flags&8")
         page.wait_for_timeout(930)
         tap(1540,595,wait=40,anchor="right-bottom");expect("s.flags&1")
@@ -720,7 +720,7 @@ with sync_playwright() as p:
         send("touchEnd")
         tap(1260,756,wait=55,anchor="right-bottom");expect("s.flags&2")
         capture("tuned-play")
-        tap(1597,54,3);tap(1140,740,0);tap(529,845,5);tap(333,670,13)
+        tap(1597,54,3);tap(1140,740,0);tap(1512,91,5);tap(333,670,13)
         tap(840,853,13);tap(1458,97,5);tap(1452,99,0);tap(344,627,2,1300)
         x=state()["x"]
         send("touchStart",(508,650),"left-bottom")
@@ -738,7 +738,7 @@ with sync_playwright() as p:
     def two_thumbs():
         page.goto(url,wait_until="domcontentloaded",timeout=100000)
         ready()
-        tap(340,624,6);tap(840,829,2,700)
+        tap(340,624,2,700)
         walk(427)
         session=page.context.new_cdp_session(page)
         def point(x,y,i=1):
@@ -772,10 +772,55 @@ with sync_playwright() as p:
         print('Moved off the ladder',state())
         assert state()['y']==601 and state()['lives']==3 and not errors,(state(),errors)
         print("PASS two-thumb climb, jump with up held, no instant re-grab, landing and deliberate mid-ladder side exit")
+    def recovery_test():
+        page.goto(url,wait_until="domcontentloaded",timeout=100000)
+        ready()
+        capture("first-home")
+        tap(350,625,2,1350)
+        walk(309)
+        page.keyboard.press("e")
+        expect("(s.flags&1)!==0")
+        page.wait_for_timeout(320)
+        capture("first-split")
+        tap(1597,54,3)
+        tap(444,136,3)
+        capture("hint")
+        tap(451,685,3)
+        capture("hint-map")
+        tap(1280,760,2)
+        climb(427,601,"s")
+        climb(650,802,"s")
+        # Wait in the ground patrol's lane. A real collision, never a test-only kill command.
+        move("d")
+        expect("s.page===4 && s.lives===0",55000)
+        move(None)
+        before=state()
+        capture("out-of-lives")
+        tap(813,744,2,680)
+        expect("s.lives===-1")
+        tap(1597,54,3);tap(1120,755,0)
+        tap(355,619,4)
+        assert state()["count"]==before["count"],state()
+        tap(770,618,2,750)
+        expect("s.lives===1")
+        assert state()["score"]==before["score"] and state()["count"]==before["count"]
+        tap(1597,54,3)
+        page.reload(wait_until="domcontentloaded",timeout=90000)
+        ready()
+        tap(355,619,2,750)
+        expect("s.lives===1")
+        capture("continued-reload")
+        move("d")
+        expect("s.page===4 && s.lives===0",35000)
+        move(None)
+        tap(770,621,2,800)
+        assert state()["lives"]==3 and state()["count"]==0, state()
+        assert not errors,errors
+        print("PASS first split input, pause hint, route map, practice, continued checkpoint after reload and no second continue")
     def ascent():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
-        tap(340,624,6);tap(840,829,2,1450);capture("standard-lens")
+        tap(340,624,2,1450);capture("standard-lens")
         tap(1597,54,3);tap(1200,130,3);capture("pause-map")
         tap(1280,760,2);tap(1597,54,3);tap(840,746,5)
         tap(297,879,5);tap(730,883,5);capture("wide-settings")
@@ -785,6 +830,8 @@ with sync_playwright() as p:
         assert abs(state()["y"]-601)<4 and not errors
         print("PASS camera settings, pause map, descent and resume")
     try:
+        if "--recovery" in sys.argv:
+            recovery_test();sys.exit(0)
         if "--crew-sync" in sys.argv:
             crew_sync();sys.exit(0)
         if "--crew" in sys.argv:
@@ -833,19 +880,19 @@ with sync_playwright() as p:
         capture("home")
         tap(280,739,1);capture("levels")
         tap(1227,341,1)
-        tap(1468,88,0);tap(520,845,5);capture("settings")
+        tap(1468,88,0);tap(1512,91,5);capture("settings")
         tap(500,552,5);tap(500,552,5)
         tap(350,678,13);capture("controls")
         tap(950,272,13);tap(710,281,13)
         tap(1467,96,5);tap(1467,96,0)
-        tap(1392,838,11);capture("locker")
+        tap(535,852,11);capture("locker")
         tap(232,390,11);tap(1330,359,11);capture("armor")
-        tap(1460,93,0);tap(1090,849,12);capture("relay")
+        tap(1460,93,0);tap(519,745,9);tap(827,834,12);capture("relay")
         tap(1460,93,0)
-        tap(217,845,7);tap(780,840,8);capture("medals")
+        tap(1045,90,14);tap(1015,292,7);tap(780,840,8);capture("medals")
         tap(808,825,8);tap(1282,825,8);capture("challenges")
-        tap(1450,100,0);tap(338,623,6);capture("training")
-        tap(845,827,2,650);capture("start")
+        tap(1450,100,0);tap(1512,91,5);tap(1300,679,6);capture("training")
+        tap(845,827,5);tap(1467,96,0);tap(338,623,2,650);capture("start")
         assert state()["lives"]==3 and state()["x"]==498
         if "--route" in sys.argv or "--hub" in sys.argv:
             first_clear()

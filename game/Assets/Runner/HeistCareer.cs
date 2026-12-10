@@ -63,6 +63,7 @@ namespace ShadowRunner
             Motes();
             Panel(90,235,1492,238,Dim(Slate,.92f),29);
             Text(130,262,890,74,profile.Rank+"    /    "+profile.Progress+" OF 50",56,White);
+            if(Button(884,261,260,77,"RECORDS",false,32,6)){aim=profile.Mode;Show(Page.Records);}
             if(Button(1165,261,366,77,"ACHIEVEMENTS",false,32))Show(Page.Medals);
             float u=profile.Reduced?1:SmoothStep(0,1,(Time.unscaledTime-changed)*1.35f);
             for(int i=0;i<50;i++)Box(135+i*28,355,23,21,i<profile.Progress*u?i<30?Gold:Ice:Line,5);
@@ -101,12 +102,15 @@ namespace ShadowRunner
                 return null;
             }
             if(game.Open)return "Enter the glowing gate to unlock the rooftop route.";
-            if(game.All && !game.Synced || !game.Linked && game.OnLink)return "Cross both pads, then tap Echo and stay on the second.";
+            if(game.CanCastLink)return "Tap Echo now. Stay on this pad until both light up.";
+            if(!game.Linked && game.OnLink)return game.Echo>0?"Hold this pad while the copy crosses the other.":"Cross to the other violet pad in 3.6 seconds.";
+            if(game.All && !game.Synced)return "Find the two violet pads. Pause for a route hint.";
             if(game.All)return "ACTIVATE THE AMBER PADS";
             if(game.ScanDeck>=0 && game.ScanResult==0 && game.Ground==game.ScanDeck && Abs(game.X-game.ScanX)<349)
                 return "Dash through the scan or send your Echo for +350.";
             if(Campaign && profile.Stars[game.Level-1]==0 && game.Level==1){
-                if(game.Count==0 && Abs(game.X-498)<165)return "Move left to collect the first crystal.";
+                if(game.Count==0 && Abs(game.X-498)<165)return profile.Mirror?"Drag the right stick left to collect a crystal.":"Drag the left stick toward the first crystal.";
+                if(game.LessonReady)return "Tap the violet Echo. Your copy takes the other pad.";
                 if(game.Count==1 && game.Ground==2)return "Push down at the ladder to descend.";
                 if(game.Ground==0 && game.Stuns==0)return "Dash through the patrol to stun it.";
                 if(game.Ground==1 && game.Count>=5)return "Climb the right ladder toward the exit.";

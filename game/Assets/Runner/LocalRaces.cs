@@ -50,7 +50,10 @@ namespace ShadowRunner
         string AccountKey=>LinkKey+origin+".";
         bool Joined=>!string.IsNullOrEmpty(token);
         bool Ready=>connected && me!=null;
-        bool IsLocal=>origin.StartsWith("http://127.0.0.1:")||origin.StartsWith("http://localhost:");
+        // No account, advertising or social traffic until a reviewed eligibility service
+        // can attest the audience and market. Loopback is for isolated integration tests.
+        bool IsLocal=>Uri.TryCreate(origin,UriKind.Absolute,out var server) && server.IsLoopback;
+        bool OnlineAllowed=>IsLocal;
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern string EchoServer();
 #endif
@@ -76,7 +79,7 @@ namespace ShadowRunner
             try{JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(AccountKey+"mail","{}"),mail);}catch(ArgumentException){}
             if(mail.items==null)mail=new Mail();
             lastStyles=profile.Styles;nextSync=Time.unscaledTime+2;refresh=Joined;
-            InitDevice();
+            if(OnlineAllowed)InitDevice();
         }
         void DirtyClub(){
             if(!Joined)return;
@@ -85,12 +88,13 @@ namespace ShadowRunner
         }
         void SaveMail(){PlayerPrefs.SetString(AccountKey+"mail",JsonUtility.ToJson(mail));PlayerPrefs.Save();}
         void ReportRace(string data){
-            if(!Joined||data.Length==0)return;
+            if(!OnlineAllowed || !Joined || data.Length==0)return;
             var f=new RunPacket{level=game.Level,mode=game.Mode,kind=game.Daily?"daily":game.Weekly?"relay":"campaign",day=game.Day,leg=game.Leg,tape=data};
             while(mail.items.Count>0 && (mail.items.Count>=16 || JsonUtility.ToJson(mail).Length+data.Length>260000))mail.items.RemoveAt(0);
             mail.items.Add(f);SaveMail();nextSync=0;
         }
         void ClubTick(){
+            if(!OnlineAllowed)return;
             CheckEntry();
             if(!Joined || busy || Time.unscaledTime<nextSync || page!=Page.Home && page!=Page.Club)return;
             if(refresh || Time.unscaledTime>refreshAt){Sync();return;}
@@ -103,7 +107,7 @@ namespace ShadowRunner
             }else if(dirty && !clash)Upload();
         }
         void Sync(){
-            if(!Joined || busy)return;
+            if(!OnlineAllowed || !Joined || busy)return;
             refresh=false;refreshAt=Time.unscaledTime+75;
             Call("me","GET",null,(s,r)=>{
                 me=JsonUtility.FromJson<Account>(s);connected=true;
@@ -180,6 +184,7 @@ namespace ShadowRunner
         }
         void Call(string path,string method,string body,Action<string,int> done,Action<long> fail=null){
             if(busy||string.IsNullOrEmpty(origin))return;
+            if(!OnlineAllowed && !(Joined && path=="account" && method=="DELETE"))return;
             busy=true;StartCoroutine(Request(path,method,body,done,fail));
         }
         IEnumerator Request(string path,string method,string body,Action<string,int> done,Action<long> fail){

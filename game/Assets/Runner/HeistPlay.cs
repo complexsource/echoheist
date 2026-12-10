@@ -5,6 +5,66 @@ namespace ShadowRunner
 {
     public sealed partial class RunnerView
     {
+        bool hintVisible;
+        float idleSince;
+        int observedCount,observedSwitches,observedRow,observedHits,lastCause;
+        bool observedLink,observedRelay,hintOffered;
+        void ResetHintClock(){
+            idleSince=game.Clock;observedCount=game.Count;observedSwitches=game.Switches;
+            observedRow=game.SavedRow;observedLink=game.Linked;observedRelay=game.Charged;
+            observedHits=game.Hits;lastCause=0;hintOffered=false;
+        }
+        void UpdateHintClock(){
+            if(!Campaign)return;
+            if(observedCount!=game.Count || observedSwitches!=game.Switches || observedRow!=game.SavedRow ||
+                observedLink!=game.Linked || observedRelay!=game.Charged){ResetHintClock();return;}
+            bool repeat=false;
+            if(game.Hits!=observedHits){
+                repeat=lastCause==game.DeathCause && lastCause!=0;
+                lastCause=game.DeathCause;observedHits=game.Hits;
+            }
+            if(!hintOffered && (repeat || game.Clock-idleSince>=12)){
+                hintOffered=true;
+                caption="Need a clue? Pause and choose Hint.";toast=3.2f;
+            }
+        }
+        string Objective(){
+            if(game.Ascending)return game.SummitReady?"Reach the cyan extraction gate.":"Touch the amber relay on the upper deck.";
+            if(FirstSplit && game.LessonReady)return "Tap Echo and hold this pad for an optional link.";
+            if(!game.Synced || game.OnLink && !game.Linked)return "Light both violet pads at the same time.";
+            if(game.Switches!=(1<<game.Map.Plates.Count)-1)return "Step on the unlit amber switches.";
+            if(!game.All)return "Collect the remaining gold crystals.";
+            return "Enter the ascent gate, then climb to the roof.";
+        }
+        void RecoverRun(bool training){
+            if(!Campaign)return;
+            if(training && !game.Failed)Store();
+            if(!game.Recover(training)){hintVisible=true;return;}
+            practice=training;guide=false;eligible=false;frames=raceFrame=raceSize=0;art.Rival=null;
+            game.Emit=Feedback;reward="";earned=0;faster=false;
+            snap=true;overview=0;alert=0;ResetReadouts();ResetHintClock();ResetNearby();
+            caption=training?"Practice only. Your saved run is safe.":"One life left. This escape unlocks the next vault.";
+            toast=3;Follow(0);
+            if(!training)Store();
+            Show(Page.Play);
+        }
+        void HintPanel(){
+            Panel(221,95,1230,750,Dim(Ink,.99f),36);
+            Mark(4,312,187,38,Lilac);
+            Text(383,140,806,85,"ROUTE HINT",60,White);
+            if(Button(1138,142,242,78,"BACK",false,34)){hintVisible=false;return;}
+            Panel(286,264,1100,252,Slate,28);
+            Mid(306,285,1060,66,Objective(),42,Gold);
+            string clue=game.CanCastLink?"Tap Echo here. Wait while your copy crosses the other pad.":
+                game.Ascending?"The map marks the relay and the final gate.":
+                !game.Synced || game.OnLink && !game.Linked?"Cross from one pad to the other, then cast within 3.6 seconds.":
+                game.Failed?HintsAfterLoss[game.DeathCause]:Vault.Hints[game.Level-1];
+            Mid(313,369,1046,87,clue,32,White);
+            Mid(285,534,1102,62,"Practice and guides never replace a saved campaign.",31,Grey);
+            if(Button(285,638,365,104,"SHOW MAP",true,34,4)){hintVisible=false;mapVisible=true;return;}
+            if(Button(667,638,356,104,"PRACTICE HERE",false,32,19)){RecoverRun(true);return;}
+            if(Button(1040,638,346,104,"GUIDE",false,34,3)){pace=1;StartRun(game.Level,watch:true);}
+        }
         void MapPanel(){
             Panel(127,54,1418,832,Dim(Ink,.98f),38);
             Text(194,77,840,74,"VAULT MAP    /    "+Vault.Names[game.Level-1].ToUpperInvariant(),41,White);
@@ -44,7 +104,9 @@ namespace ShadowRunner
             for(int i=0;i<labels.Length;i++){
                 Dot(1150,406+i*58,9,hues[i]);Text(1179,381+i*58,328,50,labels[i],30,White,false,true);
             }
-            if(Button(1127,709,352,91,"RESUME",true,37))Show(Page.Play);
+            if(Button(1127,709,352,91,game.Failed?"BACK":"RESUME",true,37)){
+                if(game.Failed)mapVisible=false;else Show(Page.Play);
+            }
         }
         void Direction(float x,float y,Color color,int icon){
             var p=Project(x,y);
@@ -74,8 +136,8 @@ namespace ShadowRunner
         void Overlay()
         {
             bool pause=page==Page.Pause,replace=page==Page.Replace;
-            if(pause && mapVisible){MapPanel();return;}
-            if(pause && Button(1080,101,241,72,"MAP",false,32,4)){mapVisible=true;return;}
+            if(mapVisible){MapPanel();return;}
+            if(hintVisible){HintPanel();return;}
             bool clear=!replace && game.Won;
             bool next=clear && (guide?game.Level<10:game.Weekly?CurrentLeg<3:Campaign && game.Level<10);
             bool final=clear && !next && (guide || Campaign);
@@ -83,6 +145,8 @@ namespace ShadowRunner
             Color accent=replace?Gold:pause?Ice:clear?Mint:Coral;
             Box(300,80,1072,778,Line,40);Panel(303,83,1066,772,Dim(Ink,.97f),38);
             Box(728,80,216,7,accent,4);
+            if(!replace && Campaign && (pause || game.Failed) && Button(349,101,206,72,"HINT",false,32,4)){hintVisible=true;return;}
+            if(pause && !game.Daily && !game.Weekly && Button(1117,101,202,72,"MAP",false,32,4)){mapVisible=true;return;}
             Mark(replace?27:pause?14:clear?11:27,836,126,27,accent);
             Mid(355,152,962,47,(replace?"NEW RUN":guide?"ROUTE GUIDE":practice?"PRACTICE":game.Weekly?"WEEKLY RELAY":game.Daily?"DAILY HEIST":HeistProfile.Modes[game.Mode])+"    /    "+Vault.Names[n-1].ToUpperInvariant(),32,accent);
             string title=replace?"REPLACE SAVE?":pause?"PAUSED":clear?(final && Campaign?"CAMPAIGN CLEAR":guide?"ROUTE COMPLETE":"VAULT CLEAR"):Causes[game.DeathCause];
@@ -116,6 +180,14 @@ namespace ShadowRunner
                 Campaign && (profile.Contracts&(1<<(n-1)))==0?"Next goal    /    "+HeistProfile.Brief[n-1]:
                 game.Hits>0?"Escape without a hit for a clean star.":game.Clock>Vault.Par[n-1]?"Beat the target for a time star.":"ALL THREE STARS";
             Mid(343,511,986,54,info,32,accent);
+            if(!pause && game.CanContinue && Campaign){
+                if(Button(409,581,854,98,"FREE CONTINUE    /    1 LIFE",true,39,3)){RecoverRun(false);return;}
+                if(Button(409,707,263,82,"RESTART",false,33,19)){StartRun(n);return;}
+                if(Button(693,707,287,82,"PRACTICE",false,33,4)){RecoverRun(true);return;}
+                if(Button(1001,707,262,82,"HOME",false,34))Show(Page.Home);
+                Mid(372,799,930,39,"One free checkpoint per run. Clear only, no ranking.",27,Grey);
+                return;
+            }
             if(Button(409,581,854,98,pause?"RESUME":next?guide?"NEXT GUIDE":"NEXT VAULT":final?guide?"VIEW PROGRESS":"MISSION DEBRIEF":clear?"RETURN HOME":"TRY AGAIN",true,44)){
                 if(pause)Show(Page.Play);else if(final)Show(Page.Finale);else if(next && guide)StartRun(n+1,watch:true);else if(next && game.Weekly)Relay();else if(next)StartRun(n+1);else if(clear)Show(Page.Home);else StartRun(n,false,game.Daily,game.Weekly?game.Leg:-1,practice,guide);
                 return;
@@ -128,10 +200,11 @@ namespace ShadowRunner
             if(Button(693,707,287,82,pause?"SETTINGS":"VAULTS",false,34)){if(pause){back=Page.Pause;Show(Page.Settings);}else Show(Page.Levels);}
             if(Button(1001,707,262,82,"HOME",false,34))Show(Page.Home);
         }
-        void LinkMarker(int x)
+        bool FirstSplit=>Campaign && game.Level==1 && profile.Stars[0]==0 && game.Ground==RunnerGame.LessonFloor && !game.LessonSolved;
+        void LinkMarker(int x,bool lesson=false)
         {
-            bool occupied=game.Linked || game.OnPad(x) || game.CopyOnPad(x);
-            var anchor=Project(x,game.Deck[game.Map.LinkDeck].Y);
+            bool occupied=lesson?Abs(game.X-x)<54:game.Linked || game.OnPad(x) || game.CopyOnPad(x);
+            var anchor=Project(x,game.Deck[lesson?RunnerGame.LessonFloor:game.Map.LinkDeck].Y);
             x=RoundToInt(anchor.x);float y=anchor.y;
             if(y<80-extraY || y>Height+extraY)return;
             Color c=occupied?Ice:RGB(0xdd99ff);
@@ -177,6 +250,7 @@ namespace ShadowRunner
         {
             Color shade=Dim(Ink,.90f);
             PaintAwards();Navigator();
+            if(FirstSplit){LinkMarker(RunnerGame.LessonA,true);LinkMarker(RunnerGame.LessonB,true);}
             if(game.Map.LinkDeck>=0){LinkMarker(game.Map.LinkA);LinkMarker(game.Map.LinkB);}
             var hudMatrix=GUI.matrix;
             GUI.matrix*=Matrix4x4.Translate(new Vector3(0,-extraY,0));

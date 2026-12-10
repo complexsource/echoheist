@@ -16,7 +16,7 @@ namespace ShadowRunner
         }
         void ChangeTab(int index){
             section=index;secret=confirm="";banner="";signIn=false;offset=0;rows=Array.Empty<Row>();wardrobe=profile.Style;
-            if(index>=1 && index<=3)ListRows();
+            if(OnlineAllowed && index>=1 && index<=3)ListRows();
         }
         void Portrait(float x,float y,int index,int size){
             int i=Clamp(index,0,5);
@@ -24,7 +24,7 @@ namespace ShadowRunner
             Dot(x,y,size,Dim(tint,.21f));Dot(x,y,size*.84f,Ink);Mark(Emblems[i],x,y,size*.62f,tint);
         }
         void Club(){
-            if(Header("CREW",busy?"Connecting...":clash?"Two saves found. Open Account to choose which progress to keep.":banner!=""?banner:
+            if(Header("CREW",busy?"Connecting...":!OnlineAllowed?(banner!=""?banner:"Offline guest    /    Progress stays on this device."):clash?"Two saves found. Open Account to choose which progress to keep.":banner!=""?banner:
                 Ready?(IsLocal?"Local server":"Connected")+"    /    "+me.name+"    /    "+me.id:Joined?"Offline    /    Progress will sync when you reconnect":"Play offline or join a crew to share verified runs.",Page.Home))return;
             Panel(88,222,322,666,Dim(Slate,.96f),28);
             for(int i=0;i<6;i++){
@@ -36,9 +36,32 @@ namespace ShadowRunner
             }
             if(section==0)Events();
             else if(section==4)Outfits();
+            else if(!OnlineAllowed)PrivacyPanel();
             else if(section==5)AccountPanel();
             else if(!Ready)ConnectPanel();
             else Table();
+        }
+        void PrivacyPanel(){
+            Panel(438,222,1142,666,Slate,26);
+            if(confirm=="delete"){
+                Mid(483,332,1050,85,"DELETE ONLINE ACCOUNT?",54,Coral);
+                Mid(483,435,1050,69,"Server progress and friend links will be erased.",36,White);
+                Mid(483,508,1050,66,"Local progress on this device stays available.",31,Grey);
+                if(Button(564,655,425,94,"KEEP ACCOUNT",true,35) && !busy)confirm="";
+                if(Button(1014,655,425,94,"DELETE",false,35) && !busy){
+                    confirm="";
+                    Call("account","DELETE",null,(s,r)=>Leave());
+                }
+                return;
+            }
+            Mark(12,1006,337,45,Ice);
+            Mid(473,412,1070,83,"PRIVATE PLAY",57,White);
+            Mid(477,511,1062,58,"Online accounts and sharing are restricted in this build.",34,Grey);
+            Mid(477,578,1062,55,"Play the campaign, collect rewards and race your own best.",32,White);
+            if(Button(555,698,426,91,"MY RECORDS",true,33,6)){aim=profile.Mode;Show(Page.Records);}
+            if(Joined){
+                if(Button(1002,698,460,91,"DELETE ACCOUNT",false,32) && !busy)confirm="delete";
+            }else if(Button(1002,698,460,91,"VAULTS",false,33))Show(Page.Levels);
         }
         void Events(){
             int day=Ready?me.day:Today,week=HeistProfile.WeekOf(day),season=week/4%3;

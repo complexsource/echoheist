@@ -198,6 +198,14 @@ namespace ShadowRunner
         {
             if(!g.Won || g.Failed) return;
             int n=g.Level-1, id=g.Mode*10+n, time=(int)Math.Round(g.Clock*1000);
+            // A recovered campaign escape advances the story exactly once. It cannot
+            // improve a record, contract, badge, paid grant or online leaderboard.
+            if(g.Continued){
+                if(g.Daily || g.Weekly || g.Lives<0 || g.Mode!=1)return;
+                Unlocked=Math.Max(Unlocked,Math.Min(10,g.Level+1));
+                if(Stars[n]==0){Stars[n]=1;Credits+=30;}
+                return;
+            }
             int before=Medals;
             if(g.Weekly){
                 int week=WeekOf(g.Day);

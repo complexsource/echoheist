@@ -160,23 +160,15 @@ namespace ShadowRunner
             if(Button(107,578,549,101,finished?"MASTERY":resume?"RESUME HEIST":profile.Total>0?"PLAY NEXT":"START HEIST",true,48,3)){
                 if(finished)Show(Page.Finale);else Select(n,resume);
             }
-            if(Button(107,703,263,86,"VAULTS",false,35,4))Show(Page.Levels);
-            if(Button(391,703,265,86,"DAILY HEIST",false,33,5))Show(Page.Daily);
-            if(Button(107,810,263,77,"RECORDS",false,33,6)){aim=profile.Mode;Show(Page.Records);}
-            if(Button(391,810,265,77,"SETTINGS",false,33)){back=Page.Home;Show(Page.Settings);}
-            if(Button(1262,802,338,85,"LOCKER   /   "+profile.Credits,false,34,8))Show(Page.Collection);
-            if(Button(687,802,236,85,"CREW",false,34,18))OpenClub();
-            if(profile.CheckDay<Today){Dot(913,810,14,Ink);Dot(913,810,9,Mint);}
-            if(Button(944,802,298,85,"WEEKLY RELAY",false,32,9))Show(Page.Contracts);
-            if(profile.LastPaid<Today){Dot(646,710,15,Ink);Dot(646,710,10,Gold);}
-            Panel(963,46,396,81,Dim(Ink,.90f),24);
-            Mark(18,1006,86,24,Mint);
-            Mid(1031,43,314,81,profile.Title,profile.Title.Length>16?28:36,White);
-            if(Hit(963,46,396,81))Show(Page.Finale);
-            Box(1374,46,230,81,Dim(Ink,.87f),41);
-            GUI.DrawTexture(new Rect(1404,62,48,48),star,ScaleMode.StretchToFill,true,0,Gold,0,0);
-            Mid(1454,42,126,81,profile.Total+" / 30",42,White);
-            if(Hit(1374,46,230,81))Show(Page.Medals);
+            if(Button(107,704,263,88,"VAULTS",false,37,4))Show(Page.Levels);
+            if(Button(391,704,265,88,"TODAY",false,37,5))Show(Page.Daily);
+            if(Button(107,813,263,86,"CREW",false,36,18))OpenClub();
+            if(Button(391,813,265,86,"LOCKER",false,36,8))Show(Page.Collection);
+            if(profile.LastPaid<Today){Dot(645,711,14,Ink);Dot(645,711,9,Gold);}
+            if(Button(857,49,344,83,profile.Title, false,profile.Title.Length>15?25:32,18))Show(Page.Finale);
+            if(Button(1217,49,214,83,profile.Total+" / 30",false,34,13))Show(Page.Medals);
+            Panel(1448,49,135,83,Dim(Ink,.93f),22);Mark(7,1516,90,29,Ice);
+            if(Hit(1448,49,135,83)){back=Page.Home;Show(Page.Settings);}
         }
         bool Header(string name,string info,Page destination)
         {
@@ -277,7 +269,7 @@ namespace ShadowRunner
                 Mid(x+5,y+81,164,45,titles[i],29,White);
                 Text(x+182,y,539,140,tips[i],29,White,false,true);
             }
-            Mid(90,714,1492,58,"KEYBOARD     /     WASD OR ARROWS     •     SPACE  JUMP     •     SHIFT  DASH     •     E  ECHO     •     P  PAUSE",29,Grey);
+            if(!Input.touchSupported)Mid(90,714,1492,58,"KEYBOARD     /     WASD OR ARROWS     •     SPACE  JUMP     •     SHIFT  DASH     •     E  ECHO     •     P  PAUSE",29,Grey);
             if(Button(502,790,667,99,requested>0?"ENTER VAULT":"GOT IT",true,42)){
                 profile.Trained=true;SavePrefs();
                 if(requested>0)StartRun(requested,restoring);else Show(Page.Settings);

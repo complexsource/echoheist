@@ -106,7 +106,7 @@ namespace ShadowRunner {
             else banner="Ratings open when the game is listed in stores.";
         }
         void ReportMedals(){
-            if(profile.Medals==0)return;
+            if(!OnlineAllowed || profile.Medals==0)return;
 #if (UNITY_IOS || UNITY_ANDROID) && !UNITY_EDITOR
 #if UNITY_IOS
             var ids=config.gameCenter;

@@ -53,7 +53,7 @@ namespace ShadowRunner
         bool Campaign=>!practice && !game.Daily && !game.Weekly;
         void ResetRival(){
             raceFrame=0;art.Rival=null;
-            raceSize=!guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(BestTape,""),race):0;
+            raceSize=!game.Continued && !guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(BestTape,""),race):0;
             guestTape=null;
             if(raceSize>0){
                 art.Rival=new RunnerGame(game.Level,game.Mode);
@@ -202,7 +202,7 @@ namespace ShadowRunner
         }
         void Show(Page target)
         {
-            if(target!=Page.Pause)mapVisible=false;
+            mapVisible=hintVisible=false;
             if(target==Page.Home || target==Page.Levels)guestTape=null;
             if(target==Page.Collection || target==Page.Home){
                 cam.orthographicSize=view.height*.5f;
@@ -223,7 +223,7 @@ namespace ShadowRunner
         void SavePrefs(){ PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile));DirtyClub(); PlayerPrefs.Save(); }
         void Store()
         {
-            if(game==null || !Campaign || game.Won || game.Failed)return;
+            if(game==null || !Campaign || game.Won || game.Failed && !game.CanContinue)return;
             lastSaveClock=game.Clock;
             PlayerPrefs.SetInt(Slot,game.Level);
             PlayerPrefs.SetString(TapeKey,eligible?HeistRules.Encode(tape,frames):"");
@@ -246,7 +246,7 @@ namespace ShadowRunner
                 try {
                     JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(Run),game);
                     game.Upgrade();
-                    if(game.Level!=level || game.Weekly || game.Won || game.Failed || game.Daily || game.checkpoint<0 || game.checkpoint>=game.Deck.Length ||
+                    if(game.Level!=level || game.Weekly || game.Won || game.Failed && !game.CanContinue || game.Daily || game.checkpoint<0 || game.checkpoint>=game.Deck.Length ||
                       game.Written<0 || game.Read<0 || game.Read>game.ReplayEnd || game.ReplayEnd>game.Written ||
                       game.Ground< -1 || game.Climbing< -1 || game.Gems?.Length!=game.Map.Gems.Count ||
                       game.History?.Length!=216 || game.Bots?.Length!=game.Map.Bots.Count ||
@@ -258,7 +258,7 @@ namespace ShadowRunner
             if(practice)game.Lives=-1;
             game.Day=HeistProfile.Today;game.AutoJump=!guide && (practice || Campaign) && (profile.Assist || game.Mode==0); game.Emit=Feedback;
             frames=resume?HeistRules.Decode(PlayerPrefs.GetString(TapeKey,""),tape):0;
-            eligible=(!resume || !game.Playing || frames>0) && (!game.AutoJump || game.Mode==0);
+            eligible=!game.Continued && !game.Failed && (!resume || !game.Playing || frames>0) && (!game.AutoJump || game.Mode==0);
             ResetRival();art.Victory=0;
             ResetNearby();
             if(theme!=game.Map.Theme)
@@ -275,14 +275,15 @@ namespace ShadowRunner
             lastDash=lastEcho=0;
             for(int k=0;k<3;k++)pressed[k]=-10;
             ResetReadouts();
+            ResetHintClock();
             if(Campaign)Store();
-            Show(Page.Play);
+            Show(game.CanContinue?Page.Result:Page.Play);
         }
         void Select(int n,bool resume=false)
         {
             requested=n;restoring=resume;
             if(!resume && HasSave) {Show(Page.Replace);return;}
-            if(!profile.Trained) {back=page;Show(Page.Training);return;}
+            if(!profile.Trained){profile.Trained=true;SavePrefs();}
             StartRun(n,resume);
         }
         [Preserve] public void Suspend()
@@ -301,12 +302,15 @@ namespace ShadowRunner
         void Finish()
         {
             if(practice){earned=0;faster=false;reward=guide?"GUIDE COMPLETE    /    TRY THIS ROUTE IN PRACTICE":"PRACTICE COMPLETE    /    NO RECORDS SAVED";Show(Page.Result);return;}
-            if(Campaign)Forget();
+            if(Campaign){
+                if(game.CanContinue){eligible=false;Store();}
+                else Forget();
+            }
             int old=profile.Credits, badges=profile.Medals, owned=profile.Owned;
             int best=profile.Times[game.Mode*10+game.Level-1];
-            faster=game.Won && Campaign && (best==0 || RoundToInt(game.Clock*1000)<best);
+            faster=game.Won && !game.Continued && Campaign && (best==0 || RoundToInt(game.Clock*1000)<best);
             if(game.Won){
-                if(eligible && frames>0){
+                if(eligible && !game.Continued && frames>0){
                     var packed=HeistRules.Encode(tape,frames);
                     int raceBest=PlayerPrefs.GetInt(BestTape+".time",int.MaxValue);
                     if(Campaign && packed.Length<=18000 && game.Clock*1000<raceBest){
@@ -315,11 +319,11 @@ namespace ShadowRunner
                     ReportRace(packed);
                 }
                 int before=profile.Contracts;
-                profile.Record(game);ReportMedals();
+                profile.Record(game);if(!game.Continued)ReportMedals();
                 newMission=before!=profile.Contracts;
             }
             earned=profile.Credits-old;
-            reward=!game.Won?"":newMission?"CONTRACT COMPLETE    /    +50 CR INCLUDED":owned!=profile.Owned?"DAILY GEAR UNLOCKED":game.Weekly && game.Leg==2?"RELAY COMPLETE    /    "+profile.WeeklyPoints+" PTS":
+            reward=!game.Won?"":game.Continued?"CONTINUED    /    CLEAR ONLY    /    UNRANKED":newMission?"CONTRACT COMPLETE    /    +50 CR INCLUDED":owned!=profile.Owned?"DAILY GEAR UNLOCKED":game.Weekly && game.Leg==2?"RELAY COMPLETE    /    "+profile.WeeklyPoints+" PTS":
                 game.Daily && HeistRules.Meets(game,HeistRules.Challenge(game.Day))?"DAILY BONUS    +500 PTS":"";
             if(reward=="" && badges!=profile.Medals)
                 for(int i=0;i<24;i++)if(((badges^profile.Medals)&(1<<i))!=0){reward="BADGE    /    "+HeistProfile.Badges[i].ToUpperInvariant();break;}
@@ -387,6 +391,7 @@ namespace ShadowRunner
             Vector2 knobTarget=axis==Vector2.zero?Vector2.zero:rawStick;
             knobVector=profile.Reduced?knobTarget:Vector2.MoveTowards(knobVector,knobTarget,Time.unscaledDeltaTime*(knobTarget==Vector2.zero?13:30));
             if(Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.Escape)){
+                if(hintVisible || mapVisible){hintVisible=mapVisible=false;return;}
                 if(page==Page.Pause)Show(Page.Play);else if(page==Page.Play)Suspend();else if(page==Page.Settings || page==Page.Training)Show(back);
                 else if(page==Page.Controls || page==Page.Sound)Show(Page.Settings);else Show(Page.Home);
             }
@@ -443,7 +448,7 @@ namespace ShadowRunner
                 if(lastDash>0 && game.DashCooldown<=0)readyAt[1]=Time.unscaledTime;
                 if(lastEcho>0 && game.EchoCooldown<=0)readyAt[2]=Time.unscaledTime;
                 lastDash=game.DashCooldown;lastEcho=game.EchoCooldown;
-                if(!game.Won && !game.Failed)NearbySounds();
+                if(!game.Won && !game.Failed){NearbySounds();UpdateHintClock();}
                 if(game.Won || game.Failed)Finish();
                 else if(game.Playing && Campaign && game.Clock!=lastSaveClock && Time.unscaledTime-saved>6 &&
                     (game.Ground>=0 && Abs(game.Vx)<1 || Time.unscaledTime-saved>12))Store();

@@ -22,3 +22,11 @@ Keep feature branches out of automatic production publishing. Only promote a mat
 Use `./tools/export-candidate.ps1 -Candidate Reference13 -BuildNumber 13` with a fresh name for each export. Set `ANDROID_SDK_ROOT` to the Unity SDK, then run `python -B tests/candidate.py Builds/Release100/Reference13 --build 13`. The revisioned folders protect previous package outputs. Build 13 matched version 1.0.0 across the WebGL player, debug-certificate ARM64 APK and unsigned Xcode export, including orientation and package ID checks. No physical installation or native iOS archive is implied. These reference artifacts predate the new gameplay and policy gates. Never publish them as a final release.
 
 See [launch market review](LAUNCH-MARKETS.md). No SDK for advertising or payments is enabled.
+
+## First Escape candidate 14
+
+The Home route now starts a guest immediately, with the full instructions available in Settings. The first two floor markers teach the Echo using real recorded movement. This exercise cannot change score. Walk from the starting marker to the first crystal and cast while the second marker is occupied. The hint panel on Pause and Loss leads to the map, checkpoint practice and the recorded guide. Normal campaign offers one checkpoint continue after the third loss. It persists through restart, retains pickups and gives a clear-only star. It cannot submit to a board, earn extra challenge marks or set a personal best.
+
+Client sessions outside loopback keep online features restricted. Previously linked devices retain the deletion path. The server-side controls must be promoted with the client before distribution. Keep build 13 internal. Real handset review, first-time-player comprehension, internationalization, all later roadmap phases and commercial review are outstanding.
+
+Reproduce the Unity checks with a loopback HTTP server at the export root and `python -B tests/runner_web.py <url> chrome --recovery`. Also run two-thumbs, ascent, feedback, offline, route, practice, devices, lines and tune. The device emulation in these tests is distinct from physical validation.

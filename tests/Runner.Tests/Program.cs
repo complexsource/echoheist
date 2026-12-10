@@ -486,3 +486,60 @@ if(args.Length==0){
     Check(p.Wear(0) && p.OwnStyle(1) && p.Wear(3) && p.Valid,"Return to locker");
     Console.WriteLine("PASS login streak, reset, repeat guard, weekly awards, rotating season and permanent outfits");
 }
+
+// The continue belongs to one saved attempt. A training copy is always unranked.
+if(args.Length==0){
+    for(int n=1;n<=10;n++){
+        g=new RunnerGame(n);
+        g.Count=1; g.Gems[0].Taken=true; g.Score=600;
+        for(int k=0;k<3;k++){
+            g.Ground=-1;g.Y=g.Map.Bottom+300;g.Respawn=g.Invincible=0;g.Playing=true;
+            g.Tick(0,0,false,false,false,false);
+            Check(g.Lives==2-k && g.CanContinue==(k==2),"Continue availability");
+        }
+        var originalScore=g.Score;
+        g.Written=400;g.Echo=1;g.Dash=.1f;
+        Check(g.Recover() && g.Continued && !g.CanContinue && !g.Failed && g.Lives==1,"Checkpoint continue");
+        Check(g.Gems[0].Taken && g.Count==1 && g.Score==originalScore && g.Hits==3 &&
+              g.Dash==0 && g.Echo==0 && g.Written==0 && g.Invincible>0 && g.Solid(g.Ground),"Pickup, history and protection");
+        Check(!g.Recover(),"Duplicate continue");
+        g.Ground=-1;g.Y=g.Map.Bottom+300;g.Respawn=g.Invincible=0;
+        g.Tick(0,0,false,false,false,false);
+        Check(g.Failed && !g.CanContinue && !g.Recover(),"Second final loss");
+        Check(g.Recover(true) && g.Lives==-1 && !g.Failed,"Practice after loss");
+    }
+    foreach(int mode in new[]{0,1,2}){
+        g=new RunnerGame(1,mode){Failed=true,Hits=3,Lives=0,DeathCause=2,Daily=true};
+        Check(!g.Recover() && !g.Recover(true),"No daily recovery");
+        g.Daily=false;g.Weekly=true;
+        Check(!g.Recover(),"No relay recovery");
+        g.Weekly=false;
+        Check(g.CanContinue==(mode==1),"Difficulty-specific continue");
+    }
+    g=new RunnerGame(1){Failed=true,Hits=3,Lives=0,DeathCause=2};
+    g.Bots[0].Y=g.Deck[g.checkpoint].Y;g.Bots[0].X=g.safeX;
+    Check(g.Recover() && Abs(g.X-g.Bots[0].X)>=112,"Avoid occupied landing");
+    var p=new HeistProfile();
+    g.Won=true;g.Clock=3;g.Secret=true;g.Score=5000;
+    p.Record(g);p.Record(g);
+    Check(g.Stars==1 && p.Unlocked==2 && p.Stars[0]==1 && p.Credits==30 && p.Best[10]==0 &&
+          p.Times[10]==0 && p.Caches==0 && p.Contracts==0 && p.Medals==0,"Only story progress, once");
+    g=new RunnerGame(3);
+    g.Ground=g.Map.LinkDeck;g.X=g.Map.LinkB;g.Y=g.Deck[g.Ground].Y;
+    g.Written=217;g.History[0]=new RunnerGame.Trace{Floor=g.Ground,X=g.Map.LinkA,Y=g.Y};
+    Check(g.CanCastLink,"Link at end of circular buffer");
+    g.EchoCooldown=1;Check(!g.CanCastLink,"Cooling down");g.EchoCooldown=0;
+    g.Written=433;g.History[0]=default;
+    Check(!g.CanCastLink,"Expired crossing");
+    g.History[1]=new RunnerGame.Trace{Floor=g.Ground,X=g.Map.LinkA,Y=g.Y};
+    Check(g.CanCastLink,"Oldest recorded position valid");
+    g.Tick(0,0,false,false,true,false);
+    Check(g.Linked && !g.CanCastLink,"Actual link matches preview");
+    g=new RunnerGame(1);
+    for(int i=0;i<120 && g.X>RunnerGame.LessonB+24;i++)g.Tick(-1,0,false,false,false,false);
+    Check(g.LessonReady && !g.LessonSolved,"First-room split appears on the first crystal");
+    int earned=g.Score;
+    g.Tick(0,0,false,false,true,false);
+    Check(g.LessonSolved && !g.Linked && !g.LessonReady && g.Score==earned,"Optional exercise never affects rankings");
+    Console.WriteLine("PASS ten final-loss landings, continued clear, practice, mode isolation and circular Echo guidance");
+}

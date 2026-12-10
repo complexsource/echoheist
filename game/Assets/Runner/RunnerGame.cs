@@ -104,6 +104,24 @@ namespace ShadowRunner
         public bool OnLink => Map.LinkDeck>=0 && (OnPad(Map.LinkA)||OnPad(Map.LinkB));
         public int ComboPercent=>100+25*Math.Max(0,Chain-1);
         public bool Failed, AutoJump, Jumping, Daily, Weekly;
+        // Persisted with the attempt, independent of the player's credit balance.
+        public bool Continued;
+        public bool CanContinue => Failed && !Won && !Continued && !Daily && !Weekly &&
+            Mode==1 && Lives==0 && Hits>=3 && DeathCause>=1 && DeathCause<=5;
+        // The optional first-room exercise is visual only. It cannot alter verified scores.
+        public const int LessonA=498, LessonB=309, LessonFloor=2;
+        public bool LessonSolved;
+        public bool LessonReady => Level==1 && !LessonSolved && Ground==LessonFloor &&
+            Math.Abs(X-LessonB)<54 && EchoCooldown<=0 && HasCrossing(LessonFloor,LessonA);
+        public bool CanCastLink => OnLink && !Linked && EchoCooldown<=0 &&
+            HasCrossing(Map.LinkDeck,OnPad(Map.LinkA)?Map.LinkB:Map.LinkA);
+        bool HasCrossing(int deck,int target){
+            for(int i=Written-1;i>=Math.Max(0,Written-History.Length);i--){
+                var frame=History[i%History.Length];
+                if(frame.Floor==deck && Math.Abs(frame.X-target)<54)return true;
+            }
+            return false;
+        }
         public int Leg;
         public float[] Panels;
         public bool Open => All && Synced && Switches==(1<<Map.Plates.Count)-1;
@@ -153,7 +171,7 @@ namespace ShadowRunner
         public float GemY(int i) => Deck[Gems[i].Floor].Y-54;
         public float ExitY => Deck[ExitDeck].Y;
         public bool All => Count==Gems.Length;
-        public int Stars => Won ? 1+(Hits==0?1:0)+(Clock<=Vault.Par[Level-1]?1:0) : 0;
+        public int Stars => !Won?0:Continued?1:1+(Hits==0?1:0)+(Clock<=Vault.Par[Level-1]?1:0);
         public static float LiftHeight(float time)
         {
             // Pauses at both docks leave enough time for a player to board.
@@ -366,6 +384,8 @@ namespace ShadowRunner
             if(!Secret && Ground==Map.CacheDeck && Math.Abs(X-Map.CacheX)<38){
                 Secret=true; CachePop=.7f;Score+=500;Burst(Effect.Cache);
             }
+            if(Level==1 && !LessonSolved && Ground==LessonFloor && Math.Abs(X-LessonB)<54 &&
+                Echo>0 && EchoDeck==LessonFloor && Math.Abs(EchoX-LessonA)<54)LessonSolved=true;
             if(Map.LinkDeck>=0 && !Linked){
                 if(OnLink)SawLink=true;
                 if(CopyOnPad(Map.LinkA) || CopyOnPad(Map.LinkB))LinkGrace=1.25f;
@@ -550,6 +570,44 @@ namespace ShadowRunner
         {
             Burst(Effect.Hurt); Hits++; Chain=0; ChainTime=0; Score=Math.Max(0,Score-100);
             if(Lives>0 && --Lives==0) { Failed=true; return; }
+            ReturnToCheckpoint();
+        }
+        // Continue and practice cannot be encoded as competitive input. They never
+        // change the respawn positions of historical verified routes.
+        public bool Recover(bool practice=false)
+        {
+            if(Won || Daily || Weekly || (!practice && !CanContinue))return false;
+            if(!FindLanding())return false;
+            Continued=true; Lives=practice?-1:1; Failed=false; DeathCause=0;
+            Chain=0; ChainTime=0; EchoCooldown=DashCooldown=LinkGrace=coyote=Landing=0;
+            ReturnToCheckpoint();
+            return true;
+        }
+        bool FindLanding()
+        {
+            // Preserve the earned deck when a patrol has walked onto the checkpoint.
+            // A fallback is always a stable floor, never a temporary bridge or lift.
+            for(int pass=0;pass<3;pass++){
+                int index=pass==0?checkpoint:pass==1 && Ascending?ExitDeck:Map.Ground;
+                if(index<0 || index>=Deck.Length || index==Lift || index==Map.Bridge ||
+                    !Solid(index) || Deck[index].Surface==Surface.Phase || Deck[index].Surface==Surface.Rail)continue;
+                var f=Deck[index];
+                if(f.R-f.L<82)continue;
+                float x=Math.Max(f.L+40,Math.Min(f.R-40,pass==0?safeX:pass==1 && Ascending?Exit:Map.Start));
+                for(int j=0;j<=2*(int)((f.R-f.L)/24+1);j++){
+                    float at=x+((j+1)/2)*24*(j%2==0?1:-1);
+                    if(at<f.L+40 || at>f.R-40)continue;
+                    bool clear=true;
+                    foreach(var t in Map.Traps)if(t.Deck==index && Math.Abs(t.X-at)<130)clear=false;
+                    foreach(var b in Bots)if(Math.Abs(b.Y-f.Y)<84 && Math.Abs(b.X-at)<112)clear=false;
+                    if(!clear)continue;
+                    safeX=at;checkpoint=index;return true;
+                }
+            }
+            return false;
+        }
+        void ReturnToCheckpoint()
+        {
             Invincible=Mode==0?2.4f:2; Respawn=.44f; X=safeX; Ground=checkpoint; Y=Deck[Ground].Y; Vx=Vy=TravelSpeed=Stride=LadderBlend=0;
             Gait=AirBlend=RunBlend=Brake=AlignX=BoostBlend=Lean=FootLoad=0;TurnFace=Facing;
             Written=Read=ReplayEnd=0; Echo=Dash=jumpBuffer=0; Jumping=false; Climbing=-1; grabLock=.12f; Departed=SideTicks=NeutralTicks=0;
