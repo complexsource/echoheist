@@ -127,7 +127,7 @@ namespace ShadowRunner
             var skew=Matrix4x4.identity;skew.m01=-.118f;skew.m03=52;
             GUI.matrix*=skew;
             for(int i=0;i<2;i++){
-                float y=26+i*174+offset;
+                float y=14+i*186+offset;
                 string name=i==0?"ECHO":"HEIST";
                 Text(82,y+14,688,266,name,247,Dim(Ink,.93f));
                 Text(75,y+7,688,266,name,247,i==0?RGB(0x167b96):RGB(0xbd572c));

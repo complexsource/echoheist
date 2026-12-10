@@ -32,3 +32,4 @@ button{border:0;border-radius:10px;background:#ffc34c;color:#071329;font:26px Di
 @media(orientation:portrait){#rotate[hidden]{display:flex!important}}
 @keyframes glow{from{opacity:.4;transform:rotate(45deg) translateY(7%)}to{opacity:1;transform:rotate(45deg) translateY(-7%)}}
 @media(prefers-reduced-motion:reduce){.seal,.seal i,.seal i:last-child{animation:none}}
+.audio-notice{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);background:#071329ed;color:#fff;border-radius:.6em;padding:.48em 1em;pointer-events:none;font:clamp(14px,2.4vw,24px) Display;white-space:nowrap}

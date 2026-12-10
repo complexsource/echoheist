@@ -83,10 +83,30 @@ window.echoPlayer=(()=>{
         .catch(()=>{ /* Storage may be restricted. The online player remains available. */ });
     }
     const script=document.createElement('script');script.src=source;script.onerror=failed;
-    script.onload=()=>createUnityInstance(canvas,config,n=>{
-      document.querySelector('progress').value=n;
-      el('message').textContent=(n>.88?'Opening the vault':'Loading Echo Heist')+'   /   '+Math.round(n*100)+'%';
-    }).then(player=>{instance=player;el('loading').hidden=true;canvas.focus({preventScroll:true});fit();cachePlayer();}).catch(failed);
+    script.onload=async()=>{
+      // Unity uses a blocking alert for browsers without Web Audio. Keep the game playable.
+      const original=window.alert;
+      let silent=false;
+      function unityAlert(message){
+        if(message==='Web Audio API is not supported in this browser'){silent=true;return;}
+        original.call(window,message);
+      }
+      window.alert=unityAlert;
+      try{
+        instance=await createUnityInstance(canvas,config,n=>{
+          document.querySelector('progress').value=n;
+          el('message').textContent=(n>.88?'Opening the vault':'Loading Echo Heist')+'   /   '+Math.round(n*100)+'%';
+        });
+        el('loading').hidden=true;canvas.focus({preventScroll:true});fit();cachePlayer();
+        if(silent){
+          const notice=document.createElement('div');
+          notice.className='audio-notice';notice.setAttribute('role','status');
+          notice.textContent='Audio unavailable on this browser';
+          frame.appendChild(notice);setTimeout(()=>notice.remove(),2600);
+        }
+      }catch(err){failed(err);}
+      finally{if(window.alert===unityAlert)window.alert=original;}
+    };
     document.head.appendChild(script);
   }
   return {boot,feedback,status:{},local:(method,value)=>{

@@ -38,10 +38,10 @@ namespace ShadowRunner
                 Mid(373,332,292,64,faster?"PERSONAL BEST":game.Hits==0?"CLEAN":"",34,Ice);
                 Mid(1027,332,265,64,earned>0?"+"+RoundToInt(earned*progress)+" CREDITS":"",34,Gold);
             }
-            else Mid(367,326,938,67,game.Count+" / "+game.Gems.Length+" CRYSTALS    /    "+game.Hits+" HITS",40,Gold);
+            else Mid(367,326,938,67,game.Count+" / "+game.Gems.Length+" CRYSTALS COLLECTED",40,Gold);
             Panel(383,400,906,105,Dim(Slate,.78f),21);
             Mid(353,399,966,60,(clear?RoundToInt(progress*game.Score):game.Score)+" PTS      /      "+game.Clock.ToString("F1")+"s      /      TARGET  "+Vault.Par[n-1]+"s",40,White);
-            string stats="CHAIN x"+game.PeakChain+"    /    "+game.Hits+" HITS    /    "+game.Stuns+" STUNNED    /    "+(game.Secret?"CACHE FOUND":"NO CACHE");
+            string stats= "BEST CHAIN  "+game.PeakChain+"x    /    HITS  "+game.Hits+"    /    STUNS  "+game.Stuns+"    /    "+(game.Secret?"CACHE FOUND":"NO CACHE");
             Mid(354,452,964,47,stats,29,Grey);
             string info=reward!=""?reward:pause?practice?"Your campaign save is safe.":!Campaign?"Returning home ends this attempt.":"Contract    /    "+HeistProfile.Brief[n-1]:
                 !clear?HintsAfterLoss[game.DeathCause]:game.Weekly?"RELAY    /    "+profile.WeeklyPoints+" PTS":

@@ -90,8 +90,8 @@ namespace ShadowRunner
                     bool done=i<profile.Stamp || profile.LastPaid==today && profile.Stamp==0;
                     bool hot=!done && i==profile.Stamp && profile.LastPaid!=today;
                     Panel(x,616,200,136,hot?Gold:Slate,20);
-                    Mark(done?11:26,x+100,614,19,done?Mint:hot?White:Grey);
-                    Mid(x,623,200,58,done?"CLAIMED":"DAY "+(i+1),30,hot?Ink:done?Ice:Grey);
+                    Mark(done?11:26,x+33,652,23,done?Mint:hot?Ink:Grey);
+                    Mid(x+23,623,177,58,done?"CLAIMED":"DAY "+(i+1),30,hot?Ink:done?Ice:Grey);
                     string name=code<0?HeistProfile.Payout[i]+" CR":(profile.Own(code/5,code%5) && !done?"120 CR":Items[code/5][code%5].ToUpperInvariant());
                     Mid(x,679,200,63,name,36,hot?Ink:White);
                 }

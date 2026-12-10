@@ -21,7 +21,7 @@ with sync_playwright() as p:
     page.on("console",console)
     page.on("pageerror",lambda e:errors.append(str(e)))
     def dismiss(dialog):
-        if "Web Audio API" not in dialog.message:errors.append(dialog.message)
+        errors.append(dialog.message)
         print(dialog.message[:140],flush=True)
         dialog.dismiss()
     page.on("dialog",dismiss)
