@@ -49,13 +49,11 @@ Shader "Runner/Stage"
         c=lerp(c*.82,sky,dusk*.72);
         c=lerp(c,trim*.34+.024,max(beam,brace)*.93)+trim*bevel*(.62+1.9*flash);
       }else{
-        half3 distanceTone=lerp(trim*.24,trim*.72+half3(.06,.03,.09),step(1.,v.uv.y));
-        c=lerp(c,distanceTone,smoothstep(0.,95.,border));
-        if(v.uv.y<0.) {
-          float pipe=abs(frac((border+7.)/86.)-.5);
-          float led=1.-smoothstep(.08,.1,abs(frac(p.x/211.)-.5));
-          c+=trim*(1.-smoothstep(.022,.052,pipe))*(.36+.68*led);
-        }
+        // Continue the painted deck into a soft shadow behind the controls.
+        // Repeated horizontal details here read as screen artifacts during camera motion.
+        half3 shadow=lerp(trim*.36,half3(.016,.03,.063),smoothstep(30.,230.,border));
+        half3 distanceTone=lerp(shadow,trim*.72+half3(.06,.03,.09),step(1.,v.uv.y));
+        c=lerp(c,distanceTone,smoothstep(0.,116.,border));
       }
     }
     float2 q2=(v.uv-.5)*float2(1.18,1);

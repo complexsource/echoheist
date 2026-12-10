@@ -262,8 +262,8 @@ namespace ShadowPartner.Editor
                 PlayerSettings.productName="Echo Heist";
                 PlayerSettings.bundleVersion="1.6.0";
                 bool hosted=Environment.GetEnvironmentVariable("ECHO_HOSTED")=="1";
-                if(android)PlayerSettings.Android.bundleVersionCode=hosted?11:9;
-                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber=hosted?"10":"8";
+                if(android)PlayerSettings.Android.bundleVersionCode=hosted?12:9;
+                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber=hosted?"11":"8";
                 PlayerSettings.SplashScreen.show=false;
                 if(!web)
                 {

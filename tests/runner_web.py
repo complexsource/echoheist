@@ -506,6 +506,62 @@ with sync_playwright() as p:
             page.wait_for_timeout(990)
         assert not errors,errors
         print('PASS full canvas, safe Pause and Jump on eight landscape layouts including 874x402 and foldable')
+    def transition_lines():
+        # Read the real post-draw buffer in the same animation frame. A screenshot after the
+        # menu settles cannot catch the moving line. Only this opt-in test reads GPU pixels.
+        page.add_init_script("""(()=>{
+          const proto=WebGL2RenderingContext.prototype, draw=proto.drawElements, raf=window.requestAnimationFrame.bind(window);
+          let context, dirty=false, pixels;
+          window.rows=[];
+          proto.drawElements=function(...args){
+            if(this.canvas.id==='game'){context=this;dirty=true;}
+            return draw.apply(this,args);
+          }
+          window.requestAnimationFrame=fn=>raf(t=>{
+            fn(t);
+            if(!dirty || !window.probe || !context || !window.echoPlayer?.status)return;
+            dirty=false;
+            const gl=context,w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+            if(gl.getParameter(gl.FRAMEBUFFER_BINDING))return;
+            if(!pixels || pixels.length!==w*h*4)pixels=new Uint8Array(w*h*4);
+            gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+            let top=0,best=0,line=-1;
+            // Compare each row with both sides. A sweep changes most of the width
+            // at once. Ordinary menu separators and labels only change local pixels.
+            const gap=6*w*4;
+            for(let y=0;y<h-7;y++){
+              let n=0;
+              for(let j=0;j<64;j++){
+                const i=((h-1-y)*w+Math.floor((j+.5)*w/64))*4;
+                let g=pixels[i+1],blue=pixels[i+2];
+                if(y<7 && g>125 && blue>115 && g>pixels[i]+40)top++;
+                if(y<7 || g<22 || blue<29)continue;
+                if(g>Math.max(pixels[i-gap+1],pixels[i+gap+1])+9 &&
+                   blue>Math.max(pixels[i-gap+2],pixels[i+gap+2])+9 && g-pixels[i]>12)n++;
+              }
+              if(n>best){best=n;line=y;}
+            }
+            rows.push([window.echoPlayer.status.page,top,best,line]);
+          });
+        })()""")
+        page.goto(url,wait_until="domcontentloaded",timeout=100000)
+        ready()
+        visits=[]
+        for x,y,dest in [(529,845,5),(330,684,13),(1458,97,5),(1452,99,0),(345,621,6),
+                         (840,828,2),(1597,54,3),(846,747,5),(1450,95,3),(735,626,2)]:
+            page.evaluate("()=>{window.rows=[];window.probe=true}")
+            tap(x,y,dest,440)
+            samples=page.evaluate("()=>{window.probe=false;return window.rows}")
+            rows=[row for row in samples if row[0]==dest]
+            assert len(rows)>=2,(dest,samples)
+            top=max(row[1] for row in rows)
+            stripes=[row[3] for row in rows if row[2]>=52]
+            print('Page',dest,'frames',len(rows),'top cyan pixels',top,'full-width stripes at y',stripes,flush=True)
+            visits.append((top,stripes))
+            if dest==6:capture("how-to-play-clean")
+        assert not errors,errors
+        assert all(top<150 and not stripes for top,stripes in visits),visits
+        print("PASS no cyan sweep or double edge on ten screen changes")
     def feedback_test():
         # Tap only the real UI. Measure the final Web Audio bus and the composited controller
         # pixels so a changed preference with a silent output or opaque bezel fails this test.
@@ -739,6 +795,8 @@ with sync_playwright() as p:
             two_thumbs();sys.exit(0)
         if "--devices" in sys.argv:
             devices();sys.exit(0)
+        if "--lines" in sys.argv:
+            transition_lines();sys.exit(0)
         if "--feedback" in sys.argv:
             feedback_test();sys.exit(0)
         if "--tune" in sys.argv:

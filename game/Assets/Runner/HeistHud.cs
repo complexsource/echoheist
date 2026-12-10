@@ -91,11 +91,7 @@ namespace ShadowRunner
             GUI.matrix=Matrix4x4.TRS(new Vector3(left,top,0),Quaternion.identity,new Vector3(scale,scale,1));
             if(!Active && page!=Page.Collection)GUI.DrawTexture(view,cover,ScaleMode.ScaleAndCrop);
             if(page!=Page.Play && page!=Page.Home && page!=Page.Collection)Box(view.x,view.y,view.width,view.height,Dim(Ink,page==Page.Result?.54f:Active?.76f:.88f));
-            if(page!=Page.Play && page!=Page.Home && !Active && page!=Page.Collection){
-                GUI.DrawTexture(view,veil);
-                Box(view.x,view.y,view.width,6,Dim(Mint,.9f));
-                Box(view.x,view.y+6,view.width,3,Dim(Ice,.16f));
-            }
+            if(!Active && page!=Page.Home && page!=Page.Collection)GUI.DrawTexture(view,veil);
             if(!profile.Reduced && page!=Page.Play){
                 float start=page==Page.Result && game.Won?.65f:0;
                 float t=1-Clamp01((Time.unscaledTime-changed-start)*4.7f);
@@ -133,8 +129,9 @@ namespace ShadowRunner
             }
             float fade=1-(Time.unscaledTime-changed)/.23f;
             if(page!=Page.Result && !profile.Reduced && fade>0){
-                Box(view.x,view.y-30,view.width,view.height+60,Dim(Ink,fade*fade*.66f));
-                if(!profile.Saver)Box(view.x,view.y+(1-fade)*view.height,view.width,3,Dim(Ice,.18f*fade));
+                // Keep the fade independent of menu motion and the scaled safe-area canvas.
+                GUI.matrix=Matrix4x4.identity;
+                Box(0,0,Screen.width,Screen.height,Dim(Ink,fade*fade*.66f));
             }
             GUI.matrix=matrix;click=false;
         }
