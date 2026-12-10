@@ -4,6 +4,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.16" />
+    <Content Include="hub.js" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../game/Assets/Runner/RunnerGame.cs;../game/Assets/Runner/Vaults.cs;../game/Assets/Runner/HeistProfile.cs;../game/Assets/Runner/HeistRules.cs"/>
   </ItemGroup>
 </Project>

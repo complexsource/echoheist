@@ -468,3 +468,21 @@ if(args.Length==0){
     Console.WriteLine($"PASS active hazards, echo switches and 180,000 randomized ticks. {allocated} managed bytes during tick loops. {timer.ElapsedMilliseconds} ms.");
     Check(allocated<8192,"Unexpected simulation allocations");
 }
+
+{
+    var p=new HeistProfile();int earned=0;
+    for(int i=0;i<7;i++){
+        earned+=p.CheckIn(707+i);
+        Check(p.CheckIn(707+i)==0 && p.CheckIn(600)==0,"Repeated or backdated login");
+    }
+    Check(earned==235 && p.LoginChain==7,"Seven-day reward");
+    Check(p.CheckIn(715)==10 && p.LoginChain==1,"Login after gap");
+    Check(p.EventRewards(100,3,1,2,6)==120 && p.EventRewards(100,10,10,10,10)==0,"Weekly prize paid once");
+    Check(p.OwnStyle(3) && p.OwnStyle(5) && !p.OwnStyle(4),"Four-week season outfit");
+    Check(p.EventRewards(99,8,8,8,10)==0 && p.EventRewards(101,3,0,0,3)==40,"New week and prior week");
+    Check(!p.Wear(-1) && !p.Wear(7) && !p.Wear(6),"Locked outfit");
+    int before=p.Credits;
+    Check(p.Wear(1) && p.Wear(1) && p.Credits==before-100 && p.Valid,"Outfit bought twice");
+    Check(p.Wear(0) && p.OwnStyle(1) && p.Wear(3) && p.Valid,"Return to locker");
+    Console.WriteLine("PASS login streak, reset, repeat guard, weekly awards, rotating season and permanent outfits");
+}

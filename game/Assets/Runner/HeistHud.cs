@@ -118,6 +118,7 @@ namespace ShadowRunner
             switch(page){
                 case Page.Home: Home();break;
                 case Page.Finale: Career();break;
+                case Page.Club: Club();break;
                 case Page.Daily: case Page.Contracts: Contracts();break;
                 case Page.Controls: TouchSettings();break;
                 case Page.Collection: Collection();break;
@@ -166,6 +167,8 @@ namespace ShadowRunner
             if(Button(107,810,263,77,"RECORDS",false,33,6)){aim=profile.Mode;Show(Page.Records);}
             if(Button(391,810,265,77,"SETTINGS",false,33)){back=Page.Home;Show(Page.Settings);}
             if(Button(1262,802,338,85,"LOCKER   /   "+profile.Credits,false,34,8))Show(Page.Collection);
+            if(Button(687,802,236,85,"CREW",false,34,18))OpenClub();
+            if(profile.CheckDay<Today){Dot(913,810,14,Ink);Dot(913,810,9,Mint);}
             if(Button(944,802,298,85,"WEEKLY RELAY",false,32,9))Show(Page.Contracts);
             if(profile.LastPaid<Today){Dot(646,710,15,Ink);Dot(646,710,10,Gold);}
             Panel(963,46,396,81,Dim(Ink,.90f),24);
@@ -287,7 +290,7 @@ namespace ShadowRunner
             if(Header("PERSONAL LEADERBOARD","Top five campaign scores on this device. Ties go to the faster escape.",Page.Home))return;
             for(int i=0;i<3;i++)if(Button(89+i*505,223,478,81,HeistProfile.Modes[i],aim==i))aim=i;
             if(profile.LegacyRuns?.Length==15 && profile.LegacyRoutes?.Length==15 && profile.LegacyMillis?.Length==15){
-                if(Button(89,790,353,91,legacy?"SHOW 1.5":"1.4 ARCHIVE",legacy,29))legacy=!legacy;
+                if(Button(89,790,353,91,legacy?"CURRENT":"1.4 ARCHIVE",legacy,29))legacy=!legacy;
             }else legacy=false;
             var runs=legacy?profile.LegacyRuns:profile.Runs;
             var routes=legacy?profile.LegacyRoutes:profile.Routes;
@@ -301,7 +304,7 @@ namespace ShadowRunner
                 if(has){Mid(880,y,270,70,(millis[j]/1000f).ToString("F2")+" s",36,White);Mid(1190,y,340,70,runs[j]+" PTS",39,Gold);}
             }
             if(Button(490,790,692,91,"ACHIEVEMENTS",true))Show(Page.Medals);
-            if(Local && Button(1210,790,366,91,"LOCAL HUB"))OpenLocal();
+            if(Button(1210,790,366,91,"CREW RANKS"))OpenClub(1);
         }
         static readonly int[] BadgeMarks={13,27,1,2,20,5,6,18,28,26,4,11,2,9,27,16,20,17,5,26,9,13,8,6};
         void Medals()

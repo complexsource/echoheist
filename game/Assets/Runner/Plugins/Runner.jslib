@@ -6,10 +6,29 @@ mergeInto(LibraryManager.library, {
     var state=window.echoPlayer.status;
     state.page=p;state.level=l;state.score=s;state.count=c;state.x=x;state.y=y;state.flags=f;state.lives=h;
   },
-  EchoLocal: function (op,data) {
-    if ((location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') || !window.echoHub) return 0;
-    if (op) window.echoHub(op,UTF8ToString(data));
-    return 1;
+  $echoAlloc: function(str){
+    var size=lengthBytesUTF8(str)+1;
+    var ptr=_malloc(size);
+    stringToUTF8(str,ptr,size);return ptr;
+  },
+  EchoServer__deps: ['$echoAlloc'],
+  EchoAccess__deps: ['$echoAlloc'],
+  EchoAsk__deps: ['$echoAlloc'],
+  EchoServer: function(){
+    var url=window.echoHub?location.origin:"";
+    return echoAlloc(url);
+  },
+  EchoAccess: function(k,v,write){
+    var key=UTF8ToString(k);
+    if(write)localStorage.setItem(key,UTF8ToString(v));
+    return echoAlloc(localStorage.getItem(key)||"");
+  },
+  EchoAsk: function(caption){return echoAlloc(window.prompt(UTF8ToString(caption),"")||"");},
+  EchoShare: function(message){
+    var value=UTF8ToString(message);
+    var fallback=function(){ window.prompt("Copy to share",value); };
+    if(navigator.share)navigator.share({text:value}).catch(function(e){if(e.name!=="AbortError")fallback();});
+    else fallback();
   },
   EchoFeedback: function (effect,sound,vibrate) { window.echoPlayer.feedback(effect,sound,vibrate); }
 });

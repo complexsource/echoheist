@@ -1,16 +1,18 @@
 """Run against the local-only server after generating 1.tape … 10.tape."""
 import json
-import secrets
+import os
 import urllib.error
 import urllib.request
 from pathlib import Path
 
-url = "http://127.0.0.1:8787/api/"
-token = secrets.token_hex(32)
-second = secrets.token_hex(32)
+url=os.environ.get("ECHO_TEST_URL","http://127.0.0.1:8787/")+"api/"
+tapes=Path(os.environ.get("ECHO_TEST_TAPES","Builds"))
+token = ""
 
-def request(route, value=None, method=None, key=token, status=200):
+def request(route, value=None, method=None, key=None, status=200,rev=None):
+    if key is None:key=token
     headers = {"Content-Type": "application/json", "Authorization": "Bearer " + key}
+    if rev is not None:headers["If-Match"]=str(rev)
     req = urllib.request.Request(url+route, None if value is None else json.dumps(value).encode(), headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=15) as response:
@@ -22,15 +24,19 @@ def request(route, value=None, method=None, key=token, status=200):
         return json.loads(data)
 
 request("me",key="fake",status=401)
+request("me",key="a"*64,status=401)
+token=request("guest",{},"POST")["token"]
+second=request("guest",{},"POST")["token"]
 me = request("me")
 request("save", {"Best":[],"Gear":[]}, "PUT",status=400)
-profile = {"Best":[0]*30,"Gear":[0]*6,"Unlocked":2}
-request("save",profile,"PUT",status=204)
+profile = {"Best":[0]*30,"Gear":[0]*6,"Unlocked":2,"LegacyRuns":[],"LegacyRoutes":[],"LegacyMillis":[]}
+request("save",profile,"PUT",status=428)
+request("save",profile,"PUT",status=204,rev=0)
 assert request("save") == profile
 request("save",key=second,status=404)
 guides=Path("game/Assets/Runner/Resources/HeistRoutes.txt").read_text().splitlines()
 for n in range(1,11):
-    tape=Path("Builds",str(n)+".tape").read_text()
+    tape=(tapes/(str(n)+".tape")).read_text()
     submission={"kind":"campaign","level":n,"mode":1,"day":0,"leg":-1,"tape":tape,"points":99999999}
     score=request("race",submission)
     assert 500 <= score["points"] < 100000
@@ -63,3 +69,41 @@ for leg in range(3):
     else: assert combined==[{"id":me["id"],"points":points,"ms":ms}]
 assert request("board?kind=campaign&level=1&mode=1&friend=")
 print("PASS ten verified races, fastest runs, daily and combined weekly checks, duplicate suppression, tampered inputs, private profiles, friend filters and ghost download")
+request("profile",{"name":"<script>","avatar":2},"PUT",status=400)
+assert request("profile",{"name":"Comet-09","avatar":2},"PUT")["name"]=="Comet-09"
+for i in range(3):
+    u=request("checkin",{},"POST")
+    assert u["total"]==u["streak"]==1 and u["lastLogin"]==me["day"]
+assert u["wins"]==10 and u["seasonWins"]==10
+request("save",profile,"PUT",rev=0,status=409)
+request("save",profile,"PUT",rev=1,status=204)
+request("save",profile,"PUT",rev=1,status=409)
+other=request("me",key=second)["id"]
+def social(act,ident):return dict(action=act,id=ident,level=1,mode=1)
+request("challenge",social("send",other),"POST",status=403)
+request("friend",social("request",other),"POST",status=204)
+request("friend",social("accept",other),"POST",status=400)
+assert request("friends",key=second)["rows"][0]["status"]=="invite"
+request("friend",social("accept",me["id"]),"POST",key=second,status=204)
+request("challenge",social("send",other),"POST",status=204)
+assert request("challenges",key=second)["rows"][0]["name"]=="Comet-09"
+board="board?kind=campaign&level=1&mode=1&crew=true&details=true"
+assert any(r["id"]==me["id"] for r in request(board,key=second)["rows"])
+ghost="ghost/"+me["id"]+"?level=1&mode=1&invite=true"
+assert request(ghost,key=second)["tape"]
+request(ghost,status=404)
+request("friend",social("remove",other),"POST",status=204)
+request(ghost,key=second,status=404)
+assert not request(board,key=second)["rows"]
+for kind in ["device","recovery"]:
+    code=request("code",{"code":kind},"POST")["code"]
+    restore=request("redeem",{"code":code},"POST")
+    request("redeem",{"code":code},"POST",status=400)
+    assert restore["id"]==me["id"] and request("save",key=restore["token"])==profile
+    if kind=="device":assert request("me")["id"]==restore["id"]
+    else:request("me",status=401)
+    token=restore["token"]
+request("account",method="DELETE",status=204)
+request("me",status=401)
+request("account",method="DELETE",key=second,status=204)
+print("PASS sessions, profile validation, check-in idempotency, sync conflict, friend permissions, invitations, recovery, revocation and deletion")

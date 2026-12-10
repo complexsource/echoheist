@@ -78,7 +78,7 @@ window.echoPlayer=(()=>{
     el('reload').onclick=()=>location.reload();
     // Start caching after first paint so the initial download stays on the critical path.
     function cachePlayer(){
-      if(!('serviceWorker' in navigator) || !isSecureContext || window.echoHub)return;
+      if(!('serviceWorker' in navigator) || !isSecureContext)return;
       const build=/Build\/([a-f0-9]{32})\.loader/.exec(source);
       if(build)navigator.serviceWorker.register('./offline.js?v='+build[1],{scope:'./',updateViaCache:'none'})
         .catch(()=>{ /* Storage may be restricted. The online player remains available. */ });
@@ -110,7 +110,5 @@ window.echoPlayer=(()=>{
     };
     document.head.appendChild(script);
   }
-  return {boot,feedback,status:{},local:(method,value)=>{
-    if(location.hostname==='localhost'||location.hostname==='127.0.0.1')instance?.SendMessage('Echo Heist',method,value);
-  }};
+  return {boot,feedback,status:{}};
 })();

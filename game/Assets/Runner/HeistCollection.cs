@@ -24,7 +24,7 @@ namespace ShadowRunner
             new[]{0xff9327,0x65fff6,0xff58bb,0xffe690}
         };
         void PreviewGear(){
-            Look();
+            Look();art.Suit=profile.Suit;art.Armor=profile.Gear[1];
             switch(tab){
                 case 0:art.Suit=item;break;
                 case 1:art.Armor=item;break;
@@ -64,7 +64,7 @@ namespace ShadowRunner
             if(profile.Gift(tab,item))locked=tab==2?"CLEAR THE CAMPAIGN":tab==3?"FINISH A WEEKLY RELAY":tab==5?"ALL 50 OBJECTIVES":item==3?"5 VAULT CONTRACTS":"10 VAULT CONTRACTS";
             bool ready=!equipped && (own || price>0 && price<=profile.Credits);
             string label=equipped?"EQUIPPED":own?"EQUIP":price==0?locked:ready?"BUY & EQUIP    /    "+price:"NEED "+(price-profile.Credits)+" MORE CREDITS";
-            if(Button(554,794,563,86,label,ready,34) && ready && profile.Equip(tab,item)){SavePrefs();Look();}
+            if(Button(554,794,563,86,label,ready,34) && ready && profile.Equip(tab,item)){profile.Style=0;SavePrefs();Look();}
         }
         int CurrentLeg => profile.Week==HeistProfile.WeekOf(Today)?profile.Leg:0;
         void Relay(){

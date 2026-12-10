@@ -10,6 +10,37 @@ namespace ShadowRunner
         public int[] Gear=new int[6];
         public bool Race=true, Wide, Shake=true;
         public int Season, IntroMask;
+        // One claim per UTC day. Competition rewards are based on server-verified finishes.
+        public int CheckDay=-1,LoginChain,EventWeek=-1,EventMask,Style,Styles;
+        public static readonly string[] Looks={"Locker","Afterglow","Sea glass","Ultraviolet","Solar flare","Blue shift","Firefly"};
+        public static readonly int[] Tints={0,0xff5984,0x46ffbe,0xbd84ff,0xffa947,0x5acaff,0xdaff54};
+        public static readonly string[] Festivals={"SOLAR CIRCUIT","BLUE HOUR","FIREFLY NIGHTS"};
+        public bool OwnStyle(int i)=>i==0 || i>0 && i<Looks.Length && (Styles&(1<<i))!=0;
+        public bool Wear(int i){
+            if(i<0||i>=Looks.Length)return false;
+            if(!OwnStyle(i)){
+                if(i>2||Credits<i*100)return false;
+                Credits-=i*100;Styles|=1<<i;
+            }
+            Style=i;return true;
+        }
+        public int CheckIn(int day,int verifiedStreak=0){
+            if(day<=CheckDay)return 0;
+            LoginChain=verifiedStreak>0?verifiedStreak:day==CheckDay+1?LoginChain+1:1;
+            CheckDay=day;
+            int prize=LoginChain%7==0?100:10+5*((LoginChain-1)%7);
+            Credits+=prize;return prize;
+        }
+        public int EventRewards(int week,int wins,int clean,int echoes,int month){
+            if(week<EventWeek)return 0;
+            if(week>EventWeek){EventWeek=week;EventMask=0;}
+            int mask=(wins>=3?1:0)|(clean>=1?2:0)|(echoes>=2?4:0);
+            int prize=Bits(mask & ~EventMask)*40;
+            EventMask|=mask;Credits+=prize;
+            if(EventMask==7)Styles|=1<<3;
+            if(month>=6)Styles|=1<<(4+week/4%3);
+            return prize;
+        }
         public int[] LegacyBest,LegacyRuns,LegacyTimes,LegacyRoutes,LegacyMillis;
         public void NewSeason(){
             if(Season>=6)return;
@@ -122,7 +153,7 @@ namespace ShadowRunner
         public int[] Runs=new int[15], Routes=new int[15], Millis=new int[15];
         public int Total { get { int n=0; foreach(int v in Stars) n+=v; return n; } }
         public int Suits => Total>=20?4:Total>=10?3:Total>=3?2:1;
-        public bool Valid => Unlocked>=1 && Unlocked<=10 && Mode>=0 && Mode<=2 && Best?.Length==30 &&
+        public bool Valid => OwnStyle(Style) && LoginChain>=0 && LoginChain<=1000000 && EventMask>=0 && EventMask<8 && Unlocked>=1 && Unlocked<=10 && Mode>=0 && Mode<=2 && Best?.Length==30 &&
             Times?.Length==30 && Stars?.Length==10 && Runs?.Length==15 && Routes?.Length==15 &&
             Millis?.Length==15 && Gear?.Length==6 && Suit>=0 && Suit<6 && Own(0,Suit) && ValidKit();
         public static readonly string[] Modes={"RELAXED","NORMAL","EXPERT"};

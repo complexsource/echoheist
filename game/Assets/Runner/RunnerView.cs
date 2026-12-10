@@ -16,7 +16,7 @@ namespace ShadowRunner
         RunnerArt art;
         RunnerGame game;
         HeistProfile profile;
-        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale }
+        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club }
         Page page, back;
         const string Preferences="echo.profile.1", Run="echo.run.1", Slot="echo.level.1";
         const float Width=1672, Height=941;
@@ -52,7 +52,7 @@ namespace ShadowRunner
         string BestTape=>"echo.fast.6."+game.Mode+"."+game.Level;
         bool Campaign=>!practice && !game.Daily && !game.Weekly;
         void Look(){
-            art.Suit=profile.Suit;art.Armor=profile.Gear[1];art.Visor=profile.Gear[2];
+            art.Suit=profile.Style>0?5+profile.Style:profile.Suit;art.Armor=profile.Style>0?4+profile.Style:profile.Gear[1];art.Visor=profile.Gear[2];
             art.Trail=profile.Gear[3];art.Projection=profile.Gear[4];art.Emote=profile.Gear[5];
         }
         float Side(float x)=>profile.Mirror?Width-x:x;
@@ -108,7 +108,7 @@ namespace ShadowRunner
             QualitySettings.vSyncCount=0;QualitySettings.antiAliasing=2;
             art=new RunnerArt(cam,this); cover=Decode(Cover);
             Input.multiTouchEnabled=true;
-            InitSounds(); Fit(); Show(Page.Home);
+            InitSounds(); Fit(); Show(Page.Home);InitClub();
 #if UNITY_ANDROID || UNITY_IOS
             if(!profile.Reduced){hero=Decode(Resources.Load<TextAsset>("HeistHero"));bootTime=Time.unscaledTime+1.32f;}
 #endif
@@ -205,7 +205,7 @@ namespace ShadowRunner
             if(target==Page.Levels){browsingPractice=false;focusVault=profile.Pursuit-1;}
             if(target==Page.Medals)badgePage=0;
         }
-        void SavePrefs(){ PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile)); PlayerPrefs.Save(); }
+        void SavePrefs(){ PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile));DirtyClub(); PlayerPrefs.Save(); }
         void Store()
         {
             if(game==null || !Campaign || game.Won || game.Failed)return;
@@ -300,7 +300,7 @@ namespace ShadowRunner
                     ReportRace(packed);
                 }
                 int before=profile.Contracts;
-                profile.Record(game);
+                profile.Record(game);ReportMedals();
                 newMission=before!=profile.Contracts;
             }
             earned=profile.Credits-old;
@@ -353,7 +353,7 @@ namespace ShadowRunner
         }
         void Update()
         {
-            Fit();click=false;
+            Fit();click=false;ClubTick();
             int touches=Input.touchCount;
             for(int i=0;i<touches;i++){
                 var t=Input.GetTouch(i);

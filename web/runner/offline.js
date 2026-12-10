@@ -13,6 +13,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
   // Multiple links and the loading screen share an icon. Cache.addAll rejects duplicate URLs.
   const assets=new Set(['icon.png','maskable.png','game.webmanifest','Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf',...files,
      ...(html.match(/(?:icon\.png|runner\.(?:css|js))\?v=[\d.]+/g)||[])]);
+  if(html.includes("src='/hub.js'"))assets.add('hub.js');
   const cache=await caches.open(current);
   await cache.addAll(Array.from(assets,file=>new Request(new URL(file,scope),{cache:file.startsWith('Build/')?'force-cache':'no-cache'})));
   await cache.put(index,response);
@@ -28,7 +29,7 @@ self.addEventListener('fetch',event=>{
   const path=new URL(req.url).pathname.slice(new URL(scope).pathname.length);
   if(!path||path==='index.html'){
     event.respondWith(fetch(req,{cache:'no-cache'}).then(async res=>res.ok?res:(await caches.match(index))||res).catch(()=>caches.match(index)));
-  }else if(/^(Build\/[a-f0-9]{32}\.|runner\.|Barlow|icon\.png|maskable\.png|game\.webmanifest)/.test(path)){
+  }else if(/^(Build\/[a-f0-9]{32}\.|runner\.|hub\.js|Barlow|icon\.png|maskable\.png|game\.webmanifest)/.test(path)){
     event.respondWith(caches.open(current).then(async c=>(await c.match(req))||fetch(req)));
   }
 });

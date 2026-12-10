@@ -1,0 +1,230 @@
+using System;
+using UnityEngine;
+using static UnityEngine.Mathf;
+
+namespace ShadowRunner
+{
+    public sealed partial class RunnerView
+    {
+        static readonly string[] Panels={"EVENTS","RANKS","FRIENDS","RACES","OUTFITS","ACCOUNT"};
+        static readonly string[] Difficulties={"RELAXED","NORMAL","EXPERT"};
+        static readonly string[] Contests={"VAULT","DAILY","WEEKLY"};
+        static readonly int[] Emblems={13,18,5,8,9,6};
+        void OpenClub(int tab=0){
+            Show(Page.Club);banner="";filterMode=profile.Mode;filterVault=Clamp(profile.Next,1,profile.Unlocked);
+            ChangeTab(tab);if(Joined && !busy && section==0)Sync();
+        }
+        void ChangeTab(int index){
+            section=index;secret=confirm="";banner="";signIn=false;offset=0;rows=Array.Empty<Row>();wardrobe=profile.Style;
+            if(index>=1 && index<=3)ListRows();
+        }
+        void Portrait(float x,float y,int index,int size){
+            int i=Clamp(index,0,5);
+            Color tint=RGB(HeistProfile.Tints[i+1]);
+            Dot(x,y,size,Dim(tint,.21f));Dot(x,y,size*.84f,Ink);Mark(Emblems[i],x,y,size*.62f,tint);
+        }
+        void Club(){
+            if(Header("CREW",busy?"Connecting...":clash?"Two saves found. Open Account to choose which progress to keep.":banner!=""?banner:
+                Ready?(IsLocal?"Local server":"Connected")+"    /    "+me.name+"    /    "+me.id:Joined?"Offline    /    Progress will sync when you reconnect":"Play offline or join a crew to share verified runs.",Page.Home))return;
+            Panel(88,222,322,666,Dim(Slate,.96f),28);
+            for(int i=0;i<6;i++){
+                int y=246+i*104;
+                if(section==i){Box(102,y,293,89,Line,18);Box(102,y+18,5,53,Mint,2);}
+                Mark(i==0?5:i==1?6:i==2?18:i==3?3:i==4?8:17,151,y+45,24,section==i?Mint:Grey);
+                Text(199,y,188,89,Panels[i],34,section==i?White:Grey);
+                if(Hit(102,y,293,89)){ChangeTab(i);return;}
+            }
+            if(section==0)Events();
+            else if(section==4)Outfits();
+            else if(section==5)AccountPanel();
+            else if(!Ready)ConnectPanel();
+            else Table();
+        }
+        void Events(){
+            int day=Ready?me.day:Today,week=HeistProfile.WeekOf(day),season=week/4%3;
+            int stamp=profile.LoginChain,streak=Ready?me.streak:stamp;
+            Panel(438,222,1142,208,Slate,26);
+            Mark(5,515,324,42,Gold);
+            Text(592,246,591,72,"DAILY DROP",50,White);
+            Text(593,320,610,64,streak+" day streak    /    "+profile.Credits+" credits",33,Grey,false,true);
+            bool taken=profile.CheckDay>=day;
+            if(Button(1200,277,340,94,taken?"COLLECTED":"COLLECT",!taken,37) && !taken && !busy){
+                if(Ready)Call("checkin","POST","{}",(s,r)=>{
+                    me=JsonUtility.FromJson<Account>(s);ClaimDrop(me.day,me.streak);
+                });else ClaimDrop(day,0);
+            }
+            Panel(438,450,1142,436,Slate,26);
+            var color=RGB(HeistProfile.Tints[4+season]);
+            Text(478,469,690,71,HeistProfile.Festivals[season],51,color);
+            Mid(1195,483,342,53,"WEEK "+(week%4+1)+"  /  4",29,Grey);
+            Text(478,541,1028,53,Ready?"Clear 6 different vaults this season for the "+HeistProfile.Looks[4+season]+" outfit.":"Connect to qualify for weekly prizes and a seasonal outfit.",32,White,false,true);
+            int progress=Ready?me.seasonWins:0;
+            for(int i=0;i<6;i++)Box(480+i*177,609,164,11,i<progress?color:Line,5);
+            Text(478,643,1080,46,"WEEKLY MISSIONS    /    40 CREDITS EACH",27,Ice);
+            MissionStat(480,"Escape vaults",Ready?me.wins:0,3);
+            MissionStat(820,"Clean escape",Ready?me.clean:0,1);
+            MissionStat(1160,"Use an Echo",Ready?me.echo:0,2);
+            if(Button(478,778,505,78,Ready?"OPEN DAILY HEIST":"CONNECT",true,32)){
+                if(Ready)Show(Page.Daily);else ChangeTab(5);
+            }
+            if(Button(1002,778,533,78,"WEEKLY RELAY",false,32))Show(Page.Contracts);
+        }
+        void ClaimDrop(int day,int streak){
+            int prize=profile.CheckIn(day,streak);if(prize==0)return;
+            banner="Daily drop collected    /    +"+prize+" credits";SavePrefs();UiTick();
+        }
+        void MissionStat(int x,string label,int value,int goal){
+            Text(x,693,271,55,label,31,White,false,true);Mid(x+228,693,94,55,Min(value,goal)+" / "+goal,31,value>=goal?Mint:Grey);
+        }
+        void Outfits(){
+            int i=wardrobe;
+            Color c=i==0?Ice:RGB(HeistProfile.Tints[i]);
+            Panel(438,222,1142,666,Slate,26);
+            Text(481,251,705,68,"SIGNATURE OUTFITS",49,White);
+            Mid(1194,253,342,64,profile.Credits+" CREDITS",34,Gold);
+            for(int j=0;j<7;j++){
+                int x=542+j*154;
+                if(i==j)Dot(x,412,68,c);
+                Dot(x,412,62,Ink);Mark(8,x,412,38,j==0?Grey:RGB(HeistProfile.Tints[j]));
+                if(Hit(x-71,344,142,142)){wardrobe=j;return;}
+            }
+            Mid(475,506,1064,92,HeistProfile.Looks[i].ToUpperInvariant(),62,c);
+            bool own=profile.OwnStyle(i),ready=own||i<3&&profile.Credits>=i*100;
+            string rule=i==0?"Use the scarf and armor from your locker.":own?"Unlocked. Your locker accessories stay equipped.":
+                i<3?"Permanent outfit    /    "+(100*i)+" credits":i==3?"Complete all 3 weekly missions in one week.":"Escape 6 different vaults during "+HeistProfile.Festivals[i-4]+".";
+            Mid(470,608,1075,62,rule,33,Grey);
+            if(Button(484,754,375,88,"LOCKER",false,34,8))Show(Page.Collection);
+            if(Button(880,754,649,88,profile.Style==i?"EQUIPPED":own?"EQUIP":i>2?"VIEW EVENTS":ready?"BUY & EQUIP":"EARN CREDITS",profile.Style!=i,35)){
+                if(ready && profile.Wear(i)){Look();SavePrefs();banner="Outfit equipped";}
+                else ChangeTab(0);
+            }
+        }
+        void ConnectPanel(){
+            Panel(438,222,1142,666,Slate,26);
+            Portrait(1004,351,0,65);
+            Mid(455,446,1100,83,Joined?"RECONNECT":origin==""?"OFFLINE EDITION":"JOIN THE CREW",58,White);
+            Mid(455,534,1100,65,origin==""?"This build has no server. You can still play, earn credits and equip outfits.":Joined?"Your device keeps unfinished uploads until you reconnect.":"Share verified scores and back up your progress with a guest ID.",31,Grey);
+            if(origin==""){
+                if(Button(494,656,512,90,reminders?"REMINDERS ON":"DAILY REMINDER",reminders,32))ToggleAlerts();
+                if(Button(1026,656,492,90,"RATE GAME",false,32))RateGame();
+            }else{
+                if(Button(494,656,512,90,Joined?"RETRY":"CREATE GUEST",true,35) && !busy){
+                    if(Joined)Sync();else Call("guest","POST","{}",(s,r)=>Grant(s,true));
+                }
+                if(Button(1026,656,492,90,"USE A CODE",false,35)&&!busy)Ask("recover","Device or recovery code");
+            }
+            if(Button(630,777,750,74,"SHARE ECHO HEIST",false,32))ShareGame(false);
+        }
+        void Table(){
+            bool board=section==1,people=section==2;
+            if(people||board&&kind==0){
+                if(Button(439,224,221,81,"VAULT  "+filterVault.ToString("00"),false,31)&&!busy){filterVault=filterVault%10+1;ListRows();}
+                if(Button(672,224,222,81,Difficulties[filterMode],false,29)&&!busy){filterMode=(filterMode+1)%3;ListRows();}
+            }
+            if(board){
+                if(Button(908,224,207,81,Contests[kind],false,31)&&!busy){kind=(kind+1)%3;ListRows();}
+                if(Button(1127,224,214,81,fastest?"FASTEST":"SCORE",false,31)&&!busy){fastest=!fastest;ListRows();}
+                if(Button(1353,224,226,81,friendsOnly?"FRIENDS":"GLOBAL",friendsOnly,31)&&!busy){friendsOnly=!friendsOnly;ListRows();}
+                if(kind>0)Text(444,227,451,76,kind==1?"VAULT "+me.daily+"    /    NORMAL":"ALL THREE LEGS",35,Ice);
+            }else if(people){
+                if(Button(906,224,322,81,"ADD BY ID",true,31)&&!busy)Ask("friend","Friend ID");
+                if(Button(1240,224,339,81,"INVITE",false,31))ShareGame(true);
+            }else{
+                Text(445,220,800,87,"GHOST CHALLENGES",46,White);
+                if(Button(1220,224,359,81,"REFRESH",false,31)&&!busy)ListRows();
+            }
+            for(int n=0;n<4 && n+offset<rows.Length;n++){
+                Row row=rows[n+offset];int y=331+n*111;
+                Panel(438,y,1142,99,row.id==me.id?Line:Slate,21);
+                Portrait(506,y+50,row.avatar,34);
+                Text(565,y+1,438,54,(board?(n+offset+1).ToString("00")+"   ":"")+row.name,34,White);
+                Text(566,y+49,438,41,people?row.id:board?row.id==me.id?"YOUR BEST":"VERIFIED":"VAULT "+row.level+"   /   "+Difficulties[row.mode],24,Grey);
+                if(people){
+                    if(row.status=="sent")Mid(945,y,324,99,"INVITED",31,Grey);
+                    else if(Button(942,y+14,330,71,row.status=="invite"?"ACCEPT":"CHALLENGE",true,29)&&!busy)Social(row.status=="invite"?"accept":"send",row.id);
+                    if(Button(1291,y+14,260,71,row.status=="invite"?"DECLINE":"REMOVE",false,29)&&!busy)Social("remove",row.id);
+                }else{
+                    Mid(954,y,225,99,row.points+" PTS",33,Gold);
+                    Mid(1174,y,192,99,(row.ms*.001f).ToString("F2")+" s",29,Grey);
+                    if((!board||kind==0)&&Button(1374,y+14,181,71,"RACE",true,29)&&!busy)RaceFriend(row,!board);
+                }
+            }
+            if(rows.Length==0){
+                Panel(438,330,1142,432,Slate,25);Mark(people?18:6,1006,459,52,Mint);
+                Mid(451,541,1112,73,busy?"LOADING":people?"BUILD YOUR CREW":board?"NO FINISHES YET":"NO CHALLENGES YET",46,White);
+                Mid(450,615,1114,61,people?"Share your ID, then accept a friend request.":board?"Finish a ranked run without jump assist.":"Ask a friend to send a verified run. Invites last 7 days.",31,Grey);
+            }
+            if(offset>0 && Button(440,794,212,79,"PREV",false,30))offset-=4;
+            Mid(661,794,672,79,people?"Challenge with your best score for the selected vault.":rows.Length+" RUNS    /    "+(1+offset/4)+" OF "+Max(1,(rows.Length+3)/4),27,Grey);
+            if(offset+4<rows.Length&&Button(1360,794,218,79,"NEXT",false,30))offset+=4;
+        }
+        void AccountPanel(){
+            if(!Ready){ConnectPanel();return;}
+            Panel(438,222,1142,666,Slate,26);
+            if(confirm!=""){
+                string msg=confirm=="delete"?"Delete this account and all server progress?":confirm=="load"?"Replace local progress with the cloud save?":"Replace the cloud save with this device's progress?";
+                Mid(456,358,1100,86,msg,40,White);Mid(456,466,1100,63,"This action cannot be undone.",32,Gold);
+                if(Button(496,649,488,90,"CANCEL"))confirm="";
+                if(Button(1008,649,513,90,"CONFIRM",true)&&!busy){
+                    var action=confirm;confirm="";
+                    if(action=="delete")Call("account","DELETE",null,(s,r)=>Leave());
+                    else if(action=="load")Download();else Upload();
+                }
+                return;
+            }
+            if(secret!=""){
+                Mid(470,300,1080,86,"KEEP THIS CODE PRIVATE",43,Gold);
+                Mid(452,443,1111,91,secret,42,White);
+                Mid(454,568,1109,69,secret.Length>16?"Single use within a year. Recovery signs out other devices.":"Enter on your other device within 10 minutes.",30,Grey);
+                if(Button(716,737,582,91,"DONE",true))secret="";return;
+            }
+            Portrait(530,316,me.avatar,54);
+            if(Hit(465,250,130,130)&&!busy)EditName(me.name,(me.avatar+1)%6);
+            Text(619,251,478,72,me.name,45,White);Text(621,323,475,51,me.id,28,Ice);
+            if(Button(1090,266,203,83,"RENAME",false,29)&&!busy)Ask("name","Name (3-16 letters or digits)");
+            if(Button(1306,266,228,83,"SHARE ID",true,29))ShareGame(true);
+            if(clash){
+                Mid(457,440,1103,95,"CHOOSE YOUR SAVE",46,Gold);
+                if(Button(480,624,511,91,"KEEP DEVICE"))confirm="push";
+                if(Button(1008,624,523,91,"USE CLOUD"))confirm="load";
+                return;
+            }
+            if(signIn){
+                Mid(452,406,1114,70,"RETURN WITH YOUR ONE-TIME CODE",40,Mint);
+                if(Button(477,521,510,84,"LINK ACCOUNT"))Ask("link","Provider code");
+                if(Button(1004,521,531,84,"RESTORE ACCOUNT"))Ask("restore","Provider code");
+                if(Button(740,700,531,84,"CANCEL"))signIn=false;
+                return;
+            }
+            if(Button(473,397,340,77,"DEVICE CODE",false,30))MakeCode(false);
+            if(Button(832,397,341,77,"RECOVERY KEY",false,30))MakeCode(true);
+            if(Button(1191,397,348,77,"USE A CODE",false,30))Ask("recover","Device or recovery code");
+            if(Button(473,494,340,77,"SYNC NOW",true,30)&&!busy){if(dirty)Upload();else Sync();}
+            if(Button(832,494,341,77,"RESTORE",false,30)&&!busy)confirm="load";
+            if(Button(1191,494,348,77,"DELETE ACCOUNT",false,29)&&!busy)confirm="delete";
+            if(Button(473,591,340,77,reminders?"ALERTS   /   ON":"ALERTS   /   OFF",reminders,29))ToggleAlerts();
+            if(Button(832,591,341,77,"SHARE STATS",false,30))ShareGame(false);
+            if(Button(1191,591,348,77,"RATE GAME",false,30))RateGame();
+            if(me.google && Button(473,692,511,76,me.googleLinked?"GOOGLE LINKED":"SIGN IN WITH GOOGLE",false,29))Provider("Google");
+            if(me.apple && Button(1001,692,537,76,me.appleLinked?"APPLE LINKED":"SIGN IN WITH APPLE",false,29))Provider("Apple");
+            if(!me.google&&!me.apple)Mid(455,692,1100,76,"Tap your avatar to change it. Device codes link another phone.",29,Grey);
+            Mid(456,788,1104,70,(dirty?"BACKUP PENDING":"SYNCED")+"    /    "+mail.items.Count+" RUNS QUEUED    /    "+(IsLocal?"LOCAL SERVER":"ONLINE"),27,Mint);
+        }
+        void MakeCode(bool recovery){
+            if(!busy)Call("code","POST",JsonUtility.ToJson(new Form{code=recovery?"recovery":"device"}),(s,r)=>{if(section==5)secret=JsonUtility.FromJson<Reply>(s).code;});
+        }
+        void EditName(string name,int avatar){
+            Call("profile","PUT",JsonUtility.ToJson(new Form{name=name,avatar=avatar}),(s,r)=>{me=JsonUtility.FromJson<Account>(s);banner="Profile updated";});
+        }
+        void Provider(string provider){signIn=true;Application.OpenURL(origin+"/signin/"+provider);}
+        void Entered(string action,string value){
+            value=value.Trim();if(value==""||busy)return;
+            if(action=="friend")Social("request",value);
+            else if(action=="name"&&Ready)EditName(value,me.avatar);
+            else{
+                signIn=false;
+                Call(action=="recover"?"redeem":"provider","POST",JsonUtility.ToJson(new Form{code=value.ToUpperInvariant(),restore=action=="restore"}),(s,r)=>Grant(s,false));
+            }
+        }
+    }
+}

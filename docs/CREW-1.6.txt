@@ -1,0 +1,37 @@
+Echo Heist 1.6.0   /   Crew and online play
+
+Play on this PC
+
+1. Run Start Echo Heist Crew.cmd from the repository. Keep the server window open.
+2. Open http://127.0.0.1:8788/ and choose Crew, Account, Create Guest.
+3. Tap the avatar to change its emblem, then use Rename. The 16-character ID is public.
+4. Copy a Recovery Key somewhere private before clearing browser data. The key is single-use and expires in one year. It signs out all other devices. For an additional browser, use Device Code instead. It expires after 10 minutes and works once.
+5. In a separate browser profile, open the same URL. Choose Use a Code to join the same account or Create Guest to play as a friend.
+6. For friends, select Add by ID. The other player must accept. Finish a campaign vault with jump assist off, select that vault and difficulty in Friends, then choose Challenge. The recipient has seven days to open Races and try your recorded run.
+
+The local server is private to this computer. A phone's own loopback address points to that phone. GitHub Pages, the phone preview and the offline Android build do not connect to the PC database. No account is required to play offline. Remote data stays on this PC until hosting is configured. Old local-hub files and the 1.5.0 public player remain separate.
+
+How rewards work
+
+Collect one Daily Drop per UTC day. Days one to six pay 10, 15, 20, 25, 30 and 35 credits. Day seven pays 100. The cycle repeats. Missing a day restarts the streak without removing items.
+The Daily Heist completion prize is separate. Weekly missions pay 40 credits each. They count different verified vaults with a new personal best or faster time, including daily and relay runs. Complete three escapes, one clean escape and two escapes using Echo to unlock Ultraviolet. Clear six different qualifying vaults in one four-week event to unlock its outfit. Solar Circuit, Blue Hour and Firefly Nights rotate. Afterglow and Sea Glass cost 100 and 200 earned credits. No real money is involved.
+
+Saves and privacy
+
+The profile backs up stars, credits, cosmetics, records, achievements and progression. A live checkpoint, individual device controls, audio and battery preferences stay local. The server stores a public name and emblem, friendships, challenge invitations, verified scores and input replays. A queued finish is retried when back at Home or Crew. The device keeps up to 16 runs or approximately 260 KB. Timed results must reach the server within the event window. Stale saves cannot replace a newer revision without a choice in Account. Delete Account removes the account, provider links, sessions, replay data, saves and friendships on this server. It leaves local progress on the device.
+The game keeps a different session for each server origin. Don't share session tokens, device codes or recovery keys. Use only the public player ID for friends. Browser sessions are stored on that origin. Android uses a Keystore-backed key and iOS uses Keychain. A session lasts up to 180 days.
+Progress and cosmetic balances are client-controlled, with no paid currency. Only the server can publish a score. It simulates the inputs against the current vault rules. Replay verification does not establish human play or prevent copied routes.
+
+Local operation
+
+The launcher uses .NET 10 and serves Builds/EchoHeist-1.6.0/Web or a fresh Builds/EchoWeb output. The published service lives in Builds/EchoHeist-1.6.0/Server. Rebuild after C# service changes with tools/start-crew.ps1 -Rebuild once the server has stopped. This launcher binds only to 127.0.0.1 and never creates firewall rules.
+The persistent database is Builds/CrewData/echo.db. Back up the whole CrewData directory while the service is stopped before cleaning Builds. Do not publish that directory or use it for QA. The service accepts ECHO_LISTEN, ECHO_WEB, ECHO_DATA and ECHO_ORIGIN. For any future deployment use a private listener behind HTTPS with an exact public ECHO_ORIGIN. Preserve the Host header, rate limit per real client at the proxy, and provide a persistent local SQLite volume. Run a single service instance. Use a distinct data directory and port for tests.
+
+Provider activation after access is available
+
+Only public identifiers belong in game/Assets/Runner/Resources/EchoNetwork.json. For a native network build, set origin to the HTTPS server origin without a trailing path and rebuild. The browser uses the same origin as the hosted Crew service. Keep credentials in the server secret manager.
+- Set Google__ClientId and Google__ClientSecret and register /callback/Google on the HTTPS origin. For Apple use Apple__ClientId (Services ID) and Apple__ClientSecret (rotating Apple client-secret JWT), then register /callback/Apple. Configure provider consent, eligible app IDs and domains in each console. Both providers use a short-lived code shown by the system browser after login. Use Link Account once, then Restore Account on a new device. Only a hashed provider subject is retained. Before public Apple rollout, complete provider token revocation on account deletion.
+- For Game Center, configure the capability and matching provisioning, set ECHO_GAME_CENTER=1 at export, and supply gameCenter identifiers. For Google Play Games link the signed Android app, set ECHO_PLAY_GAMES_ID to the numeric project ID at build time and supply playGames identifiers. Each array must contain the 24 achievement IDs in HeistProfile.Badges order. Game achievements and provider account login are separate.
+- Configure storeIOS and storeAndroid with the published store URLs. Set publicGame to the intended public invite URL. Sharing a game ID is separate from sharing a recovery code.
+- Mobile reminders are optional and scheduled locally at 6 PM. For remote campaigns instead, install the official OneSignal Unity v5 core and platform packages, configure APNs and FCM in the provider console and platform projects, add ECHO_ONESIGNAL to the target scripting symbols, and fill pushAppId. Initialization waits for opt-in. No notification service, API key or store ID is embedded in the local builds.
+- Keep provider features disabled until callbacks, revocation, consent, store agreements, production credentials and physical devices have been checked. Browser playback and a Windows Xcode export cannot prove Apple or Android provider delivery.

@@ -1,0 +1,48 @@
+package com.complexsource.echoheist;
+
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import java.security.KeyStore;
+import java.nio.charset.StandardCharsets;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+
+public final class CrewDevice {
+    private static final String ALIAS="echo.crew.1";
+    public static String access(Activity host,String name,String value,int write){
+        SharedPreferences prefs=host.getSharedPreferences(ALIAS,0);
+        try{
+            if(write!=0 && value.isEmpty()){prefs.edit().remove(name).apply();return "";}
+            String encrypted=prefs.getString(name,null);
+            if(write==0 && encrypted==null)return "";
+            KeyStore keys=KeyStore.getInstance("AndroidKeyStore");keys.load(null);
+            if(!keys.containsAlias(ALIAS)){
+                KeyGenerator generator=KeyGenerator.getInstance("AES","AndroidKeyStore");
+                generator.init(new KeyGenParameterSpec.Builder(ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
+                generator.generateKey();
+            }
+            SecretKey secret=(SecretKey)keys.getKey(ALIAS,null);
+            Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+            if(write!=0){
+                c.init(Cipher.ENCRYPT_MODE,secret);
+                c.updateAAD(name.getBytes(StandardCharsets.UTF_8));
+                String iv=Base64.encodeToString(c.getIV(),Base64.NO_WRAP);
+                prefs.edit().putString(name,iv+":"+Base64.encodeToString(c.doFinal(value.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP)).apply();
+                return "";
+            }
+            String[] v=encrypted.split(":");
+            c.init(Cipher.DECRYPT_MODE,secret,new GCMParameterSpec(128,Base64.decode(v[0],Base64.NO_WRAP)));
+            c.updateAAD(name.getBytes(StandardCharsets.UTF_8));
+            return new String(c.doFinal(Base64.decode(v[1],Base64.NO_WRAP)),StandardCharsets.UTF_8);
+        }catch(Exception unavailable){return "";}
+    }
+    public static void achievements(Activity host,String ids){
+        // PLAY_GAMES
+    }
+}

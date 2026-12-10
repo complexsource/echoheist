@@ -89,6 +89,29 @@ namespace ShadowPartner.Editor
         public int callbackOrder=>999;
         public void OnPostGenerateGradleAndroidProject(string path){
             if(PlayerSettings.productName!="Echo Heist")return;
+            string java=File.ReadAllText(Path.Combine(Application.dataPath,"ShadowPartner/Editor/CrewDevice.java.txt"));
+            var gameId=Environment.GetEnvironmentVariable("ECHO_PLAY_GAMES_ID");
+            if(!string.IsNullOrEmpty(gameId)){
+                if(!long.TryParse(gameId,out long id)||id<1)throw new BuildFailedException("Invalid Play Games project number");
+                java=java.Replace("// PLAY_GAMES",
+                    "host.runOnUiThread(()->{com.google.android.gms.games.PlayGamesSdk.initialize(host);"+
+                    "com.google.android.gms.games.PlayGames.getGamesSignInClient(host).isAuthenticated().addOnSuccessListener(auth->{"+
+                    "if(auth.isAuthenticated())for(String badge:ids.split(\",\")) com.google.android.gms.games.PlayGames.getAchievementsClient(host).unlock(badge);});});");
+                string gradle=Path.Combine(path,"build.gradle");
+                if(!File.ReadAllText(gradle).Contains("play-services-games-v2"))
+                    File.AppendAllText(gradle,"\ndependencies { implementation 'com.google.android.gms:play-services-games-v2:22.1.0' }\n");
+                string manifest=Path.Combine(path,"src/main/AndroidManifest.xml");
+                var xml=new System.Xml.XmlDocument();xml.Load(manifest);
+                var node=xml.CreateElement("meta-data");
+                node.SetAttribute("name","http://schemas.android.com/apk/res/android","com.google.android.gms.games.APP_ID");
+                node.SetAttribute("value","http://schemas.android.com/apk/res/android","@string/echo_games_project");
+                xml.SelectSingleNode("/manifest/application").AppendChild(node);xml.Save(manifest);
+                string folder=Path.Combine(path,"src/main/res/values");Directory.CreateDirectory(folder);
+                File.WriteAllText(Path.Combine(folder,"echo_games.xml"),"<resources><string name='echo_games_project' translatable='false'>"+id+"</string></resources>");
+            }
+            string dest=Path.Combine(path,"src/main/java/com/complexsource/echoheist");
+            Directory.CreateDirectory(dest);
+            File.WriteAllText(Path.Combine(dest,"CrewDevice.java"),java);
             using(var art=new HeistBrand())art.Droid(Path.GetFullPath(Path.Combine(path,"../launcher/src/main/res")));
         }
     }
@@ -228,9 +251,9 @@ namespace ShadowPartner.Editor
             try
             {
                 PlayerSettings.productName="Echo Heist";
-                PlayerSettings.bundleVersion="1.5.0";
-                if(android)PlayerSettings.Android.bundleVersionCode=8;
-                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber="7";
+                PlayerSettings.bundleVersion="1.6.0";
+                if(android)PlayerSettings.Android.bundleVersionCode=9;
+                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber="8";
                 PlayerSettings.SplashScreen.show=false;
                 if(!web)
                 {
@@ -275,6 +298,18 @@ namespace ShadowPartner.Editor
                 Build(target,path,BuildOptions.None,HeistScene);
                 string root=Path.GetFullPath(Path.Combine(Application.dataPath,"../..",path));
                 if(target==BuildTarget.iOS){using(var art=new HeistBrand())art.Apple(root);}
+#if UNITY_IOS
+                if(target==BuildTarget.iOS){
+                    string project=UnityEditor.iOS.Xcode.PBXProject.GetPBXProjectPath(root);
+                    var pbx=new UnityEditor.iOS.Xcode.PBXProject();pbx.ReadFromFile(project);
+                    string framework=pbx.GetUnityFrameworkTargetGuid();
+                    pbx.AddFrameworkToProject(framework,"GameKit.framework",false);
+                    pbx.AddFrameworkToProject(framework,"Security.framework",false);
+                    if(Environment.GetEnvironmentVariable("ECHO_GAME_CENTER")=="1")
+                        pbx.AddCapability(pbx.GetUnityMainTargetGuid(),UnityEditor.iOS.Xcode.PBXCapabilityType.GameCenter);
+                    pbx.WriteToFile(project);
+                }
+#endif
                 if(!web)return;
                 string assets=Path.Combine(Application.dataPath,"ShadowPartner");
                 foreach(string font in new[] { "BarlowCondensed-Bold.ttf", "Barlow-SemiBold.ttf" })

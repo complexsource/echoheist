@@ -1,40 +1,231 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Text;
 using UnityEngine;
+using UnityEngine.Networking;
 using UnityEngine.Scripting;
 
 namespace ShadowRunner
 {
+    // The same client runs on native and WebGL. A missing server never blocks offline play.
     public sealed partial class RunnerView
     {
+        [Serializable] sealed class LinkConfig {
+            public string origin="",pushAppId="",storeIOS="",storeAndroid="",publicGame="https://complexsource.github.io/shadowpartner/echo-heist/";
+            public string[] gameCenter,playGames;
+        }
+        [Serializable] sealed class Account {
+            public string id,name;
+            public int avatar,day,week,season,daily,revision,lastLogin,streak,wins,clean,echo,seasonWins;
+            public bool google,apple,googleLinked,appleLinked;
+        }
+        [Serializable] sealed class Row {
+            public string id,name,status;
+            public int avatar,points,ms,mode,level;
+        }
+        [Serializable] sealed class Reply {public string token,id,code,tape;public Row[] rows;}
+        [Serializable] sealed class Form {
+            public string name,id,action,code;
+            public int avatar,level,mode;
+            public bool restore;
+        }
+        [Serializable] sealed class RunPacket {
+            public string tape,kind;
+            public int level,mode,day,leg,version=HeistRules.Version;
+        }
+        [Serializable] sealed class Mail {public List<RunPacket> items=new List<RunPacket>();}
+        const string LinkKey="echo.crew.1.";
+        LinkConfig config=new LinkConfig();
+        string origin="",token="",banner="",secret="",confirm="";
+        int revision,changes,shownRev;
+        float nextSync,refreshAt;
+        bool dirty,busy,connected,clash,refresh,signIn;
+        Mail mail=new Mail();
+        Account me;
+        Row[] rows=Array.Empty<Row>();
+        int section,offset,filterVault=1,filterMode=1,kind,wardrobe;
+        bool friendsOnly,fastest;
+        string AccountKey=>LinkKey+origin+".";
+        bool Joined=>!string.IsNullOrEmpty(token);
+        bool Ready=>connected && me!=null;
+        bool IsLocal=>origin.StartsWith("http://127.0.0.1:")||origin.StartsWith("http://localhost:");
 #if UNITY_WEBGL && !UNITY_EDITOR
-        [DllImport("__Internal")] static extern int EchoLocal(int op,string content);
-        bool Local=>EchoLocal(0,"")==1;
-        void ReportRace(string data){
-            if(Local && data.Length>0)
-                EchoLocal(1,game.Level+"|"+game.Mode+"|"+(game.Daily?"daily":game.Weekly?"relay":"campaign")+"|"+game.Day+"|"+game.Leg+"|"+data);
-        }
-        void OpenLocal(){EchoLocal(2,JsonUtility.ToJson(profile));}
-        [Preserve] public void RestoreLocal(string json){
-            if(!Local || page!=Page.Records || json.Length>18000)return;
-            try{
-                var copy=new HeistProfile();
-                JsonUtility.FromJsonOverwrite(json,copy);
-                if(!copy.Valid)return;
-                copy.InitTouch();copy.NewSeason();profile=copy;SavePrefs();Show(Page.Home);
-            }catch(ArgumentException){}
-        }
-        [Preserve] public void RaceLocal(string data){
-            if(!Local || page!=Page.Records)return;
-            var parts=data.Split('|');
-            if(parts.Length!=3 || !int.TryParse(parts[0],out int level) || !int.TryParse(parts[1],out int mode) ||
-                level<1 || level>profile.Unlocked || mode<0 || mode>2 || HeistRules.Decode(parts[2],race)==0)return;
-            guestTape=parts[2];profile.Mode=mode;Select(level);
-        }
-#else
-        bool Local=>false;
-        void ReportRace(string data){}
-        void OpenLocal(){}
+        [DllImport("__Internal")] static extern string EchoServer();
 #endif
+        void InitClub(){
+            var file=Resources.Load<TextAsset>("EchoNetwork");
+            if(file)JsonUtility.FromJsonOverwrite(file.text,config);
+            origin=(config.origin??"").TrimEnd('/');
+#if UNITY_WEBGL && !UNITY_EDITOR
+            string here=EchoServer();
+            if(!string.IsNullOrEmpty(here))origin=here;
+#endif
+            if(!Uri.TryCreate(origin,UriKind.Absolute,out var addr) || addr.Scheme!="https" && !(addr.Scheme=="http" && addr.IsLoopback))origin="";
+            token=origin==""?"":ReadAccess(AccountKey+"session");
+            revision=PlayerPrefs.GetInt(AccountKey+"revision");
+            dirty=Joined && PlayerPrefs.GetInt(AccountKey+"dirty")!=0;
+            try{JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(AccountKey+"mail","{}"),mail);}catch(ArgumentException){}
+            if(mail.items==null)mail=new Mail();
+            lastStyles=profile.Styles;nextSync=Time.unscaledTime+2;refresh=Joined;
+            InitDevice();
+        }
+        void DirtyClub(){
+            if(!Joined)return;
+            dirty=true;changes++;nextSync=Time.unscaledTime+1;
+            PlayerPrefs.SetInt(AccountKey+"dirty",1);
+        }
+        void SaveMail(){PlayerPrefs.SetString(AccountKey+"mail",JsonUtility.ToJson(mail));PlayerPrefs.Save();}
+        void ReportRace(string data){
+            if(!Joined||data.Length==0)return;
+            var f=new RunPacket{level=game.Level,mode=game.Mode,kind=game.Daily?"daily":game.Weekly?"relay":"campaign",day=game.Day,leg=game.Leg,tape=data};
+            while(mail.items.Count>0 && (mail.items.Count>=16 || JsonUtility.ToJson(mail).Length+data.Length>260000))mail.items.RemoveAt(0);
+            mail.items.Add(f);SaveMail();nextSync=0;
+        }
+        void ClubTick(){
+            CheckEntry();
+            if(!Joined || busy || Time.unscaledTime<nextSync || page!=Page.Home && page!=Page.Club)return;
+            if(refresh || Time.unscaledTime>refreshAt){Sync();return;}
+            if(!Ready)return;
+            if(mail.items.Count>0){
+                var run=mail.items[0];
+                Call("race","POST",JsonUtility.ToJson(run),(s,r)=>{
+                    mail.items.RemoveAt(0);SaveMail();banner="Finish verified";refresh=mail.items.Count==0;
+                },status=>{if(status==400 || status==413){mail.items.RemoveAt(0);SaveMail();banner="Expired or invalid run skipped";}});
+            }else if(dirty && !clash)Upload();
+        }
+        void Sync(){
+            if(!Joined || busy)return;
+            refresh=false;refreshAt=Time.unscaledTime+75;
+            Call("me","GET",null,(s,r)=>{
+                me=JsonUtility.FromJson<Account>(s);connected=true;
+                if(me.revision!=revision){
+                    if(dirty || me.revision==0 || page!=Page.Home && page!=Page.Club){Conflict();return;}
+                    Download();return;
+                }
+                // An offline daily drop is posted once on reconnect. Never grant the credits twice.
+                if(profile.CheckDay==me.day && me.lastLogin<me.day){
+                    Call("checkin","POST","{}",(reply,etag)=>{me=JsonUtility.FromJson<Account>(reply);refresh=true;});
+                    return;
+                }
+                int eventWeek=profile.EventWeek;
+                if(profile.EventRewards(me.week,me.wins,me.clean,me.echo,me.seasonWins)>0 || profile.Styles!=lastStyles || eventWeek!=profile.EventWeek){
+                    lastStyles=profile.Styles;SavePrefs();
+                }
+                if(page==Page.Club && section>=1 && section<=3)ListRows();
+            });
+        }
+        int lastStyles;
+        void Conflict(){
+            clash=true;shownRev=me.revision;
+            banner="Two saves found. Choose one in Account.";
+        }
+        void Ack(int rev,bool clear){
+            revision=rev;me.revision=rev;
+            PlayerPrefs.SetInt(AccountKey+"revision",rev);
+            if(clear){dirty=false;PlayerPrefs.SetInt(AccountKey+"dirty",0);}
+            PlayerPrefs.Save();clash=false;
+        }
+        void Upload(){
+            int change=changes;
+            Call("save","PUT",JsonUtility.ToJson(profile),(s,rev)=>{
+                Ack(rev>0?rev:revision+1,changes==change);if(banner==""||banner=="Progress backed up")banner="Progress backed up";
+            },status=>{if(status==409){refresh=true;banner="Newer save found. Checking progress...";}
+                else if(status==400||status==413||status==428){clash=true;shownRev=me.revision;banner="Backup declined. Local progress retained.";}});
+        }
+        void Download(){
+            int change=changes;
+            Call("save","GET",null,(s,r)=>{
+                if(changes!=change || (page!=Page.Home && page!=Page.Club)){Conflict();return;}
+                var p=new HeistProfile();JsonUtility.FromJsonOverwrite(s,p);
+                if(!p.Valid){banner="Save could not be restored";return;}
+                p.InitTouch();p.NewSeason();
+                // Keep the physical layout, device preferences, and in-progress checkpoint local.
+                p.Touch=profile.Touch;p.Fixed=profile.Fixed;p.Large=profile.Large;p.Mirror=profile.Mirror;
+                p.Saver=profile.Saver;p.Audio=profile.Audio;p.Buzz=profile.Buzz;p.Reduced=profile.Reduced;
+                p.Opacity=profile.Opacity;p.Sensitivity=profile.Sensitivity;p.Reach=profile.Reach;
+                profile=p;Look();
+                PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile));Ack(r>0?r:me.revision,true);
+                banner="Cloud progress restored";refresh=true;
+            });
+        }
+        void Grant(string json,bool fresh){
+            var result=JsonUtility.FromJson<Reply>(json);
+            if(string.IsNullOrEmpty(result.token))return;
+            bool same=me!=null&&me.id==result.id;
+            token=result.token;WriteAccess(AccountKey+"session",token);
+            if(!same){
+                secret=confirm="";rows=Array.Empty<Row>();section=5;
+                revision=0;PlayerPrefs.SetInt(AccountKey+"revision",0);
+                if(!fresh){mail=new Mail();SaveMail();}
+                me=null;connected=false;clash=false;
+                dirty=fresh||profile.Clears>0||profile.CheckDay>=0||profile.Credits>0;
+                PlayerPrefs.SetInt(AccountKey+"dirty",dirty?1:0);
+            }
+            PlayerPrefs.Save();banner=fresh?"Guest profile created":"Account linked";Sync();
+        }
+        void Leave(){
+            WriteAccess(AccountKey+"session","");token="";me=null;
+            connected=dirty=clash=refresh=false;secret=confirm="";rows=Array.Empty<Row>();
+            mail=new Mail();SaveMail();banner="Account removed. Local progress is safe.";section=0;
+        }
+        void Call(string path,string method,string body,Action<string,int> done,Action<long> fail=null){
+            if(busy||string.IsNullOrEmpty(origin))return;
+            busy=true;StartCoroutine(Request(path,method,body,done,fail));
+        }
+        IEnumerator Request(string path,string method,string body,Action<string,int> done,Action<long> fail){
+            using(var req=new UnityWebRequest(origin+"/api/"+path,method)){
+                req.downloadHandler=new DownloadHandlerBuffer();req.timeout=12;req.redirectLimit=0;
+                if(body!=null){
+                    req.uploadHandler=new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
+                    req.SetRequestHeader("Content-Type","application/json");
+                }
+                if(Joined && path!="redeem" && path!="guest")req.SetRequestHeader("Authorization","Bearer "+token);
+                if(path=="save"&&method=="PUT")req.SetRequestHeader("If-Match","\""+(clash?shownRev:revision)+"\"");
+                yield return req.SendWebRequest();
+                busy=false;
+                long status=req.responseCode;
+                if(req.result!=UnityWebRequest.Result.Success){
+                    if(status==0 || status>=500 || status==429){
+                        connected=false;refresh=true;nextSync=Time.unscaledTime+30;
+                        banner="Offline. Saved on this device.";
+                    }else if(status==401){
+                        token="";WriteAccess(AccountKey+"session","");connected=false;me=null;
+                        banner="Session expired. Use your recovery code.";
+                    }else banner=status==404?"No matching run or save":status==409?"Already linked or pending":status==403?"Friends only":"Check the details and try again";
+                    fail?.Invoke(status);yield break;
+                }
+                int.TryParse((req.GetResponseHeader("ETag")??"").Trim('"'),out int rev);
+                try{done(req.downloadHandler.text,rev);}catch(ArgumentException){banner="Invalid response. Your local game is safe.";}
+            }
+        }
+        void ListRows(){
+            if(!Ready || busy)return;
+            int selected=section;
+            string path=section==2?"friends":section==3?"challenges":
+                "board?details=true&kind="+new[]{"campaign","daily","weekly"}[kind]+"&level="+(kind==1?me.daily:filterVault)+"&mode="+(kind==0?filterMode:1)+"&sort="+(fastest?"time":"points")+"&crew="+(friendsOnly?"true":"false");
+            Call(path,"GET",null,(s,r)=>{
+                if(section!=selected)return;
+                rows=JsonUtility.FromJson<Reply>(s).rows??Array.Empty<Row>();offset=0;
+            });
+        }
+        void Social(string action,string id){
+            if(!Ready)return;
+            var f=new Form{action=action,id=id.Trim().ToUpperInvariant(),level=filterVault,mode=filterMode};
+            Call(action=="send"?"challenge":"friend","POST",JsonUtility.ToJson(f),(s,r)=>{
+                banner=action=="send"?"Challenge sent":action=="request"?"Invite sent":"Crew updated";ListRows();
+            });
+        }
+        void RaceFriend(Row row,bool invite){
+            int vault=invite?row.level:filterVault,mode=invite?row.mode:filterMode;
+            if(vault>profile.Unlocked){banner="Unlock this vault first";return;}
+            Call("ghost/"+row.id+"?level="+vault+"&mode="+mode+"&sort="+(fastest?"time":"points")+"&invite="+(invite?"true":"false"),"GET",null,(s,r)=>{
+                if(page!=Page.Club)return;
+                var tape=JsonUtility.FromJson<Reply>(s).tape;
+                if(HeistRules.Decode(tape,race)==0)return;
+                guestTape=tape;profile.Mode=mode;Select(vault);
+            });
+        }
     }
 }

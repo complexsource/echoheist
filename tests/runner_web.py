@@ -102,20 +102,18 @@ with sync_playwright() as p:
         tap(770,640,2,750);expect("s.level===2");capture("unlocked")
         tap(1596,49,3);tap(1139,743,0);tap(223,845,7);capture("ranking")
         if "--hub" in sys.argv:
-            tap(1400,825)
-            page.wait_for_selector("#backup")
-            page.locator("#backup").click()
-            page.wait_for_function("document.querySelector('output').textContent.includes('saved')")
-            page.locator("#find").click()
-            page.wait_for_selector("article button")
+            tap(1450,98,0,1800)
+            myself=page.request.get(url+'api/me',headers=crew_auth).json()
+            result=page.request.get(url+'api/board?level=1&mode=1&kind=campaign&friend='+myself['id'],headers=crew_auth).json()
+            assert len(result)==1 and result[0]['points']>0,result
+            assert page.request.get(url+'api/save',headers=crew_auth).json()['Unlocked']>=2
+            tap(799,844,15,900);tap(232,389,15,700)
+            # The second vault is now selected. Cycle to the first and race our verified run.
+            for _ in range(9):tap(559,258,15,440)
             capture("hub")
-            page.locator("article button").first.click()
-            expect("s.page===10")
-            tap(613,712,2)
+            tap(1455,371,10);tap(613,712,2)
             expect("(s.flags&16)!==0")
-            page.keyboard.press("Space")
-            page.wait_for_timeout(550)
-            capture("race")
+            page.keyboard.press("Space");page.wait_for_timeout(550);capture("race")
             print("PASS local backup and verified rival race")
         assert not errors
         print("PASS via keyboard and taps: first extraction, advancing a vault, leaderboard")
@@ -340,24 +338,124 @@ with sync_playwright() as p:
         assert not errors,errors
         print("PASS 10 Unity route guides with exact scores, changing playback speed and taking control without campaign rewards")
 
-    def finale():
-        import json
+    def join_crew():
+        tap(800,840,15,600)
+        tap(220,802,15)
+        with page.expect_response(lambda r:r.url.endswith("/api/guest"),timeout=16000) as reply:
+            tap(720,694,15,300)
+        assert reply.value.status==200
+        page.wait_for_function("Object.keys(localStorage).some(k=>k.startsWith('echo.crew.') && k.endsWith('.session') && localStorage[k].length===64)")
+        token=page.evaluate("localStorage[Object.keys(localStorage).find(k=>k.startsWith('echo.crew.')&&k.endsWith('.session'))]")
+        page.wait_for_timeout(1900)
+        return {"Authorization":"Bearer "+token}
+    def crew():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000);ready()
+        capture("crew-home")
+        auth=join_crew()
+        def call(path,headers=auth):
+            r=page.request.get(url+"api/"+path,headers=headers)
+            assert r.ok,(path,r.status)
+            return r.json()
+        def post(path,payload,headers=auth):
+            r=page.request.post(url+"api/"+path,data=payload,headers=headers)
+            assert r.ok,(path,r.status)
+            return r.json() if r.status!=204 else None
+        me=call("me");assert me["revision"]>=1
+        capture("crew-account")
+        tap(524,320,15,650);assert call("me")["avatar"]==1
+        page.remove_listener("dialog",dismiss)
+        page.once("dialog",lambda d:d.accept("Nova 16"))
+        tap(1200,295,15,850);page.on("dialog",dismiss)
+        assert call("me")["name"]=="Nova 16"
+        tap(214,291,15)
+        tap(1320,320,15,1650);capture("crew-season")
+        assert call("me")["total"]==1 and call("save")["Credits"]==10
+        tap(1320,320,15,450);assert call("me")["total"]==1
+        tap(215,693,15);tap(694,412,15);capture("crew-outfits")
+        other=post("guest",{})
+        second={"Authorization":"Bearer "+other["token"]}
+        post("friend",{"id":me["id"],"action":"request"},second)
+        tape=Path("game/Assets/Runner/Resources/HeistRoutes.txt").read_text().splitlines()[0]
+        post("race",dict(kind="campaign",level=1,mode=1,tape=tape,leg=-1),second)
+        tap(212,497,15,850);capture("crew-invite")
+        tap(1085,376,15,950)
+        assert call("friends")["rows"][0]["status"]=="friend"
+        post("challenge",dict(id=me["id"],level=1,mode=1),second)
+        tap(200,395,15,780);tap(1462,263,15,700);capture("crew-ranks")
+        tap(198,604,15,750);capture("crew-races")
+        tap(1459,378,6,500);tap(800,828,2,1200);capture("crew-ghost")
+        tap(1592,60,3);tap(1158,743,0,950)
+        page.reload(wait_until="domcontentloaded",timeout=90000);ready()
+        tap(801,844,15,1400);tap(205,794,15,850);capture("crew-reload")
+        assert call("me")["name"]=="Nova 16"
+        assert not errors,errors
+        print("PASS guest, backup, profile, check-in, streak, avatar, friends, filters, verified invitation, ghost race and restart")
+    def crew_sync():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
+        auth=join_crew()
+        def remote():
+            r=page.request.get(url+"api/save",headers=auth)
+            assert r.status==200
+            return r.json()
+        def wait_for_credit(amount):
+            for _ in range(60):
+                save=remote()
+                if save["Credits"]==amount:return
+                page.wait_for_timeout(250)
+            raise AssertionError(("backup mismatch",save["Credits"],amount))
+        first=remote()["Credits"]
+        page.wait_for_function("navigator.serviceWorker.controller!==null",timeout=90000)
+        page.context.set_offline(True)
+        page.reload(wait_until="domcontentloaded",timeout=60000);ready()
+        tap(800,840,15,1300)
+        tap(1320,320,15,700)
+        capture("crew-offline")
+        page.context.set_offline(False)
+        tap(1455,93,0,300);tap(800,840,15,1900)
+        wait_for_credit(first+10)
+        assert page.request.get(url+"api/me",headers=auth).json()["total"]==1
+        code=page.request.post(url+"api/code",data={"code":"device"},headers=auth).json()["code"]
+        second=browser.new_page(**{**phone,"viewport":{"width":844,"height":390},"device_scale_factor":2})
+        second.goto(url,wait_until="domcontentloaded",timeout=90000)
+        second.wait_for_selector("#loading[hidden]",state="attached",timeout=120000)
+        second.wait_for_timeout(1750)
+        for x,y in [(800,840),(205,806)]:
+            second.touchscreen.tap(*coords(x,y));second.wait_for_timeout(500)
+        second.once("dialog",lambda d:d.accept(code))
+        with second.expect_response(lambda r:r.url.endswith("/api/save") and r.request.method=="GET",timeout=25000) as restored:
+            second.touchscreen.tap(*coords(1244,695))
+        assert restored.value.json()["Credits"]==first+10
+        second.wait_for_timeout(1050)
+        second.screenshot(path=out/"crew-linked.png",scale="css")
+        second.close()
+        # Simulate an edit on a different device while the local player is offline.
+        page.context.set_offline(True)
+        tap(1455,96,0,180);tap(534,847,5);tap(382,261,5);tap(1458,101,0,1950)
+        page.context.set_offline(False)
+        save=remote();save["Credits"]+=55
+        rev=page.request.get(url+"api/me",headers=auth).json()["revision"]
+        assert page.request.put(url+"api/save",headers={**auth,"If-Match":str(rev)},data=save).status==204
+        tap(800,840,15,1700);tap(200,789,15,450);capture("crew-conflict")
+        assert remote()["Credits"]==first+65
+        with page.expect_response(lambda r:r.url.endswith("/api/save") and r.request.method=="GET",timeout=18000):
+            tap(1250,663,15);tap(1250,688,15,800)
+        assert not [e for e in errors if "Exception:" in e or "Shader error" in e],errors[:4]
+        print("PASS offline drop, reconnect, one-time account transfer, second browser restore, concurrent save choice")
+    def finale():
+        import json,os
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        auth=join_crew()
+        tap(1456,97,0)
         for name in ["campaign-perfect","campaign-clear"]:
-            data=json.loads(Path("Builds",name+".json").read_text())
-            # Restore a separate test profile earned by the deterministic campaign.
-            token=page.evaluate("localStorage.getItem('echo.local.key')")
-            assert token
-            response=page.request.put(url+"api/save",headers={"Authorization":"Bearer "+token},data=data)
+            page.wait_for_timeout(2300)  # let the previous player's pin save before simulating another device
+            data=json.loads((Path(os.environ.get("ECHO_TEST_TAPES","Builds"))/(name+".json")).read_text())
+            version=page.request.get(url+"api/me",headers=auth).json()["revision"]
+            response=page.request.put(url+"api/save",headers={**auth,"If-Match":str(version)},data=data)
             assert response.status==204,response.status
-            tap(218,847,7);tap(1363,825)
-            page.remove_listener("dialog",dismiss)
-            page.once("dialog",lambda dialog:dialog.accept())
-            page.locator("#restore").click()
-            expect("s.page===0")
-            page.on("dialog",dismiss)
-            page.wait_for_timeout(380)
+            tap(801,841,15,1700)
+            tap(1455,95,0,600)
             capture(name+"-home")
             tap(350,618,14);capture(name)
             if name=="campaign-clear":
@@ -492,6 +590,10 @@ with sync_playwright() as p:
         assert abs(state()["y"]-601)<4 and not errors
         print("PASS camera settings, pause map, descent and resume")
     try:
+        if "--crew-sync" in sys.argv:
+            crew_sync();sys.exit(0)
+        if "--crew" in sys.argv:
+            crew();sys.exit(0)
         if "--ascent" in sys.argv:
             ascent();sys.exit(0)
         if "--two-thumbs" in sys.argv:
@@ -526,6 +628,9 @@ with sync_playwright() as p:
             sys.exit(0)
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
+        if "--hub" in sys.argv:
+            crew_auth=join_crew()
+            tap(1452,89,0,460)
         capture("home")
         tap(280,739,1);capture("levels")
         tap(1227,341,1)
@@ -543,7 +648,7 @@ with sync_playwright() as p:
         tap(1450,100,0);tap(338,623,6);capture("training")
         tap(845,827,2,650);capture("start")
         assert state()["lives"]==3 and state()["x"]==498
-        if "--route" in sys.argv:
+        if "--route" in sys.argv or "--hub" in sys.argv:
             first_clear()
             sys.exit(0)
         tap(1540,810,wait=20,anchor="right-bottom")
