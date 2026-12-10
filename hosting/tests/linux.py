@@ -72,6 +72,9 @@ try:
     assert b"src='/hub.js'" in home
     for path in ['/admin/','/admin/admin.js','/admin/admin.css','/icon.png','/hub.js','/offline.js','/game.webmanifest']:
         assert req('GET',path)[0]==200,path
+    subprocess.run([sys.executable,'-B','tests/hub_test.py'],cwd=root,check=True,env={
+        **os.environ,'ECHO_TEST_URL':'http://127.0.0.1:18772/','ECHO_HUB_STAGING':'1',
+        'ECHO_TEST_TAPES':str(tapes),'ECHO_LEGACY_HUB':'0'})
     account=json.loads(req('POST','/api/guest',{})[1])
     auth={'Authorization':'Bearer '+account['token']}
     start=time.perf_counter()
