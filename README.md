@@ -6,7 +6,7 @@
 
 Collect all the crystals and activate any amber floor switches. The exit lights up when the vault is ready. The three stars reward escape, a clean run and beating the target time. The ten vaults introduce ladders, rail crossings, a lift, ice, conveyors, timed hazards, collapsing decks and a Warden who gets faster as you collect crystals.
 
-In Neon Junction, step on one violet pad, wait two seconds, run to the other pad and tap the violet double. Stay put as your Echo retraces your steps. Occupying both pads together powers a shortcut here and unlocks the exit in vaults 3, 7, 9 and 10. The mint racing ghost is a separate recording and cannot press a pad.
+In Neon Junction, step on the left violet pad, dash right past the patrol, stop on the other pad and tap the violet double. Stay put as your Echo retraces your steps. Occupying both pads together powers a shortcut here and unlocks the exit in vaults 3, 7, 9 and 10. The mint racing ghost is a separate recording and cannot press a pad.
 
 | Action | Touch | Keyboard |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ The Unity **6000.3.18f1** project under `game` contains the scene [EchoHeist.uni
 
 Serve `Builds/EchoWeb` over HTTP or copy its contents to the Pages branch under `echo-heist/`. Android outputs an ARM64 test APK in `Builds/EchoHeist/Android` with the local Android debug certificate. The iOS export is in `Builds/EchoHeist/iOS/Xcode`. The hosted Mac workflow accepts the generated `EchoHeist-Xcode.tgz` from a draft release by numeric ID and SHA-256 with game set to EchoHeist. It produces an unsigned device archive. Store releases require owner signing credentials and separate device QA.
 
-Run `dotnet run --project tests/Runner.Tests -c Release` for the deterministic gameplay routes. With Python Playwright and browser binaries installed, run `python tests/runner_web.py http://127.0.0.1:8769/ webkit` or use `chrome` as the last argument. Test an HTTP-served build with a fresh browser profile. Append `--all-vaults` to the Chrome test to exercise every daily map using simulated dates. Use `--route` separately to play Skyline Relay with keyboard and touch events, trigger a real extraction and open the leaderboard. Browser emulation cannot validate physical touch ergonomics, battery life or the native application.
+Run `dotnet run --project tests/Runner.Tests -c Release` for the deterministic gameplay routes. With Python Playwright and browser binaries installed, run `python tests/runner_web.py http://127.0.0.1:8769/ webkit` or use `chrome` as the last argument. Test an HTTP-served build with a fresh browser profile. Append `--all-vaults` to the Chrome test to exercise every daily map using simulated dates. Use `--route` separately to play Skyline Relay with keyboard and touch events, trigger a real extraction and open the leaderboard. Run Chrome with `--bridge` to test the Neon Junction shortcut, or `--layout` for mirrored touch controls, a weekly attempt and three landscape sizes. Use `--route --hub` on the local hub to verify a backup and a downloaded ghost. Browser emulation cannot validate physical touch ergonomics, battery life or the native application.
 
 The [earlier two-vault prototype](https://complexsource.github.io/shadowpartner/runner/) and original Reactor Zero campaign remain available at their previous URLs.
 

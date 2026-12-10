@@ -109,7 +109,77 @@ with sync_playwright() as p:
             print("PASS local backup and verified rival race")
         assert not errors
         print("PASS via keyboard and taps: first extraction, advancing a vault, leaderboard")
+    def bridge():
+        # Simulate the local date for vault 02, retaining a ticking clock.
+        page.add_init_script("""{
+          const base=Date,offset=base.parse('2026-01-07T10:00:00Z')-base.now();
+          window.Date=class extends base{
+            constructor(...args){if(args.length)super(...args);else super(base.now()+offset)}
+            static now(){return base.now()+offset}
+          }
+        }""")
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        tap(521,749,9);tap(1260,403,2,800)
+        print('daily selection',state(),flush=True)
+        assert state()['level']==2
+        climb(297,585,"w")
+        walk(205)
+        page.wait_for_timeout(150)
+        capture("violet-one")
+        move("d")
+        page.wait_for_timeout(120)
+        tap(1345,834,wait=45)
+        walk(610)
+        tap(1478,620,wait=60)
+        expect("s.flags&1")
+        page.wait_for_timeout(1670)
+        capture("violet-synced")
+        assert state()['score']>=500,state()
+        walk(850)
+        assert state()['y']==585,state()
+        capture("bridge")
+        climb(860,395,"w")
+        assert not errors,errors
+        print("PASS real live player: linked two violet pads with Echo, ran across new bridge and climbed the shortcut")
+    def layouts():
+        page.goto(url, wait_until="domcontentloaded",timeout=90000)
+        ready()
+        tap(525,840,5)
+        tap(330,355,5) # mirrored
+        tap(1124,470,5) # larger
+        tap(370,671,13)
+        tap(1260,278,13)
+        tap(1260,520,13)
+        capture("mirrored-layout")
+        tap(1459,81,5);tap(1459,81,0)
+        tap(300,615,6);tap(840,832,2)
+        page.wait_for_timeout(700)
+        tap(212,741,wait=50);expect("s.flags&8")
+        page.wait_for_timeout(975)
+        tap(281,533,wait=30);expect("s.flags&1")
+        tap(433,767,wait=40);expect("s.flags&2")
+        capture("mirrored-play")
+        tap(1598,63,3);tap(1120,734,0)
+        tap(1100,834,12);tap(1257,668,2)
+        expect("s.score===0")
+        tap(1599,67,3);tap(1135,740,0)
+        tap(333,615,2);expect("s.level===1")
+        for w,h in [(667,375),(932,430),(1024,768)]:
+            page.set_viewport_size({"width":w,"height":h})
+            page.wait_for_timeout(1000)
+            frame=page.locator("#frame").bounding_box()
+            assert frame and frame["width"]<=w+1 and frame["height"]<=h+1 and abs(frame["width"]/frame["height"]-1672/941)<.01,frame
+            capture(f"landscape-{w}")
+        assert not errors,errors
+        print("PASS mirrored large input at maximum inset, relay isolation and three aspect ratios")
     try:
+        if "--bridge" in sys.argv:
+            bridge()
+            sys.exit(0)
+        if "--layout" in sys.argv:
+            layouts()
+            sys.exit(0)
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
         capture("home")
