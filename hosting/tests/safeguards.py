@@ -8,7 +8,7 @@ import hmac
 import hashlib
 
 
-def exercise(req, headers, account, auth, docker, app):
+def exercise(req, headers, account, auth, docker, app, key):
     admin = {"Cookie": headers["Set-Cookie"].split(";")[0], "X-Echo-Admin": "1"}
     def post(path, body, credentials, status=204):
         code, data, _ = req("POST", path, body, credentials)
@@ -103,7 +103,7 @@ def exercise(req, headers, account, auth, docker, app):
     assert public("POST","/api/guest",{})[0]==403
     if os.environ.get("ECHO_DASHBOARD_QA")=="1":
         from operations_ui import exercise_ui
-        exercise_ui(req,"https://staging.echo.invalid",headers["Set-Cookie"])
+        exercise_ui(req,"https://staging.echo.invalid",key)
     assert public("DELETE","/api/account",headers=auth)[0]==204
     assert public("DELETE","/api/account",headers=auth)[0]==401
     print("PASS restricted public access, MFA replay, roles, revision guard, release locks and deletion during lockdown")

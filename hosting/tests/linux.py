@@ -91,7 +91,7 @@ done'''
     rows=docker('exec',db,'sh','-ec',recovery).splitlines()
     assert len(rows)==6 and rows[:3]==rows[3:] and rows[0].split()[0]=='20' and rows[2]=='10',rows
     from safeguards import exercise
-    exercise(req,h,account,auth,docker,app)
+    exercise(req,h,account,auth,docker,app,key)
     print('PASS C# vs WASM score/time parity, rejection, deduplication and isolated database restore')
     print('PASS Linux package, HTTPS proxy checks, admin session, all 10 verified levels in %.2f seconds'%(time.perf_counter()-start))
     print(docker('stats','--no-stream','--format','{{.MemUsage}}',app))

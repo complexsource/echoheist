@@ -7,14 +7,16 @@ export function staff(origin){
   if(!raw){
     const fingerprint=process.env.ADMIN_KEY_HASH||'';
     if(!/^[A-F0-9]{64}$/.test(fingerprint))return [];
-    const isolated=['127.0.0.1','localhost','staging.echo.invalid'].includes(origin.hostname);
+    const isolated=['127.0.0.1','localhost'].includes(origin.hostname) ||
+      origin.origin==='https://staging.echo.invalid' && process.env.ECHO_ISOLATED_TEST==='1';
     return [{id:'bootstrap',digest:fingerprint,roles:isolated?roleNames:['analyst'],fingerprint}];
   }
   const users=JSON.parse(raw);
   if(!Array.isArray(users)||!users.length||users.length>40)throw Error('Invalid operator list');
   const ids=new Set(),digests=new Set(),seeds=new Set();
   return users.map(u=>{
-    if(!/^[a-z0-9_-]{3,32}$/.test(u.id)||!/^[A-F0-9]{64}$/.test(u.digest)||
+    if(!u || typeof u.id!=='string' || typeof u.digest!=='string' || typeof u.totpHex!=='string' ||
+      !/^[a-z0-9_-]{3,32}$/.test(u.id)||!/^[A-F0-9]{64}$/.test(u.digest)||
       !/^[0-9a-fA-F]{40}$/.test(u.totpHex)||!Array.isArray(u.roles)||!u.roles.length||
       !u.roles.every(r=>roleNames.includes(r))||ids.has(u.id)||digests.has(u.digest)||seeds.has(u.totpHex.toLowerCase()))
       throw Error('Invalid or duplicate staff credential');

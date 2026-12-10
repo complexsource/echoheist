@@ -5,16 +5,13 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 
-def exercise_ui(req, origin, admin_cookie):
+def exercise_ui(req, origin, key):
     out = Path(__file__).resolve().parents[2] / "Builds/Release100"
     out.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         for engine in ("chrome", "webkit"):
             browser = p.chromium.launch(channel="chrome") if engine == "chrome" else p.webkit.launch()
             context = browser.new_context(viewport={"width": 1320, "height": 920})
-            cookie = admin_cookie.split(";", 1)[0].split("=", 1)
-            context.add_cookies([{"name": cookie[0], "value": cookie[1], "url": origin + "/",
-                                  "secure": True, "httpOnly": True, "sameSite": "Strict"}])
             errors = []
             def dispatch(route):
                 request = route.request
@@ -23,10 +20,11 @@ def exercise_ui(req, origin, admin_cookie):
                     errors.append("unexpected external request")
                     return
                 url = urlsplit(request.url)
-                forwarded = {k:v for k,v in request.all_headers().items()
+                forwarded = {k.title():v for k,v in request.all_headers().items()
                              if k in ("cookie","origin","x-echo-admin","content-type")}
                 status, data, headers = req(request.method,url.path + ("?" + url.query if url.query else ""),
                                             request.post_data_buffer,forwarded)
+                if status >= 400 and status != 401: errors.append((url.path,status))
                 result = {k:v for k,v in headers.items()
                           if k.lower() in ("content-type","cache-control","content-security-policy")}
                 route.fulfill(status=status,headers=result,body=data)
@@ -36,7 +34,13 @@ def exercise_ui(req, origin, admin_cookie):
             page.goto(origin+"/admin/")
             def button(text):
                 return page.get_by_role("button",name=text,exact=True)
-            expect(button("Launch policy")).to_be_visible()
+            try:
+                page.get_by_label("Access key").fill(key,timeout=6000)
+                button("Open dashboard").click()
+                expect(button("Launch policy")).to_be_visible()
+            except Exception:
+                print("Dashboard diagnostic",engine,errors,page.locator("body").inner_text()[:165],flush=True)
+                raise
             button("Reports").click()
             expect(page.get_by_text("dismissed",exact=False)).to_be_visible()
             button("Launch policy").click()
