@@ -15,7 +15,7 @@ Keep feature branches out of automatic production publishing. Only promote a mat
 - 11 Dec 2026. Reference simulation passed all 30 vault and mode combinations, 24 achievements, ten guide runs, 50 objectives, 4,800 layout edits and 180,000 randomized ticks with zero managed allocation in the measured loops.
 - Isolated Node 24 and MariaDB passed all ten replay comparisons, tamper rejection, duplicate best prevention, proxy and session controls and a disposable database restore. This does not establish production backup access or disaster recovery time.
 - Preserve offline play. Keep collection of new analytics, push, ads and payment offers off by default. Use opt-in, pseudonymous event records without input tapes, device IDs, email, player names or tokens. Before activation approve audience and countries, processor terms and retention.
-- Pending gates include a fresh matched native and web candidate, a real iOS and Android device matrix, signing and store accounts, provider configuration, production recovery evidence, independent sensitive-change review and player validation. No public release is certified here.
+- The matched exports are recorded below. Pending gates include a real iOS and Android device matrix, signing and store accounts, provider configuration, production recovery evidence, independent sensitive-change review and player validation. No public release is certified here.
 
 ## Reference candidate 13
 
@@ -36,3 +36,23 @@ Reproduce the Unity checks with a loopback HTTP server at the export root and `p
 Build 14 passed Chromium checks for recovery, first escape, two thumbs, map and camera, feedback, offline restoration, ten practice rooms, eight layouts, transitions, control tuning and mirrored controls. WebKit passed recovery, transitions and ascent. The third-loss case uses real patrol contacts, switches into practice, returns to the pending choice, continues and reloads the saved attempt. A second loss permits only a restart. The matching verifier passed all ten historical scores and times and the Linux database restore drill.
 
 One default-JIT benchmark measured 12,336 allocated bytes, above the unchanged 8,192-byte limit. An immediate repeat measured zero. Three further runs with tiered recompilation disabled measured zero. The repeatable measurement gate now disables tiering in its test process and prints PASS after checking the ceiling. This does not establish native allocation or power behavior. Retain physical profiling as a release gate.
+
+
+### Build 14 packages and service qualification
+
+The Android APK, Android test bundle, iOS device archive and web export use game version 1.0.0, build counter 14 on mobile, and the existing mobile application ID. Unity client source is unchanged from `216f2d6`. The subsequent safety branch adds server restrictions, dashboard work and QA. GitHub's [Mac archive job](https://github.com/complexsource/shadowpartner/actions/runs/48639693430) succeeded. The generated Xcode project was transferred in a collaborator-only draft. The job and its unsigned archive are accessible under the public repository's Actions policy. There was no store upload.
+
+| Artifact | Verification | SHA-256 |
+| --- | --- | --- |
+| Android test APK | ARM64 IL2CPP, debug certificate, version and signature verified | `0613e7bdc5492a4a540ff7890f5e639f4bf971778aa796ed3778c1518e89c3e4` |
+| Android test AAB | Unity bundletool validation, ARM64, manifest and JAR signature verified, debug certificate | `047ac513f729b66667a9e6a25611766b65574e4d4a44c798077bb721ac97fb30` |
+| iOS test IPA | iPhoneOS 26.2, ARM64 app and Unity framework, executable permissions and plist verified, unsigned | `925f997f6144d361e8d1d545b8839b119e35406369880587e016761f80c57a82` |
+| Fallback server ZIP | Local only. Includes the matched player, dashboard, API and verifier. Tested in an isolated Linux installation | `a885f74472f1ef91826b772748adb186ef47cb7a54013026893b1bd33e03004f` |
+
+Recheck the saved exports with `python -B tests/candidate.py Builds/Release100/FirstEscape14 --build 14` using the Unity Android SDK as `ANDROID_SDK_ROOT`. To reproduce the test bundle on a fresh export, include AndroidBundle in the platforms passed to the candidate exporter. The checker inspects the bundle and unsigned IPA when present. A new export can have different checksums. Keep all test artifacts out of store distribution.
+
+Run `python -B tests/release_gate.py --staging` on a committed tree for the Git deployment and `python -B tests/release_gate.py --package Builds/Release100/FirstEscape14/Hostinger-secured.zip` for the fallback. Both use ports 18772 and 18773 and must run sequentially. Set `ECHO_DASHBOARD_QA=1` with Playwright, installed Chrome and WebKit for the browser tests. No production tokens are used.
+
+Both deployment forms passed replay parity and restore, negative access tests, operator MFA replay rejection, role restrictions, concurrent edit protection, consent withdrawal, blocking, reporting and deletion. The refreshed browser suite observed both operator decisions on Chrome and WebKit and exercised layouts at 1320, 390 and 320 CSS pixels. A prior run closed the browser with an unfinished audit request. The final checks wait for the decision rows and pending routes before teardown. The extended Git suite also passed the independent cloud-save conflict, private ghost, daily, weekly relay, check-in and recovery regression scenarios. These tests use synthetic users and a local proxy. They do not establish working provider sign-in or cross-device recovery in production.
+
+No physical gameplay was recorded for build 14. Windows detected Bluetooth functions for an iPhone and no Android device through ADB. See [qualification and open gates](QUALIFICATION-1.0.md) and the [market review](LAUNCH-MARKETS.md). The live endpoint was still reporting the prior 1.6.0 deployment. Do not treat current-branch restrictions as production controls.

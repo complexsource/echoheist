@@ -6,6 +6,8 @@ import os
 import plistlib
 import re
 import subprocess
+import struct
+from xml.etree import ElementTree
 import zipfile
 from pathlib import Path
 
@@ -50,6 +52,40 @@ def inspect(root, build, sdk):
         require("lib/arm64-v8a/libil2cpp.so" in z.namelist() and z.testzip() is None, "Missing ARM64 or corrupt APK")
     cert = output(sdk.parent / "OpenJDK/bin/java.exe", "-jar", tools / "lib/apksigner.jar", "verify", "--print-certs", apk)
     results["android"] = {**summary(apk), "debugCertificate": "CN=Android Debug" in cert}
+    bundle = root / "EchoHeist/AndroidBundle/EchoHeist-test.aab"
+    if bundle.is_file():
+        jars = sorted((sdk.parent / "Tools").glob("bundletool-all-*.jar"))
+        require(jars, "Unity's bundletool is missing")
+        java = sdk.parent / "OpenJDK/bin"
+        cmd = [java / "java.exe", "-jar", jars[-1]]
+        output(*cmd, "validate", "--bundle=" + str(bundle))
+        manifest = ElementTree.fromstring(output(*cmd, "dump", "manifest", "--bundle=" + str(bundle)))
+        android = "{http://schemas.android.com/apk/res/android}"
+        require(manifest.get("package") == ID and manifest.get(android + "versionName") == product and
+                manifest.get(android + "versionCode") == str(build), "Wrong Android App Bundle identity")
+        require(manifest.find("application").get(android + "debuggable", "false") == "false", "Debug mode enabled in bundle")
+        with zipfile.ZipFile(bundle) as z:
+            require("base/lib/arm64-v8a/libil2cpp.so" in z.namelist() and z.testzip() is None, "Bad ARM64 bundle")
+        signature = output(java / "jarsigner.exe", "-J-Duser.language=en", "-verify", bundle)
+        require("jar verified." in signature.lower(), "Bundle signature was not verified")
+        owner = output(java / "keytool.exe", "-printcert", "-jarfile", bundle)
+        results["androidBundle"] = {**summary(bundle), "debugCertificate": "CN=Android Debug" in owner}
+    ipa = root / f"EchoHeist/iOS/EchoHeist-{product}-build{build}-unsigned.ipa"
+    if ipa.is_file():
+        with zipfile.ZipFile(ipa) as z:
+            paths = [p for p in z.namelist() if re.fullmatch(r"Payload/[^/]+[.]app/Info[.]plist",p)]
+            require(len(paths)==1 and z.testzip() is None, "Bad iOS payload")
+            prefix = paths[0][:-len("Info.plist")]
+            info = plistlib.loads(z.read(paths[0]))
+            require(info["CFBundleIdentifier"] == ID and info["CFBundleShortVersionString"] == product and
+                    info["CFBundleVersion"] == str(build), "Wrong iOS app identity")
+            for binary in (info["CFBundleExecutable"], "Frameworks/UnityFramework.framework/UnityFramework"):
+                with z.open(prefix + binary) as f:
+                    require(struct.unpack("<II", f.read(8)) == (0xfeedfacf,0x0100000c), "Expected ARM64 iOS executable")
+                require((z.getinfo(prefix + binary).external_attr >> 16) & 0o111, "Executable bit missing")
+            require(all(prefix + rel not in z.namelist() for rel in ("embedded.mobileprovision","_CodeSignature/CodeResources")),
+                    "Unexpected distribution material in unsigned app")
+            results["unsignedIPA"] = {**summary(ipa), "sdk":info["DTSDKName"]}
     return results
 
 
@@ -61,4 +97,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     result = inspect(args.candidate, args.build, args.sdk)
     (args.candidate / "checked.json").write_text(json.dumps(result, indent=2) + "\n")
+    if "unsignedIPA" in result:
+        print("PASS unsigned iOS device app", result["unsignedIPA"]["sdk"])
+    if "androidBundle" in result:
+        print("PASS validated ARM64 App Bundle, debug certificate", result["androidBundle"]["debugCertificate"])
     print("PASS matched web, iOS export and ARM64 APK", result["version"], args.build, "debug certificate", result["android"]["debugCertificate"])
