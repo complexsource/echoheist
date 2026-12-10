@@ -179,14 +179,19 @@ namespace ShadowRunner
             }
             return m.Finish("Patrol bot");
         }
-        public static Mesh Scenery(RunnerGame game,bool bridge=false)
+        public static Mesh Scenery(RunnerGame game,bool bridge=false,int tier=-1)
         {
             var m=new RunnerMesh();
             bool painted=game.Level==1 || game.Level==4;
-            for(int j=painted?3:0;j<game.Ladders.Length;j++)
+            int cut=game.Map.BaseLadders;
+            for(int j=tier<0?(painted?3:0):cut;j<(tier<0?cut:game.Ladders.Length);j++)
             {
                 var link=game.Ladders[j];
                 bool service=j>=game.Map.PatrolRoutes;
+                if(tier>=0){
+                    if(j==game.Map.Bypass ? tier!=99 : tier==99 || (game.Row(link.Top)-1)/3!=tier)continue;
+                    service=j==game.Map.Bypass || link.Top==game.Map.Stash || link.X!=(link.Top==game.Map.Entry?game.Exit:game.Map.Spine[game.Row(link.Top)-2]);
+                }
                 bool hidden=link.Top==game.Map.Bridge || link.Bottom==game.Map.Bridge;
                 if(hidden!=bridge)continue;
             float x=link.X, top=game.Deck[link.Top].Y, bottom=game.Deck[link.Bottom].Y;
@@ -199,12 +204,30 @@ namespace ShadowRunner
             }
             // Bake fixed geometry directly into one GPU submission. Only decks that
             // move, disappear or unlock during play require separate objects.
-            if(!painted && !bridge)foreach(var f in game.Deck){
+            if(!bridge && tier!=99)for(int i=0;i<game.Deck.Length;i++){
+                var f=game.Deck[i];
+                if(tier<0?(painted || i>=game.Map.BaseDecks):i<game.Map.BaseDecks || (game.Row(i)-1)/3!=tier)continue;
                 if(f.Surface==Surface.Phase || f.Surface==Surface.Bridge)continue;
                 m.offset=new Vector3((f.L+f.R)*.5f,-f.Y,34);
                 AppendDeck(m,f,game.Map.Theme);
             }
-            return m.Finish(bridge?"Shortcut ladder":"Fixed decks and ladders");
+            m.offset=Vector3.zero;
+            if(tier<0 && !bridge){
+                for(int k=0;k<2;k++){
+                    float x=k==0?13:1659,y=game.Deck[k==0?0:game.Map.RightFloor].Y;
+                    if(painted){
+                        float w=game.Level==4?126:32;
+                        m.Bar(k==0?w/2:1672-w/2,-y-19,16,w,38,44,0x284567);
+                        m.Bar(k==0?w/2:1672-w/2,-y-1,-12,w,5,10,0xa5ecff,0,.7f);
+                    }
+                    m.Bar(x,-y+53,-25,27,107,26,0x213654);
+                    m.Bar(x,-y+108,-35,30,8,34,0x57ffed,0,1);
+                    for(int j=0;j<3;j++)m.Bar(x,-y+23+j*23,-44,21,6,8,0xffbe39,k==0?28:-28,.65f);
+                }
+            }
+            var batch=m.Finish(bridge?"Shortcut ladder":"Fixed decks and ladders");
+            if(tier>=0)batch.bounds=new Bounds(new Vector3(836,-game.Map.Top*.5f,0),new Vector3(2050,1100-game.Map.Top,600));
+            return batch;
         }
         public static Mesh Platform(RunnerGame.Floor f,int theme)
         {

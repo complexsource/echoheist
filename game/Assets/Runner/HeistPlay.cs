@@ -5,9 +5,77 @@ namespace ShadowRunner
 {
     public sealed partial class RunnerView
     {
+        void MapPanel(){
+            Panel(127,54,1418,832,Dim(Ink,.98f),38);
+            Text(194,77,840,74,"VAULT MAP    /    "+Vault.Names[game.Level-1].ToUpperInvariant(),41,White);
+            if(Button(1215,75,261,74,"BACK",false,32)){mapVisible=false;return;}
+            var m=game.Map;
+            float t=m.Top+120,scaleY=588/(890-t);
+            float X(float x)=>206+x*.51f;
+            float Y(float y)=>196+(y-t)*scaleY;
+            Panel(185,173,903,635,Slate,23);
+            for(int i=0;i<game.Ladders.Length;i++){
+                var a=game.Ladders[i];
+                if(i==m.Bypass && !game.Express)continue;
+                float y=Y(game.Deck[a.Top].Y);
+                Box(X(a.X)-3,y,6,Y(game.Deck[a.Bottom].Y)-y,game.CanClimb(i)?Gold:Line,2);
+            }
+            for(int i=0;i<game.Deck.Length;i++){
+                var d=game.Deck[i];
+                bool visited=i<m.Entry?(game.SeenDecks&(1<<i))!=0:(game.SeenRows&(1<<game.Row(i)))!=0;
+                if(i==m.Stash && !game.Bounty && game.Ground!=i && m.Rows>1)continue;
+                Box(X(d.L),Y(d.Y),X(d.R)-X(d.L),6,visited?Ice:Grey,3);
+            }
+            foreach(var p in game.Gems)if(!p.Taken)Dot(X(p.X),Y(game.Deck[p.Floor].Y)-8,5,Gold);
+            for(int i=0;i<m.Plates.Count;i++){
+                var p=m.Plates[i];
+                Dot(X(p.X),Y(game.Deck[p.Floor].Y)-8,8,(game.Switches&(1<<i))!=0?Mint:Gold);
+            }
+            if(m.Relay>=0)Dot(X(m.RelayX),Y(game.Deck[m.Relay].Y)-8,9,game.Charged?Mint:Gold);
+            if(m.LinkDeck>=0)foreach(int x in new[]{m.LinkA,m.LinkB})Dot(X(x),Y(game.Deck[m.LinkDeck].Y)-7,7,game.Linked?Mint:Lilac);
+            if(game.Ascending)Mark(11,X(m.Beacon),Y(game.GoalY)-14,15,Mint);
+            else Mark(11,X(game.Exit),Y(game.ExitY)-15,15,game.Open?Mint:Grey);
+            Dot(X(game.X),Y(game.Y)-7,14,Ink);Dot(X(game.X),Y(game.Y)-7,10,White);
+            if(game.Echo>0)Dot(X(game.EchoX),Y(game.EchoY)-6,8,Lilac);
+            Text(1137,216,360,63,game.Ascending?"ROOFTOPS":"LOWER VAULT",39,Ice);
+            Text(1137,280,360,61,game.Count+" / "+game.Gems.Length+" CRYSTALS",31,Gold);
+            string[] labels={"Your position","Visited deck","Loot or relay","Echo or link","Active gate"};
+            Color[] hues={White,Ice,Gold,Lilac,Mint};
+            for(int i=0;i<labels.Length;i++){
+                Dot(1150,406+i*58,9,hues[i]);Text(1179,381+i*58,328,50,labels[i],30,White,false,true);
+            }
+            if(Button(1127,709,352,91,"RESUME",true,37))Show(Page.Play);
+        }
+        void Direction(float x,float y,Color color,int icon){
+            var p=Project(x,y);
+            float l=78-extraX,r=Width-78+extraX,t=153-extraY,b=Height+extraY-158;
+            if(p.x>=l && p.x<=r && p.y>=t && p.y<=b)return;
+            var q=new Vector2(Clamp(p.x,l,r),Clamp(p.y,t,b));
+            if(q.y>490)q.x=Clamp(q.x,516-extraX,1156+extraX);
+            Vector2 d=(p-q).normalized;
+            Dot(q.x,q.y,34,Dim(Ink,.91f));Mark(icon,q.x,q.y,20,color);
+            float a=Atan2(d.y,d.x)*Rad2Deg;
+            for(int i=-1;i<=1;i+=2)Bar(q.x+41*d.x-i*6*d.y,q.y+41*d.y+i*6*d.x,17,5,a-i*43,color);
+        }
+        void Navigator(){
+            if(game.Echo>0)Direction(game.EchoX,game.EchoY-50,Lilac,2);
+            if(game.Ascending && !game.SummitReady)Direction(game.Map.RelayX,game.Deck[game.Map.Relay].Y-48,Gold,11);
+            else if(game.Open)Direction(game.GoalX,game.GoalY-63,Mint,11);
+            else if(game.Gems.Length-game.Count<=3 && !game.All){
+                float best=float.MaxValue;int pick=-1;
+                for(int i=0;i<game.Gems.Length;i++){
+                    if(game.Gems[i].Taken)continue;
+                    float score=Abs(game.GemY(i)-game.Y)+Abs(game.Gems[i].X-game.X);
+                    if(score<best){pick=i;best=score;}
+                }
+                if(pick>=0)Direction(game.Gems[pick].X,game.GemY(pick),Gold,13);
+            }
+        }
         void Overlay()
         {
             bool pause=page==Page.Pause,replace=page==Page.Replace;
+            if(pause && mapVisible){MapPanel();return;}
+            if(pause && Button(1080,101,241,72,"MAP",false,32,4)){mapVisible=true;return;}
             bool clear=!replace && game.Won;
             bool next=clear && (guide?game.Level<10:game.Weekly?CurrentLeg<3:Campaign && game.Level<10);
             bool final=clear && !next && (guide || Campaign);
@@ -63,7 +131,9 @@ namespace ShadowRunner
         void LinkMarker(int x)
         {
             bool occupied=game.Linked || game.OnPad(x) || game.CopyOnPad(x);
-            float y=game.Deck[game.Map.LinkDeck].Y;
+            var anchor=Project(x,game.Deck[game.Map.LinkDeck].Y);
+            x=RoundToInt(anchor.x);float y=anchor.y;
+            if(y<80-extraY || y>Height+extraY)return;
             Color c=occupied?Ice:RGB(0xdd99ff);
             Box(x-43,y-9,86,11,Ink,4);Box(x-40,y-8,80,7,c,3);
             if(occupied)return;
@@ -88,7 +158,9 @@ namespace ShadowRunner
                 var p=floats[i];if(p.Text==null)continue;
                 float t=(Time.unscaledTime-p.Time)*1.39f;
                 if(t>=1)continue;
-                float x=Clamp(p.X,80,Width-80)-76,y=Max(95,p.Y-93-57*t);
+                var anchor=Project(p.X,p.Y);
+                if(anchor.y<65-extraY || anchor.y>Height+extraY+55)continue;
+                float x=Clamp(anchor.x,80-extraX,Width+extraX-80)-76,y=Max(95-extraY,anchor.y-93-57*t);
                 float a=Clamp01((1-t)*3);
                 Mid(x+2,y+3,152,46,p.Text,36,Dim(Ink,a));Mid(x,y,152,46,p.Text,36,Dim(p.Tint,a));
             }
@@ -104,7 +176,7 @@ namespace ShadowRunner
         void PlayHud()
         {
             Color shade=Dim(Ink,.90f);
-            PaintAwards();
+            PaintAwards();Navigator();
             if(game.Map.LinkDeck>=0){LinkMarker(game.Map.LinkA);LinkMarker(game.Map.LinkB);}
             var hudMatrix=GUI.matrix;
             GUI.matrix*=Matrix4x4.Translate(new Vector3(0,-extraY,0));
@@ -135,17 +207,21 @@ namespace ShadowRunner
             }
             Mid(941,15,112,69,timeText,35,game.Daily?seconds<=10?RGB(0xff7989):Gold:Ice);
             float sx=1073;
-            if(game.Map.Plates.Count>0){
+            if(game.Ascending){
+                Box(sx,18,257,69,shade,19);
+                Mid(sx,15,257,69,game.SummitReady?"ROOF OPEN":"RELAY REQUIRED",30,game.SummitReady?Ice:Gold);
+            }
+            if(!game.Ascending && game.Map.Plates.Count>0){
                 Box(sx,18,121,69,shade,19);
                 int lit=(game.Switches&1)+((game.Switches>>1)&1);
                 if(lit!=shownPads){shownPads=lit;padText="PAD "+lit+"/"+game.Map.Plates.Count;}
                 Mid(sx,15,121,69,padText,28,lit==game.Map.Plates.Count?Ice:Gold);sx+=132;
             }
-            if(game.Map.LinkDeck>=0){
+            if(!game.Ascending && game.Map.LinkDeck>=0){
                 Box(sx,18,130,69,shade,19);
                 Mid(sx,15,130,69,game.Linked?"LINKED":game.Map.NeedsLink?"LINK 0/1":"BRIDGE",29,game.Linked?Ice:Lilac);
             }
-            if(game.Level==10){
+            if(!game.Ascending && game.Level==10){
                 Color c=game.Phase==2?RGB(0xff7583):game.Phase==1?Gold:Ice;
                 Box(1345,18,177,69,shade,19);
                 Mid(1345,15,177,54,"WARDEN",28,c);

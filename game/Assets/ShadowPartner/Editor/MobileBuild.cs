@@ -7,6 +7,92 @@ using UnityEngine;
 
 namespace ShadowPartner.Editor
 {
+    // Headless Unity can render solid black when it resizes icons on the GPU.
+    // Decode the authored silhouette and bake the platform-specific layers on the CPU.
+    internal sealed class HeistBrand : IDisposable
+    {
+        readonly Texture2D face = new Texture2D(2,2,TextureFormat.RGBA32,true);
+        public HeistBrand(){
+            if(!face.LoadImage(File.ReadAllBytes(Path.Combine(Application.dataPath,"Runner/Resources/HeistHero.bytes"))))
+                throw new BuildFailedException("Missing Echo Heist artwork");
+            face.wrapMode=TextureWrapMode.Clamp;face.Apply(true,false);
+        }
+        public void Dispose()=>UnityEngine.Object.DestroyImmediate(face);
+        public void Write(string path,int side,string layer="full"){
+            bool alpha=layer=="front" || layer=="mono";
+            var img=new Texture2D(side,side,alpha?TextureFormat.RGBA32:TextureFormat.RGB24,false);
+            var pixels=new Color32[side*side];
+            int seen=0;
+            float fill=alpha?.676f:layer=="mask"?.77f:1.04f;
+            int mip=Mathf.Clamp(Mathf.FloorToInt(Mathf.Log(face.width/(side*fill),2)),0,face.mipmapCount-1);
+            for(int y=0;y<side;y++)for(int x=0;x<side;x++){
+                float u=(x+.5f)/side-.5f,v=(y+.5f)/side-.5f;
+                float q=u/fill+.49f,r=v/fill+.49f;
+                var c=q>0 && q<1 && r>0 && r<1?face.GetPixelBilinear(q,r,mip):Color.clear;
+                if(c.a>.5f && c.maxColorComponent>.15f)seen++;
+                if(layer=="mono"){
+                    float lum=c.grayscale;
+                    c=new Color(1,1,1,c.a*Mathf.SmoothStep(0,1,(lum-.09f)*6));
+                }
+                if(!alpha){
+                    float halo=Mathf.Clamp01(1.04f-2.1f*((u+.12f)*(u+.12f)+(v-.07f)*(v-.07f)));
+                    var bg=Color.Lerp(new Color(.022f,.036f,.14f),new Color(.31f,.075f,.66f),halo*halo);
+                    if(layer=="launch")bg=new Color(.02353f,.04706f,.12549f);
+                    c=layer=="back" || layer=="launch"?bg:Color.Lerp(bg,c,c.a);c.a=1;
+                }
+                pixels[y*side+x]=c;
+            }
+            if(layer!="launch" && seen<side*side*.035f)throw new BuildFailedException("Empty launcher art: "+path);
+            img.SetPixels32(pixels);img.Apply(false,false);
+            File.WriteAllBytes(path,img.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(img);
+        }
+        static int Width(string path){
+            using(var s=File.OpenRead(path)){s.Seek(16,SeekOrigin.Begin);int w=0;for(int i=0;i<4;i++)w=(w<<8)|s.ReadByte();
+                if(w<16 || w>2048)throw new BuildFailedException("Invalid icon size: "+path);
+                return w;}
+        }
+        public void Apple(string root){
+            string dir=Path.Combine(root,"Unity-iPhone/Images.xcassets/AppIcon.appiconset");
+            var files=Directory.GetFiles(dir,"*.png");
+            if(files.Length<1)throw new BuildFailedException("No iOS icon set");
+            foreach(string p in files) Write(p,Width(p));
+            foreach(string p in Directory.GetFiles(root,"LaunchScreen*.png")) Write(p,64,"launch");
+            foreach(string p in Directory.GetFiles(root,"LaunchScreen*.storyboard"))
+                File.WriteAllText(p,File.ReadAllText(p).Replace("red=\"1\" green=\"1\" blue=\"1\"","red=\"0.02353\" green=\"0.04706\" blue=\"0.12549\""));
+        }
+        public void Droid(string root){
+            int count=0;
+            foreach(var dir in Directory.GetDirectories(root,"mipmap-*")){
+                string front=Path.Combine(dir,"ic_launcher_foreground.png");
+                if(!File.Exists(front))continue;
+                int size=Width(front);
+                Write(front,size,"front");Write(Path.Combine(dir,"ic_launcher_background.png"),size,"back");
+                Write(Path.Combine(dir,"ic_launcher_mono.png"),size,"mono");
+                foreach(var name in new[]{"app_icon","app_icon_round"}){
+                    string p=Path.Combine(dir,name+".png");if(File.Exists(p))Write(p,Width(p));
+                }
+                count++;
+            }
+            if(count==0)throw new BuildFailedException("Missing Android adaptive resources");
+            var adaptive=Path.Combine(root,"mipmap-anydpi-v33");
+            Directory.CreateDirectory(adaptive);
+            foreach(var name in new[]{"app_icon","app_icon_round"}){
+                File.WriteAllText(Path.Combine(adaptive,name+".xml"),
+                    "<adaptive-icon xmlns:android=\"http://schemas.android.com/apk/res/android\"><background android:drawable=\"@mipmap/ic_launcher_background\"/><foreground android:drawable=\"@mipmap/ic_launcher_foreground\"/><monochrome android:drawable=\"@mipmap/ic_launcher_mono\"/></adaptive-icon>");
+            }
+        }
+    }
+#if UNITY_ANDROID
+    public sealed class HeistLauncher : UnityEditor.Android.IPostGenerateGradleAndroidProject
+    {
+        public int callbackOrder=>999;
+        public void OnPostGenerateGradleAndroidProject(string path){
+            if(PlayerSettings.productName!="Echo Heist")return;
+            using(var art=new HeistBrand())art.Droid(Path.GetFullPath(Path.Combine(path,"../launcher/src/main/res")));
+        }
+    }
+#endif
     public static class MobileBuild
     {
         private const string DevelopmentId = "com.shadowpartner.reactorzero.dev";
@@ -142,9 +228,9 @@ namespace ShadowPartner.Editor
             try
             {
                 PlayerSettings.productName="Echo Heist";
-                PlayerSettings.bundleVersion="1.4.1";
-                if(android)PlayerSettings.Android.bundleVersionCode=7;
-                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber="6";
+                PlayerSettings.bundleVersion="1.5.0";
+                if(android)PlayerSettings.Android.bundleVersionCode=8;
+                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber="7";
                 PlayerSettings.SplashScreen.show=false;
                 if(!web)
                 {
@@ -187,14 +273,18 @@ namespace ShadowPartner.Editor
                     PlayerSettings.WebGL.maximumMemorySize=512;
                 }
                 Build(target,path,BuildOptions.None,HeistScene);
-                if(!web)return;
                 string root=Path.GetFullPath(Path.Combine(Application.dataPath,"../..",path));
+                if(target==BuildTarget.iOS){using(var art=new HeistBrand())art.Apple(root);}
+                if(!web)return;
                 string assets=Path.Combine(Application.dataPath,"ShadowPartner");
                 foreach(string font in new[] { "BarlowCondensed-Bold.ttf", "Barlow-SemiBold.ttf" })
                     File.Copy(Path.Combine(assets,"Resources",font),Path.Combine(root,font),true);
                 foreach(string file in new[] { "barlow-OFL.txt", "barlowcondensed-OFL.txt" })
                     File.Copy(Path.Combine(assets,file),Path.Combine(root,file),true);
-                File.Copy(Path.Combine(Application.dataPath,"Runner/EchoIcon.png"),Path.Combine(root,"icon.png"),true);
+                using(var art=new HeistBrand()){
+                    art.Write(Path.Combine(root,"icon.png"),512);
+                    art.Write(Path.Combine(root,"maskable.png"),512,"mask");
+                }
                 foreach(string file in Directory.GetFiles(Path.Combine(Application.dataPath,"../../web/runner")))
                     File.Copy(file,Path.Combine(root,Path.GetFileName(file)),true);
             }

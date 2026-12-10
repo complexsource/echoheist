@@ -8,7 +8,18 @@ namespace ShadowRunner
         public int Unlocked=1, Mode=1, Suit, LastDay, DailyBest, Clears, Clean, Medals, DailyClears;
         public int Credits,Stamp, LastPaid=-1, Week=-1, Leg, WeeklyPoints, Caches, Owned, Reach, Opacity=2, Sensitivity=1;
         public int[] Gear=new int[6];
-        public bool Race=true;
+        public bool Race=true, Wide, Shake=true;
+        public int Season, IntroMask;
+        public int[] LegacyBest,LegacyRuns,LegacyTimes,LegacyRoutes,LegacyMillis;
+        public void NewSeason(){
+            if(Season>=6)return;
+            if(Clears>0 || Array.Exists(Runs,x=>x>0)){
+                LegacyBest=Best;LegacyTimes=Times;LegacyRuns=Runs;LegacyRoutes=Routes;LegacyMillis=Millis;
+            }
+            Times=new int[30];
+            Best=new int[30];Runs=new int[15];Routes=new int[15];Millis=new int[15];
+            DailyBest=0;Season=6;
+        }
         // Per-control size, opacity, response, distance from side and vertical position.
         // Store positions relative to the safe edge so layouts survive aspect changes and mirroring.
         public int[] Touch;
@@ -77,18 +88,18 @@ namespace ShadowRunner
         }
         public static readonly string[] Brief={
             "Build a 5x crystal chain","Power the optional Echo bridge","Link the pads and find the cache",
-            "Ride out in 45 seconds or less","Stun two different patrols","Beat the clock with no damage",
-            "Link the pads and use three echoes","Cross the vault in 30 seconds","Link the pads and stun two patrols","Escape the Warden with three stars"};
+            "Ride out in 62 seconds or less","Stun two different patrols","Beat the clock with no damage",
+            "Link the pads and use three echoes","Cross the vault in 66 seconds","Link the pads and stun two patrols","Escape the Warden with three stars"};
         public static bool Mission(RunnerGame g){
             switch(g.Level){
                 case 1:return g.PeakChain>=5;
                 case 2:return g.Linked;
                 case 3:return g.Linked && g.Secret;
-                case 4:return g.Clock<=45;
+                case 4:return g.Clock<=62;
                 case 5:return g.Stuns>=2;
                 case 6:return g.Stars==3;
                 case 7:return g.Linked && g.Replays>=3;
-                case 8:return g.Clock<=30;
+                case 8:return g.Clock<=66;
                 case 9:return g.Linked && g.Stuns>=2;
                 default:return g.Stars==3;
             }

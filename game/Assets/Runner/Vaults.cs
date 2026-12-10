@@ -29,7 +29,7 @@ namespace ShadowRunner
             "Striped panels fall away. Cross quickly or drop to a lower route.",
             "Sync the top left pads and arm both amber switches.",
             "Link the upper pads. Each alarm makes the Warden faster."};
-        public static readonly int[] Par={35,42,50,52,55,58,62,68,72,85};
+        public static readonly int[] Par={40,52,62,68,76,84,94,104,112,128};
         public readonly List<Floor> Deck=new List<Floor>();
         public readonly List<Ladder> Ladders=new List<Ladder>();
         public readonly List<Gem> Gems=new List<Gem>();
@@ -46,6 +46,76 @@ namespace ShadowRunner
         void B(int deck,int x,Kind kind=Kind.Hunter) => Bots.Add(new Bot(x,deck,-1,kind));
         void T(int deck,int x,Hazard type=Hazard.Arc) => Traps.Add(new Trap(x,deck,type));
         void P(int deck,int x) => Plates.Add(new Gem(x,deck));
+        // Existing deck IDs stay stable for saves. Each pair of successive waypoints
+        // defines the run along a terrace, starting at the old vault portal.
+        public int BaseDecks,BaseLadders,BaseBots,Roof,Beacon,Relay=-1,RelayX,Stash,StashX,Bypass=-1,Entry,Rows;
+        public float Left=35,Right=1637,Bottom=914,Top;
+        public int[] Spine;
+        public int LeftFloor,RightFloor;
+        static readonly int[][] Skyline={
+            new[]{742},
+            new[]{657,1304},
+            new[]{462,1184,327},
+            new[]{984,1376,570},
+            new[]{722,205,1020,1480},
+            new[]{366,923,1450,691,220},
+            new[]{1036,1478,782,297,986,1432},
+            new[]{871,204,711,1378,580,234,1120},
+            new[]{548,1130,1496,798,240,1274,629,161},
+            new[]{216,914,1484,644,242,1170,1480,762,293,1304}
+        };
+        void Extend(int n){
+            BaseDecks=Deck.Count;BaseLadders=Ladders.Count;BaseBots=Bots.Count;
+            RightFloor=n==4?1:0;
+            // Side walls respect the outer walkable lower deck, including the molten dock.
+            Spine=Skyline[n-1];Rows=Spine.Length;
+            int from=ExitDeck,x=Exit,alt=-1;
+            for(int row=0;row<Rows;row++){
+                int next=Spine[row],y=-34-row*228,idx=Deck.Count;
+                int l=Math.Max(23,Math.Min(x,next)-133),r=Math.Min(1649,Math.Max(x,next)+133);
+                if(row==0){l=23;r=1649;Entry=idx;}
+                if(row==1){l=Math.Min(l,244);r=Math.Max(r,1428);}
+                if(row>1 && row%3==2){if(x<next)l=38;else r=1634;}
+                if(alt>0){l=Math.Min(l,alt-62);r=Math.Max(r,alt+62);}
+                Surface surface=Surface.Steel;
+                if(row>0 && row<Rows-1){
+                    if(n==5 || n==9 && row==3)surface=Surface.Ice;
+                    if(n==6 || n==10 && row==5)surface=x<next?Surface.Right:Surface.Left;
+                    if((n==8 || n==10) && row==2)surface=Surface.Phase;
+                    if(n==3  || n==7 && row==3 || n==9 && row==5)surface=Surface.Rail;
+                }
+                F(l,r,y,surface);
+                L(x,idx,from);
+                if(alt>0){L(alt,idx,from);alt=-1;}
+                if(row==0){
+                    StashX=x>836?158:1514; Stash=idx;
+                    if(n>=2){
+                        // The outlying maintenance bay has a return ladder and a guarded jewel.
+                        int bx=x>836?324:1348;
+                        int by=y-114;
+                        Stash=Deck.Count;
+                        F(x>836?50:1250,x>836?422:1622,by,Surface.Rail);
+                        L(bx,Stash,idx);
+                        if(n>=3)B(Stash,bx,Kind.Guard);
+                        alt=(x+next)/2;
+                        if(Math.Abs(alt-(Exit>836?1252:420))<104)alt+=Exit>836?-165:165;
+                    }
+                }
+                if(row==1 && n>=3){
+                    // A recording on the lower violet pad powers the upper express ladder.
+                    Bypass=Ladders.Count;
+                    L(Exit>836?1252:420,idx,Entry);
+                }
+                if(row==Rows/2 && n>=3){Relay=idx;RelayX=next;}
+                if(row>0 && row<Rows-1 && n>=4 && Math.Abs(x-next)>360 && (row%3==1 || n==4))
+                    T(idx,(x+next)/2,n==4?Hazard.Arc:n==6?Hazard.Press:Hazard.Laser);
+                if(row>1 && row<Rows-1 && row%3==0) B(idx,(x+next)/2,Kind.Guard);
+                if(row>1 && row<Rows-1 && row%2==0 && surface!=Surface.Phase)
+                    alt=x+(next-x)*2/3;
+                Roof=from=idx;x=next;
+            }
+            Beacon=x;Top=Deck[Roof].Y-288;
+        }
         public Vault(int n)
         {
             Start=235; Exit=1490; ExitDeck=3;
@@ -143,6 +213,7 @@ namespace ShadowRunner
                 case 9:L(1094,4,2);break;
                 case 10:L(940,7,5);break;
             }
+            Extend(n);
             CacheDeck=new[]{1,6,4,2,3,6,4,5,1,4}[n-1];
             CacheX=new[]{840,221,1450,328,1330,452,285,1480,156,165}[n-1];
         }

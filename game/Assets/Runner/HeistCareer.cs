@@ -20,21 +20,22 @@ namespace ShadowRunner
                 var v=new Vault(n+1);
                 loot[n]=v.Gems.Count;
                 const int w=334,h=156;
+                float unit=(h-6)/(880-v.Top);
                 var pixels=new Color32[w*h];
                 void Stripe(float start,float end,float row,int size,Color32 color){
                     int a=Clamp(RoundToInt(start*.2f),0,w-1),b=Clamp(RoundToInt(end*.2f),0,w-1);
-                    int k=Clamp(h-RoundToInt((row-100)*.2f),0,h-size);
+                    int k=Clamp(h-RoundToInt((row-v.Top)*unit),0,h-size);
                     for(int r=0;r<size;r++)for(int i=a;i<=b;i++)pixels[(k+r)*w+i]=color;
                 }
                 for(int j=0;j<v.Ladders.Count;j++){
                     var l=v.Ladders[j];
-                    Stripe(l.X-5,l.X+5,v.Deck[l.Bottom].Y,RoundToInt((v.Deck[l.Bottom].Y-v.Deck[l.Top].Y)*.2f),j>=v.PatrolRoutes?Mint:Gold);
+                    Stripe(l.X-5,l.X+5,v.Deck[l.Bottom].Y,Max(1,RoundToInt((v.Deck[l.Bottom].Y-v.Deck[l.Top].Y)*unit)),j>=v.PatrolRoutes?Mint:Gold);
                 }
                 foreach(var f in v.Deck)Stripe(f.L,f.R,f.Y,5,f.Surface==Surface.Bridge?Lilac:Grey);
                 foreach(var t in v.Traps)Stripe(t.X-19,t.X+19,v.Deck[t.Deck].Y-21,7,RGB(0xff6580));
                 foreach(var c in v.Gems)Stripe(c.X-9,c.X+9,v.Deck[c.Floor].Y-36,5,Gold);
                 Stripe(v.Start-17,v.Start+17,v.Deck[v.Ground].Y-22,10,White);
-                Stripe(v.Exit-26,v.Exit+26,v.Deck[v.ExitDeck].Y-22,13,Ice);
+                Stripe(v.Beacon-26,v.Beacon+26,v.Deck[v.Roof].Y-22,10,Ice);
                 var tex=new Texture2D(w,h,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
                 tex.SetPixels32(pixels);tex.Apply(false,true);diagrams[n]=tex;
             }
@@ -90,7 +91,16 @@ namespace ShadowRunner
             if(Button(1083,818,477,79,"TAKE CONTROL",true,35))TakeOver();
         }
         string Coach(){
-            if(game.Open)return "EXIT OPEN";
+            if(game.Ascending){
+                if(game.Y>10 && game.Climbing<0)return "Climb the glowing gate ladder to the rooftops.";
+                if(game.Map.Bypass>=0 && !game.Express && game.Ground==game.Map.Entry && Abs(game.X-game.Ladders[game.Map.Bypass].X)<165)
+                    return "Record a step on violet, then Echo to reveal a ladder.";
+                if(!game.SummitReady && game.Ground>=game.Map.Relay)return "Activate the amber relay to power the roof exit.";
+                if(game.Level==1 && game.Ground==game.Map.Roof && !game.Bounty)return "Exit here, or jump past the gate for a bonus stash.";
+                if(game.Ground==game.Map.Roof)return "Reach the cyan portal to escape.";
+                return null;
+            }
+            if(game.Open)return "Enter the glowing gate to unlock the rooftop route.";
             if(game.All && !game.Synced || !game.Linked && game.OnLink)return "Cross both pads, then tap Echo and stay on the second.";
             if(game.All)return "ACTIVATE THE AMBER PADS";
             if(game.ScanDeck>=0 && game.ScanResult==0 && game.Ground==game.ScanDeck && Abs(game.X-game.ScanX)<349)

@@ -1,6 +1,6 @@
 Shader "Runner/Stage"
 {
- Properties { _MainTex ("Paint", 2D)="white"{} }
+ Properties { _Sky ("Ascent",2D)="white"{} _MainTex ("Paint", 2D)="white"{} }
  SubShader {
   Tags { "Queue"="Geometry" }
   Pass {
@@ -9,7 +9,9 @@ Shader "Runner/Stage"
    #pragma vertex vert
    #pragma fragment frag
    #include "UnityCG.cginc"
-   sampler2D _MainTex;
+   sampler2D _MainTex,_Sky;
+   float4 _Eye;
+   float _Summit;
    float _Heat, _Moment, _Unlocked;
    float4 _Gate, _Framing;
    float _District,_Motion,_Shift;
@@ -82,6 +84,28 @@ Shader "Runner/Stage"
     float heat=saturate(c.r-c.b)*saturate((p.y-550)/200.);
     c+=_Heat*heat*float3(.3,1,.18)*(flicker+.035);
     c+=_Heat*float3(.11,.048,.006)*(.6+.4*sin(_Moment*3))*saturate(1-length(p-float2(1055,198))/274);
+    }
+    if(p.y<72.){
+      // Keep the original painted decks in world space and crossfade above
+      // their horizon. Parallax only moves the distant skyline.
+      float2 st=float2(.5+(p.x-836.-(_Eye.x-836.)*.34)/1990.,
+          .175+(-p.y*.66-_Eye.y*.34)/max(1310.,-_Summit*1.29));
+      half3 sky=tex2D(_Sky,clamp(st,.002,.998)).rgb;
+      half3 tint=_District==2?half3(1.53,.79,.54):_District==3?half3(.69,1.15,1.21):_District==4?half3(1.18,.69,1.08):half3(.82,.99,1.12);
+      sky=sky*tint*.87;
+      float lane=abs(frac((p.y+175.-_Eye.y*.18)/514.)-.5);
+      float flyer=frac((p.x+_Moment*103.*_Motion)/1860.);
+      sky+=half3(.21,.63,.95)*saturate(1.-lane*107.)*smoothstep(.907,.998,flyer)*_Motion;
+      c=lerp(c,sky,1.-smoothstep(-27.,72.,p.y));
+    }
+    // End caps stay at the physical walls, with any extra bleed under a cutout.
+    float edge=max(-p.x,p.x-1672.);
+    if(edge>-3.){
+      half3 trim=half3(.055,.099,.17);
+      float led=smoothstep(.38,.48,abs(frac((p.y+42.)/207.)-.5));
+      c=lerp(c,trim,.83);
+      c+=half3(.15,.58,.66)*saturate(1.-abs(edge-3.)*.23)*(.4+.5*led);
+      c+=half3(.13,.21,.27)*saturate(1.-abs(edge-18.)*.1);
     }
     return fixed4(c,1);
    }

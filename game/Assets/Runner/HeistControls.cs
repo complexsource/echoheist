@@ -88,7 +88,7 @@ namespace ShadowRunner
         }
         void Controls(bool preview)
         {
-            var player=preview?new Vector2(-1000,-1000):new Vector2(game.X,game.Y-55);
+            var player=preview?new Vector2(-1000,-1000):Project(game.X,game.Y-55);
             var normal=GUI.color;
             float r=StickRadius;
             Vector2 p=stickId==-1?Pad:new Vector2(Clamp(baseAt.x,r-extraX,Width+extraX-r),Clamp(baseAt.y,124+r,Height+extraY-r));

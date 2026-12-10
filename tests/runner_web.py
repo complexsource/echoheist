@@ -94,7 +94,9 @@ with sync_playwright() as p:
     def first_clear():
         walk(310);climb(427,601,"s");climb(650,802,"s")
         walk(390);page.keyboard.press("e");walk(1190);walk(649)
-        climb(650,601,"w");climb(900,416,"w");walk(1490);climb(1538,240,"w")
+        climb(650,601,"w");climb(900,416,"w");walk(1538)
+        move("w");expect("s.y<=-33",4000);move(None)
+        capture("roof-01");walk(742)
         expect("s.page===4");page.wait_for_timeout(1300);capture("extraction")
         assert state()["count"]==8 and state()["lives"]>0
         tap(770,640,2,750);expect("s.level===2");capture("unlocked")
@@ -318,9 +320,11 @@ with sync_playwright() as p:
         tap(1181,688,2,200)
         tap(602,853,wait=120);tap(602,853,wait=150)
         capture("watch")
-        expected=[4315,4178,5414,4721,4869,5318,6513,5579,6438,7541]
+        expected=[4524,4351,5750,5147,5521,5841,7055,6477,7133,8205]
         for i,score in enumerate(expected):
-            expect("s.page===4",60000)
+            if i==9:
+                expect("s.y<-1400 && s.level===10",90000);capture("upper-10")
+            expect("s.page===4",90000)
             page.wait_for_timeout(1320)
             s=state()
             assert (s["score"],s["level"],s["lives"])==(score,i+1,-1),s
@@ -474,7 +478,21 @@ with sync_playwright() as p:
         print('Moved off the ladder',state())
         assert state()['y']==601 and state()['lives']==3 and not errors,(state(),errors)
         print("PASS two-thumb climb, jump with up held, no instant re-grab, landing and deliberate mid-ladder side exit")
+    def ascent():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        tap(340,624,6);tap(840,829,2,1450);capture("standard-lens")
+        tap(1597,54,3);tap(1200,130,3);capture("pause-map")
+        tap(1280,760,2);tap(1597,54,3);tap(840,746,5)
+        tap(297,879,5);tap(730,883,5);capture("wide-settings")
+        tap(1455,98,3);tap(768,622,2,730);capture("wide-lens")
+        walk(310);climb(427,601,"s")
+        tap(1597,54,3);tap(1194,133,3);capture("visited-map");tap(1250,760,2)
+        assert abs(state()["y"]-601)<4 and not errors
+        print("PASS camera settings, pause map, descent and resume")
     try:
+        if "--ascent" in sys.argv:
+            ascent();sys.exit(0)
         if "--two-thumbs" in sys.argv:
             two_thumbs();sys.exit(0)
         if "--devices" in sys.argv:

@@ -102,6 +102,19 @@ namespace ShadowRunner
                 float ease=t*t*(3-2*t);
                 GUI.matrix*=Matrix4x4.Translate(new Vector3(0,22*ease,0));
             }
+            if(hero && Time.unscaledTime<bootTime && page==Page.Home){
+                float t=Clamp01(1-(bootTime-Time.unscaledTime)/1.32f);
+                float k=SmoothStep(0,1,t*3);
+                Box(view.x,view.y-30,view.width,view.height+60,RGB(0x060c20));
+                var color=GUI.color;
+                float w=305+44*k;
+                GUI.color=Dim(Lilac,.44f*Sin(t*PI));GUI.DrawTexture(new Rect(836-w/2-168*t,142,w,w),hero);
+                GUI.color=Dim(White,k);GUI.DrawTexture(new Rect(836-w/2,142,w,w),hero);
+                GUI.color=color;
+                Mid(296,495,1080,166,"ECHO HEIST",125,Dim(White,SmoothStep(0,1,t*3-.55f)));
+                Box(636,716,400*t,6,Mint,3);
+                GUI.matrix=matrix;return;
+            }
             switch(page){
                 case Page.Home: Home();break;
                 case Page.Finale: Career();break;
@@ -243,8 +256,10 @@ namespace ShadowRunner
             if(Button(88,635,486,89,"TOUCH LAYOUT",false,34,17))Show(Page.Controls);
             if(Button(593,635,486,89,profile.Race?"BEST GHOST   /   ON":"BEST GHOST   /   OFF",profile.Race,32)){profile.Race=!profile.Race;SavePrefs();}
             if(Button(1098,635,483,89,"HOW TO PLAY")) {requested=0;Show(Page.Training);}
-            Modes(763);
-            Mid(81,864,1510,50,"Relaxed always assists jumps. Assisted Normal and Expert runs do not save ghosts.",29,Grey);
+            Modes(742);
+            if(Button(88,847,439,76,profile.Wide?"WIDE CAMERA":"STANDARD CAMERA",profile.Wide,27)){profile.Wide=!profile.Wide;snap=true;SavePrefs();}
+            if(Button(547,847,436,76,profile.Shake?"SHAKE   /   ON":"SHAKE   /   OFF",profile.Shake,27)){profile.Shake=!profile.Shake;SavePrefs();}
+            Mid(990,847,597,76,"Assisted Normal / Expert ghosts are off.",24,Grey);
         }
         void Training()
         {
@@ -266,17 +281,24 @@ namespace ShadowRunner
                 if(requested>0)StartRun(requested,restoring);else Show(Page.Settings);
             }
         }
+        bool legacy;
         void Records()
         {
             if(Header("PERSONAL LEADERBOARD","Top five campaign scores on this device. Ties go to the faster escape.",Page.Home))return;
             for(int i=0;i<3;i++)if(Button(89+i*505,223,478,81,HeistProfile.Modes[i],aim==i))aim=i;
+            if(profile.LegacyRuns?.Length==15 && profile.LegacyRoutes?.Length==15 && profile.LegacyMillis?.Length==15){
+                if(Button(89,790,353,91,legacy?"SHOW 1.5":"1.4 ARCHIVE",legacy,29))legacy=!legacy;
+            }else legacy=false;
+            var runs=legacy?profile.LegacyRuns:profile.Runs;
+            var routes=legacy?profile.LegacyRoutes:profile.Routes;
+            var millis=legacy?profile.LegacyMillis:profile.Millis;
             for(int i=0;i<5;i++){
-                int j=aim*5+i, y=338+i*83;bool has=profile.Runs[j]>0;
+                int j=aim*5+i, y=338+i*83;bool has=runs[j]>0 && routes[j]>0 && routes[j]<=10;
                 Panel(89,y,1491,73,has && i==0?RGB(0x4a3828):Dim(Slate,.81f),16);
                 if(has)Mark(i==0?6:13,220,y+36,22,i==0?Gold:Ice);
                 Mid(112,y,100,70,"0"+(i+1),36,i==0?Gold:Ice);
-                Text(260,y,600,70,has?Vault.Names[profile.Routes[j]-1]:"Finish a vault to rank here",32,has?White:Grey,false,true);
-                if(has){Mid(880,y,270,70,(profile.Millis[j]/1000f).ToString("F2")+" s",36,White);Mid(1190,y,340,70,profile.Runs[j]+" PTS",39,Gold);}
+                Text(260,y,600,70,has?Vault.Names[routes[j]-1]:"Finish a vault to rank here",32,has?White:Grey,false,true);
+                if(has){Mid(880,y,270,70,(millis[j]/1000f).ToString("F2")+" s",36,White);Mid(1190,y,340,70,runs[j]+" PTS",39,Gold);}
             }
             if(Button(490,790,692,91,"ACHIEVEMENTS",true))Show(Page.Medals);
             if(Local && Button(1210,790,366,91,"LOCAL HUB"))OpenLocal();

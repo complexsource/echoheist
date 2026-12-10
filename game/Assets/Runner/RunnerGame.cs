@@ -35,7 +35,7 @@ namespace ShadowRunner
             public int Ladder=-1, Target, Route=-1;
             public Bot(float x,int deck,int dir,Kind kind=Kind.Hunter) { Kind=kind; X=x; Deck=deck; Dir=dir; }
         }
-        public enum Effect { Pickup, Jump, Dash, Echo, Strike, Hurt, Win, Land, Open, Step, Rung, Sync, Cache, Alert, Turn, Lift, Alarm, Scan }
+        public enum Effect { Pickup, Jump, Dash, Echo, Strike, Hurt, Win, Land, Open, Step, Rung, Sync, Cache, Alert, Turn, Lift, Alarm, Scan, Ascent, Secure, Bounty, Express }
         [NonSerialized] public Action<Effect,float,float> Emit;
         public readonly Floor[] Deck;
         public readonly Ladder[] Ladders;
@@ -59,6 +59,21 @@ namespace ShadowRunner
         public int Dashes, Jumps, Lures, Falls, ShieldSaves, Alarms, DeathCause, Phase, FootSide, Changes;
         public bool Secret, Linked, Detected, SawLink;
         public int AlertCount;
+        public bool Ascending, Charged, Bounty, Express;
+        public int SavedRow=-1, SeenRows, SeenDecks;
+        public bool SummitReady => Ascending && (Map.Relay<0 || Charged);
+        public int GoalX=>Ascending?Map.Beacon:Exit;
+        public float GoalY=>Ascending?Deck[Map.Roof].Y:ExitY;
+        public bool CanClimb(int i)=>i<Map.BaseLadders || Ascending && (i!=Map.Bypass || Express);
+        public int Row(int deck)=>deck<Map.Entry?0:1+(int)Math.Round((-34-Deck[deck].Y)/228f);
+        public void Upgrade(){
+            if(Panels!=null && (Panels.Length==Map.BaseDecks || Level==2 && Panels.Length==5))
+                Array.Resize(ref Panels,Deck.Length);
+            if(Bots!=null && Bots.Length==Map.BaseBots && Bots.Length<Map.Bots.Count){
+                Array.Resize(ref Bots,Map.Bots.Count);
+                for(int i=Map.BaseBots;i<Bots.Length;i++){Bots[i]=Map.Bots[i];Bots[i].Y=Deck[Bots[i].Deck].Y;}
+            }
+        }
         // The scout only monitors one deck. Foiling it is optional and never costs a life.
         public float Exposure;
         public int ScanResult;
@@ -97,19 +112,24 @@ namespace ShadowRunner
         {
             public float X,Y;
             public int Facing,Floor;
-            public float Stride,Speed,Span,Vertical,Climb,Compression;
+            public float Stride,Speed,Span,Vertical,Climb,Compression,Brace;
             public float Gait,Air,Offset,Turn,Run,Brake,Boost,Lean,Load,Beat;
             public bool Dashing;
         }
         public Trace[] History=new Trace[216];
         public int Written, Read, ReplayEnd;
-        readonly int[] queue=new int[20], costs=new int[20];
+        readonly int[] queue, costs;
         public RunnerGame(int level,int mode=1,bool daily=false)
         {
             if(mode<0 || mode>2) throw new ArgumentOutOfRangeException(nameof(mode));
             Mode=mode; Daily=daily; Lives=mode==0?-1:mode==1?3:1; AutoJump=mode==0;
             Level=level; Map=new Vault(level);
             Deck=Map.Deck.ToArray(); Ladders=Map.Ladders.ToArray(); Gems=Map.Gems.ToArray(); Bots=Map.Bots.ToArray();
+            // Fill only the perimeter outside the foundation. Keep the lift shaft and all interior gaps.
+            var lf=Deck[Map.LeftFloor];var rf=Deck[Map.RightFloor];
+            Deck[Map.LeftFloor]=new Floor(0,Map.LeftFloor==Map.RightFloor?1672:lf.R,lf.Y,lf.Surface);
+            if(Map.RightFloor!=Map.LeftFloor)Deck[Map.RightFloor]=new Floor(rf.L,1672,rf.Y,rf.Surface);
+            queue=new int[Map.BaseDecks];costs=new int[Map.BaseDecks];
             Exit=Map.Exit; ExitDeck=Map.ExitDeck; Lift=Map.Lift; Ground=Map.Ground; X=Map.Start;
             Y=Deck[Ground].Y; safeX=X; checkpoint=Ground;
             Panels=new float[Deck.Length];
@@ -124,7 +144,7 @@ namespace ShadowRunner
         {
             if(Lift>=0) Deck[Lift]=Car();
         }
-        public bool Solid(int i) => Panels[i]>=0 && (i!=Map.Bridge || Linked || LinkGrace>0);
+        public bool Solid(int i) => (i<Map.BaseDecks || Ascending) && Panels[i]>=0 && (i!=Map.Bridge || Linked || LinkGrace>0);
         public int Danger(Trap t)
         {
             float phase=(Clock+t.X*.013f)%(Mode==0?4.5f:3.6f);
@@ -166,7 +186,7 @@ namespace ShadowRunner
                     Panels[i]-=Step;
                     if(Panels[i]<=0) { Panels[i]=-2.3f; if(Ground==i) Ground=-1; }
                 }
-                else if(Ground==i && Deck[i].Surface==Surface.Phase) Panels[i]=1.05f;
+                else if(Ground==i && Deck[i].Surface==Surface.Phase) Panels[i]=i<Map.BaseDecks?1.05f:1.55f+(Deck[i].R-Deck[i].L)/441f;
             }
             bool wasOpen=Open;
             float oldLift=0;
@@ -216,7 +236,7 @@ namespace ShadowRunner
                 {
                     Ladder a=Ladders[i];
                     float distance=Math.Abs(X-a.X);
-                    if(i+1==Departed || distance>=nearest || !Solid(a.Top) || !Solid(a.Bottom))continue;
+                    if(!CanClimb(i) || i+1==Departed || distance>=nearest || !Solid(a.Top) || !Solid(a.Bottom))continue;
                     if(Y<Deck[a.Top].Y-6 || Y>Deck[a.Bottom].Y+10)continue;
                     if(dy<0 && Y<=Deck[a.Top].Y+3 || dy>0 && Y>=Deck[a.Bottom].Y-3)continue;
                     if(Ground>=0 && Ground!=a.Top && Ground!=a.Bottom)continue;
@@ -264,7 +284,9 @@ namespace ShadowRunner
                 float belt=surface==Surface.Left?-94:surface==Surface.Right?94:0;
                 Vx=Dash>0 ? Facing*1020 : Approach(Vx,dx*441+belt,(Ground<0?2350:surface==Surface.Ice?1250:3880)*Step);
                 if(!held && Jumping && Vy< -310) { Vy=-310; Jumping=false; }
-                float next=X+Vx*Step;
+                float proposed=X+Vx*Step;
+                float next=Math.Max(Map.Left,Math.Min(Map.Right,proposed));
+                if(next!=proposed){Vx=0;Dash=0;}
                 if(Ground>=0 && !Deck[Ground].Covers(next))
                 {
                     int adjacent=-1;
@@ -274,8 +296,8 @@ namespace ShadowRunner
                     else if(AutoJump && Math.Abs(dx)>.68f && dy<.45f && Dash<=0 && AutoLeap()) Jump();
                     else Ground=-1;
                 }
-                X=Math.Max(35,Math.Min(1637,next));
-                if(Level==4 && Ground>=0 && Ground!=Lift)
+                X=next;
+                if(Level==4 && Ground>=0 && Ground<Map.BaseDecks && Ground!=Lift)
                     X=Math.Max(Deck[Ground].L,Math.Min(Deck[Ground].R,X));
                 if(Ground<0)
                 {
@@ -326,19 +348,20 @@ namespace ShadowRunner
             float acceleration=Math.Max(-1,Math.Min(1,(Vx-previousVx)*Facing/63));
             Lean=Approach(Lean,Ground>=0 && Dash<=0?acceleration:0,Step*11);
             FootLoad=Approach(FootLoad,Landing>0?Math.Min(1,Landing*9):0,Step*21);
-            if(Y>914) { DeathCause=1;Falls++;Hurt(true); return; }
+            if(Y>Map.Bottom) { DeathCause=1;Falls++;Hurt(true); return; }
             foreach(Trap t in Map.Traps)
                 if(Danger(t)==2 && Math.Abs(X-t.X)<(t.Type==Hazard.Press?56:37) &&
                     Math.Abs(Y-Deck[t.Deck].Y)<(t.Type==Hazard.Press?85:42) && Invincible<=0 && Dash<=0)
                 { DeathCause=3+(int)t.Type; Hurt(false); return; }
-            if(Ground>=0 && Ground!=Lift && Invincible<=0 && Deck[Ground].L+60<X && X<Deck[Ground].R-60)
+            if(Ground>=0 && Ground<Map.BaseDecks)SeenDecks|=1<<Ground;
+            if(Ground>=0 && Ground<Map.BaseDecks && !Ascending && Ground!=Lift && Invincible<=0 && Deck[Ground].L+60<X && X<Deck[Ground].R-60)
             {
                 bool clear=Ground!=Map.Bridge && Deck[Ground].Surface!=Surface.Phase && Deck[Ground].Surface!=Surface.Rail;
                 foreach(Trap t in Map.Traps) if(t.Deck==Ground && Math.Abs(t.X-X)<115) clear=false;
                 foreach(Bot b in Bots) if(b.Deck==Ground && Math.Abs(b.X-X)<180) clear=false;
                 if(clear) { checkpoint=Ground; safeX=X; }
             }
-            foreach(Bot bot in Bots) { Patrol(bot); if(Respawn>0 || Failed) return; }
+            foreach(Bot bot in Bots) { if(Ascending!=(bot.Deck>=Map.BaseDecks))continue;Patrol(bot); if(Respawn>0 || Failed) return; }
             Observe();
             if(!Secret && Ground==Map.CacheDeck && Math.Abs(X-Map.CacheX)<38){
                 Secret=true; CachePop=.7f;Score+=500;Burst(Effect.Cache);
@@ -366,15 +389,52 @@ namespace ShadowRunner
 
             }
             if(!wasOpen && Open) Emit?.Invoke(Effect.Open,Exit,ExitY-64);
-            if(Open && Ground==ExitDeck && Math.Abs(X-Exit)<61)
+            if(!Ascending && Open && Ground==ExitDeck && Math.Abs(X-Exit)<61){
+                Ascending=true;checkpoint=ExitDeck;safeX=Exit;
+                Score+=250;Burst(Effect.Ascent);
+            }
+            if(Ascending && Ground>=Map.Entry){
+                int row=Row(Ground);
+                SeenRows|=1<<row;
+                if((Ground!=Map.Stash || Ground==Map.Entry) && row>SavedRow && (row==1 || (row-1)%(Mode==0?1:2)==0)
+                    && Deck[Ground].Surface==Surface.Steel && SafeStop()){
+                    checkpoint=Ground;safeX=X;SavedRow=row;Burst(Effect.Secure);
+                }
+                if(Ground==Map.Relay && !Charged && Math.Abs(X-Map.RelayX)<55){
+                    Charged=true;Score+=200;Burst(Effect.Sync);
+                }
+                if(Ground==Map.Stash && !Bounty && Math.Abs(X-Map.StashX)<52){
+                    Bounty=true;Score+=750;Burst(Effect.Bounty);
+                }
+                if(!Express && Map.Bypass>=0 && Echo>0 && EchoDeck==Map.Entry &&
+                   Math.Abs(EchoX-Ladders[Map.Bypass].X)<68){
+                    Express=true;Score+=250;Burst(Effect.Express);
+                }
+            }
+            if(SummitReady && Ground==Map.Roof && Math.Abs(X-Map.Beacon)<61)
             {
                 Won=true;
-                Score+=1000+Math.Max(0,1000-(int)(Clock*15))+(Hits==0?750:0)+(!Detected?500:0);
+                Score+=1000+Math.Max(0,1000-(int)(Clock*15*60/Math.Max(60,Vault.Par[Level-1])))+(Hits==0?750:0)+(!Detected?500:0);
                 if(Daily && HeistRules.Meets(this,HeistRules.Challenge(Day)))Score+=500;
                 Burst(Effect.Win);
             }
         }
-        public Trace Capture()=>new Trace{X=X,Y=Y,Facing=Facing,Floor=Ground,Stride=Stride,Speed=TravelSpeed,
+        bool SafeStop(){
+            foreach(Trap t in Map.Traps) if(t.Deck==Ground && Math.Abs(X-t.X)<150)return false;
+            foreach(Bot b in Bots) if(b.Deck==Ground && Math.Abs(X-b.X)<185)return false;
+            return true;
+        }
+        // Look ahead a fraction of a second during a fall. This is a pose cue only.
+        float BraceForLanding(){
+            if(Ground>=0 || Climbing>=0 || Vy<220 || Dash>0)return 0;
+            float range=Math.Min(145,Vy*.135f+16),nearest=range;
+            for(int i=0;i<Deck.Length;i++){
+                float dy=Deck[i].Y-Y;
+                if(dy>=0 && dy<nearest && Solid(i) && Deck[i].Covers(X+Vx*dy/Vy))nearest=dy;
+            }
+            return 1-nearest/range;
+        }
+        public Trace Capture()=>new Trace{X=X,Y=Y,Brace=BraceForLanding(),Facing=Facing,Floor=Ground,Stride=Stride,Speed=TravelSpeed,
             Gait=Gait,Air=AirBlend,Offset=AlignX,Turn=TurnFace,Run=RunBlend,Brake=Brake,Boost=BoostBlend,Lean=Lean,Load=FootLoad,Beat=Clock,
             Span=Span,Vertical=Ground<0 && Climbing<0?Vy==0?1:Vy:0,Climb=LadderBlend,Compression=Landing/.16f,Dashing=Dash>0};
         bool AutoLeap()
@@ -397,8 +457,8 @@ namespace ShadowRunner
         int Route(int from,int to,float x)
         {
             // Reverse breadth-first search. At equal depth use the nearest reachable ladder.
-            if(to<0 || from==to) return -1;
-            for(int i=0;i<Deck.Length;i++) costs[i]=99;
+            if(to<0 || to>=Map.BaseDecks || from==to) return -1;
+            for(int i=0;i<costs.Length;i++) costs[i]=99;
             int head=0,tail=0; queue[tail++]=to; costs[to]=0;
             while(head<tail)
             {
@@ -468,6 +528,7 @@ namespace ShadowRunner
                 else
                 {
                     b.X+=b.Speed*Step;
+                    if(b.Deck==Map.LeftFloor || b.Deck==Map.RightFloor)f=Map.Deck[b.Deck];
                     if(b.X<=f.L+30) { b.Dir=1; b.X=f.L+30; }
                     if(b.X>=f.R-30) { b.Dir=-1; b.X=f.R-30; }
                     b.Stride+=Math.Abs(b.Speed)*Step*.058f;
@@ -489,7 +550,7 @@ namespace ShadowRunner
         {
             Burst(Effect.Hurt); Hits++; Chain=0; ChainTime=0; Score=Math.Max(0,Score-100);
             if(Lives>0 && --Lives==0) { Failed=true; return; }
-            Invincible=2; Respawn=.44f; X=safeX; Ground=checkpoint; Y=Deck[Ground].Y; Vx=Vy=TravelSpeed=Stride=LadderBlend=0;
+            Invincible=Mode==0?2.4f:2; Respawn=.44f; X=safeX; Ground=checkpoint; Y=Deck[Ground].Y; Vx=Vy=TravelSpeed=Stride=LadderBlend=0;
             Gait=AirBlend=RunBlend=Brake=AlignX=BoostBlend=Lean=FootLoad=0;TurnFace=Facing;
             Written=Read=ReplayEnd=0; Echo=Dash=jumpBuffer=0; Jumping=false; Climbing=-1; grabLock=.12f; Departed=SideTicks=NeutralTicks=0;
         }

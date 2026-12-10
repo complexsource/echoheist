@@ -41,6 +41,18 @@ void Ladder(int x,int to,int direction)
     for(int n=0;n<250 && g.Ground!=to;n++) Step(0,direction);
     Check(g.Ground==to || g.Won,"Could not use ladder at "+x);
 }
+void Roof(){
+    Check(g.Ascending,"Missing access");
+    int first=g.Map.Entry;
+    for(int row=0;row<g.Map.Rows;row++){
+        int target=first+row+(row>0 && g.Map.Rows>1?1:0);
+        Ladder(row==0?g.Exit:g.Map.Spine[row-1],target,-1);
+        if(g.Failed)throw new Exception("Fatal arrival");
+        // Approach the relay before taking the next ladder.
+        if(g.Ground==g.Map.Relay)Walk(g.Map.RelayX);
+    }
+    Walk(g.Map.Beacon);
+}
 void Dock()
 {
     for(int n=0;n<460 && !(g.Clock%7.2f>=6.35f && g.Clock%7.2f<=6.56f);n++) Step();
@@ -167,14 +179,60 @@ for(int level=1;level<=10;level++)
         case 10:W(740);J(1330);Up(1490,3);W(1520);J(1243);W(1069);W(119);Up(173,4);W(620);J(956);W(1030);J(1381);Up(1322,8);W(1532);Sync();W(142);break;
     }
     if(level==2){Up(1120,4);}
-    W(g.Exit);Verify();
+    W(g.Exit);
+        trial=new[]{0,0,0,0,0,1,1,1,3,4}[level-1];
+        if(level==10) for(int i=0;i<36;i++)Step();
+        Roof();Verify();
     }
 }
 if(args.Length==0){
+    var prior=new HeistProfile { Clears=2,Unlocked=4,Credits=180 };
+    prior.Best[10]=3333;prior.Times[10]=24500;prior.Runs[5]=3333;prior.Routes[5]=1;prior.Millis[5]=24500;
+    prior.NewSeason();prior.NewSeason();
+    Check(prior.Valid && prior.Unlocked==4 && prior.Credits==180 && prior.LegacyRuns[5]==3333 && prior.LegacyTimes[10]==24500 && prior.Runs[5]==0,"Migration overwrote campaign or archived races");
+    int ladders=0,express=0;
+    for(int n=1;n<=10;n++){
+        foreach(int dir in new[]{-1,1})foreach(bool dash in new[]{true,false}){
+            g=new RunnerGame(n){Invincible=60};
+            int deck=dir<0?g.Map.LeftFloor:g.Map.RightFloor;
+            g.Ground=deck;g.Y=g.Deck[deck].Y;g.X=dir<0?145:1527;
+            for(int frame=0;frame<140;frame++)Step(dir,0,false,frame==0 && dash);
+            Check(g.Ground==deck && g.Falls==0 && g.X==(dir<0?g.Map.Left:g.Map.Right),"Perimeter leaked");
+            Step(-dir);Check(g.Vx*dir<0,"Wall held the player");
+        }
+        g=new RunnerGame(n);
+        var m=g.Map;
+        Check(!g.CanClimb(m.BaseLadders) && !g.Solid(m.Entry),"Unpowered gate");
+        g.Panels=new float[m.BaseDecks];Array.Resize(ref g.Bots,m.BaseBots);g.Upgrade();
+        Check(g.Bots.Length==m.Bots.Count && g.Panels.Length==g.Deck.Length,"Legacy resume");
+        for(int j=m.BaseLadders;j<m.Ladders.Count;j++){
+            g=new RunnerGame(n){Ascending=true,Express=true,Invincible=20};
+            var a=g.Ladders[j];g.Ground=a.Bottom;g.X=a.X;g.Y=g.Deck[a.Bottom].Y;
+            for(int f=0;f<105 && g.Ground!=a.Top;f++)Step(0,-1);
+            Check(g.Ground==a.Top,"Rooftop ladder "+j);ladders++;
+        }
+        if(m.Bypass>=0){
+            g=new RunnerGame(n){Ascending=true,Invincible=20,Ground=m.Entry};
+            g.X=g.Ladders[m.Bypass].X;g.Y=g.Deck[m.Entry].Y;
+            Check(!g.CanClimb(m.Bypass),"Unpowered express ladder");
+            Step(.25f);Step(0,0,false,false,true);
+            Check(g.Express && g.Echo>0 && g.CanClimb(m.Bypass),"Replay did not unlock express ladder");
+            express++;
+        }
+        g=new RunnerGame(n){Ascending=true,Invincible=20,Ground=m.Stash,X=m.StashX};
+        g.Y=g.Deck[m.Stash].Y;Step(.15f);int loot=g.Score;Step();
+        Check(g.Bounty && loot>=750 && g.Score==loot,"Bonus stash paid twice");
+        g=new RunnerGame(n){Ascending=true,Ground=m.Entry,Invincible=5};g.X=824;g.Y=g.Deck[m.Entry].Y;Step(.2f);
+        Check(g.checkpoint==m.Entry,"Missing upper checkpoint");
+        g.Y=m.Bottom+8;g.Ground=-1;Step();
+        Check(g.Ground==m.Entry && g.Hits==1 && g.Falls==1 && g.Respawn>0,"Checkpoint recovery");
+    }
+    Check(express==8,"Missing express routes");
+    Console.WriteLine($"PASS 40 wall run/dash cases, {ladders} rooftop climbs, {express} Echo shortcuts, stashes, checkpoints, score and save migration");
     int maintenance=0;
     for(int level=1;level<=10;level++){
         g=new RunnerGame(level);
-        for(int j=g.Map.PatrolRoutes;j<g.Ladders.Length;j++){
+        for(int j=g.Map.PatrolRoutes;j<g.Map.BaseLadders;j++){
             maintenance++;
             var ladder=g.Ladders[j];
             g=new RunnerGame(level){Invincible=12};g.X=ladder.X;g.Ground=ladder.Bottom;g.Y=g.Deck[g.Ground].Y;

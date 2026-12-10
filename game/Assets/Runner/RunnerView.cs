@@ -43,13 +43,13 @@ namespace ShadowRunner
         float StickRadius=>profile.ControlRadius(0);
         readonly float[] pressed=new float[3];
         readonly int[] tape=new int[HeistRules.TapeLimit], race=new int[HeistRules.TapeLimit];
-        const string TapeKey="echo.tape.5";
+        const string TapeKey="echo.tape.6";
         int frames, raceSize, raceFrame, tab, item, badgePage, focusVault, earned;
         bool eligible, faster;
         string guestTape;
         float turn;
         static readonly string[] Causes={"RESET","LOST IN THE PIT","CAUGHT BY PATROL","ELECTRIC ARC","CAUGHT IN PRESS","LASER GRID","TIME UP"};
-        string BestTape=>"echo.fast.5."+game.Mode+"."+game.Level;
+        string BestTape=>"echo.fast.6."+game.Mode+"."+game.Level;
         bool Campaign=>!practice && !game.Daily && !game.Weekly;
         void Look(){
             art.Suit=profile.Suit;art.Armor=profile.Gear[1];art.Visor=profile.Gear[2];
@@ -93,6 +93,7 @@ namespace ShadowRunner
             catch(ArgumentException){ profile=new HeistProfile(); }
             if(!profile.Valid) profile=new HeistProfile();
             profile.InitTouch();
+            if(profile.Season<6){profile.NewSeason();SavePrefs();}
 #if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
             Screen.fullScreen=true;
             Screen.autorotateToPortrait=Screen.autorotateToPortraitUpsideDown=false;
@@ -108,6 +109,60 @@ namespace ShadowRunner
             art=new RunnerArt(cam,this); cover=Decode(Cover);
             Input.multiTouchEnabled=true;
             InitSounds(); Fit(); Show(Page.Home);
+#if UNITY_ANDROID || UNITY_IOS
+            if(!profile.Reduced){hero=Decode(Resources.Load<TextAsset>("HeistHero"));bootTime=Time.unscaledTime+1.32f;}
+#endif
+        }
+        // All camera coordinates are presentation-only. Keep touch layout, simulation,
+        // replay samples and the full-screen menus in their own spaces.
+        Rect lens;
+        bool snap=true,mapVisible;
+        float trackX,trackY,vCamX,vCamY,overview,bootTime;
+        Texture2D hero;
+        Vector2 Project(float x,float y)=>new Vector2(view.x+(x-lens.x)*view.width/lens.width,
+            view.y+(y-lens.y)*view.height/lens.height);
+        void Follow(float dt){
+            float ar=cam.aspect;
+            float h=Min((profile.Wide?913:758)*Max(1,view.height/1050f),(profile.Wide?1860:1688)/ar);
+            float w=h*ar;
+            if(game.Playing || click || stickId!=-1)overview=0;
+            overview=Max(0,overview-dt);
+            if(overview>0){
+                float f=SmoothStep(0,1,overview/.9f);
+                h=Lerp(h,Max(955,1704/ar),f);w=h*ar;
+            }
+            bool still=snap || dt<=0 || game.Respawn>.25f;
+            bool climbing=game.Climbing>=0;
+            float ahead=profile.Reduced?0:Clamp(game.Vx/440,-1,1)*w*.065f;
+            float x=game.X+ahead;
+            float y=game.Y-57+(climbing?Sign(game.LastClimb)*h*.142f:game.Vy>360?h*.128f:0);
+            if(still && (snap || game.Respawn>.25f)){trackX=game.X;trackY=game.Y-82;vCamX=vCamY=0;}
+            // Do not ride a one-storey hop up and down.
+            float dead=climbing?.035f:game.Ground<0 && game.Vy<300?.29f:.12f;
+            float tx=Clamp(trackX,x-w*.113f,x+w*.113f);
+            float ty=Clamp(trackY,y-h*dead,y+h*dead);
+            if(!still){
+                trackX=SmoothDamp(trackX,tx,ref vCamX,.18f,2400,dt);
+                trackY=SmoothDamp(trackY,ty,ref vCamY,game.Vy>330?.084f:climbing?.128f:.17f,2850,dt);
+            }
+            float side=Max(0,(w-Width)*.5f);
+            float cx=Clamp(trackX,w*.5f-side,Width-w*.5f+side);
+            float low=game.Ascending?game.Map.Top:-30;
+            float high=game.Map.Bottom+21;
+            float cy=Clamp(trackY,Min((high+low)*.5f,low+h*.5f),Max((high+low)*.5f,high-h*.5f));
+            // Account for asymmetric camera islands, the HUD and gesture strip even at world limits.
+            float mx=72*w/Width;
+            cx=Clamp(cx,game.X-w*.5f+mx+(view.xMax-Width-extraX)*w/view.width,
+                        game.X+w*.5f-mx+(view.xMin+extraX)*w/view.width);
+            cy=Clamp(cy,game.Y-h*.5f+(view.yMax-Height-extraY+102)*h/view.height,
+                        game.Y+h*.5f+(view.yMin+extraY-102)*h/view.height-125);
+            if(profile.Shake && !profile.Reduced && !profile.Saver && alert>0 && dt>0 && !snap)
+                cx+=Sin(alert*92)*Min(3,alert*8);
+            lens=new Rect(cx-w*.5f,cy-h*.5f,w,h);
+            cam.orthographicSize=h*.5f;
+            cam.transform.position=new Vector3(cx,-cy,-2000);
+            art.Lens(lens);
+            snap=false;
         }
         void Fit()
         {
@@ -129,13 +184,18 @@ namespace ShadowRunner
             cam.rect=new Rect(0,0,1,1);
             cam.orthographicSize=view.height*.5f;cam.aspect=w/h;
             cam.transform.position=new Vector3(view.center.x,-view.center.y,-2000);
-            art.Resize(view);
+            snap=true;
             stickId=jumpId=-1;stick=default;axis=rawStick=knobVector=Vector2.zero;pending=0;queued=default;
             EndLayoutEdit();
         }
         void Show(Page target)
         {
+            if(target!=Page.Pause)mapVisible=false;
             if(target==Page.Home || target==Page.Levels)guestTape=null;
+            if(target==Page.Collection || target==Page.Home){
+                cam.orthographicSize=view.height*.5f;
+                cam.transform.position=new Vector3(view.center.x,-view.center.y,-2000);
+            }
             page=target; changed=Time.unscaledTime; click=down=false;pending=0;stickId=jumpId=-1;
             EndLayoutEdit();axis=rawStick=knobVector=Vector2.zero;stick=default;queued=default;elapsed=0;
             Application.targetFrameRate=profile.Saver || page!=Page.Play ? 30:60;
@@ -170,7 +230,7 @@ namespace ShadowRunner
             if(resume) {
                 try {
                     JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(Run),game);
-                    if(level==2 && game.Panels?.Length==5)Array.Resize(ref game.Panels,game.Deck.Length);
+                    game.Upgrade();
                     if(game.Level!=level || game.Weekly || game.Won || game.Failed || game.Daily || game.checkpoint<0 || game.checkpoint>=game.Deck.Length ||
                       game.Written<0 || game.Read<0 || game.Read>game.ReplayEnd || game.ReplayEnd>game.Written ||
                       game.Ground< -1 || game.Climbing< -1 || game.Gems?.Length!=game.Map.Gems.Count ||
@@ -197,6 +257,10 @@ namespace ShadowRunner
                 stage=Decode(theme==0?Skyline:theme==1?Transit:theme==2?Molten:theme==3?Arctic:Orbital);
             }
             art.SetLevel(stage,game);
+            snap=true;
+            overview=!resume && !profile.Reduced && !guide && !practice && !timed && relay<0 && (profile.IntroMask&(1<<level))==0?1.1f:0;
+            if(overview>0){profile.IntroMask|=1<<level;SavePrefs();}
+            Follow(0);
             reward="";alert=toast=0;activity=0;
             lastDash=lastEcho=0;
             for(int k=0;k<3;k++)pressed[k]=-10;
@@ -218,7 +282,7 @@ namespace ShadowRunner
         void OnApplicationFocus(bool focus){if(!focus)Suspend();}
         void OnApplicationPause(bool pause){if(pause)Suspend();}
         void OnApplicationQuit(){ if(page==Page.Play)Store(); }
-        void OnDestroy(){foreach(var diagram in diagrams)if(diagram)Destroy(diagram);if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(atlas)Destroy(atlas);if(glaze)Destroy(glaze);if(veil)Destroy(veil);if(star)Destroy(star);art?.Dispose();if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
+        void OnDestroy(){foreach(var diagram in diagrams)if(diagram)Destroy(diagram);if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(atlas)Destroy(atlas);if(glaze)Destroy(glaze);if(veil)Destroy(veil);if(star)Destroy(star);art?.Dispose();if(hero)Destroy(hero);if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
         void Finish()
         {
             if(practice){earned=0;faster=false;reward=guide?"GUIDE COMPLETE    /    TRY THIS ROUTE IN PRACTICE":"PRACTICE COMPLETE    /    NO RECORDS SAVED";Show(Page.Result);return;}
@@ -249,6 +313,7 @@ namespace ShadowRunner
         Vector2 Point(Vector2 p)=>new Vector2((p.x-left)/scale,(Screen.height-p.y-top)/scale);
         void Finger(int id,Vector2 p,bool start,bool end)
         {
+            if(start && bootTime>Time.unscaledTime){bootTime=0;return;}
             if(page==Page.Controls && EditTouch(id,p,start,end))return;
             if(end && id==dragId)dragId=-1;
             if(page==Page.Collection && !end){
@@ -364,6 +429,7 @@ namespace ShadowRunner
                 else if(game.Playing && Campaign && game.Clock!=lastSaveClock && Time.unscaledTime-saved>6 &&
                     (game.Ground>=0 && Abs(game.Vx)<1 || Time.unscaledTime-saved>12))Store();
             }
+            Follow(dt);
             art.Render(game,page==Page.Result && game.Won?Time.unscaledDeltaTime:dt);
         }
         void TakeOver()

@@ -14,7 +14,9 @@ namespace ShadowRunner
         readonly Mesh courier=RunnerMesh.Courier(), hunter=RunnerMesh.Hunter(), crystal=RunnerMesh.Crystal(),
             lift=RunnerMesh.Elevator(), chains=RunnerMesh.Chains(), sparks=new Mesh { name="Glow sprites" };
         readonly Mesh door=RunnerMesh.Portal(),piston=RunnerMesh.Piston(),scout=RunnerMesh.Scout(),pad=RunnerMesh.Pad();
-        Mesh ladder,shortcut;
+        Mesh ladder,shortcut,express;
+        Mesh[] terraces;
+        Texture2D skyline;
         Mesh[] floors;
         public int Suit, Armor, Visor, Trail, Projection, Emote;
         public RunnerGame Rival;
@@ -40,15 +42,20 @@ namespace ShadowRunner
             cam=camera;
             metal=new Material(source.Alloy); plate=new Material(source.Backdrop); halo=new Material(source.Halo);
             stage=MakeStage(); sparks.MarkDynamic();
+            skyline=new Texture2D(2,2,TextureFormat.RGB24,false){wrapMode=TextureWrapMode.Clamp};
+            skyline.LoadImage(Resources.Load<TextAsset>("AscentSky").bytes,true);
+            plate.SetTexture("_Sky",skyline);
             for(int i=0;i<pose.Length;i++) pose[i]=Matrix4x4.identity;
         }
         public void Dispose()
         {
-            DropSet(); foreach(var o in new Object[]{metal,plate,halo,stage,sparks,courier,hunter,crystal,lift,chains,door,piston,pad,scout}) Object.Destroy(o);
+            DropSet(); foreach(var o in new Object[]{skyline,metal,plate,halo,stage,sparks,courier,hunter,crystal,lift,chains,door,piston,pad,scout}) Object.Destroy(o);
         }
         void DropSet()
         {
             if(ladder!=null) Object.Destroy(ladder);
+            if(terraces!=null)foreach(var m in terraces)Object.Destroy(m);
+            if(express!=null)Object.Destroy(express);
             if(shortcut!=null)Object.Destroy(shortcut);
             if(floors!=null) foreach(var m in floors) if(m!=null) Object.Destroy(m);
         }
@@ -56,6 +63,10 @@ namespace ShadowRunner
         {
             DropSet();
             ladder=RunnerMesh.Scenery(g);
+            terraces=new Mesh[(g.Map.Rows+2)/3];
+            for(int i=0;i<terraces.Length;i++)terraces[i]=RunnerMesh.Scenery(g,false,i);
+            express=g.Map.Bypass<0?null:RunnerMesh.Scenery(g,false,99);
+            Resize(Rect.MinMaxRect(-1300,g.Map.Top-1700,3000,2200));
             shortcut=g.Map.Bridge>=0?RunnerMesh.Scenery(g,true):null;
             floors=new Mesh[g.Deck.Length];
             for(int i=0;i<floors.Length;i++)if(g.Deck[i].Surface==Surface.Phase || i==g.Map.Bridge)
@@ -83,6 +94,12 @@ namespace ShadowRunner
             mesh.triangles=new[]{0,1,2,2,1,3};
             return mesh;
         }
+        public void Lens(Rect rect){
+            bounds=rect;
+            plate.SetVector("_Framing",new Vector4(.5f+(rect.center.x-836)*.000115f,.5f-(rect.center.y-470)*.00011f,.94f,0));
+            plate.SetVector("_Eye",new Vector4(rect.center.x,rect.center.y,rect.width,rect.height));
+        }
+        bool Visible(float y)=>y>=bounds.yMin-160 && y<=bounds.yMax+225;
         void Draw(Mesh mesh,Matrix4x4 world,Material material,MaterialPropertyBlock block=null)
         {
             Graphics.DrawMesh(mesh,world,material,0,cam,0,block,ShadowCastingMode.Off,false);
@@ -103,6 +120,7 @@ namespace ShadowRunner
             float run=timed?motion.Run:Clamp01(Abs(speed)/(enemy?120:415));
             float swingWeight=timed?SmoothStep(0,1,motion.Gait):SmoothStep(0,1,Clamp01(Abs(speed)/78f));
             float brake=timed?motion.Brake:0;
+            float brace=timed?SmoothStep(0,1,motion.Brace):0;
             float turnFace=timed?motion.Turn:dir;
             int sideView=Abs(turnFace)<.01f?dir:turnFace>0?1:-1;
             float win=enemy||ghost?0:Clamp01(Victory*3.4f);
@@ -124,21 +142,22 @@ namespace ShadowRunner
             // Follow the climbing hand through the pull. The same phase and weight are on the Echo tape.
             if(!enemy){
                 float pull=Sin(phase*2)*attachAmount;
-                h+=pull*1.9f-Abs(air)*leap*1.6f;
-                lean+=2.8f*pull+4.5f*leap*air;
+                h+=pull*2.3f-Abs(air)*leap*1.6f-brace*4;
+                lean+=3.2f*pull+4.5f*leap*air-brace*7;
             }
             if(stun) h=20;
             pose[1]=Joint(0,h,0,lean);
             if(!enemy)
             {
                 pose[2]=pose[1]*Joint(5,61,0,-lean*.68f+Sin(beat*3)*1.5f+compression*5-air*5*leap+Sin(phase*2)*load*2-attachAmount*8+thrust*5);
-                float blink=Repeat(beat+.63f,4.3f)<.095f?.13f:1;
+                float blink=Lerp(.14f,1,SmoothStep(0,1,Abs(Repeat(beat+.63f,4.3f)-.073f)/.073f));
+                blink=Lerp(blink,.79f,Clamp01(brace+thrust*.78f));
                 pose[20]=pose[2]*Matrix4x4.Scale(new Vector3(1,blink,1));
                 var end=pose[1]*Joint(-8,29,5);
                 for(int j=0;j<7;j++)
                 {
                     float wave=Sin(beat*6-j*.74f)+.36f*Sin(phase*2-j*.44f)*load;
-                    float angle=8+wave*Lerp(7,16,run)*(Quiet?.45f:1)-run*12-thrust*14+j*(1-run)*4.7f+air*leap*25+brake*j*4+wind*(j-2)+attachAmount*(11+Sin(beat*4-j*.58f)*5);
+                    float angle=8+wave*Lerp(7,16,run)*(Quiet?.45f:1)-run*12-thrust*14+j*(1-run)*4.7f+air*leap*(18+j*2.6f)+brake*j*4+compression*(j-3)*4+brace*j*1.5f+wind*(j-2)+attachAmount*(11+Sin(beat*4-j*.58f)*5);
                     pose[13+j]=Joint(end.m03,end.m13,end.m23,angle);
                     end=pose[13+j]*Joint(-15,0,0);
                 }
@@ -177,6 +196,8 @@ namespace ShadowRunner
                     calf=Lerp(calf,Lerp(sign>0?-62:-42,-20,descending)-tuck*22,leap);
                     arm=Lerp(arm,Lerp(sign>0?-73:36,sign>0?-105:81,descending),leap);
                     fore=Lerp(fore,Lerp(sign>0?16:84,24,descending),leap);
+                    thigh+=brace*(22+sign*6);calf-=brace*37;toe+=brace*12;
+                    arm+=brace*(sign*14+12);fore+=brace*19;
                 }
                 if(enemy && climb){thigh=35+r*34;calf=-60-r*23;}
                 if(!enemy && attach>0){
@@ -234,7 +255,7 @@ namespace ShadowRunner
         }
         void Light(float x,float y,float w,float h,int rgb,float alpha,float z=-460)
         {
-            if(alpha<=0) return;
+            if(alpha<=0 || y+h<bounds.yMin || y-h>bounds.yMax || x+w<bounds.xMin || x-w>bounds.xMax) return;
             Color32 c=RunnerMesh.RGB(rgb); c.a=(byte)(Clamp01(alpha)*255);
             int start=vertices.Count;
             for(int j=0;j<4;j++)
@@ -288,8 +309,9 @@ namespace ShadowRunner
             vertices.Clear(); colors.Clear(); coords.Clear(); triangles.Clear();
             plate.SetFloat("_Moment",time);
             plate.SetFloat("_District",g.Map.Theme);
+            plate.SetFloat("_Summit",g.Map.Top);
             plate.SetFloat("_Motion",Quiet?0:1);
-            plate.SetFloat("_Shift",(g.X/1672f-.5f)*.009f); plate.SetFloat("_Unlocked",g.Open?1:0);
+            plate.SetFloat("_Shift",(g.X/1672f-.5f)*.009f); plate.SetFloat("_Unlocked",g.Open && !g.Ascending?1:0);
             Draw(stage,Matrix4x4.identity,plate);
             if(!Quiet){
                 // Side lights and weather use the existing additive batch, including the expanded sides.
@@ -312,13 +334,46 @@ namespace ShadowRunner
                 }
             }
             props.Clear(); props.SetMatrixArray("_Rig",pose);
-            Solid(ladder,0,0,0);
+            if(bounds.yMax>-10)Solid(ladder,0,0,0);
+            if(g.Ascending){
+                for(int i=0;i<terraces.Length;i++){
+                    float row=-34-i*684;
+                    if(bounds.yMax>=row-624 && bounds.yMin<=row+305)Solid(terraces[i],0,0,0);
+                }
+                if(g.SavedRow>0 && Visible(g.Deck[g.checkpoint].Y)){
+                    float cy=g.Deck[g.checkpoint].Y;
+                    Light(g.safeX,cy-7,46,7,0x56ffb3,.92f);
+                    if(!Quiet)for(int j=0;j<5;j++){
+                        float t=Repeat(time*.82f+j*.2f,1);
+                        Light(g.safeX+Sin(j*4)*19,cy-8-t*48,3,5,0x64ffda,(1-t)*.8f);
+                    }
+                }
+                if(g.Express && express!=null && Visible(-136))Solid(express,0,0,0);
+                else if(g.Map.Bypass>=0 && Visible(-34)){
+                    float x=g.Ladders[g.Map.Bypass].X;
+                    Solid(pad,x,-34,-53);Light(x,-60,70,48,Violet,.87f);
+                    for(int j=0;j<6;j++)Light(x,-68-j*31,26,5,Violet,.5f+.36f*Sin(j+time*5));
+                }
+                if(g.Map.Relay>=0 && Visible(g.Deck[g.Map.Relay].Y)){
+                    float y=g.Deck[g.Map.Relay].Y;
+                    Solid(pad,g.Map.RelayX,y,-71);
+                    Light(g.Map.RelayX,y-24,69,45,g.Charged?Cyan:0xffb831,.9f,-92);
+                }
+                if(!g.Bounty && Visible(g.Deck[g.Map.Stash].Y)){
+                    float y=g.Deck[g.Map.Stash].Y-53;
+                    for(int j=-1;j<=1;j++)Solid(crystal,g.Map.StashX+j*27,y-19+Abs(j)*21,-85,time*110+j*20);
+                    Light(g.Map.StashX,y-5,103,78,0xffac21,.54f);
+                }
+                if(Visible(g.GoalY)){
+                    Solid(door,g.GoalX,g.GoalY-72,10);
+                    Light(g.GoalX,g.GoalY-70,122,120,g.SummitReady?Cyan:0xff7256,.42f);
+                }
+            }
             if(shortcut!=null && g.Solid(g.Map.Bridge))Solid(shortcut,0,0,0);
-            if(g.Level!=1 && g.Level!=4)
             {
-                Solid(door,g.Exit,g.ExitY-72,10);
+                if(!g.Ascending && g.Level!=1 && g.Level!=4 && Visible(g.ExitY))Solid(door,g.Exit,g.ExitY-72,10);
                 for(int i=0;i<g.Deck.Length;i++){
-                    var f=g.Deck[i]; float cx=(f.L+f.R)/2;
+                    var f=g.Deck[i];if(!Visible(f.Y) || !g.Ascending && i>=g.Map.BaseDecks)continue; float cx=(f.L+f.R)/2;
                     if(!g.Solid(i)){ Light(cx,f.Y,(f.R-f.L)*.5f,5,i==g.Map.Bridge?Violet:0xff5622,.8f);continue; }
                     if(floors[i]!=null)Solid(floors[i],cx,f.Y+(g.Panels[i]>0?Sin(time*45)*3:0),34);
                     if(g.Panels[i]>0){
@@ -335,7 +390,7 @@ namespace ShadowRunner
                     Light(p.X,y-24,75,51,hit?0x0affbc:0xffaf0c,.79f,-60);
                 }
                 foreach(var t in g.Map.Traps){
-                    float y=g.Deck[t.Deck].Y; int danger=g.Danger(t);
+                    float y=g.Deck[t.Deck].Y;if(!Visible(y) || !g.Ascending && t.Deck>=g.Map.BaseDecks)continue; int danger=g.Danger(t);
                     Solid(pad,t.X,y,-30);
                     if(t.Type==Hazard.Press) Solid(piston,t.X,y-(danger==2?2:danger==1?99:149),-42);
                     Light(t.X,y-17,67,35,danger==0?0x42ccf0:danger==1?0xffa822:0xff1029,.82f,-61);
@@ -350,6 +405,7 @@ namespace ShadowRunner
             // Rungs light only inside the actual grab window. No automatic climb.
             if(g.Climbing<0 && g.Ground>=0 && g.Dash<=0 && g.Respawn<=0){
                 for(int i=0;i<g.Ladders.Length;i++){
+                    if(!g.CanClimb(i))continue;
                     var a=g.Ladders[i];
                     if((a.Top!=g.Ground && a.Bottom!=g.Ground) || Abs(a.X-g.X)>52 || !g.Solid(a.Top) || !g.Solid(a.Bottom))continue;
                     float direction=a.Top==g.Ground?1:-1;
@@ -403,7 +459,7 @@ namespace ShadowRunner
             }
             for(int i=0;i<g.Gems.Length;i++)
             {
-                if(g.Gems[i].Taken) continue;
+                if(g.Gems[i].Taken || !Visible(g.GemY(i))) continue;
                 float x=g.Gems[i].X, y=g.GemY(i)+5*Sin(time*3+i*2);
                 if(!Quiet){
                     // A short attraction inside the pickup radius's outer edge gives
@@ -418,10 +474,10 @@ namespace ShadowRunner
                 float glint=Pow(Max(0,Sin(time*3.1f+i*3)),7);
                 Light(x-8,y-13,23,3,0xfffdd7,glint); Light(x-8,y-13,3,24,0xffffff,glint);
             }
-            if(g.Open)
+            if(g.Open && (!g.Ascending || g.SummitReady))
             {
-                Light(g.Exit,g.ExitY-66,144,135,0x33ffe0,.25f+.1f*Sin(time*5),-54);
-                for(int j=0;j<16;j++) Light(g.Exit+Cos(time+j*2.4f)*64,g.ExitY-Repeat(17*j+time*95,132),3,7,0x68ffef,.82f);
+                Light(g.GoalX,g.GoalY-66,144,135,0x33ffe0,.25f+.1f*Sin(time*5),-54);
+                for(int j=0;j<16;j++) Light(g.GoalX+Cos(time+j*2.4f)*64,g.GoalY-Repeat(17*j+time*95,132),3,7,0x68ffef,.82f);
             }
             if(g.ScanDeck>=0 && g.ScanResult==0){
                 float x=g.ScanX,y=g.Deck[g.ScanDeck].Y,h=131+(Quiet?0:Sin(time*5)*4);
@@ -440,13 +496,13 @@ namespace ShadowRunner
                     float u=Clamp01(Victory*2.7f-i*.032f);
                     if(u>=1)continue;
                     float a=6.283f*i/g.Gems.Length+u*2.8f;
-                    float x=g.Exit+Cos(a)*(1-u)*211,y=g.ExitY-63+Sin(a)*(1-u)*107;
+                    float x=g.GoalX+Cos(a)*(1-u)*211,y=g.GoalY-63+Sin(a)*(1-u)*107;
                     Light(x,y,22,22,0xffbf42,.72f);Light(x,y,4,10,0xffffc1,1);
                 }
             }
             foreach(var bot in g.Bots)
             {
-                float y=bot.Y;
+                float y=bot.Y;if(!Visible(y) || g.Ascending!=(bot.Deck>=g.Map.BaseDecks))continue;
                 if(!Quiet && bot.Alert>0 && bot.Stun<=0 && bot.Ladder<0){
                     int tone=bot.Fooled?Violet:bot.Alert>=.68f?0xff405c:0xffc64c;
                     var deck=g.Deck[bot.Deck];

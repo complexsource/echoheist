@@ -10,7 +10,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
   const html=await response.clone().text();
   const files=[...new Set(html.match(/Build\/[a-f0-9]{32}\.(?:loader\.js|(?:data|wasm|framework\.js)\.unityweb)/g))];
   if(files.length!==4||!files.includes('Build/'+build+'.loader.js'))throw Error('Build changed during install');
-  const assets=['icon.png','game.webmanifest','Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf',...files,
+  const assets=['icon.png','maskable.png',...html.match(/icon\.png\?v=[\d.]+/g),'game.webmanifest','Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf',...files,
      ...html.match(/runner\.(?:css|js)\?v=[\d.]+/g)];
   const cache=await caches.open(current);
   await cache.addAll(assets.map(file=>new Request(new URL(file,scope),{cache:'force-cache'})));
