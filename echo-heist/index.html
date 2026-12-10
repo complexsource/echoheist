@@ -8,26 +8,26 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="A rooftop heist through ten vaults. Outrun the patrols and send a time echo to pull off your escape.">
 <title>Echo Heist</title>
-<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
-<link rel="manifest" href="game.webmanifest"><link rel="stylesheet" href="runner.css?v=1.4.1">
+<link rel="apple-touch-icon" href="icon.png?v=1.5.0"><link rel="icon" href="icon.png?v=1.5.0">
+<link rel="manifest" href="game.webmanifest"><link rel="stylesheet" href="runner.css?v=1.5.0">
 </head>
 <body>
 <main id="frame">
 <canvas id="game" tabindex="0" aria-label="Echo Heist. Use arrow keys, Space to jump, Shift to dash and E for echo."></canvas>
 <section id="loading" role="status">
-<div class="splash-grid"></div><div class="stamp">Operation Daybreak</div>
-<div class="seal"><i></i><i></i><i></i></div>
+<div class="splash-grid"></div><div class="stamp">Rooftop division</div>
+<img class="seal" alt="" src="icon.png?v=1.5.0">
 <h1>ECHO <span>HEIST</span></h1>
 <progress max="1" value="0"></progress><p id="message">Preparing the vault</p>
 <button id="reload" hidden>Try again</button>
 </section>
 </main>
 <section id="rotate" hidden><div></div><strong>Turn your phone sideways</strong><p>Echo Heist plays in landscape.</p></section>
-<script src="runner.js?v=1.4.1"></script>
+<script src="runner.js?v=1.5.0"></script>
 <script>
-window.echoPlayer.boot('Build/1c72fff19d897c7e113175a0271eebde.loader.js',{
-  dataUrl:'Build/ea9e33df7eedede80491ee2d6cfa4eb1.data.unityweb',frameworkUrl:'Build/d240a515409ecd1c3d7af83543db6872.framework.js.unityweb',codeUrl:'Build/84eb0eb749e8fc45c47e87fabfd0ca9c.wasm.unityweb',
-  streamingAssetsUrl:'StreamingAssets',companyName:'Complex Source',productName:'Echo Heist',productVersion:'1.4.1',
+window.echoPlayer.boot('Build/c7b0a41a45f2ac514f5b849ffb7d4e5c.loader.js',{
+  dataUrl:'Build/4671b6468af7bda5ab00df16470eba97.data.unityweb',frameworkUrl:'Build/1612aff43912a49b8bb00432f0de9a93.framework.js.unityweb',codeUrl:'Build/4c8629b4dfb70bc0731d95070b856787.wasm.unityweb',
+  streamingAssetsUrl:'StreamingAssets',companyName:'Complex Source',productName:'Echo Heist',productVersion:'1.5.0',
   devicePixelRatio:Math.min(devicePixelRatio||1,2.25),autoSyncPersistentDataPath:true
 });
 </script>
