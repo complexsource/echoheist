@@ -2,7 +2,7 @@
 import json
 import time
 import secrets
-import base64
+import os
 import struct
 import hmac
 import hashlib
@@ -60,7 +60,6 @@ def exercise(req, headers, account, auth, docker, app):
     users = json.dumps([dict(id="test-analyst", roles=["analyst"], totpHex=seed.hex(),
                              digest=hashlib.sha256(admin_secret.encode()).hexdigest().upper())])
     import subprocess
-    import os
     subprocess.run(["docker","exec","-d","-e","PORT=3001","-e","ECHO_ISOLATED_TEST=0","-e","ECHO_OPERATORS",
                     app,"node","server.js"],env={**os.environ,"ECHO_OPERATORS":users},check=True)
     def public(method, path, body=None, headers=None):
@@ -102,6 +101,9 @@ def exercise(req, headers, account, auth, docker, app):
     post(policy,params,admin,409)
     assert req("GET","/api/friends",headers=auth)[0]==403
     assert public("POST","/api/guest",{})[0]==403
+    if os.environ.get("ECHO_DASHBOARD_QA")=="1":
+        from operations_ui import exercise_ui
+        exercise_ui(req,"https://staging.echo.invalid",headers["Set-Cookie"])
     assert public("DELETE","/api/account",headers=auth)[0]==204
     assert public("DELETE","/api/account",headers=auth)[0]==401
     print("PASS restricted public access, MFA replay, roles, revision guard, release locks and deletion during lockdown")
