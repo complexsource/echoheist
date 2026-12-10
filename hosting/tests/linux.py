@@ -11,7 +11,7 @@ repo='--repo' in sys.argv
 if repo:
     pkg=pkg.with_name('Git-checkout.zip')
     subprocess.run(['git','archive','--format=zip','--output',str(pkg),'HEAD:hosting'],cwd=root,check=True)
-origin='https://play.cxsource.tech'
+origin='https://staging.echo.invalid'
 suffix=secrets.token_hex(4)
 net='echo-test-'+suffix
 db='echo-db-'+suffix
@@ -23,10 +23,10 @@ def docker(*args,check=True):
     p=subprocess.run(['docker',*args],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     if check and p.returncode:raise RuntimeError('Docker '+args[0]+' failed. '+p.stdout[-400:].replace(pwd,'[redacted]'))
     return p.stdout.strip()
-def req(method,path,body=None,headers=None):
-    c=http.client.HTTPConnection('127.0.0.1',18772,timeout=10)
-    h={'Host':'play.cxsource.tech','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
-    c.request(method,path,json.dumps(body) if body is not None else None,h)
+def req(method,path,body=None,headers=None,port=18772):
+    c=http.client.HTTPConnection('127.0.0.1',port,timeout=10)
+    h={'Host':'staging.echo.invalid','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
+    c.request(method,path,body if isinstance(body,bytes) else json.dumps(body) if body is not None else None,h)
     r=c.getresponse()
     result=r.status,r.read(),r.headers
     c.close()
@@ -34,9 +34,9 @@ def req(method,path,body=None,headers=None):
 docker('network','create',net)
 try:
     docker('run','--rm','--network',net,'--name',db,'-e','MARIADB_ROOT_PASSWORD','-e','MARIADB_USER=echo','-e','MARIADB_DATABASE=echoheist','-e','MARIADB_PASSWORD','-d','mariadb:11.4')
-    docker('run','--rm','--network',net,'--name',app,'-p','127.0.0.1:18772:3000','--cpus=1','--memory=1g',
+    docker('run','--rm','--network',net,'--name',app,'-p','127.0.0.1:18772:3000','-p','127.0.0.1:18773:3001','--cpus=1','--memory=1g',
       '-e','DB_HOST='+db,'-e','DB_NAME=echoheist','-e','DB_USER=echo','-e','DB_PASSWORD','-e','ADMIN_KEY_HASH',
-      '-e','NODE_ENV=production','-e','ECHO_ORIGIN='+origin,'-w','/app','-d','node:24-bookworm','sleep','900')
+      '-e','NODE_ENV=production','-e','ECHO_ISOLATED_TEST=1','-e','ECHO_ORIGIN='+origin,'-w','/app','-d','node:24-bookworm','sleep','900')
     docker('cp',str(pkg),app+':/tmp/echo.zip')
     install='unzip -q /tmp/echo.zip && npm ci --omit=dev --no-fund --ignore-scripts --fetch-retries=2 && node --version'
     print(docker('exec',app,'sh','-ec',install+(' && npm run build' if repo else ''))[-260:],flush=True)
@@ -90,6 +90,8 @@ for schema in echoheist rehearsal; do
 done'''
     rows=docker('exec',db,'sh','-ec',recovery).splitlines()
     assert len(rows)==6 and rows[:3]==rows[3:] and rows[0].split()[0]=='20' and rows[2]=='10',rows
+    from safeguards import exercise
+    exercise(req,h,account,auth,docker,app)
     print('PASS C# vs WASM score/time parity, rejection, deduplication and isolated database restore')
     print('PASS Linux package, HTTPS proxy checks, admin session, all 10 verified levels in %.2f seconds'%(time.perf_counter()-start))
     print(docker('stats','--no-stream','--format','{{.MemUsage}}',app))

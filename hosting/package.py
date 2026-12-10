@@ -45,7 +45,7 @@ with zipfile.ZipFile(dest.with_suffix('.zip.tmp'),'w',compression=zipfile.ZIP_DE
     z.writestr('package.json',json.dumps(manifest,indent=2))
     z.writestr('package-lock.json',json.dumps(lock,indent=2))
     z.write(base/'server.js','server.js')
-    for name in ['server.mjs','accounts.mjs','competition.mjs','db.mjs','admin.mjs','providers.mjs','schema.sql',
+    for name in ['server.mjs','accounts.mjs','competition.mjs','db.mjs','admin.mjs','providers.mjs','schema.sql','launch.mjs','operators.mjs','safety.mjs',
                  'dist/index.html','dist/admin.js','dist/admin.css']:
         z.write(base/name,name)
     for path in (runtime/'wwwroot/_framework').iterdir():
