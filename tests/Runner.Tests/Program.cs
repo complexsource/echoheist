@@ -465,8 +465,8 @@ if(args.Length==0){
         }
         allocated+=GC.GetAllocatedBytesForCurrentThread()-before;
     }
+    Check(allocated<8192,$"Unexpected simulation allocations ({allocated} bytes)");
     Console.WriteLine($"PASS active hazards, echo switches and 180,000 randomized ticks. {allocated} managed bytes during tick loops. {timer.ElapsedMilliseconds} ms.");
-    Check(allocated<8192,"Unexpected simulation allocations");
 }
 
 {

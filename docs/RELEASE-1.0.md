@@ -30,3 +30,9 @@ The Home route now starts a guest immediately, with the full instructions availa
 Client sessions outside loopback keep online features restricted. Previously linked devices retain the deletion path. The server-side controls must be promoted with the client before distribution. Keep build 13 internal. Real handset review, first-time-player comprehension, internationalization, all later roadmap phases and commercial review are outstanding.
 
 Reproduce the Unity checks with a loopback HTTP server at the export root and `python -B tests/runner_web.py <url> chrome --recovery`. Also run two-thumbs, ascent, feedback, offline, route, practice, devices, lines and tune. The device emulation in these tests is distinct from physical validation.
+
+### 11 December evidence
+
+Build 14 passed Chromium checks for recovery, first escape, two thumbs, map and camera, feedback, offline restoration, ten practice rooms, eight layouts, transitions, control tuning and mirrored controls. WebKit passed recovery, transitions and ascent. The third-loss case uses real patrol contacts, switches into practice, returns to the pending choice, continues and reloads the saved attempt. A second loss permits only a restart. The matching verifier passed all ten historical scores and times and the Linux database restore drill.
+
+One default-JIT benchmark measured 12,336 allocated bytes, above the unchanged 8,192-byte limit. An immediate repeat measured zero. Three further runs with tiered recompilation disabled measured zero. The repeatable measurement gate now disables tiering in its test process and prints PASS after checking the ceiling. This does not establish native allocation or power behavior. Retain physical profiling as a release gate.

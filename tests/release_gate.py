@@ -24,7 +24,9 @@ def main():
         run("git", "diff", "--exit-code", "--quiet", "HEAD", "--", "hosting", "game/Assets/Runner")
     run("dotnet", "build", "tests/Runner.Tests", "-c", "Release", "--nologo", "--verbosity", "quiet")
     with tempfile.TemporaryDirectory(prefix="echo-tapes-") as tape_dir:
-        env = {**os.environ, "ECHO_TEST_TAPES": tape_dir}
+        # Keep adaptive recompilation and dynamic PGO out of the measured hot loop.
+        # This only affects the test process. The allocation ceiling is unchanged.
+        env = {**os.environ, "ECHO_TEST_TAPES": tape_dir, "DOTNET_TieredCompilation": "0"}
         run("dotnet", str(TESTS / "bin/Release/net10.0/Runner.Tests.dll"), env=env)
         for level, reference in expected["runs"].items():
             tape = (Path(tape_dir) / (level + ".tape")).read_bytes()
