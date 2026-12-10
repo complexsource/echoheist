@@ -1,0 +1,41 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_-]{1,64}$')][string]$Candidate,
+    [ValidateSet('WebGL','Android','iOS','AndroidBundle')][string[]]$Platforms=@('WebGL','Android','iOS'),
+    [ValidateRange(13,2100000000)][int]$BuildNumber=13,
+    [string]$UnityEditor=$env:UNITY_EDITOR
+)
+$ErrorActionPreference='Stop'
+$root=Split-Path $PSScriptRoot -Parent
+$version=((Get-Content "$root/game/ProjectSettings/ProjectVersion.txt")[0] -split ' ')[1]
+if (!$UnityEditor) {
+    $UnityEditor="$env:LOCALAPPDATA/ReactorZero/Unity/$version/Editor/Unity.exe"
+    if (!(Test-Path -LiteralPath $UnityEditor)) { $UnityEditor="$env:ProgramFiles/Unity/Hub/Editor/$version/Editor/Unity.exe" }
+}
+$dest=New-Item -ItemType Directory -Force -Path "$root/Builds/Release100/$Candidate"
+$previous=@($env:ECHO_CANDIDATE,$env:ECHO_BUILD_NUMBER,$env:ECHO_HOSTED)
+try {
+    $env:ECHO_CANDIDATE=$Candidate
+    $env:ECHO_BUILD_NUMBER="$BuildNumber"
+    $env:ECHO_HOSTED='1'
+    foreach ($platform in $Platforms) {
+        $target=$platform
+        switch ($platform) {
+            'WebGL' { $method='RunnerWeb'; $file='EchoWeb/index.html' }
+            'Android' { $method='EchoAndroid'; $file='EchoHeist/Android/EchoHeist.apk' }
+            'AndroidBundle' { $method='EchoTestBundle'; $target='Android'; $file='EchoHeist/AndroidBundle/EchoHeist-test.aab' }
+            'iOS' { $method='EchoIos'; $file='EchoHeist/iOS/Xcode/Unity-iPhone.xcodeproj/project.pbxproj' }
+        }
+        $log=Join-Path $dest "$platform.log"
+        $artifact=Join-Path $dest $file
+        if(Test-Path -LiteralPath $artifact){throw "Use a new candidate name to preserve $artifact"}
+        $options='-batchmode -nographics -quit -projectPath "{0}/game" -buildTarget {1} -executeMethod ShadowPartner.Editor.MobileBuild.{2} -logFile "{3}"' -f $root,$target,$method,$log
+        Write-Output "Starting $platform for $Candidate"
+        $editor=Start-Process -FilePath $UnityEditor -ArgumentList $options -WindowStyle Hidden -PassThru
+        $editor.WaitForExit()
+        if($editor.ExitCode -ne 0 -or !(Test-Path -LiteralPath $artifact)){throw "Failed $platform export. See $log"}
+        Get-FileHash -LiteralPath $artifact | Format-List
+    }
+} finally {
+    $env:ECHO_CANDIDATE,$env:ECHO_BUILD_NUMBER,$env:ECHO_HOSTED=$previous
+}

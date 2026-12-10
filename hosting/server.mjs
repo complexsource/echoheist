@@ -43,7 +43,7 @@ app.use((req,res,next)=>{
 });
 app.get('/health',async(req,res)=>{
   await query('SELECT 1');
-  res.json({game:'Echo Heist',version:'1.6.0',rules:rules.Version()});
+  res.json({game:'Echo Heist',version:'1.0.0',rules:rules.Version()});
 });
 app.use(['/api/guest','/api/provider','/api/redeem','/signin','/callback'],limit(25));
 app.use('/api',limit(360),express.json({limit:110000,inflate:false}));

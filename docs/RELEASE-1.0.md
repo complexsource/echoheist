@@ -16,3 +16,9 @@ Keep feature branches out of automatic production publishing. Only promote a mat
 - Isolated Node 24 and MariaDB passed all ten replay comparisons, tamper rejection, duplicate best prevention, proxy and session controls and a disposable database restore. This does not establish production backup access or disaster recovery time.
 - Preserve offline play. Keep collection of new analytics, push, ads and payment offers off by default. Use opt-in, pseudonymous event records without input tapes, device IDs, email, player names or tokens. Before activation approve audience and countries, processor terms and retention.
 - Pending gates include a fresh matched native and web candidate, a real iOS and Android device matrix, signing and store accounts, provider configuration, production recovery evidence, independent sensitive-change review and player validation. No public release is certified here.
+
+## Reference candidate 13
+
+Use `./tools/export-candidate.ps1 -Candidate Reference13 -BuildNumber 13` with a fresh name for each export. Set `ANDROID_SDK_ROOT` to the Unity SDK, then run `python -B tests/candidate.py Builds/Release100/Reference13 --build 13`. The revisioned folders protect previous package outputs. Build 13 matched version 1.0.0 across the WebGL player, debug-certificate ARM64 APK and unsigned Xcode export, including orientation and package ID checks. No physical installation or native iOS archive is implied. These reference artifacts predate the new gameplay and policy gates. Never publish them as a final release.
+
+See [launch market review](LAUNCH-MARKETS.md). No SDK for advertising or payments is enabled.
