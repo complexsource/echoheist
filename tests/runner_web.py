@@ -437,7 +437,46 @@ with sync_playwright() as p:
         assert abs(state()["x"]-x)<2
         assert not errors,errors
         print("PASS four draggable control positions, sliders, fixed mode, persistence, reset and free joystick")
+    def two_thumbs():
+        page.goto(url,wait_until="domcontentloaded",timeout=100000)
+        ready()
+        tap(340,624,6);tap(840,829,2,700)
+        walk(427)
+        session=page.context.new_cdp_session(page)
+        def point(x,y,i=1):
+            return dict(zip(("x","y"),coords(x,y,"left-bottom" if i==1 else "right-bottom")),id=i)
+        def send(kind,*args):
+            session.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":list(args)})
+        home=point(168,773);up=point(168,643);down=point(168,900);left=point(38,773);jump=point(1528,797,2)
+        send('touchStart',home);page.wait_for_timeout(70);send('touchMove',down)
+        expect('(s.flags&4) && s.y>465',2200)
+        expect('s.y===601 && !(s.flags&12)',2100)
+        send('touchEnd');page.wait_for_timeout(135)
+        send('touchStart',home);page.wait_for_timeout(85);send('touchMove',up)
+        expect('(s.flags&4) && s.y<546',2200)
+        print('Ascending',state())
+        send('touchStart',up,jump)
+        expect('(s.flags&12)===8 && s.y<490',1400)
+        print('Released',state())
+        for _ in range(8):
+            page.wait_for_timeout(36)
+            assert not state()['flags']&4,state()
+        send('touchEnd')
+        expect('!(s.flags&12)',2200)
+        print('Landed',state())
+        assert state()['y']==426,state()
+        send('touchStart',home);page.wait_for_timeout(70);send('touchMove',down)
+        expect('(s.flags&4) && s.y>480',1800)
+        send('touchMove',left)
+        expect('!(s.flags&4) && s.x<391',1700)
+        send('touchEnd')
+        expect('!(s.flags&12)',2000)
+        print('Moved off the ladder',state())
+        assert state()['y']==601 and state()['lives']==3 and not errors,(state(),errors)
+        print("PASS two-thumb climb, jump with up held, no instant re-grab, landing and deliberate mid-ladder side exit")
     try:
+        if "--two-thumbs" in sys.argv:
+            two_thumbs();sys.exit(0)
         if "--devices" in sys.argv:
             devices();sys.exit(0)
         if "--tune" in sys.argv:
