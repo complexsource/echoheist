@@ -26,3 +26,12 @@ main{padding:clamp(20px,3.3vw,54px);min-width:0}header,.row,.kv,.pager,.tools{di
 .policy .table{overflow-x:auto}
 .policy button:disabled{opacity:.6;cursor:not-allowed}
 @media(max-width:700px){.policy .panel{padding:14px}.policy fieldset{display:grid;grid-template-columns:1fr 1fr}.policy label{flex-wrap:wrap}.policy input:not([type=checkbox]){flex-basis:100%}.policy{grid-template-columns:minmax(0,1fr)}nav{overflow-x:auto}}
+@media(max-width:540px){
+ aside nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ aside nav button{min-width:0;min-height:44px;padding:6px 2px;white-space:normal}
+ .policy fieldset{min-width:0;gap:4px 12px}
+ .policy fieldset label{flex-wrap:nowrap;min-height:40px;margin:0}
+ .policy input[type=checkbox]{flex:none}
+ .policy fieldset:last-of-type{grid-template-columns:1fr}
+}
+@media(max-width:360px){.policy fieldset{grid-template-columns:1fr}}

@@ -41,8 +41,10 @@ export function admin(rules,origin,limit) {
       '/reports':['moderator','security'], '/resolve':['moderator','security'], '/audit':['security','moderator'],
       '/launch':['publisher','security']
     };
-    const required=access[req.path.replace(/\/+$/,'').toLowerCase()];
-    check(!required || required.some(r=>operator.roles.includes(r)),403);
+    const route=req.path.replace(/\/+$/,'').toLowerCase();
+    if(!['/overview','/board','/logout'].includes(route)){
+      check(Object.hasOwn(access,route) && access[route].some(r=>operator.roles.includes(r)),403);
+    }
     next();
   });
   api.post('/data/logout',async(req,res)=>{
@@ -100,13 +102,15 @@ export function admin(rules,origin,limit) {
     await transaction(async q=>{
       const change=await q('UPDATE players SET hidden=? WHERE id=? AND hidden<>?',[Number(hidden),id,Number(hidden)]);
       check(change.affectedRows===1,409);
-      await q('INSERT INTO moderation(player,atTime,hidden,reason) VALUES(?,?,?,?)',[id,now(),Number(hidden),reason.trim()]);
+      const record=await q('INSERT INTO moderation(player,atTime,hidden,reason) VALUES(?,?,?,?)',[id,now(),Number(hidden),reason.trim()]);
+      await q('INSERT INTO moderation_actors(seq,operator_id) VALUES(?,?)',[record.insertId,req.operator.id]);
     });
     res.sendStatus(204);
   });
   api.get('/data/audit',async(req,res)=>{
-    const rows=await query(`SELECT seq,player,atTime,m.hidden,reason,p.name FROM moderation m
-      LEFT JOIN players p ON m.player=p.id ORDER BY seq DESC LIMIT 100`);
+    const rows=await query(`SELECT m.seq,player,atTime,m.hidden,reason,p.name,a.operator_id FROM moderation m
+      LEFT JOIN moderation_actors a ON a.seq=m.seq
+      LEFT JOIN players p ON m.player=p.id ORDER BY m.seq DESC LIMIT 100`);
     res.json({rows});
   });
   api.use('/data',(req,res)=>res.sendStatus(404));

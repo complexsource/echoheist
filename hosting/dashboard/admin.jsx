@@ -139,6 +139,7 @@ function App(){
  function expire(){sign(false);put(null);select(null);nav('overview');search('');move(0)}
  if(auth===false)return <Access onLogin={()=>{sign(true);reload()}}/>;
  const d=data?.route===route?data.result:null;
+ const canModerate=data?.summary.operator.roles.some(role=>['moderator','security'].includes(role));
  return <div className="app"><aside><Brand/><nav>{Object.entries(links).filter(([k])=>!allowed[k]||allowed[k].some(r=>data?.summary.operator?.roles.includes(r))).map(([key,text])=><button key={key} aria-current={page===key?'page':undefined} onClick={()=>nav(key)}><Icon name={key}/>{text}</button>)}</nav>
   <a href="/" target="_blank" rel="noreferrer"><Icon name="open"/>Open game</a>
   <button onClick={async()=>{try{await request('logout',{});expire()}catch(e){if(e.status===401)expire();else fail(e.message)}}}><Icon name="out"/>Sign out</button></aside>
@@ -154,10 +155,10 @@ function App(){
  {d&&page==='overview'&&<Summary data={d}/>}
  {d&&page==='reports'&&<Reports data={d} reload={reload} expire={expire}/>}
  {d&&page==='launch'&&<Launch data={d} key={d.current.revision} reload={reload} expire={expire}/>}
- {d&&page==='players'&&<section className="panel list"><Table titles={['Player','Last active','Save revision','Records','Rankings','Manage']}>{d.rows.map(p=><tr key={p.id}><td><Name p={p}/></td><td>{stamp(p.lastSeen)}</td><td>{p.rev||'—'}</td><td>{p.records}</td><td>{p.hidden?'Hidden':'Visible'}</td><td><button onClick={()=>select(p)}>{p.hidden?'Restore':'Hide'}</button></td></tr>)}</Table>
+ {d&&page==='players'&&<section className="panel list"><Table titles={['Player','Last active','Save revision','Records','Rankings','Manage']}>{d.rows.map(p=><tr key={p.id}><td><Name p={p}/></td><td>{stamp(p.lastSeen)}</td><td>{p.rev||'—'}</td><td>{p.records}</td><td>{p.hidden?'Hidden':'Visible'}</td><td>{canModerate?<button onClick={()=>select(p)}>{p.hidden?'Restore':'Hide'}</button>:'View only'}</td></tr>)}</Table>
  <div className="pager"><button disabled={!offset} onClick={()=>move(offset-20)}>Previous</button><span>Page {offset/20+1}</span><button disabled={!d.more} onClick={()=>move(offset+20)}>Next</button></div></section>}
  {d&&page==='board'&&<section className="panel list"><Table titles={['Rank','Player','Score','Time']}>{d.rows.map((p,i)=><tr key={p.id}><td>#{i+1}</td><td><Name p={p}/></td><td>{fmt(p.points)}</td><td>{(p.ms/1000).toFixed(3)}s</td></tr>)}</Table></section>}
- {d&&page==='audit'&&<section className="panel list"><Table titles={['Date','Player','Action','Reason']}>{d.rows.map(p=><tr key={p.seq}><td>{stamp(p.atTime)}</td><td><Name p={p}/></td><td>{p.hidden?'Hidden':'Restored'}</td><td className="reason">{p.reason}</td></tr>)}</Table></section>}
+ {d&&page==='audit'&&<section className="panel list"><Table titles={['Date','Player','Operator','Action','Reason']}>{d.rows.map(p=><tr key={p.seq}><td>{stamp(p.atTime)}</td><td><Name p={p}/></td><td>{p.operator_id||'Legacy'}</td><td>{p.hidden?'Hidden':'Restored'}</td><td className="reason">{p.reason}</td></tr>)}</Table></section>}
  {player&&<Moderation p={player} close={()=>select(null)} done={()=>{select(null);reload()}} expire={expire}/>}
  </main></div>
 }

@@ -54,10 +54,11 @@ def exercise_ui(req, origin, key):
             button("Launch policy").click()
             expect(page.get_by_text("Private play",exact=True)).to_be_visible()
             expect(button("Save policy")).to_be_disabled()
-            for width in (1320,390):
+            for width in (1320,390,320):
                 page.set_viewport_size({"width":width,"height":900})
                 expect(page.get_by_label("Canada")).to_be_visible()
                 assert page.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),(engine,width)
+                assert page.locator("nav").evaluate("n=>n.scrollWidth<=n.clientWidth+1"),(engine,width)
                 page.screenshot(path=out / f"policy-{engine}-{width}.png",full_page=True)
             page.set_viewport_size({"width":1320,"height":920})
             if engine=="chrome":

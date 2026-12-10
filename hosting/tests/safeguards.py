@@ -43,6 +43,10 @@ def exercise(req, headers, account, auth, docker, app, key):
     post("/admin/data/resolve", close, admin, 409)
     post("/api/block", {"id": a, "blocked": False}, second)
     assert req("GET", ghost, headers=second)[0] == 403
+    for hidden in (True, False):
+        post("/admin/data/visibility",{"id":b,"hidden":hidden,"reason":"Rate limit review"},admin)
+    history=json.loads(req("GET","/admin/data/audit",headers=admin)[1])["rows"]
+    assert [r["hidden"] for r in history]==[0,1] and all(r["operator_id"]=="bootstrap" for r in history)
     recovery = post("/api/code", {"code": "recovery"}, second, 200)["code"]
     page = "/delete-account/"
     assert req("GET", page)[0] == 200
@@ -88,7 +92,7 @@ def exercise(req, headers, account, auth, docker, app, key):
     assert public("POST",login,creds,hdr)[0]==401
     analyst={"Cookie":out["Set-Cookie"].split(";")[0]}
     assert public("GET","/admin/data/overview",headers=analyst)[0]==200
-    for path in ["players","reports","audit","launch"]:
+    for path in ["players","reports","audit","launch","LAUNCH/","Reports/","unlisted"]:
         assert public("GET","/admin/data/"+path,headers=analyst)[0]==403
 
     policy="/admin/data/launch"
