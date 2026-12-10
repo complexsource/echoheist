@@ -56,6 +56,7 @@ app.use('/admin',admin(rules,origin,limit));
 app.use('/admin',express.static(fromHere('dist'),{index:'index.html'}));
 app.get(['/','/index.html'],(req,res)=>res.set('Cache-Control','no-cache').type('html').send(html));
 app.get('/hub.js',(req,res)=>res.type('js').send('window.echoHub=true;'));
+app.get('/favicon.ico',(req,res)=>res.sendFile(resolve(web,'icon.png')));
 app.use('/Build',express.static(resolve(web,'Build'),{immutable:true,maxAge:'1y',index:false}));
 app.use(express.static(web,{index:false,maxAge:0}));
 app.use((req,res)=>res.sendStatus(404));

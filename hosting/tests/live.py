@@ -11,7 +11,8 @@ def check(path, status=200, method='GET'):
     try:
         connection.request(method, path, headers={'Cache-Control': 'no-cache'})
         response = connection.getresponse()
-        assert response.status == status, (path, response.status)
+        accepted = status if isinstance(status, tuple) else (status,)
+        assert response.status in accepted, (path, response.status)
         data = response.read()
         return response.headers, data
     finally:
@@ -28,12 +29,13 @@ if __name__ == '__main__':
     for asset in assets:
         headers, _ = check('/' + asset.decode(), method='HEAD')
         assert int(headers.get('Content-Length', 1)) > 0
-    for path in ['/icon.png', '/hub.js', '/offline.js', '/game.webmanifest', '/admin/', '/admin/admin.js', '/admin/admin.css']:
+    for path in ['/icon.png', '/favicon.ico', '/hub.js', '/offline.js', '/game.webmanifest', '/admin/', '/admin/admin.js', '/admin/admin.css']:
         assert check(path)[1], path
     print('PASS web player, game assets, offline support and dashboard shell')
     for path in ['/api/me', '/admin/data/overview', '/admin/data/players']:
         headers, _ = check(path, 401)
         assert 'no-store' in headers.get('Cache-Control', ''), path
     for path in ['/schema.sql', '/server.mjs', '/package.json']:
-        check(path, 404, 'HEAD')
+        # Hostinger may deny these before Express sees the request.
+        check(path, (403, 404), 'HEAD')
     print('PASS login required for private endpoints and internal files inaccessible')

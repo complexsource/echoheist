@@ -13,6 +13,16 @@ with sync_playwright() as p:
         channel="chrome",args=["--enable-unsafe-swiftshader","--ignore-gpu-blocklist"])
     phone=p.devices["iPhone 13" if engine=="webkit" else "Pixel 5"]
     page=browser.new_page(**{**phone,"viewport":{"width":844,"height":390},"device_scale_factor":2})
+    if "--return-visit" in sys.argv:
+        # Measure a second visit independently. Report the hosting provider's
+        # first navigation and require the full game to boot before revisiting.
+        first=page.context.new_page()
+        first.on("response",lambda r:print("First visit",r.status,r.url.split("?")[0]) if r.status>=400 else None)
+        first.goto(url,wait_until="domcontentloaded",timeout=90000)
+        first.wait_for_selector("#loading[hidden]",state="attached",timeout=150000)
+        first.wait_for_function("window.echoPlayer?.status?.page===0",timeout=30000)
+        print("First visit reached the home screen")
+        first.close()
     errors=[]
     def console(m):
         if m.type=="error" or "Exception:" in m.text or "Shader error" in m.text:
