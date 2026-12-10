@@ -181,9 +181,9 @@ if(args.Length==0){
         if(!string.IsNullOrEmpty(outputDirectory))System.IO.File.WriteAllText(System.IO.Path.Combine(outputDirectory,name+".json"),
             System.Text.Json.JsonSerializer.Serialize(career,new System.Text.Json.JsonSerializerOptions{IncludeFields=true,IgnoreReadOnlyProperties=true}));
     }
-    void Replay(int level,string source){
+    void Replay(int level,string source,int difficulty=1,int day=-1,int leg=-1){
         int size=HeistRules.Decode(source,input);
-        g=new RunnerGame(level);
+        g=new RunnerGame(level,difficulty,day>=0 && leg<0){Weekly=leg>=0,Day=day,Leg=leg};
         for(int i=0;i<size;i++){
             Check(!g.Won && !g.Failed,"Extra guide input");
             HeistRules.Apply(g,input[i]);
@@ -213,6 +213,26 @@ if(args.Length==0){
     Check(career.Equip(5,3) && career.Equip(4,4) && career.Equip(2,4),"Campaign cosmetics");
     career.SaveLook();career.Equip(5,0);career.Equip(2,0);
     Check(career.Recall() && career.Equipped(5)==3 && career.Equipped(2)==4 && career.Valid,"Favorite look");
+    var exercised=new bool[3,10];
+    int routes=0;
+    foreach(string line in System.IO.File.ReadAllLines(System.IO.Path.Combine(project,"tests/Runner.Tests/difficulty-routes.txt"))){
+        var parts=line.Split(' ');
+        int mode=int.Parse(parts[0]),level=int.Parse(parts[1]);
+        Check((mode==0 || mode==2) && !exercised[mode,level-1],"Duplicate alternate route");
+        exercised[mode,level-1]=true;routes++;
+        Replay(level,parts[2],mode);
+        Check(g.Lives==(mode==2?1:-1) && career.Times[10*mode+level-1]>0,"Alternate difficulty record");
+    }
+    Check(routes==20,"Missing difficulty routes");
+    for(int day=20;day<30;day++)Replay(HeistRules.DailyVault(day),guides[day%10],1,day);
+    for(int leg=0;leg<3;leg++){
+        int n=HeistRules.WeeklyVault(HeistProfile.WeekOf(30),leg);
+        Replay(n,guides[n-1],1,30,leg);
+    }
+    for(int slot=0;slot<6;slot++)Check(career.Equip(slot,1),"Loadout reward");
+    Check(career.Valid && career.Perfect && career.Leg==3 && career.DailyClears==10,"Event progression");
+    for(int badge=0;badge<24;badge++)Check((career.Medals&(1<<badge))!=0,"Missing badge "+HeistProfile.Badges[badge]);
+    Console.WriteLine("PASS three stars on 30 vault/difficulty pairs, 24 achievements, all daily maps and a weekly relay");
     foreach(int level in new[]{5,8,10}){
         g=new RunnerGame(level){Playing=true,Invincible=10};
         g.Ground=g.ScanDeck;g.Y=g.Deck[g.Ground].Y;g.X=g.ScanX;Step(1,0,false,true);
