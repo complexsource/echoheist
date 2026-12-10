@@ -4,17 +4,19 @@ window.echoPlayer=(()=>{
   const frame=el('frame'), canvas=el('game');
   let instance,audio;
   const effects=[];
+  const durations=[.105,.11,.23,.26,.15,.22,.38,.074,.28,.054,.069,.38,.252,.147,.083,.175,.32,.245];
+  const bands=[5400,1050,2900,1450,470,200,3100,300,4100,650,2350,1650,6110,970,410,235,720,2350];
   function unlock(){
     if(!(window.AudioContext||window.webkitAudioContext))return;
     try{
       if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();
-      if(audio.state==='suspended')audio.resume().catch(()=>{});
+      if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{});
     }catch{}
   }
   function feedback(id,sound,vibrate){
-    if(vibrate && navigator.vibrate)navigator.vibrate(id===5?40:22);
+    if(vibrate && navigator.vibrate)navigator.vibrate(id===5?40:id===6?22:id===11?14:8);
     if(!sound || !audio || audio.state!=='running')return;
-    const length=[.105,.11,.23,.26,.15,.22,.38,.074,.28,.054,.069,.38,.252,.147,.083,.175,.32][id];
+    const length=durations[id];if(!length)return;
     if(!effects[id]){
       const buffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*length),audio.sampleRate);
       const data=buffer.getChannelData(0);
@@ -22,10 +24,10 @@ window.echoPlayer=(()=>{
       effects[id]=buffer;
     }
     const s=audio.createBufferSource(),f=audio.createBiquadFilter();
-    f.type='bandpass';f.frequency.value=[5400,1050,2900,1450,470,200,3100,300,4100,650,2350,1650,6110,970,410,235,720][id];
+    f.type='bandpass';f.frequency.value=bands[id];
     f.Q.value=id===0?5:1.4;
     f.frequency.exponentialRampToValueAtTime(id===0?7900:142,audio.currentTime+length);
-    s.buffer=effects[id];s.connect(f).connect(audio.destination);s.start();
+    s.buffer=effects[id];s.connect(f).connect(audio.destination);s.onended=()=>{s.disconnect();f.disconnect();};s.start();
   }
   function pause(){if(instance)instance.SendMessage('Echo Heist','Suspend');}
   function fit(){
@@ -51,11 +53,20 @@ window.echoPlayer=(()=>{
       fit();clearTimeout(settle);settle=setTimeout(fit,260);
     }
     resize();addEventListener('resize',resize);
+    // Budget the backing store on tablet-size and high-density touch displays.
+    if(navigator.maxTouchPoints){
+      const width=Math.min(Math.max(innerWidth,innerHeight),Math.min(innerWidth,innerHeight)*1672/941);
+      config.devicePixelRatio=Math.min(config.devicePixelRatio,Math.max(1,1720/Math.max(1,width)));
+    }
     window.visualViewport?.addEventListener('resize',resize);
     matchMedia('(orientation:portrait)').addEventListener('change',resize);
     addEventListener('orientationchange',resize);
     setInterval(()=>{if(!document.hidden && (w!==innerWidth || h!==innerHeight))resize();},500);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){pause();audio?.suspend().catch(()=>{});}
+      else resize();
+    });
+    addEventListener('pageshow',resize);
     addEventListener('pagehide',pause);addEventListener('blur',pause);
     for(const type of ['touchstart','pointerdown','keydown'])addEventListener(type,unlock,{passive:true});
     canvas.addEventListener('contextmenu',e=>e.preventDefault());
