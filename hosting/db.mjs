@@ -43,7 +43,8 @@ export async function init() {
     const sql=statement.trim();
     if(!sql)continue;
     const parent=sql.match(/REFERENCES (players|sessions)\(/i)?.[1];
-    const id=ids.find(col=>col.parentName===parent);
+    // On partial restores a newly created sessions table inherits players.id.
+    const id=ids.find(col=>col.parentName===parent) || (parent==='sessions' && ids.find(col=>col.parentName==='players'));
     const suffix=id && /^CREATE TABLE /i.test(sql)
       ? ` DEFAULT CHARACTER SET ${id.charsetName} COLLATE ${id.collationName}` : '';
     await pool.query(sql+suffix);
