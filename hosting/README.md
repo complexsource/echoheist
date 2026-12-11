@@ -2,9 +2,9 @@
 
 The hosted game, API and operator dashboard share one Express process and one MariaDB database. The existing Unity project still supplies the Android, iOS and browser players. The server runs the game's C# verifier through WebAssembly. The older .NET and SQLite service can still run separately.
 
-## Restrictions on the 1.0.0 branch
+## Hosted 1.0.0 guest release
 
-Keep this candidate on an isolated branch until the documented release gates pass. Public hosts serve the offline campaign and deny account creation, sign-in, cloud play, sharing and events. An established session can still read and withdraw its sharing decisions, revoke other sessions or delete its account. Existing recovery codes can withdraw sharing at `/delete-account/withdraw` and delete at `/delete-account/`. Both forms require a same-origin confirmation. An expired code or lost session needs a verified support route before launch. Keep test account traffic on loopback or the isolated test harness. Do not enable `ECHO_ISOLATED_TEST` on any deployed host.
+Keep account and social tests isolated until the documented release gates pass. Public hosts serve the offline campaign and deny account creation, sign-in, cloud play, sharing and events. An established session can still read and withdraw its sharing decisions, revoke other sessions or delete its account. Existing recovery codes can withdraw sharing at `/delete-account/withdraw` and delete at `/delete-account/`. Both forms require a same-origin confirmation. An expired code or lost session needs a verified support route before launch. Keep test account traffic on loopback or the isolated test harness. Do not enable `ECHO_ISOLATED_TEST` on any deployed host.
 
 Public access stays restricted regardless of a claimed age or country, provider configuration or a dashboard edit. There is no production admission provider in this candidate. Market choices and the adult-only online threshold are a request for review. They cannot activate stores, advertising or payments. The 13+ intended audience for guest play is separate from this threshold.
 
@@ -14,16 +14,15 @@ Authenticated synthetic clients read `GET /api/privacy` and submit both booleans
 
 ### Isolated player tests
 
-Use Docker Desktop and a Python environment with Playwright, Chrome and WebKit. Run these commands from the repository root one at a time. Supply a matching deployment package. The runner creates and discards its own Node and MariaDB containers and binds only to loopback. Leave ports 18772 and 18773 free.
+Use Docker Desktop and a Python environment with Playwright, Chrome and WebKit. Run these commands from the repository root one at a time. These commands build the committed hosting tree. Replace `--repo` with `--package <zip>` to test a matching prebuilt archive. The runner creates and discards its own Node and MariaDB containers and binds only to loopback. Leave ports 18772 and 18773 free.
 
 ```powershell
-$archive = 'Builds/Release100/Safety17/Hostinger-17.zip'
 $env:ECHO_PLAYER_ENGINES = 'chrome webkit'
-python -B hosting/tests/linux.py --package $archive --player-only
-python -B hosting/tests/linux.py --package $archive --contention-only
+python -B hosting/tests/linux.py --repo --player-only
+python -B hosting/tests/linux.py --repo --upgrade-db --contention-only
 ```
 
-The first test drives Unity through private defaults, reporting, blocking, withdrawal, ghost racing and two save devices. The second races simultaneous updates and checks eight local clients. Its timing is a regression check on a local service. Measure the launch region and network separately.
+The first test drives Unity through private defaults, reporting, blocking, withdrawal, ghost racing and two save devices. The second creates a legacy player table with a different collation from the server, repeats initialization, races simultaneous updates and checks eight local clients. Its timing is a regression check on a local service. Measure the launch region and network separately.
 
 ## Staff access
 
@@ -54,7 +53,7 @@ The repository is [complexsource/echoheist](https://github.com/complexsource/ech
 
 Set `ECHO_ORIGIN=https://echoheist.cxsource.tech` in the private hosting environment. Enable provider sign-in only after registering the callback URLs with the providers and validating credentials. The API accepts the game origin for player requests, including authorized saves with conditional writes. Admin access stays same-origin. Staging and local servers do not gain these public hosts.
 
-Hostinger uses the game address as the primary domain and the API as a parked domain. The earlier hostname and its www variant have been retired. Keep the existing database and native account storage keys. See [deployment and save continuity](../docs/DEPLOYMENT-MIGRATION.md).
+Hostinger uses the game address as the primary domain and the API as a parked domain. The earlier hostname and its www variant have been retired. Keep the existing database and native account storage keys. On startup, new player references inherit the restored player ID collation. The dashboard separates verified records for the active rules from records saved under earlier rules. No scores are converted or removed by the upgrade. See [deployment and save continuity](../docs/DEPLOYMENT-MIGRATION.md).
 
 Use `python -B hosting/tests/origins.py` for read-only checks of the game, API and allowed origins. To roll back a deployment, select the previous successful revision in Hostinger and keep DNS, certificates and the existing database in place. Use a revision that supports the current game and API addresses.
 

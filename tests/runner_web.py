@@ -406,7 +406,10 @@ with sync_playwright() as p:
                         arg=ver,timeout=95000)
                 page.goto(root,wait_until='domcontentloaded')
                 ready();installed(old)
-                tap(350,625,2,550)
+                if '-' not in old:  # 1.6.1 used the loader ID and mandatory training
+                    tap(350,625,6);tap(840,830,2,550)
+                else:
+                    tap(350,625,2,550)
                 walk(310);expect('s.count===1')
                 climb(427,601,'s')
                 tap(1595,55,3);saved=state()
