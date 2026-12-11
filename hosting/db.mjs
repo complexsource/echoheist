@@ -35,21 +35,24 @@ export async function init() {
   const schema=await readFile(new URL('./schema.sql',import.meta.url),'utf8');
   // A restored database can have a newer default collation than its player IDs.
   // Foreign keys must match the parent column without rewriting any saved data.
-  const [id]=await query(`SELECT CHARACTER_SET_NAME AS charsetName, COLLATION_NAME AS collationName
-    FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='players' AND COLUMN_NAME='id'`);
-  if(id && ![id.charsetName,id.collationName].every(s=>typeof s==='string' && /^[a-z0-9_]+$/i.test(s)))
+  const ids=await query(`SELECT TABLE_NAME AS parentName, CHARACTER_SET_NAME AS charsetName, COLLATION_NAME AS collationName
+    FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND ((TABLE_NAME='players' AND COLUMN_NAME='id') OR (TABLE_NAME='sessions' AND COLUMN_NAME='hash'))`);
+  for(const id of ids)if(![id.charsetName,id.collationName].every(s=>typeof s==='string' && /^[a-z0-9_]+$/i.test(s)))
     throw Error('Unsupported player identifier collation');
   for(const statement of schema.split(';')){
     const sql=statement.trim();
     if(!sql)continue;
-    const suffix=id && /^CREATE TABLE /i.test(sql) && /REFERENCES players\(id\)/i.test(sql)
+    const parent=sql.match(/REFERENCES (players|sessions)\(/i)?.[1];
+    const id=ids.find(col=>col.parentName===parent);
+    const suffix=id && /^CREATE TABLE /i.test(sql)
       ? ` DEFAULT CHARACTER SET ${id.charsetName} COLLATE ${id.collationName}` : '';
     await pool.query(sql+suffix);
   }
 }
 export async function cleanup() {
   await query('DELETE FROM admin_activity WHERE occurred<? LIMIT 500',[now()-90*86400]);
-  for(const t of ['sessions','admin_sessions','challenges','login_codes'])
+  await query('DELETE FROM access_revocations WHERE revoked<? LIMIT 500',[now()-86400]);
+  for(const t of ['access_checks','online_access','sessions','admin_sessions','challenges','login_codes'])
     await query('DELETE FROM '+t+' WHERE expires<? LIMIT 500',[now()]);
 }
 export async function login(q,id) {

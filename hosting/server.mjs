@@ -9,7 +9,9 @@ import { accounts } from './accounts.mjs';
 import { competition } from './competition.mjs';
 import { admin } from './admin.mjs';
 import { providers } from './providers.mjs';
-import {privacy,releaseGuard} from './launch.mjs';
+import {accessRoutes} from './eligibility.mjs';
+import {notices} from './notices.mjs';
+import {privacy,releaseGuard,policy} from './launch.mjs';
 
 const dir=import.meta.dirname;
 const fromHere=(...p)=>resolve(dir,...p);
@@ -38,6 +40,8 @@ app.use(['/api/guest','/api/provider','/api/redeem','/signin','/callback'],limit
 app.use('/api',limit(360),express.json({limit:110000,inflate:false}));
 app.use('/api/race',limit(90));
 app.use('/delete-account',privacy(origin,limit));
+app.use(notices(origin));
+app.use(accessRoutes(backend,policy,limit));
 app.use(['/api','/signin','/callback'],releaseGuard(origin));
 const identity=providers(backend);
 app.use('/api',accounts(rules,identity.enabled));

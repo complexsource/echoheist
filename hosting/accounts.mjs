@@ -1,3 +1,4 @@
+import {bindSession} from './eligibility.mjs';
 import { readSharing } from './sharing.mjs';
 import { Router } from 'express';
 import { check, hash, key, login, now, query, today, transaction } from './db.mjs';
@@ -33,7 +34,9 @@ export function accounts(rules,enabled) {
       check(p);
       if(recovery)await q('DELETE FROM sessions WHERE id=?',[p.id]);
       await q('UPDATE players SET invite=NULL'+(recovery?', recovery=NULL':'')+' WHERE id=?',[p.id]);
-      return login(q,p.id);
+      const session=await login(q,p.id);
+      await bindSession(q,session.token,req.grant);
+      return session;
     }));
   });
   api.use(async(req,res,next)=>{

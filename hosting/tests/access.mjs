@@ -1,0 +1,83 @@
+// Runs only inside the disposable Linux service container. No public accounts or network providers.
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {generateKeyPairSync,randomBytes} from 'node:crypto';
+import {SignJWT} from 'jose';
+const host='staging.echo.invalid',origin='https://'+host,issuer='https://age.example.invalid';
+assert.equal(process.env.ECHO_ORIGIN,origin);
+assert.equal(process.env.ECHO_ISOLATED_TEST,'1');
+const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+const bytes=n=>randomBytes(n).toString('hex').toUpperCase();
+Object.assign(process.env,{PORT:'3002',ECHO_ISOLATED_TEST:'0',ECHO_AGE_ISSUER:issuer,
+ ECHO_AGE_PUBLIC_KEY_B64:publicKey.export({type:'spki',format:'pem',encoding:'buffer'}).toString('base64'),
+ ECHO_APPROVED_MARKETS:'IN,GB',ECHO_ELIGIBILITY_RELEASE:'adults-v1',
+ ECHO_OPERATORS:JSON.stringify([{id:'safety',digest:bytes(32),roles:['security'],totpHex:bytes(20)}])});
+const {query,hash,now}=await import('./db.mjs');
+const {changePolicy,policy}=await import('./launch.mjs');
+const set=async (other={})=>changePolicy({revision:(await policy()).revision,reason:'Controlled adult eligibility test',
+ settings:{accounts:true,social:false,events:false,countries:['IN','US'],minimumAge:18,...other}},'safety');
+await set();
+await import('./server.mjs');
+function call(path,status=200,body=null,extra={},method=body?'POST':'GET'){
+ return new Promise((resolve,reject)=>{
+  const req=http.request({hostname:'127.0.0.1',port:3002,path,method,headers:{
+   Host:host,Origin:origin,'X-Forwarded-Proto':'https','Content-Type':'application/json',...extra}},res=>{
+   let raw='';res.on('data',chunk=>raw+=chunk);res.on('end',()=>{
+    try{assert.equal(res.statusCode,status,path+' returned '+res.statusCode+' expected '+status);
+     resolve({raw,h:res.headers,json:()=>JSON.parse(raw)});}catch(e){reject(e);}
+   });
+  });
+  req.on('error',reject);req.end(body?(typeof body==='string'?body:JSON.stringify(body)):undefined);
+ });
+}
+const form={'Content-Type':'application/x-www-form-urlencoded'};
+const subject=bytes(16);
+async function sign(fields){
+ return new SignJWT(fields).setProtectedHeader({alg:'RS256'}).setSubject(subject).setIssuer(issuer).setAudience(origin)
+  .setIssuedAt().setExpirationTime('90s').setJti(bytes(16)).sign(privateKey);
+}
+const decide=async (fields,status)=>call('/api/access/decision',status,{assertion:await sign(fields)});
+async function enroll(){
+ const verifier=bytes(32),device=hash(verifier);
+ await call('/access?device='+device);
+ await call('/access/begin',403,'device='+device+'&country=US&accept=yes',form);
+ const start=await call('/access/begin',303,'device='+device+'&country=IN&accept=yes',form);
+ const cookie=start.h['set-cookie'][0].split(';')[0];
+ const nonce=new URL(start.h.location).searchParams.get('nonce');
+ const proof={nonce,action:'verify',verified:true,adult:true,minimum_age:18,country:'IN'};
+ for(const change of [{adult:false},{country:'US'},{minimum_age:13},{verified:false}])await decide({...proof,...change},403);
+ await decide(proof,204);await decide(proof,403);
+ const html=await call('/access/return',200,null,{Cookie:cookie});
+ const code=html.raw.match(/<code>([0-9A-F]{20})<\/code>/)[1];
+ assert(!(await call('/access/return',200,null,{Cookie:cookie})).raw.includes(code));
+ await call('/api/access/activate',403,{code,verifier:bytes(32)});
+ const {token}= (await call('/api/access/activate',200,{code,verifier})).json();
+ await call('/api/access/activate',403,{code,verifier});
+ const auth={Authorization:'Bearer '+token};
+ assert((await call('/api/access/status',200,null,auth)).json().active);
+ return auth;
+}
+for(const page of ['/privacy','/terms','/community','/support'])assert((await call(page)).raw.includes('Echo Heist'));
+assert.deepEqual((await call('/api/access/status')).json().countries,['IN']);
+await call('/api/access/decision',403,{assertion:'unverified'});
+await call('/api/guest',403,{age:99,country:'IN'});
+await call('/api/me',403);
+const first=await enroll();
+await call('/api/me',200,null,first);
+await call('/api/board?level=1&mode=1&kind=campaign',403,null,first);
+await call('/api/checkin',403,{},first);
+await set({social:true,events:true});
+await call('/api/me',403,null,first);
+await call('/api/privacy',200,null,first);
+const second=await enroll();
+await call('/api/checkin',200,{},second);
+await call('/api/board?level=1&mode=1&kind=campaign',200,null,second);
+const choices=(await call('/api/privacy',200,null,second)).json();
+await call('/api/privacy',200,{...choices,social:true,rankings:true},second,'PUT');
+await decide({action:'revoke'},204);
+await call('/api/me',403,null,second);
+assert.equal((await call('/api/privacy',200,null,second)).json().social,false);
+await call('/api/account',204,null,second,'DELETE');
+await call('/api/account',204,null,first,'DELETE');
+console.log('PASS signed eligibility, region and age refusal, device binding, replay rejection, policy and sharing withdrawal, deletion');
+process.exit(0);

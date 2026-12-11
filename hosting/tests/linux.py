@@ -15,7 +15,7 @@ if '--package' in sys.argv:
     with zipfile.ZipFile(pkg) as artifact:
         assert artifact.testzip() is None
         for f in ('server.js','schema.sql','accounts.mjs','db.mjs','server.mjs','endpoints.mjs','admin.mjs','competition.mjs',
-                  'launch.mjs','operators.mjs','safety.mjs','sharing.mjs','providers.mjs'):
+                  'launch.mjs','eligibility.mjs','notices.mjs','operators.mjs','safety.mjs','sharing.mjs','providers.mjs'):
             assert artifact.read(f).replace(b'\r\n',b'\n')==(root/'hosting'/f).read_bytes().replace(b'\r\n',b'\n'), f
     print('Testing deployment',hashlib.sha256(pkg.read_bytes()).hexdigest(),flush=True)
 if repo:
@@ -147,6 +147,8 @@ done'''
     assert len(rows)==6 and rows[:3]==rows[3:] and rows[0].split()[0]=='20' and rows[2]=='10',rows
     from safeguards import exercise
     exercise(req,h,account,auth,docker,app,key)
+    docker('cp',str(root/'hosting/tests/access.mjs'),app+':/app/test-access.mjs')
+    print(docker('exec',app,'node','test-access.mjs'),flush=True)
     print('PASS C# vs WASM score/time parity, rejection, deduplication and isolated database restore')
     print('PASS Linux package, HTTPS proxy checks, admin session, all 10 verified levels in %.2f seconds'%(time.perf_counter()-start))
     print(docker('stats','--no-stream','--format','{{.MemUsage}}',app))

@@ -4,7 +4,8 @@ import {check, now, hash, query, transaction} from './db.mjs';
 
 // Distribution and legal approval live outside the dashboard. Operators can
 // narrow the allowed set, but cannot override a missing approval or proof.
-export const markets=['IN','US','GB','CA','AU'];
+import {effective,markets,admission} from './eligibility.mjs';
+export {effective,markets};
 const base={countries:[],minimumAge:18,accounts:false,social:false,events:false};
 const defaults={...base,revision:0};
 export function validatePolicy(body) {
@@ -36,12 +37,6 @@ export async function changePolicy(input,operator) {
     return {...value,revision:revision+1};
   });
 }
-export function effective(p) {
-  // No credentialed age provider has been activated for production. Neither an
-  // operator preference, a date of birth from the client nor IP is proof.
-  return {accountAccess:false,socialAccess:false,eventAccess:false,advertising:false,purchases:false,
-    countries:p.countries,minimumAge:p.minimumAge,revision:p.revision};
-}
 export function releaseGuard(origin) {
   const sandbox=['localhost','127.0.0.1'].includes(origin.hostname) ||
     origin.origin==='https://staging.echo.invalid' && process.env.ECHO_ISOLATED_TEST==='1';
@@ -49,15 +44,18 @@ export function releaseGuard(origin) {
     const path=req.originalUrl.split('?')[0];
     if(req.method==='DELETE' && ['/api/account','/api/privacy','/api/sessions/others'].includes(path))return next();
     if(req.method==='GET' && path==='/api/privacy')return next();
-    if(!sandbox)return res.status(403).json({error:'private_play'});
-    // Local integration clients are synthetic. The stop switches are exercised
-    // here too, after the first explicit operator configuration.
-    const p=await policy();
-    if(p.revision>0){
-      if(!p.accounts)return res.sendStatus(403);
-      if(!p.social && /^\/privacy\/?$/i.test(req.path) && (req.body?.social || req.body?.rankings))return res.sendStatus(403);
-      if(/^\/(?:friends?|challenges?|ghost|board)(?:\/|$)/i.test(req.path) && !p.social)return res.sendStatus(403);
-      if(!p.events && (req.path==='/checkin' || req.body?.kind && req.body.kind!=='campaign'))return res.sendStatus(403);
+    const current=await policy(),p=sandbox?current:effective(current);
+    if(!sandbox){
+      if(!p.accountAccess||path==='/api/guest')return res.status(403).json({error:'private_play'});
+      req.grant=await admission(req,p);
+      if(!req.grant)return res.status(403).json({error:'verification_required'});
+    }
+    if(!sandbox||p.revision>0){
+      if(sandbox&&!p.accounts)return res.sendStatus(403);
+      const social=sandbox?p.social:p.socialAccess,events=sandbox?p.events:p.eventAccess;
+      if(!social && /^\/privacy\/?$/i.test(req.path) && (req.body?.social || req.body?.rankings))return res.sendStatus(403);
+      if(/^\/(?:friends?|challenges?|ghost|board)(?:\/|$)/i.test(req.path) && !social)return res.sendStatus(403);
+      if(!events && (/^\/checkin\/?$/i.test(req.path) || (req.body?.kind||req.query?.kind) && (req.body?.kind||req.query.kind)!=='campaign'))return res.sendStatus(403);
     }
     next();
   };
@@ -70,7 +68,7 @@ export function privacy(origin,limit){
     res.set({'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"});next();
   });
   router.get('/',(req,res)=>res.type('html').send(head+
-    '<h1>Manage your online account</h1><p><a href="/delete-account/withdraw">Stop sharing and keep your save</a></p><h2>Delete your online account</h2><p>This permanently removes your cloud save, friends, account links, sessions and scores. Local progress on your devices stays separate. Security reports may be retained without your account link. Backup copies expire under the backup retention policy.</p>'+
+    '<h1>Manage your online account</h1><p><a href="/privacy">Privacy notice</a> · <a href="/support">Support and appeals</a></p><p><a href="/delete-account/withdraw">Stop sharing and keep your save</a></p><h2>Delete your online account</h2><p>This permanently removes your cloud save, friends, account links, sessions and scores. Local progress on your devices stays separate. Security reports may be retained without your account link. Backup copies expire under the backup retention policy.</p>'+
     '<p>On a signed-in device, go to Crew, then Account and Delete account. You can also confirm here with your 32-character recovery code. Device pairing codes cannot delete accounts.</p>'+
     '<form method="post" action="/delete-account/"><label>Recovery code<input type="password" autocomplete="off" required name="code" maxlength="32" minlength="32" pattern="[a-fA-F0-9]{32}"></label>'+
     '<label><input type="checkbox" required name="confirm" value="yes"> I understand that I cannot undo this.</label><button>Delete online account</button></form></main></html>'));

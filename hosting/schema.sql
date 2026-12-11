@@ -9,6 +9,21 @@ CREATE TABLE IF NOT EXISTS sessions (
  hash CHAR(64) PRIMARY KEY,id CHAR(16) NOT NULL, expires BIGINT NOT NULL, INDEX expired(expires),
  FOREIGN KEY(id) REFERENCES players(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS access_checks (
+ nonce CHAR(64) PRIMARY KEY, browser CHAR(64) NOT NULL UNIQUE, device CHAR(64) NOT NULL,
+ ticket CHAR(64) UNIQUE, subject CHAR(64), confirmed BIGINT, country CHAR(2) NOT NULL,
+ threshold TINYINT NOT NULL, revision INT UNSIGNED NOT NULL, notice INT NOT NULL,
+ expires BIGINT NOT NULL, INDEX expired(expires), INDEX by_subject(subject)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS online_access (
+ session_hash CHAR(64) PRIMARY KEY, subject CHAR(64) NOT NULL, authority CHAR(64) NOT NULL,
+ country CHAR(2) NOT NULL, threshold TINYINT NOT NULL, revision INT UNSIGNED NOT NULL,
+ notice INT NOT NULL, expires BIGINT NOT NULL, INDEX expired(expires), INDEX by_subject(subject),
+ FOREIGN KEY(session_hash) REFERENCES sessions(hash) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS access_revocations (
+ subject CHAR(64) PRIMARY KEY, revoked BIGINT NOT NULL
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS providers (
  provider VARCHAR(10), sub CHAR(64), id CHAR(16) NOT NULL, PRIMARY KEY(provider,sub), UNIQUE(provider,id),
  FOREIGN KEY(id) REFERENCES players(id) ON DELETE CASCADE

@@ -25,7 +25,7 @@ export function endpoints(configured) {
     }
     const apiHost=hosted && host===api.host;
     const player=/^\/api(?:\/|$)/.test(req.path);
-    const auth=/^\/(?:signin|callback)(?:\/|$)/.test(req.path);
+    const auth=/^\/(?:signin|callback|access|privacy|terms|community|support)(?:\/|$)/.test(req.path);
     if(apiHost && !player && !auth && req.path!=='/health')return res.sendStatus(404);
     if(player || auth || /^\/(admin|delete-account|health)(\/|$)/.test(req.path)){
       res.set('Cache-Control','no-store');

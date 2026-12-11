@@ -92,14 +92,16 @@ function Launch({data,reload,expire}){
  };
  return <div className="policy">
  <section className="panel"><small>Release safeguards · revision {revision}</small>
- <h2>Private play</h2><p>Offline campaign and device saves are available. Online access, social sharing, ads and purchases are locked in the public candidate. Changing a request here cannot override the release safeguards or change store territories.</p></section>
+ <h2>{data.effective.accountAccess?'Verified adult access':'Private play'}</h2>
+ <p>{data.effective.accountAccess?'Eligible markets: '+data.effective.countries.join(', ')+'. Only verified adults can connect.':'Offline campaign and device saves are available. Public sign-in requires an approved age service and release settings.'} Ads and purchases remain disabled.</p>
+ <p>Social features {data.effective.socialAccess?'on':'off'} · Online events {data.effective.eventAccess?'on':'off'}</p></section>
  <form className="panel" onSubmit={async e=>{
   e.preventDefault();if(saving)return;set(true);fail('');
   try{await request('launch',{settings:plan,revision,reason});why('');reload()}
   catch(e){if(e.status===401)expire();else fail(e.message)}finally{set(false)}
  }}>
  <h2>Requested rollout</h2>
- <p>Changes apply to isolated integration accounts. Public activation requires separate review and verified eligibility.</p>
+ <p>Saving a policy requires connected players to verify again. Public access cannot exceed approved markets or bypass age checks.</p>
  <fieldset><legend>Planned markets</legend>{data.markets.map(c=><label key={c}><input type="checkbox" checked={plan.countries.includes(c)} onChange={()=>setCountry(c)}/>{markets[c]}</label>)}</fieldset>
  <label>Minimum online age <select value={plan.minimumAge} onChange={e=>update({...plan,minimumAge:+e.target.value})}>{[18,19,20,21].map(n=><option key={n} value={n}>{n}+</option>)}</select></label>
  <fieldset><legend>Online access</legend>{[['accounts','Accounts'],['social','Social and rankings'],['events','Online events']].map(([k,label])=><label key={k}><input type="checkbox" checked={plan[k]} disabled={k!=='accounts'&&!plan.accounts} onChange={()=>change(k)}/>{label}</label>)}</fieldset>
