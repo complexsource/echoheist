@@ -350,6 +350,60 @@ if(args.Length==0){
     Check(career.Valid && career.Perfect && career.Leg==3 && career.DailyClears==10,"Event progression");
     for(int badge=0;badge<24;badge++)Check((career.Medals&(1<<badge))!=0,"Missing badge "+HeistProfile.Badges[badge]);
     Console.WriteLine("PASS three stars on 30 vault/difficulty pairs, 24 achievements, all daily maps and a weekly relay");
+    // Play the least common multiple of ten vaults and eleven rotating goals.
+    // Use production inputs throughout, including the no-Dash and lure routes.
+    var paths=new System.Collections.Generic.List<string>[10];
+    for(int i=0;i<paths.Length;i++)paths[i]=new System.Collections.Generic.List<string>{guides[i]};
+    foreach(string file in new[]{"cache-routes","daily-routes","difficulty-routes"})
+        foreach(string line in System.IO.File.ReadAllLines(System.IO.Path.Combine(project,"tests/Runner.Tests",file+".txt"))){
+            var p=line.Split(' ');
+            paths[int.Parse(p[^2])-1].Add(p[^1]);
+        }
+    var events=new HeistProfile{Trained=true};
+    int perfectDays=0;
+    for(int day=880;day<990;day++){
+        int vault=HeistRules.DailyVault(day),task=HeistRules.Challenge(day);
+        bool achieved=false;
+        foreach(string tape in paths[vault-1]){
+            int size=HeistRules.Decode(tape,input);
+            g=new RunnerGame(vault,1,true){Day=day};
+            for(int i=0;i<size && !g.Failed && !g.Won;i++)HeistRules.Apply(g,input[i]);
+            if(!g.Won || g.Hits!=0 || g.Stars!=3 || g.Clock>g.Deadline || !HeistRules.Meets(g,task))continue;
+            Check(g.Open && g.Score==g.ReceiptTotal && !g.Failed && !g.Continued,"Daily receipt");
+            var control=new RunnerGame(vault);
+            for(int i=0;i<size && !control.Failed && !control.Won;i++)HeistRules.Apply(control,input[i]);
+            Check(control.Won && g.Score==control.Score+500,"Missing or duplicate daily bonus");
+            events.Record(g);
+            int paid=events.Credits,stamp=events.Stamp,badges=events.Medals;
+            events.Record(g);
+            // The tenth clean escape can earn an independent achievement on a retry.
+            int medals=System.Numerics.BitOperations.PopCount((uint)(events.Medals^badges));
+            Check(events.Valid && events.Credits==paid+15*medals && events.Stamp==stamp &&
+                events.DailyClears==day-879 && events.LastPaid==day,"Repeat daily payment");
+            achieved=true;
+            perfectDays++;
+            break;
+        }
+        Check(achieved,"Daily goal unreachable on day "+day+" / "+HeistRules.Tasks[task]);
+    }
+    Console.WriteLine($"PASS all 110 daily combinations within deadline with earned bonus, {perfectDays} clean three-star clears");
+    for(int week=160;week<170;week++){
+        int points=0,day=week*7-2;
+        for(int leg=0;leg<3;leg++){
+            int vault=HeistRules.WeeklyVault(week,leg);
+            int size=HeistRules.Decode(guides[vault-1],input);
+            g=new RunnerGame(vault){Weekly=true,Day=day,Leg=leg};
+            for(int i=0;i<size;i++)HeistRules.Apply(g,input[i]);
+            Check(g.Won && g.Stars==3 && g.Score==g.ReceiptTotal,"Relay route");
+            points+=g.Score;
+            events.Record(g);
+            int paid=events.Credits;
+            events.Record(g);
+            Check(events.Week==week && events.Leg==leg+1 && events.WeeklyPoints==points &&
+                events.Credits==paid && events.Valid && events.Unlocked==1,"Duplicate relay or campaign credit");
+        }
+    }
+    Console.WriteLine("PASS all ten weekly schedules, 30 legs, repeated claims and reset points");
     foreach(int level in new[]{5,8,10}){
         g=new RunnerGame(level){Playing=true,Invincible=10};
         g.Ground=g.ScanDeck;g.Y=g.Deck[g.Ground].Y;g.X=g.ScanX;Step(1,0,false,true);
