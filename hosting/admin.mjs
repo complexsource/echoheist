@@ -8,7 +8,9 @@ import { board } from './competition.mjs';
 export function admin(rules,origin,limit) {
   const api=Router(),secure=origin.protocol==='https:';
   const cookie=secure?'__Host-echoAdmin':'echoAdmin';
-  const operators=staff(origin);
+  let operators=[];
+  try {operators=staff(origin);}
+  catch {console.error('Admin access disabled. Check ECHO_OPERATORS in the private environment.');}
   const ttl=4*3600;
   api.use((req,res,next)=>{
     res.set({'Content-Security-Policy':"default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
