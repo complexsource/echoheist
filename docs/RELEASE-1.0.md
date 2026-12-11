@@ -56,3 +56,65 @@ Run `python -B tests/release_gate.py --staging` on a committed tree for the Git 
 Both deployment forms passed replay parity and restore, negative access tests, operator MFA replay rejection, role restrictions, concurrent edit protection, consent withdrawal, blocking, reporting and deletion. The refreshed browser suite observed both operator decisions on Chrome and WebKit and exercised layouts at 1320, 390 and 320 CSS pixels. A prior run closed the browser with an unfinished audit request. The final checks wait for the decision rows and pending routes before teardown. The extended Git suite also passed the independent cloud-save conflict, private ghost, daily, weekly relay, check-in and recovery regression scenarios. These tests use synthetic users and a local proxy. They do not establish working provider sign-in or cross-device recovery in production.
 
 No physical gameplay was recorded for build 14. Windows detected Bluetooth functions for an iPhone and no Android device through ADB. See [qualification and open gates](QUALIFICATION-1.0.md) and the [market review](LAUNCH-MARKETS.md). The live endpoint was still reporting the prior 1.6.0 deployment. Do not treat current-branch restrictions as production controls.
+
+## Campaign candidate 16
+
+11 December 2026. Build 16 supersedes the internal Build 15. Use Build 16 for the next play session. Both are on the 1.0.0 line. The public deployment and Build 14 test install are unchanged.
+
+### Playing the new routes
+
+Each of the ten vaults retains the original gate. Collect every crystal, operate the switches and complete any mandatory violet link. A hidden cache also lights a blue ladder with paired arrows on the other side of the vault. The player can choose either exit. The ordinary route works without a cache. The new route awards the same ascent points and requires the same roof relay. Ten additional ladders allow different rooftop approaches across vaults 2–10. Chrono Core has two. The cache itself remains a scoring objective.
+
+In Skyline Relay, collect the cache near the right side of the middle balcony. Once the eight crystals are collected, return to the starting balcony. Climb the blue ladder and run to the roof beacon. In Molten Vault, clearing the left wing before boarding the lift leaves the player near the new ladder. In Shadow District, collect the leftmost crystal before completing the high link. This keeps the normal gate from activating first.
+
+The palette changes by district. Skidding and braking follow speed and facing changes. Landing compression uses impact speed. Foot and rung cues follow travel. The lift has a moving counterweight and docking lamps. Presses, arcs, lasers, ice, tracker suspicion and previously rewarded patrols have distinct visual cues. The Reactor Depths contract now allows 84 seconds against a 104-second par. That target still needs player data.
+
+### Progression and compatibility
+
+- Today offers three rotating goals, one free swap and 40 credits once two goals are complete. Yesterday's layout and the current daily can be practiced without affecting rewards.
+- The visit track counts visits on different UTC days. A missed day no longer removes progress. The Daily Heist prize track and the visit track are separate.
+- Offline festival goals pay 40 credits each for three distinct escapes, one clean escape and Echo use in two different vaults in the week. Completing the set earns a style. Six distinct vaults in a four-week season unlock a rotating style. Local and connected claims share reward bits. Offline counts are local game progress, never evidence of a verified leaderboard result.
+- The debrief explains clear, clean and time stars, chain length, hits, stuns, cache and point breakdown. Practice, guides and recovery are excluded from the appropriate awards.
+- Rules 7 append route indices after existing IDs. Restored rules 6 attempts keep their original ladder access and remain ineligible for new competitive submissions. The original ten input hashes are still checked. The Unity worker cache key includes the loader, data, framework, game code and web shell revision. A changed level or assembly can now replace the cached game when the loader is identical.
+
+### Qualification method
+
+The initial complete shortcut runs uncovered two competing climbs only three units apart in Molten Vault. The revision separates five vaults' ambiguous ladder positions. A grounded grab reaches 63 units, so tests require at least 126 units between a new climb and any vertically overlapping one. Stacked ladders that meet at an end use opposite input directions.
+
+Run `python -B tests/release_gate.py` to replay all ten main guides, difficulty fixtures, complete cache escapes, the 110-day challenge cycle and all ten three-leg weekly permutations. The alternate recordings in `tests/Runner.Tests/escape-routes.txt` go from a fresh spawn to the summit. They must use every new ladder in the vault, collect the cache, charge the relay where required and win cleanly with three stars. The daily recordings must earn the specified 500-point bonus relative to the same inputs in campaign play. A retry may unlock a separate badge but cannot advance the daily prize twice.
+
+For browser upgrades, run `python -B tests/runner_web.py Builds/Release100/Campaign16/EchoWeb chrome --upgrade Builds/Release100/FirstEscape14/EchoWeb` with Playwright and the two exports. Repeat with `CampaignFinal15` as the source to cover an unchanged loader. The harness serves both builds on a disposable loopback origin, checks worker replacement, compares saved position, score, crystals and lives, disconnects, reloads and collects the next crystal. No device credentials are needed.
+
+### Build 16 evidence
+
+The Unity game and mobile exports were built from `dd9eae6`. The hosted browser shell, matching player and verifier archives, and extended replay tests are in `813b4e5`. The browser shell revision was applied to the exported index and static scripts after the Unity build. This keeps the generated engine files unchanged. Earlier Build 15 and Build 14 files are separate.
+
+| Area | Evidence |
+| --- | --- |
+| Local simulation | All 30 vault and difficulty pairs, 50 mastery objectives, 24 badges, ten original input hashes, all ten full cache routes, 60 individual new ladder traversals across the modes, 110 three-star daily bonus runs and all 30 weekly legs passed. The 180,000-tick randomized loop reported zero managed bytes allocated inside the measured loops. |
+| Unity in desktop WebKit | All ten guide scores, guide takeover, no guide reward, Today, practice isolation, visit rewards, hidden exit, receipt, eight landscape layouts and ten screen transitions passed. The blue stripe check found no full-width cyan sweep. |
+| Unity in desktop Chrome | Hidden exit, Echo-operated bridge, simultaneous touch, jump release from ladders, Today, feedback and opacity, Web Audio mute, reduced motion, recovery and offline reload passed. Browser tests observe haptic calls only. |
+| Web upgrade | Chrome and WebKit restored a saved Build 14 game on Build 16. Chrome also replaced Build 15 with Build 16 despite the identical Unity loader. All three resumed offline and collected the next crystal. |
+| Server | Both `--staging` and `--package` passed in disposable Linux environments. Every cache escape returned identical points and milliseconds in C# and the server WebAssembly verifier. It rejected explicit rules 6 submissions. The suites also exercised traditional runs, daily and weekly scoring, replay limits, save conflicts, private ghosts, reporting, deletion, consent, access restrictions, staff roles, dashboard flows in Chrome and WebKit, and isolated database restoration. No live database was used. |
+
+Three short Chrome samples on Windows Intel integrated graphics at 1688 × 780 gave the following drawn-frame intervals. The p95 targets were missed in two samples per mode. These runs are useful for regression comparisons. Measure the installed app on real devices before making any frame pacing, power, latency or thermal claims.
+
+| Mode | Median each run | p95, runs 1 / 2 / 3 | Peak indexed draws per frame |
+| --- | --- | --- | --- |
+| Normal | 16.7 ms | 18.1 / 22.5 / 17.3 ms | 52 |
+| Battery | 33.4 ms | 36.0 / 34.4 / 35.4 ms | 51 |
+
+Use `python -B tests/candidate.py Builds/Release100/Campaign16 --build 16` with the Unity Android SDK in `ANDROID_SDK_ROOT`. Run the two service checks sequentially with `ECHO_DASHBOARD_QA=1` and the Playwright browsers. Use `python -B tests/release_gate.py --staging` and `python -B tests/release_gate.py --package Builds/Release100/Campaign16/Hostinger-16.zip`.
+
+### Build 16 artifacts
+
+The [hosted Mac build](https://github.com/complexsource/shadowpartner/actions/runs/48728492042) succeeded and the downloaded archive matched the GitHub SHA-256 digest. All three mobile files were checked against their hashes after copying. The Android packages use the debug certificate. The iPhone app requires valid signing before installation.
+
+| File | Validation | SHA-256 |
+| --- | --- | --- |
+| Android APK | ARM64 IL2CPP, identity and debug signature | `f0f3d77fcdee5a8904e65a5342b2bcda1f8b47dd53c77621bcf95e4ee1ed0e38` |
+| Android test bundle | ARM64, manifest, bundletool and debug signature | `43394cd894b46eb5c41a7e8c96489ef6f2731b9551bc097de4ece62a1ac81c74` |
+| iPhone IPA | ARM64 executable and Unity framework, iphoneos26.2, unsigned | `e9119ac8711802944ea7f0ec16741adfa4469ff6c9fa90a8baaca64bfb608e84` |
+| Server ZIP | Local matched player, verifier, API and dashboard | `3cb2dcd8ca5c71acae5e6174fa426bd6889c7417667f5a4c95691ca4f6263d69` |
+
+No physical Build 16 session has been recorded here. The owner's Build 14 test is separate. The campaign remains on its development branch. No production deployment, account enablement, monetization, release signing, TestFlight submission or store upload was performed. Keep [the qualification gates](QUALIFICATION-1.0.md) open for installed upgrades, real input and haptics, device performance, player comprehension, release services and approvals.
