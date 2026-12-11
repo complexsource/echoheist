@@ -12,13 +12,9 @@ Object.assign(process.env,{PORT:'3002',ECHO_ISOLATED_TEST:'0',ECHO_AGE_ISSUER:is
  ECHO_AGE_PUBLIC_KEY_B64:Buffer.from(publicKey.export({type:'spki',format:'pem'})).toString('base64'),
  ECHO_APPROVED_MARKETS:'IN,GB',ECHO_SOCIAL_MARKETS:'IN',ECHO_EVENT_MARKETS:'IN',ECHO_ELIGIBILITY_RELEASE:'adults-v1',
  ECHO_OPERATORS:JSON.stringify([{id:'safety',digest:bytes(32),roles:['security'],totpHex:bytes(20)}])});
-const {default:nodemailer}=await import('nodemailer');
-let sent;
-nodemailer.createTransport=options=>{
- assert.equal(options.secure,true);assert.equal(options.tls.rejectUnauthorized,true);
- return {sendMail:async msg=>{sent=msg;}};
-};
-Object.assign(process.env,{ECHO_SMTP_USER:'echoheist@cxsource.tech',ECHO_SMTP_PASSWORD:bytes(24),
+let sent,rejectMail=false;
+Object.assign(process.env,{ECHO_EMAIL_PROVIDER:'gmail',ECHO_GMAIL_CLIENT_ID:'sender.invalid',
+ ECHO_GMAIL_CLIENT_SECRET:bytes(24),ECHO_GMAIL_REFRESH_TOKEN:bytes(24),
  ECHO_EMAIL_SECRET:bytes(32),GOOGLE_CLIENT_ID:'test-id',GOOGLE_CLIENT_SECRET:bytes(24),
  APPLE_CLIENT_ID:'test-service',APPLE_CLIENT_SECRET:bytes(24)});
 // Local issuer fixture. Exercise the real code exchange, signature, nonce and
@@ -27,6 +23,18 @@ const oauth=generateKeyPairSync('rsa',{modulusLength:2048});
 let exchange=null;
 globalThis.fetch=async (url,options)=>{
  const target=String(url);
+ if(target==='https://oauth2.googleapis.com/token' && options.body.get('grant_type')==='refresh_token'){
+   assert.equal(options.body.get('client_id'),process.env.ECHO_GMAIL_CLIENT_ID);
+   return Response.json({token_type:'Bearer',access_token:'simulated',expires_in:3600,
+     scope:'https://www.googleapis.com/auth/gmail.send'});
+ }
+ if(target==='https://gmail.googleapis.com/gmail/v1/users/me/messages/send'){
+   assert.equal(options.headers.Authorization,'Bearer simulated');
+   const raw=Buffer.from(JSON.parse(options.body).raw,'base64url').toString();
+   assert.match(raw,/From: .*<echoheist@cxsource\.tech>/);
+   sent={to:raw.match(/^To: (.+)$/m)[1],text:raw.split('\r\n\r\n')[1]};
+   return rejectMail?Response.json({},{status:503}):Response.json({id:'sent'});
+ }
  if(['https://www.googleapis.com/oauth2/v3/certs','https://appleid.apple.com/auth/keys'].includes(target)){
    return Response.json({keys:[{...oauth.publicKey.export({format:'jwk'}),kid:'test',alg:'RS256'}]});
  }
@@ -141,6 +149,11 @@ for(const name of ['Google','Apple']){
 const msg={email:'qa@echo.invalid'};
 await call('/api/email',403,msg);
 await call('/api/email',400,{email:'invalid'},second);
+rejectMail=true;
+await call('/api/email',503,{email:'unavailable@echo.invalid'},second);
+const undelivered=sent.text.match(/code is ([A-F0-9]{16})/)[1];
+await call('/api/provider',400,{code:undelivered,restore:false},second);
+rejectMail=false;
 await call('/api/email',204,msg,second);
 assert.equal(sent.to,msg.email);
 await call('/api/email',429,msg,second);
@@ -156,7 +169,7 @@ await query('DELETE FROM mail_cooldowns');
 await call('/api/email',204,msg,other);
 const recovered=(await call('/api/provider',200,{code:sent.text.match(/code is ([A-F0-9]{16})/)[1],restore:true},other)).json();
 assert.equal(recovered.id,linked.id);
-console.log('PASS simulated Apple and Google signature, nonce, state and linking, email link, cooldown, restore and replay rejection');
+console.log('PASS simulated OAuth signature, nonce, state and linking, Gmail failure invalidation, link, cooldown, restore and replay rejection');
 await call('/api/checkin',200,{},second);
 await call('/api/board?level=1&mode=1&kind=campaign',200,null,second);
 const choices=(await call('/api/privacy',200,null,second)).json();
