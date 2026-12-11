@@ -106,7 +106,9 @@ def exercise(req, headers, account, auth, docker, app, key):
     # A second instance uses production restrictions with ephemeral authority keys.
     admin_secret = secrets.token_hex(32)
     seed = secrets.token_bytes(20)
+    spare = secrets.token_hex(10).upper()
     users = json.dumps([dict(id="test-analyst", roles=["analyst"], totpHex=seed.hex(),
+                             recovery=[hashlib.sha256(spare.encode()).hexdigest().upper()],
                              digest=hashlib.sha256(admin_secret.encode()).hexdigest().upper())])
     import subprocess
     subprocess.run(["docker","exec","-d","-e","PORT=3001","-e","ECHO_ISOLATED_TEST=0","-e","ECHO_OPERATORS",
@@ -139,6 +141,18 @@ def exercise(req, headers, account, auth, docker, app, key):
     assert public("GET","/admin/data/overview",headers=analyst)[0]==200
     for path in ["players","reports","audit","launch","LAUNCH/","Reports/","unlisted"]:
         assert public("GET","/admin/data/"+path,headers=analyst)[0]==403
+
+    assert public("POST",login,{"key":admin_secret,"code":"0"*20},hdr)[0]==401
+    backup={"key":admin_secret,"code":spare}
+    status,_,spare_session=public("POST",login,backup,hdr)
+    assert status==204 and public("POST",login,backup,hdr)[0]==401
+    assert public("GET","/admin/data/overview",headers=analyst)[0]==401
+    replacement={"Cookie":spare_session["Set-Cookie"].split(";")[0],**hdr}
+    detail=json.loads(public("GET","/admin/data/overview",headers=replacement)[1])["operator"]
+    assert detail["mfa"] and detail["access"][0]["action"]=="recovery"
+    assert public("POST","/admin/data/revoke",{},replacement)[0]==204
+    assert public("GET","/admin/data/players",headers=replacement)[0]==403
+    print("PASS one-use owner recovery, stale session revocation, audit and role limits")
 
     policy="/admin/data/launch"
     params={"revision":0,"reason":"Restricted QA markets","settings":{"accounts":True,"social":False,

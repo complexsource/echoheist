@@ -78,6 +78,13 @@ CREATE TABLE IF NOT EXISTS player_reports (
  FOREIGN KEY(reporter) REFERENCES players(id) ON DELETE SET NULL,
  FOREIGN KEY(subject) REFERENCES players(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS admin_recovery_used (
+ digest CHAR(64) PRIMARY KEY, used_at BIGINT NOT NULL
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS admin_activity (
+ seq BIGINT AUTO_INCREMENT PRIMARY KEY, operator_id VARCHAR(48) NOT NULL,
+ action VARCHAR(32) NOT NULL, occurred BIGINT NOT NULL, INDEX recent(operator_id,occurred)
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS admin_mfa (
  operator_id VARCHAR(48) PRIMARY KEY, last_step BIGINT NOT NULL
 ) ENGINE=InnoDB;

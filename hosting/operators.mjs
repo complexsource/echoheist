@@ -20,8 +20,12 @@ export function staff(origin){
       !/^[0-9a-fA-F]{40}$/.test(u.totpHex)||!Array.isArray(u.roles)||!u.roles.length||
       !u.roles.every(r=>roleNames.includes(r))||ids.has(u.id)||digests.has(u.digest)||seeds.has(u.totpHex.toLowerCase()))
       throw Error('Invalid or duplicate staff credential');
+    if(u.recovery!==undefined && (!Array.isArray(u.recovery)||u.recovery.length>12||
+        new Set(u.recovery).size!==u.recovery.length||
+        !u.recovery.every(s=>typeof s==='string'&&/^[A-F0-9]{64}$/.test(s))))
+      throw Error('Invalid operator recovery configuration');
     ids.add(u.id);digests.add(u.digest);seeds.add(u.totpHex.toLowerCase());
-    return {...u,fingerprint:hash(JSON.stringify([u.id,u.roles,u.digest,u.totpHex]))};
+    return {...u,fingerprint:hash(JSON.stringify([u.id,u.roles,u.digest,u.totpHex,u.recovery||[]]))};
   });
 }
 export function totp(hex,step){
@@ -37,7 +41,18 @@ export async function verifyOperator(operators,secret,code,seconds){
   const user=operators.find(u=>timingSafeEqual(digest,Buffer.from(u.digest)));
   check(user,401);
   if(!user.totpHex)return user;
-  check(typeof code==='string' && /^[0-9]{6}$/.test(code),401);
+  check(typeof code==='string',401);
+  if(/^[A-Fa-f0-9]{20}$/.test(code)){
+    const recovery=hash(code.toUpperCase());
+    check(user.recovery?.some(v=>timingSafeEqual(Buffer.from(v),Buffer.from(recovery))),401);
+    await transaction(async q=>{
+      const used=await q('INSERT IGNORE INTO admin_recovery_used(digest,used_at) VALUES(?,?)',[recovery,seconds]);
+      check(used.affectedRows===1,401);
+      await q('DELETE FROM admin_sessions WHERE fingerprint=?',[user.fingerprint]);
+    });
+    return user;
+  }
+  check(/^[0-9]{6}$/.test(code),401);
   const time=Math.floor(seconds/30);
   const step=[time,time-1,time+1].find(t=>timingSafeEqual(Buffer.from(totp(user.totpHex,t)),Buffer.from(code)));
   check(step!==undefined,401);

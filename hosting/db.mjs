@@ -48,6 +48,7 @@ export async function init() {
   }
 }
 export async function cleanup() {
+  await query('DELETE FROM admin_activity WHERE occurred<? LIMIT 500',[now()-90*86400]);
   for(const t of ['sessions','admin_sessions','challenges','login_codes'])
     await query('DELETE FROM '+t+' WHERE expires<? LIMIT 500',[now()]);
 }

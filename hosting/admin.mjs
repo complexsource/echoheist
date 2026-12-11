@@ -23,9 +23,12 @@ export function admin(rules,origin,limit) {
     next();
   });
   api.post('/data/login',limit(8),async(req,res)=>{
-    const {fingerprint}=await verifyOperator(operators,req.body?.key,req.body?.code,now());
-    const token=key();
-    await query('INSERT INTO admin_sessions(hash,fingerprint,expires) VALUES(?,?,?)',[hash(token),fingerprint,now()+ttl]);
+    const {fingerprint,id,totpHex}=await verifyOperator(operators,req.body?.key,req.body?.code,now());
+    const token=key(),method=!totpHex?'key':req.body.code.length===20?'recovery':'authenticator';
+    await transaction(async q=>{
+      await q('INSERT INTO admin_sessions(hash,fingerprint,expires) VALUES(?,?,?)',[hash(token),fingerprint,now()+ttl]);
+      await q('INSERT INTO admin_activity(operator_id,action,occurred) VALUES(?,?,?)',[id,method,now()]);
+    });
     res.cookie(cookie,token,{httpOnly:true,sameSite:'strict',secure,path:'/',maxAge:ttl*1000}).sendStatus(204);
   });
   api.use('/data',async(req,res,next)=>{
@@ -42,10 +45,18 @@ export function admin(rules,origin,limit) {
       '/launch':['publisher','security']
     };
     const route=req.path.replace(/\/+$/,'').toLowerCase();
-    if(!['/overview','/board','/logout'].includes(route)){
+    if(!['/overview','/board','/logout','/revoke'].includes(route)){
       check(Object.hasOwn(access,route) && access[route].some(r=>operator.roles.includes(r)),403);
     }
     next();
+  });
+  api.post('/data/revoke',async(req,res)=>{
+    const {fingerprint,id}=req.operator;
+    await transaction(async q=>{
+      await q('DELETE FROM admin_sessions WHERE fingerprint=? AND hash<>?',[fingerprint,req.sessionHash]);
+      await q('INSERT INTO admin_activity(operator_id,action,occurred) VALUES(?,?,?)',[id,'revocation',now()]);
+    });
+    res.sendStatus(204);
   });
   api.post('/data/logout',async(req,res)=>{
     await query('DELETE FROM admin_sessions WHERE hash=?',[req.sessionHash]);
@@ -62,7 +73,8 @@ export function admin(rules,origin,limit) {
     const activity=await query(`SELECT day,COUNT(DISTINCT id) runners,COUNT(*) wins FROM wins
       WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day`,[day-6,day]);
     const vaults=await query('SELECT level,COUNT(DISTINCT id) runners FROM wins WHERE day BETWEEN ? AND ? GROUP BY level ORDER BY level',[day-6,day]);
-    res.json({...stats,...social,operator:{id:req.operator.id,roles:req.operator.roles},day,activity,vaults,daily:rules.Daily(day),weekly:[0,1,2].map(i=>rules.Weekly(week,i)),date,
+    const access=await query('SELECT action,occurred FROM admin_activity WHERE operator_id=? ORDER BY seq DESC LIMIT 5',[req.operator.id]);
+    res.json({...stats,...social,operator:{id:req.operator.id,roles:req.operator.roles,mfa:!!req.operator.totpHex,access},day,activity,vaults,daily:rules.Daily(day),weekly:[0,1,2].map(i=>rules.Weekly(week,i)),date,
       version:rules.Version(),region:origin.hostname});
   });
   api.get('/data/launch',async(req,res)=>{

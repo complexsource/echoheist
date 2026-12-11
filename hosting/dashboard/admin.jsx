@@ -22,21 +22,31 @@ const stamp=n=>n?new Date(n*1000).toLocaleString(undefined,{month:'short',day:'n
 const vault=i=>String(i).padStart(2,'0')+' · '+vaults[i-1];
 async function request(path,body){
  const r=await fetch('/admin/data/'+path,{cache:'no-store',...(body?{method:'POST',headers:{'X-Echo-Admin':'1','Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
- if(!r.ok)throw Object.assign(Error(r.status===429?'Too many requests. Wait a minute and retry.':r.status===401?'Check your access key.':r.status===409?'This record changed. Refresh and retry.':'Unable to reach the service. Please retry.'),{status:r.status});
+ if(!r.ok)throw Object.assign(Error(r.status===429?'Too many requests. Wait a minute and retry.':r.status===401?'Check your access key and use a fresh code.':r.status===409?'This record changed. Refresh and retry.':'Unable to reach the service. Please retry.'),{status:r.status});
  if(r.status!==204)return r.json();
 }
 function Brand(){return <div className="brand"><img src="/icon.png" alt=""/><div>Echo Heist<small>Operations</small></div></div>}
 function Access({onLogin}){
- const [error,fail]=useState(''),[wait,set]=useState(false);
+ const [error,fail]=useState(''),[wait,set]=useState(false),[backup,useBackup]=useState(false);
  return <main className="entry"><form className="panel" onSubmit={async e=>{
    e.preventDefault();set(true);
    try{await request('login',{key:e.target.elements.secret.value.trim(),code:e.target.elements.code.value.trim()});onLogin()}catch(err){fail(err.message)}finally{set(false)}
  }}>
   <Brand/><h1>Admin sign in</h1><label>Access key<input required autoFocus type="password" name="secret" autoComplete="current-password"/></label>
-  <label>Authenticator code<input name="code" type="text" inputMode="numeric" pattern="[0-9]{6}" maxLength="6" autoComplete="one-time-code" placeholder="If configured"/></label>
+  <label>{backup?'Single-use recovery code':'Authenticator code'}<input key={String(backup)} name="code" required={backup} type={backup?'password':'text'} inputMode={backup?'text':'numeric'} pattern={backup?'[A-Fa-f0-9]{20}':'[0-9]{6}'} maxLength={backup?20:6} autoComplete="one-time-code" placeholder={backup?'20 characters':'6 digits for MFA accounts'}/></label>
+  <button type="button" onClick={()=>{useBackup(!backup);fail('')}}>{backup?'Use authenticator':'Use a recovery code'}</button>
   {error&&<p role="alert">{error}</p>}<button className="primary" disabled={wait}>{wait?'Checking…':'Open dashboard'}</button>
   <a href="/">Go to the game <Icon name="launch"/></a>
  </form></main>
+}
+function SessionHistory({operator}){
+ const [message,set]=useState('');
+ const names={key:'Access key',authenticator:'Authenticator',recovery:'Recovery code used',revocation:'Other sessions closed'};
+ return <section className="panel"><h2>My sign-ins</h2>
+  <p>{operator.id} · {operator.mfa?'MFA enabled':'Key only'} · {operator.roles.join(', ')}</p>
+  {operator.access.map((item,i)=><div className="kv" key={i}>{names[item.action]}<b>{stamp(item.occurred)}</b></div>)}
+  <button onClick={async()=>{try{await request('revoke',{});set('Other sessions closed.')}catch(e){set(e.message)}}}>Sign out other devices</button>
+  {message&&<p role="status">{message}</p>}</section>
 }
 function Summary({data:d}){
  const activity=Array.from({length:7},(_,i)=>d.activity.find(a=>a.day===d.day-6+i)||{day:d.day-6+i,wins:0,runners:0});
@@ -51,6 +61,7 @@ function Summary({data:d}){
    <section className="panel special"><small>Daily Heist</small><h2>{vault(d.daily)}</h2><div className="route">{d.weekly.map(i=><b key={i}>{String(i).padStart(2,'0')}</b>)}</div><small>Weekly relay · 3 vaults</small></section>
    <section className="panel"><h2>Vault breakdown</h2><p>Players with a new record in the past 7 days</p>
    {vaults.map((v,i)=><div className="line" key={v}><span>{vault(i+1)}</span><meter min="0" max={Math.max(1,...d.vaults.map(x=>x.runners))} value={d.vaults.find(x=>x.level===i+1)?.runners||0}/><b>{d.vaults.find(x=>x.level===i+1)?.runners||0}</b></div>)}</section>
+   <SessionHistory operator={d.operator}/>
    <section className="panel"><h2>Service details</h2>{[['Crew friendships',d.friendships],['Open challenges',d.challenges],['Hidden from rankings',d.hidden],['Records from earlier rules',d.previousRecords],['Rules version',d.version],['Server',d.region]].map(([name,v])=><div className="kv" key={name}>{name}<b>{v}</b></div>)}</section>
   </div></>
 }
