@@ -69,6 +69,11 @@ try:
         exercise(req,root)
         sys.exit(0)
     assert req('GET','/health',headers={'Host':'other.example'})[0]==403
+    # A stale proxy entry must never serve the game or admin UI on the retired host.
+    retired = 'play.cxsource.tech'
+    for route in ('/', '/health', '/api/me', '/admin/'):
+        assert req('GET', route, headers={'Host':retired})[0] == 403
+    assert req('GET','/api/me',headers={'Host':'apiechoheist.cxsource.tech','Origin':'https://'+retired})[0] == 403
     assert req('GET','/',headers={'X-Forwarded-Proto':'http'})[0]==308
     assert req('POST','/api/guest',{},headers={'X-Forwarded-Proto':'http'})[0]==403
     assert req('POST','/api/guest',{},headers={'Origin':'https://other.example'})[0]==403
