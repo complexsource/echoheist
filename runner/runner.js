@@ -1,13 +1,14 @@
 'use strict';
-window.shadowRunner = (() => {
+window.echoHeist = (() => {
   const el = id => document.getElementById(id);
   const frame = el('frame'), canvas = el('game'), pad = el('stick'), knob = pad.firstElementChild;
   const title = ['','Skyline Relay','Molten Vault'];
   const keys = new Set();
   let stick = null, axes = [0,0], commands = 0, level = 1, state = -1, previous = 0, lastPoints = -1;
   let audio, noticeUntil = 0, awake = false;
-  const get = key => { try { return localStorage.getItem('shadow.runner.'+key); } catch { return null; } };
-  function save(key,value) { try { localStorage.setItem('shadow.runner.'+key,String(value)); } catch {} }
+  // Read the original two-vault save key once. Keep its value intact for older installs.
+  const get = key => { try { const saved=localStorage.getItem('echoheist.prototype.'+key); if(saved!==null) return saved; const legacy=localStorage.getItem('shadow.runner.'+key); if(legacy!==null) save(key,legacy); return legacy; } catch { return null; } };
+  function save(key,value) { try { localStorage.setItem('echoheist.prototype.'+key,String(value)); } catch {} }
   let sound = get('sound') !== '0';
   function unlock() {
     if (!sound || !(window.AudioContext || window.webkitAudioContext)) return;

@@ -8,7 +8,7 @@ canvas,section{position:absolute;width:100%;height:100%;inset:0;outline:0}
 canvas{display:block}
 section{display:flex;flex-direction:column;justify-content:center;align-items:center;background:radial-gradient(ellipse at 50% 20%,#1a3254 0%,#0b152d 48%,#040919 100%)}
 [hidden]{display:none!important}
-.splash-grid{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(118deg,transparent 0 8cqw,#71e4ff09 8.1cqw 8.2cqw),radial-gradient(ellipse at 50% 72%,#133b6538,transparent 66%)}
+.splash-grid{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 72%,#133b6538,transparent 66%)}
 #loading{background:radial-gradient(ellipse at 49% 38%,#153f5d,#0a1933 48%,#040b1a 85%);isolation:isolate}
 #loading>*:not(.splash-grid){position:relative}
 .stamp{color:#78f5d8;text-transform:uppercase;letter-spacing:.44cqw;font:normal 1.55cqw Body,sans-serif;margin-bottom:1.65cqw}

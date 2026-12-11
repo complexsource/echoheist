@@ -24,11 +24,40 @@
 <section id="rotate" hidden><div></div><strong>Turn your phone sideways</strong><p>Echo Heist plays in landscape.</p></section>
 <script src="runner.js?v=1.2.0"></script>
 <script>
-window.echoPlayer.boot('Build/bb6c0db2256f5d6f25867af4140b5c12.loader.js',{
-  dataUrl:'Build/0e0bd61d0ea10814fd1f9d2b17e8b974.data.unityweb',frameworkUrl:'Build/bc216bc77184a5e57cc7fb6650cd1d6b.framework.js.unityweb',codeUrl:'Build/71e964574559e0eb3cf434fabd9b6b24.wasm.unityweb',
+// The Unity Web save path is the MD5 of the game's directory URL without its final slash.
+// Copy only this game's original PlayerPrefs. Never replace a newer save or erase the original.
+function restorePagesProgress(source, target) {
+  if (location.origin !== 'https://complexsource.github.io') return Promise.resolve();
+  return new Promise(resolve => {
+    const req = indexedDB.open('/idbfs');
+    req.onupgradeneeded = () => req.transaction.abort();
+    req.onerror = req.onblocked = () => resolve();
+    req.onsuccess = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('FILE_DATA')) { db.close(); resolve(); return; }
+      const tx = db.transaction('FILE_DATA', 'readwrite');
+      tx.oncomplete = tx.onabort = () => { db.close(); resolve(); };
+      const files = tx.objectStore('FILE_DATA');
+      const exists = files.count(IDBKeyRange.bound(target, target + '/\uffff'));
+      exists.onsuccess = () => {
+        if (exists.result) return;
+        const directory = files.get(source);
+        const prefs = files.get(source + '/PlayerPrefs');
+        prefs.onsuccess = () => {
+          if (!directory.result || !prefs.result) return;
+          files.add(directory.result, target);
+          files.add(prefs.result, target + '/PlayerPrefs');
+        };
+      };
+    };
+  }).catch(() => {});
+}
+
+restorePagesProgress('/idbfs/28426a387f7930243b8050a96067a9c1', '/idbfs/04e6385a985187ae62b32ffab3f81f2b').then(() => window.echoPlayer.boot('Build/bb6c0db2256f5d6f25867af4140b5c12.loader.js',{
+  dataUrl:'Build/20207b9be524f96d1f746f712b7b87fe.data.unityweb',frameworkUrl:'Build/bc216bc77184a5e57cc7fb6650cd1d6b.framework.js.unityweb',codeUrl:'Build/0acfe0fc0e39382082780ca84e3c9f24.wasm.unityweb',
   streamingAssetsUrl:'StreamingAssets',companyName:'Complex Source',productName:'Echo Heist',productVersion:'1.2.0',
   devicePixelRatio:Math.min(devicePixelRatio||1,2.25),autoSyncPersistentDataPath:true
-});
+}));
 </script>
 </body>
 </html>

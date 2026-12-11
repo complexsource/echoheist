@@ -8,28 +8,57 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="A rooftop heist through ten vaults. Outrun the patrols and send a time echo to pull off your escape.">
 <title>Echo Heist</title>
-<link rel="apple-touch-icon" href="icon.png?v=1.5.0"><link rel="icon" href="icon.png?v=1.5.0">
-<link rel="manifest" href="game.webmanifest"><link rel="stylesheet" href="runner.css?v=1.5.0">
+<link rel="apple-touch-icon" href="icon.png?v=1.6.0"><link rel="icon" href="icon.png?v=1.6.0">
+<link rel="manifest" href="game.webmanifest"><link rel="stylesheet" href="runner.css?v=1.6.2">
 </head>
 <body>
 <main id="frame">
 <canvas id="game" tabindex="0" aria-label="Echo Heist. Use arrow keys, Space to jump, Shift to dash and E for echo."></canvas>
 <section id="loading" role="status">
 <div class="splash-grid"></div><div class="stamp">Rooftop division</div>
-<img class="seal" alt="" src="icon.png?v=1.5.0">
+<img class="seal" alt="" src="icon.png?v=1.6.0">
 <h1>ECHO <span>HEIST</span></h1>
 <progress max="1" value="0"></progress><p id="message">Preparing the vault</p>
 <button id="reload" hidden>Try again</button>
 </section>
 </main>
 <section id="rotate" hidden><div></div><strong>Turn your phone sideways</strong><p>Echo Heist plays in landscape.</p></section>
-<script src="runner.js?v=1.5.0"></script>
+<script src="runner.js?v=1.6.1"></script>
 <script>
-window.echoPlayer.boot('Build/c7b0a41a45f2ac514f5b849ffb7d4e5c.loader.js',{
-  dataUrl:'Build/4671b6468af7bda5ab00df16470eba97.data.unityweb',frameworkUrl:'Build/1612aff43912a49b8bb00432f0de9a93.framework.js.unityweb',codeUrl:'Build/4c8629b4dfb70bc0731d95070b856787.wasm.unityweb',
-  streamingAssetsUrl:'StreamingAssets',companyName:'Complex Source',productName:'Echo Heist',productVersion:'1.5.0',
+// The Unity Web save path is the MD5 of the game's directory URL without its final slash.
+// Copy only this game's original PlayerPrefs. Never replace a newer save or erase the original.
+function restorePagesProgress(source, target) {
+  if (location.origin !== 'https://complexsource.github.io') return Promise.resolve();
+  return new Promise(resolve => {
+    const req = indexedDB.open('/idbfs');
+    req.onupgradeneeded = () => req.transaction.abort();
+    req.onerror = req.onblocked = () => resolve();
+    req.onsuccess = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('FILE_DATA')) { db.close(); resolve(); return; }
+      const tx = db.transaction('FILE_DATA', 'readwrite');
+      tx.oncomplete = tx.onabort = () => { db.close(); resolve(); };
+      const files = tx.objectStore('FILE_DATA');
+      const exists = files.count(IDBKeyRange.bound(target, target + '/\uffff'));
+      exists.onsuccess = () => {
+        if (exists.result) return;
+        const directory = files.get(source);
+        const prefs = files.get(source + '/PlayerPrefs');
+        prefs.onsuccess = () => {
+          if (!directory.result || !prefs.result) return;
+          files.add(directory.result, target);
+          files.add(prefs.result, target + '/PlayerPrefs');
+        };
+      };
+    };
+  }).catch(() => {});
+}
+
+restorePagesProgress('/idbfs/3fd63d5bb0e89c7574f936dd742f4ab3', '/idbfs/22c2251b2fa2674bc7f8810234d1358f').then(() => window.echoPlayer.boot('Build/ff99577da8f41e8134839275f533c3fe.loader.js',{
+  dataUrl:'Build/515ff0b83dd5d56e028b98747f1d90c3.data.unityweb',frameworkUrl:'Build/39bc1018203a480e9d85b57b9a400082.framework.js.unityweb',codeUrl:'Build/da85b5586db86df8428ba9281229f11a.wasm.unityweb',
+  streamingAssetsUrl:'StreamingAssets',companyName:'Complex Source',productName:'Echo Heist',productVersion:'1.6.0',
   devicePixelRatio:Math.min(devicePixelRatio||1,2.25),autoSyncPersistentDataPath:true
-});
+}));
 </script>
 </body>
 </html>

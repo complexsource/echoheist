@@ -59,4 +59,3 @@ progress::-webkit-progress-bar{background:#243456}
 #rotate strong{font:700 8vw Condensed,sans-serif}
 #rotate p{color:#b5cde0}
 @supports not (width:1cqw){header,#notice,.choice button,#stats,#help{font-size:2vw}.pill,#pause{height:4vw}#pause{width:4vw}section{padding:3vw}h1{font-size:5vw}.primary{font-size:3vw;padding:1vw}.choice{gap:1vw;margin-top:2vw}progress{height:1vw}}
-
