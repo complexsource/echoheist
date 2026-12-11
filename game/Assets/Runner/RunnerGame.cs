@@ -66,6 +66,14 @@ namespace ShadowRunner
         public float GoalY=>Ascending?Deck[Map.Roof].Y:ExitY;
         public int RuleSet=HeistRules.Version;
         public bool SideExit;
+        public int CrystalPoints,LostPoints;
+        public int RoutePoints=>(Linked?300:0)+HeistProfile.Bits(Switches)*150+
+            (Ascending?250:0)+(Charged?200:0)+(Express?250:0);
+        public int TreasurePoints=>(Secret?500:0)+(Bounty?750:0);
+        public int PatrolPoints=>Stuns*100+Lures*50+(ScanResult==1?350:0);
+        public int ClearPoints=>!Won?0:1000+Math.Max(0,1000-(int)(Clock*15*60/Math.Max(60,Vault.Par[Level-1])))+
+            (Hits==0?750:0)+(!Detected?500:0)+(Daily && HeistRules.Meets(this,HeistRules.Challenge(Day))?500:0);
+        public int ReceiptTotal=>CrystalPoints+RoutePoints+TreasurePoints+PatrolPoints+ClearPoints-LostPoints;
         public bool CacheReady=>RuleSet>=7 && Secret && Open;
         public bool CanClimb(int i){
             if(i>=Map.CacheLadder)return CacheReady && (Ascending || i==Map.CacheLadder);
@@ -423,7 +431,7 @@ namespace ShadowRunner
             {
                 if(Gems[i].Taken || Math.Abs(X-Gems[i].X)>50 || Math.Abs(Y-55-GemY(i))>67) continue;
                 Gems[i].Taken=true; Count++; Chain=Math.Min(5,Chain+1); ChainTime=2.25f;
-                PeakChain=Math.Max(PeakChain,Chain); Score+=100+25*(Chain-1); Pop=.32f;
+                PeakChain=Math.Max(PeakChain,Chain); int value=100+25*(Chain-1);CrystalPoints+=value;Score+=value; Pop=.32f;
                 Emit?.Invoke(Effect.Pickup,Gems[i].X,GemY(i));
 
             }
@@ -452,8 +460,7 @@ namespace ShadowRunner
             if(SummitReady && Ground==Map.Roof && Math.Abs(X-Map.Beacon)<61)
             {
                 Won=true;
-                Score+=1000+Math.Max(0,1000-(int)(Clock*15*60/Math.Max(60,Vault.Par[Level-1])))+(Hits==0?750:0)+(!Detected?500:0);
-                if(Daily && HeistRules.Meets(this,HeistRules.Challenge(Day)))Score+=500;
+                Score+=ClearPoints;
                 Burst(Effect.Win);
             }
         }
@@ -586,7 +593,7 @@ namespace ShadowRunner
         }
         void Hurt(bool fall)
         {
-            Burst(Effect.Hurt); Hits++; Chain=0; ChainTime=0; Score=Math.Max(0,Score-100);
+            Burst(Effect.Hurt); Hits++; Chain=0; ChainTime=0; LostPoints+=Math.Min(Score,100);Score=Math.Max(0,Score-100);
             if(Lives>0 && --Lives==0) { Failed=true; return; }
             // Historical respawns already have two seconds of protection. Re-site
             // only if the surface itself is gone.

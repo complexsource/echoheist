@@ -164,7 +164,7 @@ namespace ShadowRunner
             if(Button(391,704,265,88,"TODAY",false,37,5))Show(Page.Daily);
             if(Button(107,813,263,86,"CREW",false,36,18))OpenClub();
             if(Button(391,813,265,86,"LOCKER",false,36,8))Show(Page.Collection);
-            if(profile.LastPaid<Today){Dot(645,711,14,Ink);Dot(645,711,9,Gold);}
+            if(profile.Total>0 && (profile.LastPaid<Today || profile.GoalRewardDay<Today)){Dot(645,711,14,Ink);Dot(645,711,9,Gold);}
             if(Button(857,49,344,83,profile.Title, false,profile.Title.Length>15?25:32,18))Show(Page.Finale);
             if(Button(1217,49,214,83,profile.Total+" / 30",false,34,13))Show(Page.Medals);
             Panel(1448,49,135,83,Dim(Ink,.93f),22);Mark(7,1516,90,29,Ice);
@@ -184,6 +184,13 @@ namespace ShadowRunner
             if(Button(1014,61,315,84,browsingPractice?"CAMPAIGN":"PRACTICE",browsingPractice,33)){
                 browsingPractice=!browsingPractice;focusVault=Min(focusVault,profile.Unlocked-1);
             }
+            // The district route follows the same serpentine order as the cards.
+            for(int k=0;k<9;k++){
+                int ax=220+(k<5?k:9-k)*307,ay=k<5?304:490;
+                Color rail=profile.Stars[k]>0?Mint:Line;
+                if(k==4)Box(ax-4,ay+86,8,24,rail,4);
+                else Box(ax+(k<5?132:-179),ay,47,7,rail,3);
+            }
             for(int i=0;i<10;i++){
                 int x=220+(i<5?i:9-i)*307,y=i<5?304:490;
                 bool open=browsingPractice || i<profile.Unlocked,active=i==focusVault;
@@ -199,7 +206,7 @@ namespace ShadowRunner
                 if(open){
                     bool got=(profile.Contracts&(1<<i))!=0;
                     Mark(got?11:20,x-83,y+59,14,got?Mint:tint);
-                    Text(x-60,y+38,183,41,got?"COMPLETE":Vault.Par[i]+"s TARGET",25,got?Mint:tint);
+                    Text(x-60,y+38,183,41,got?"CONTRACT":Vault.Par[i]+"s TARGET",25,got?Mint:tint);
                 }else Mid(x-125,y+38,250,41,"LOCKED",23,Line);
                 if(open && Hit(x-138,y-80,276,171))focusVault=i;
             }

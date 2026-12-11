@@ -30,6 +30,7 @@ namespace ShadowRunner
         }
         string Objective(){
             if(game.Ascending)return game.SummitReady?"Reach the cyan extraction gate.":"Touch the amber relay on the upper deck.";
+            if(game.CacheReady)return "Two exits are open.";
             if(FirstSplit && game.LessonReady)return "Tap Echo and hold this pad for an optional link.";
             if(!game.Synced || game.OnLink && !game.Linked)return "Light both violet pads at the same time.";
             if(game.Switches!=(1<<game.Map.Plates.Count)-1)return "Step on the unlit amber switches.";
@@ -55,7 +56,8 @@ namespace ShadowRunner
             if(Button(1138,142,242,78,"BACK",false,34)){hintVisible=false;return;}
             Panel(286,264,1100,252,Slate,28);
             Mid(306,285,1060,66,Objective(),42,Gold);
-            string clue=game.CanCastLink?"Tap Echo here. Wait while your copy crosses the other pad.":
+            string clue=game.CacheReady && !game.Ascending?"Take the blue ladder or enter the gate. Both lead to the roof.":
+                game.CanCastLink?"Tap Echo here. Wait while your copy crosses the other pad.":
                 game.Ascending?"The map marks the relay and the final gate.":
                 !game.Synced || game.OnLink && !game.Linked?"Cross from one pad to the other, then cast within 3.6 seconds.":
                 game.Failed?HintsAfterLoss[game.DeathCause]:Vault.Hints[game.Level-1];
@@ -139,9 +141,38 @@ namespace ShadowRunner
                 if(pick>=0)Direction(game.Gems[pick].X,game.GemY(pick),Gold,13);
             }
         }
+        bool receiptVisible;
+        int goalPrize,weekPrize;
+        void ScoreReceipt(){
+            Panel(254,64,1164,812,Dim(Ink,.985f),36);
+            Text(316,105,812,77,"HEIST RECEIPT",65,White);
+            if(Button(1130,105,220,75,"BACK",false,32)){receiptVisible=false;return;}
+            string route=game.SideExit?"BLUE SHORTCUT":"MAIN GATE";
+            Text(320,190,1040,51,Vault.Names[game.Level-1].ToUpperInvariant()+"    /    "+route,31,Ice);
+            int row=0;
+            void Item(string name,int value,Color tone){
+                float y=266+row++*61;
+                Text(334,y,760,57,name,34,White,false,true);
+                Mid(1118,y,218,57,value.ToString("N0"),37,tone);
+                Box(334,y+59,995,2,Line);
+            }
+            if(game.RuleSet<7)Item("Crystals and earlier hits",game.Score-game.RoutePoints-game.PatrolPoints-game.TreasurePoints-game.ClearPoints,Gold);
+            else Item("Crystals and chains",game.CrystalPoints,Gold);
+            Item("Switches, links and ascent",game.RoutePoints,Lilac);
+            Item("Cache and rooftop stash",game.TreasurePoints,Ice);
+            Item("Patrols and scanner",game.PatrolPoints,Ice);
+            Item("Escape, time and bonuses",game.ClearPoints,Mint);
+            if(game.RuleSet>=7)Item("Damage",-game.LostPoints,game.LostPoints>0?Coral:Grey);
+            Text(332,654,720,85,"TOTAL",53,White);
+            Mid(1096,654,270,85,game.Score.ToString("N0"),56,Gold);
+            string note=practice?"Training runs never spend or earn credits.":game.Continued?"Clear only. Ranking and bonus goals are off.":
+                goalPrize+weekPrize>0?"Mission rewards  +"+(goalPrize+weekPrize)+" CR     /     Total  +"+earned+" CR":"Credits earned this escape    /    +"+earned;
+            Text(335,755,980,63,note,31,Mint,false,true);
+        }
         void Overlay()
         {
             bool pause=page==Page.Pause,replace=page==Page.Replace;
+            if(receiptVisible){ScoreReceipt();return;}
             if(mapVisible){MapPanel();return;}
             if(hintVisible){HintPanel();return;}
             bool clear=!replace && game.Won;
@@ -153,6 +184,7 @@ namespace ShadowRunner
             Box(728,80,216,7,accent,4);
             if(!replace && Campaign && (pause || game.Failed) && Button(349,101,206,72,"HINT",false,32,4)){hintVisible=true;return;}
             if(pause && !game.Daily && !game.Weekly && Button(1117,101,202,72,"MAP",false,32,4)){mapVisible=true;return;}
+            if(clear && Button(1084,98,234,74,"RECEIPT",false,30,6)){receiptVisible=true;return;}
             Mark(replace?27:pause?14:clear?11:27,836,126,27,accent);
             Mid(355,152,962,47,(replace?"NEW RUN":guide?"ROUTE GUIDE":practice?"PRACTICE":game.Weekly?"WEEKLY RELAY":game.Daily?"DAILY HEIST":HeistProfile.Modes[game.Mode])+"    /    "+Vault.Names[n-1].ToUpperInvariant(),32,accent);
             string title=replace?"REPLACE SAVE?":pause?"PAUSED":clear?(final && Campaign?"CAMPAIGN CLEAR":guide?"ROUTE COMPLETE":"VAULT CLEAR"):Causes[game.DeathCause];
@@ -170,8 +202,13 @@ namespace ShadowRunner
                 for(int starIndex=0;starIndex<3;starIndex++){
                     float a=Clamp01(progress*3-starIndex);
                     float size=67+(profile.Reduced?0:Sin(a*PI)*18);
-                    bool got=starIndex<game.Stars && a>0;
-                    GUI.DrawTexture(new Rect(836+(starIndex-1)*100-size*.5f,350-size*.5f,size,size),star,ScaleMode.StretchToFill,true,0,got?Gold:Line,0,0);
+                    bool got=a>0 && (starIndex==0 || !game.Continued && (starIndex==1?game.Hits==0:game.Clock<=Vault.Par[n-1]));
+                    GUI.DrawTexture(new Rect(836+(starIndex-1)*100-size*.5f,340-size*.5f,size,size),star,ScaleMode.StretchToFill,true,0,got?Gold:Line,0,0);
+                }
+                if(!game.Continued){
+                    Mid(671,377,130,31,"CLEAR",21,Gold);
+                    Mid(780,377,110,31,"CLEAN",21,game.Hits==0?Gold:Grey);
+                    Mid(876,377,120,31,"TIME",21,game.Clock<=Vault.Par[n-1]?Gold:Grey);
                 }
                 Mid(373,332,292,64,faster?"PERSONAL BEST":game.Hits==0?"CLEAN":"",34,Ice);
                 Mid(1027,332,265,64,earned>0?"+"+RoundToInt(earned*progress)+" CREDITS":"",34,Gold);
@@ -179,7 +216,7 @@ namespace ShadowRunner
             else Mid(367,326,938,67,game.Count+" / "+game.Gems.Length+" CRYSTALS COLLECTED",40,Gold);
             Panel(383,400,906,105,Dim(Slate,.78f),21);
             Mid(353,399,966,60,(clear?RoundToInt(progress*game.Score):game.Score)+" PTS      /      "+game.Clock.ToString("F1")+"s      /      TARGET  "+Vault.Par[n-1]+"s",40,White);
-            string stats= "BEST CHAIN  "+game.PeakChain+"x    /    HITS  "+game.Hits+"    /    STUNS  "+game.Stuns+"    /    "+(game.Secret?"CACHE FOUND":"NO CACHE");
+            string stats= "CHAIN  "+game.PeakChain+"/5    /    HITS  "+game.Hits+"    /    STUNS  "+game.Stuns+"    /    "+(game.Secret?"CACHE FOUND":"NO CACHE");
             Mid(354,452,964,47,stats,29,Grey);
             string info=reward!=""?reward:pause?practice?"Your campaign save is safe.":!Campaign?"Returning home ends this attempt.":"Contract    /    "+HeistProfile.Brief[n-1]:
                 !clear?HintsAfterLoss[game.DeathCause]:game.Weekly?"RELAY    /    "+profile.WeeklyPoints+" PTS":
@@ -245,7 +282,7 @@ namespace ShadowRunner
             }
         }
         string levelId,vaultName,scoreText,countText,timeText,padText;
-        static readonly string[] ChainLabels={"","","x2","x3","x4","x5"};
+        static readonly string[] ChainLabels={"","1 / 5    +125","2 / 5    +150","3 / 5    +175","4 / 5    +200","5 / 5    +200"};
         void ResetReadouts(){
             levelId=game.Level.ToString("00");
             vaultName=guide?"GUIDE":practice?"PRACTICE":Vault.Names[game.Level-1].ToUpperInvariant();
@@ -307,10 +344,11 @@ namespace ShadowRunner
                 Mid(1345,15,177,54,"WARDEN",28,c);
                 for(int i=0;i<3;i++)Box(1361+i*50,65,44,7,i<=game.Phase?c:Line,3);
             }
-            if(game.Chain>1){
-                Box(686,91,119,48,shade,15);
-                Mid(688,89,50,44,ChainLabels[game.Chain],32,Gold);
-                Box(739,111,51,7,Line,3);Box(739,111,51*Clamp01(game.ChainTime/2.25f),7,Gold,3);
+            if(game.Chain>0){
+                Box(581,93,226,50,shade,15);
+                Mark(13,607,116,13,Gold);
+                Mid(625,94,170,39,ChainLabels[game.Chain],28,Gold);
+                Box(606,133,174,4,Line,2);Box(606,133,174*Clamp01(game.ChainTime/2.25f),4,Gold,2);
             }
             if(game.Invincible>0 && game.Respawn<=0){
                 Box(854,77,185*Clamp01(game.Invincible*.5f),5,Ice,2);

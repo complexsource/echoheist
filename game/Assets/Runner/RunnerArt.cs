@@ -79,7 +79,7 @@ namespace ShadowRunner
             float hot=g.Level==4?1:0;
             // Each vault keeps its own palette all the way from street level to extraction.
             int[] grades={0xffeee3,0xffc3df,0x92e2ff,0xff9a56,0x8cecff,0xffcd89,0x9574ff,0xff7c89,0xb7a2ff,0x65ffdb};
-            plate.SetVector("_Grade",(Vector4)RunnerMesh.RGB(grades[g.Level-1]));
+            plate.SetVector("_Grade",(Vector4)(Color)RunnerMesh.RGB(grades[g.Level-1]));
             plate.mainTexture=texture; plate.SetFloat("_Heat",hot); metal.SetFloat("_Hot",hot);
             plate.SetVector("_Gate",new Vector4(g.Exit,g.ExitY-70,0,0));
             System.Array.Clear(particles,0,particles.Length);

@@ -24,12 +24,71 @@ namespace ShadowRunner
             }
             Style=i;return true;
         }
+        // Offline goals only award device-local credits. Never use them as proof
+        // for a leaderboard entry, premium entitlement or financial transaction.
+        public int GoalDay=-1,GoalBits,SwapSlot=-1,GoalRewardDay=-1;
+        public static readonly string[] GoalNames={
+            "Build a chain of four","Collect the hidden cache","Beat the target time",
+            "Stun a patrol","Escape without damage","Use an Echo","Find the rooftop stash","Use one dash or less"};
+        public int GoalAt(int day,int slot){
+            int index=(day*5+slot*3)%8;
+            return day==GoalDay && SwapSlot==slot?(day*5+1)%8:index;
+        }
+        public int GoalsOn(int day)=>GoalDay==day?GoalBits:0;
+        bool StartGoals(int day){
+            if(day<0 || day<GoalDay)return false;
+            if(day>GoalDay){GoalDay=day;GoalBits=0;SwapSlot=-1;}
+            return true;
+        }
+        public bool SwapGoal(int day,int slot){
+            if(slot<0 || slot>2 || !StartGoals(day) || SwapSlot>=0 || (GoalBits&(1<<slot))!=0 || Bits(GoalBits)>=2)return false;
+            SwapSlot=slot;
+            return true;
+        }
+        public static bool GoalMet(RunnerGame g,int goal){
+            switch(goal){
+                case 0:return g.PeakChain>=4;
+                case 1:return g.Secret;
+                case 2:return g.Clock<=Vault.Par[g.Level-1];
+                case 3:return g.Stuns>0;
+                case 4:return g.Hits==0;
+                case 5:return g.Replays>0;
+                case 6:return g.Bounty;
+                default:return g.Dashes<=1;
+            }
+        }
+        public int RecordGoals(RunnerGame g,int day){
+            if(!g.Won || g.Continued || g.Failed || g.Daily && g.Day!=day ||
+                g.Weekly && WeekOf(g.Day)!=WeekOf(day) || !StartGoals(day))return 0;
+            for(int i=0;i<3;i++)if(GoalMet(g,GoalAt(day,i)))GoalBits|=1<<i;
+            if(Bits(GoalBits)<2 || GoalRewardDay>=day)return 0;
+            GoalRewardDay=day;
+            Credits+=40;
+            return 40;
+        }
+        public static int VisitPrize(int visits)=>visits%7==0?100:10+5*((visits-1)%7);
         public int CheckIn(int day,int verifiedStreak=0){
             if(day<=CheckDay)return 0;
-            LoginChain=verifiedStreak>0?verifiedStreak:day==CheckDay+1?LoginChain+1:1;
+            LoginChain=verifiedStreak>0?verifiedStreak:LoginChain+1;
             CheckDay=day;
-            int prize=LoginChain%7==0?100:10+5*((LoginChain-1)%7);
+            int prize=VisitPrize(LoginChain);
             Credits+=prize;return prize;
+        }
+        // Keep noncompetitive local participation distinct from verified runs.
+        // Both paths share the claim mask so reconnecting cannot grant a prize twice.
+        public int LocalWeek=-1,LocalWins,LocalClean,LocalEchoes,LocalSeason=-1,LocalDistricts;
+        public int RecordLocalEvent(RunnerGame g,int day){
+            int week=WeekOf(day),month=week/4;
+            if(!g.Won || g.Failed || g.Continued || day<0 || week<LocalWeek || month<LocalSeason ||
+                g.Daily && day!=g.Day || g.Weekly && week!=WeekOf(g.Day))return 0;
+            if(week!=LocalWeek){LocalWeek=week;LocalWins=LocalClean=LocalEchoes=0;}
+            if(month!=LocalSeason){LocalSeason=month;LocalDistricts=0;}
+            int bit=1<<(g.Level-1);
+            LocalWins|=bit;
+            if(g.Hits==0)LocalClean|=bit;
+            if(g.Replays>0)LocalEchoes|=bit;
+            LocalDistricts|=bit;
+            return EventRewards(week,Bits(LocalWins),Bits(LocalClean),Bits(LocalEchoes),Bits(LocalDistricts));
         }
         public int EventRewards(int week,int wins,int clean,int echoes,int month){
             if(week<EventWeek)return 0;
@@ -118,9 +177,9 @@ namespace ShadowRunner
             }
         }
         public static readonly string[] Brief={
-            "Build a 5x crystal chain","Power the optional Echo bridge","Link the pads and find the cache",
+            "Collect five crystals in a chain","Power the optional Echo bridge","Link the pads and find the cache",
             "Ride out in 62 seconds or less","Stun two different patrols","Beat the clock with no damage",
-            "Link the pads and use three echoes","Cross the vault in 66 seconds","Link the pads and stun two patrols","Escape the Warden with three stars"};
+            "Link the pads and use three echoes","Escape in 84 seconds or less","Link the pads and stun two patrols","Escape the Warden with three stars"};
         public static bool Mission(RunnerGame g){
             switch(g.Level){
                 case 1:return g.PeakChain>=5;
@@ -130,7 +189,7 @@ namespace ShadowRunner
                 case 5:return g.Stuns>=2;
                 case 6:return g.Stars==3;
                 case 7:return g.Linked && g.Replays>=3;
-                case 8:return g.Clock<=66;
+                case 8:return g.Clock<=84;
                 case 9:return g.Linked && g.Stuns>=2;
                 default:return g.Stars==3;
             }
@@ -153,12 +212,12 @@ namespace ShadowRunner
         public int[] Runs=new int[15], Routes=new int[15], Millis=new int[15];
         public int Total { get { int n=0; foreach(int v in Stars) n+=v; return n; } }
         public int Suits => Total>=20?4:Total>=10?3:Total>=3?2:1;
-        public bool Valid => OwnStyle(Style) && LoginChain>=0 && LoginChain<=1000000 && EventMask>=0 && EventMask<8 && Unlocked>=1 && Unlocked<=10 && Mode>=0 && Mode<=2 && Best?.Length==30 &&
+        public bool Valid => ((LocalWins|LocalClean|LocalEchoes|LocalDistricts)&~1023)==0 && GoalBits>=0 && GoalBits<8 && SwapSlot>=-1 && SwapSlot<=2 && OwnStyle(Style) && LoginChain>=0 && LoginChain<=1000000 && EventMask>=0 && EventMask<8 && Unlocked>=1 && Unlocked<=10 && Mode>=0 && Mode<=2 && Best?.Length==30 &&
             Times?.Length==30 && Stars?.Length==10 && Runs?.Length==15 && Routes?.Length==15 &&
             Millis?.Length==15 && Gear?.Length==6 && Suit>=0 && Suit<6 && Own(0,Suit) && ValidKit();
         public static readonly string[] Modes={"RELAXED","NORMAL","EXPERT"};
         public static readonly string[] Badges={"First extraction","Clean getaway","Chain reaction","Misdirection","Quick hands","Against the clock","Master thief","Perfect score","Twin signal","Collector","Full manifest","Silent route","Ghost story","Diversion","Against the odds","Grounded","Under par","No shortcuts","Overtime","Seven mornings","Relay crew","Last light","Master of disguise","Perfect ten"};
-        public static readonly string[] Goals={"Clear a vault","Take no damage","Reach a 5x chain","Use an echo and escape","Beat a target time","Win a daily heist","Clear Chrono Core","Earn all 30 stars","Synchronize a pair of violet pads","Find a hidden cache","Find all 10 caches","Escape without raising an alert","Project three echoes in one escape","Lure two patrols in one escape","Win on Expert","Escape without jumping","Finish 20% faster than target","Escape without a dash","Meet a daily bonus goal","Complete seven daily heists","Finish the weekly relay","Beat Chrono Core on Expert","Own an upgrade in every category","Make 10 clean escapes"};
+        public static readonly string[] Goals={"Clear a vault","Take no damage","Chain five crystals","Use an echo and escape","Beat a target time","Win a daily heist","Clear Chrono Core","Earn all 30 stars","Synchronize a pair of violet pads","Find a hidden cache","Find all 10 caches","Escape without raising an alert","Project three echoes in one escape","Lure two patrols in one escape","Win on Expert","Escape without jumping","Finish 20% faster than target","Escape without a dash","Meet a daily bonus goal","Complete seven daily heists","Finish the weekly relay","Beat Chrono Core on Expert","Own an upgrade in every category","Make 10 clean escapes"};
         public static int Today => HeistRules.Today;
         public static int WeekOf(int day)=>(day+2)/7; // Monday, UTC
         public static readonly int[] Count={6,5,5,5,5,4};

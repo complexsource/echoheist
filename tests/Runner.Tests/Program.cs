@@ -85,6 +85,7 @@ void Verify()
     int score=g.Score;
     for(int i=0;i<12;i++) Step(-1,0,true,true,true);
     Check(g.Score==score,"Repeat reward");
+    Check(g.Score==g.ReceiptTotal,"Incorrect score after hits");
     profile.Record(g);
     Check(profile.Valid && profile.Stars[g.Level-1]==g.Stars && profile.Best[9+g.Level]==g.Score,"Campaign score or stars");
     Console.WriteLine($"PASS level {g.Level}, {g.Count} gems, {g.Score} points, {g.Hits} hits, {g.Clock:F2} s");
@@ -304,6 +305,7 @@ if(args.Length==0){
             HeistRules.Apply(g,input[i]);
         }
         Check(g.Won && g.Open && g.Stars==3,"Unplayable route");
+        Check(g.ReceiptTotal==g.Score,"Itemized score mismatch");
         career.Record(g);
         Check(career.Valid,"The campaign could not be saved");
     }
@@ -500,7 +502,36 @@ if(args.Length==0){
         Check(p.CheckIn(707+i)==0 && p.CheckIn(600)==0,"Repeated or backdated login");
     }
     Check(earned==235 && p.LoginChain==7,"Seven-day reward");
-    Check(p.CheckIn(715)==10 && p.LoginChain==1,"Login after gap");
+    Check(p.CheckIn(715)==10 && p.LoginChain==8,"Visit track after gap");
+    Check(p.CheckIn(799)==15 && p.LoginChain==9,"Missed days erased progress");
+    for(int day=500;day<610;day++){
+        var q=new HeistProfile();
+        int old=q.GoalAt(day,1);
+        Check(q.SwapGoal(day,1) && !q.SwapGoal(day,2) && q.GoalAt(day,1)!=old,"Swap limit");
+        var goals=new System.Collections.Generic.HashSet<int>();
+        for(int k=0;k<3;k++)Check(goals.Add(q.GoalAt(day,k)),"Repeated goal");
+        g=new RunnerGame(1){Won=true,PeakChain=5,Stuns=1,Replays=1,Bounty=true,Secret=true,Continued=true};
+        Check(q.RecordGoals(g,day)==0 && q.GoalBits==0,"Continued mission");
+        g.Continued=false;
+        Check(q.RecordGoals(g,day)==40 && q.RecordGoals(g,day)==0 && q.Credits==40 && q.GoalBits==7,"Daily mission award");
+        Check(q.RecordGoals(g,day-1)==0 && !q.SwapGoal(day-1,1) && q.GoalsOn(day+1)==0,"UTC rollback");
+        g.Daily=true;g.Day=day;
+        Check(q.RecordGoals(g,day+1)==0,"Expired daily goal");
+    }
+    var local=new HeistProfile();
+    for(int j=1;j<=6;j++){
+        g=new RunnerGame(j){Won=true,Replays=1};
+        local.RecordLocalEvent(g,705);
+        Check(local.RecordLocalEvent(g,705)==0,"Replay paid a second time");
+    }
+    int localWeek=HeistProfile.WeekOf(705);
+    Check(local.Credits==120 && local.OwnStyle(3) && local.OwnStyle(4+localWeek/4%3),"Local season");
+    Check(local.EventRewards(localWeek,6,6,6,6)==0,"Server re-granted local prizes");
+    g.Continued=true;
+    Check(local.RecordLocalEvent(g,740)==0 && local.LocalWeek==localWeek,"Continued run advanced season");
+    g.Continued=false;local.RecordLocalEvent(g,740);
+    Check(HeistProfile.Bits(local.LocalDistricts)==1 && local.RecordLocalEvent(g,705)==0,"Season rollback");
+    Console.WriteLine("PASS 110 daily mission sets, free swaps, missed days, cooldown and duplicate grant guards");
     Check(p.EventRewards(100,3,1,2,6)==120 && p.EventRewards(100,10,10,10,10)==0,"Weekly prize paid once");
     Check(p.OwnStyle(3) && p.OwnStyle(5) && !p.OwnStyle(4),"Four-week season outfit");
     Check(p.EventRewards(99,8,8,8,10)==0 && p.EventRewards(101,3,0,0,3)==40,"New week and prior week");
@@ -508,7 +539,7 @@ if(args.Length==0){
     int before=p.Credits;
     Check(p.Wear(1) && p.Wear(1) && p.Credits==before-100 && p.Valid,"Outfit bought twice");
     Check(p.Wear(0) && p.OwnStyle(1) && p.Wear(3) && p.Valid,"Return to locker");
-    Console.WriteLine("PASS login streak, reset, repeat guard, weekly awards, rotating season and permanent outfits");
+    Console.WriteLine("PASS visit track, missed days, repeat guard, weekly awards, rotating season and permanent outfits");
 }
 
 // The continue belongs to one saved attempt. A training copy is always unranked.

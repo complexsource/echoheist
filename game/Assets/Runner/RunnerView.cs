@@ -121,7 +121,7 @@ namespace ShadowRunner
             Input.multiTouchEnabled=true;
             InitSounds(); Fit(); Show(Page.Home);InitClub();
 #if UNITY_ANDROID || UNITY_IOS
-            if(!profile.Reduced){hero=Decode(Resources.Load<TextAsset>("HeistHero"));bootTime=Time.unscaledTime+1.32f;}
+            if(!profile.Reduced && !profile.Trained && profile.Total==0 && !HasSave){hero=Decode(Resources.Load<TextAsset>("HeistHero"));bootTime=Time.unscaledTime+1.32f;}
 #endif
         }
         // All camera coordinates are presentation-only. Keep touch layout, simulation,
@@ -204,7 +204,7 @@ namespace ShadowRunner
         }
         void Show(Page target)
         {
-            mapVisible=hintVisible=false;
+            mapVisible=hintVisible=receiptVisible=false;
             if(target==Page.Home || target==Page.Levels)guestTape=null;
             if(target==Page.Collection || target==Page.Home){
                 cam.orthographicSize=view.height*.5f;
@@ -305,10 +305,15 @@ namespace ShadowRunner
         void OnDestroy(){foreach(var diagram in diagrams)if(diagram)Destroy(diagram);if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(atlas)Destroy(atlas);if(glaze)Destroy(glaze);if(veil)Destroy(veil);if(star)Destroy(star);art?.Dispose();if(hero)Destroy(hero);if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
         void Finish()
         {
+            goalPrize=weekPrize=0;
             if(practice){earned=0;faster=false;reward=guide?"GUIDE COMPLETE    /    TRY THIS ROUTE IN PRACTICE":"PRACTICE COMPLETE    /    NO RECORDS SAVED";Show(Page.Result);return;}
             if(Campaign){
                 if(game.CanContinue){eligible=false;Store();}
                 else Forget();
+            }
+            if(game.Won && (game.Daily && game.Day!=Today || game.Weekly && HeistProfile.WeekOf(game.Day)!=HeistProfile.WeekOf(Today))){
+                earned=0;faster=newMission=false;reward="EVENT ENDED    /    THIS RUN WAS PRACTICE";
+                Show(Page.Result);return;
             }
             int old=profile.Credits, badges=profile.Medals, owned=profile.Owned;
             int best=profile.Times[game.Mode*10+game.Level-1];
@@ -323,17 +328,21 @@ namespace ShadowRunner
                     ReportRace(packed);
                 }
                 int before=profile.Contracts;
-                profile.Record(game);if(!game.Continued)ReportMedals();
+                profile.Record(game);goalPrize=profile.RecordGoals(game,Today);
+                if(!OnlineAllowed)weekPrize=profile.RecordLocalEvent(game,Today);
+                if(!game.Continued)ReportMedals();
                 newMission=before!=profile.Contracts;
             }
             earned=profile.Credits-old;
             reward=!game.Won?"":game.Continued?"CONTINUED    /    CLEAR ONLY    /    UNRANKED":newMission?"CONTRACT COMPLETE    /    +50 CR INCLUDED":owned!=profile.Owned?"DAILY GEAR UNLOCKED":game.Weekly && game.Leg==2?"RELAY COMPLETE    /    "+profile.WeeklyPoints+" PTS":
                 game.Daily && HeistRules.Meets(game,HeistRules.Challenge(game.Day))?"DAILY BONUS    +500 PTS":"";
+            if(goalPrize>0 && reward=="")reward="TODAY’S MISSIONS    /    +40 CR INCLUDED";
+            if(weekPrize>0 && reward=="")reward="WEEKLY MISSIONS    /    +"+weekPrize+" CR INCLUDED";
             if(reward=="" && badges!=profile.Medals)
                 for(int i=0;i<24;i++)if(((badges^profile.Medals)&(1<<i))!=0){reward="BADGE    /    "+HeistProfile.Badges[i].ToUpperInvariant();break;}
             SavePrefs();Show(Page.Result);
             if(game.Failed)PlayCue(Over,.86f,game.DeathCause==6?Damage:0,game.DeathCause==6?0:.18f);
-            else if(badges!=profile.Medals || newMission || owned!=profile.Owned)PlayCue(Prize,.74f,0,.32f);
+            else if(weekPrize>0 || goalPrize>0 || badges!=profile.Medals || newMission || owned!=profile.Owned)PlayCue(Prize,.74f,0,.32f);
         }
         Vector2 Point(Vector2 p)=>new Vector2((p.x-left)/scale,(Screen.height-p.y-top)/scale);
         void Finger(int id,Vector2 p,bool start,bool end)
@@ -395,7 +404,7 @@ namespace ShadowRunner
             Vector2 knobTarget=axis==Vector2.zero?Vector2.zero:rawStick;
             knobVector=profile.Reduced?knobTarget:Vector2.MoveTowards(knobVector,knobTarget,Time.unscaledDeltaTime*(knobTarget==Vector2.zero?13:30));
             if(Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.Escape)){
-                if(hintVisible || mapVisible){hintVisible=mapVisible=false;return;}
+                if(hintVisible || mapVisible || receiptVisible){hintVisible=mapVisible=receiptVisible=false;return;}
                 if(page==Page.Pause)Show(Page.Play);else if(page==Page.Play)Suspend();else if(page==Page.Settings || page==Page.Training)Show(back);
                 else if(page==Page.Controls || page==Page.Sound)Show(Page.Settings);else Show(Page.Home);
             }

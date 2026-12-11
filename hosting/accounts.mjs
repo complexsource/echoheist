@@ -47,7 +47,7 @@ export function accounts(rules,enabled) {
   api.get('/me',async(req,res)=>res.json(await me(req.player)));
   api.post('/checkin',async(req,res)=>{
     const day=today();
-    await query('UPDATE players SET streak=IF(login=?,streak+1,1),login=?,loginTotal=loginTotal+1 WHERE id=? AND login<?',[day-1,day,req.player,day]);
+    await query('UPDATE players SET streak=streak+1,login=?,loginTotal=loginTotal+1 WHERE id=? AND login<?',[day,req.player,day]);
     res.json(await me(req.player));
   });
   api.put('/profile',async(req,res)=>{

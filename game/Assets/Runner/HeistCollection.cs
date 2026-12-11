@@ -72,31 +72,70 @@ namespace ShadowRunner
             if(leg<3)StartRun(HeistRules.WeeklyVault(HeistProfile.WeekOf(Today),leg),false,false,leg);
             else Show(Page.Contracts);
         }
+        string deadlineLabel;
+        int refreshAt=-1,deadlineMode;
+        string Remaining(bool week){
+            int stamp=FloorToInt(Time.unscaledTime);
+            if(deadlineLabel==null || stamp!=refreshAt || deadlineMode!=(week?1:0)){
+                var utc=System.DateTime.UtcNow;
+                int days=week?7-(((int)utc.DayOfWeek+6)%7):1;
+                var t=utc.Date.AddDays(days)-utc;
+                deadlineLabel=(t.Days>0?t.Days+"d ":"")+t.Hours.ToString("00")+"h "+t.Minutes.ToString("00")+"m";
+                deadlineMode=week?1:0;refreshAt=stamp;
+            }
+            return deadlineLabel;
+        }
+        void TodayPanel(int today,int n,int task){
+            int bits=profile.GoalsOn(today);
+            bool paid=profile.GoalRewardDay==today,claimed=profile.LastPaid>=today;
+            Panel(88,215,1496,270,Slate,30);
+            Panel(110,238,365,222,Dim(Ink,.82f),21);
+            Blueprint(n-1,131,263,324);
+            Text(502,231,836,77,Vault.Names[n-1].ToUpperInvariant(),58,White);
+            Text(504,304,647,48,"NORMAL    /    "+Vault.Par[n-1]*1.5f+"s LIMIT    /    NO ASSIST",28,Gold);
+            Text(505,357,654,53,HeistRules.Tasks[task]+"  +500 pts",32,Ice,false,true);
+            Text(505,414,676,44,profile.LastDay==today?"TODAY’S BEST    "+profile.DailyBest+" PTS":"FINISH TO CLAIM THE NEXT DROP",27,Grey);
+            if(Button(1190,248,342,77,"PRACTICE",false,31,4)){StartRun(n,training:true);return;}
+            if(Button(1190,348,342,99,claimed?"RETRY DAILY":"START DAILY",true,36,3)){StartRun(n,false,true);return;}
+            Text(93,491,1150,60,paid?"TODAY’S MISSIONS    /    +40 CR COLLECTED":"FINISH ANY TWO MISSIONS    /    +40 CR",32,paid?Mint:White);
+            Text(1208,493,383,52,paid?"SET COMPLETE":profile.GoalDay==today && profile.SwapSlot>=0?"SWAP USED":"ONE FREE SWAP",28,paid?Mint:Grey);
+            for(int i=0;i<3;i++){
+                int x=88+i*502;
+                bool met=(bits&(1<<i))!=0;
+                bool swap=!met && !paid && (profile.GoalDay!=today || profile.SwapSlot<0);
+                Panel(x,555,488,87,met?RGB(0x123d40):Slate,18);
+                Mark(met?11:20,x+39,599,19,met?Mint:Ice);
+                Text(x+73,562,swap?320:394,73,HeistProfile.GoalNames[profile.GoalAt(today,i)],30,met?Mint:White);
+                if(swap && Button(x+402,567,71,59,"",false,26,19)){
+                    if(profile.SwapGoal(today,i))SavePrefs();
+                    return;
+                }
+            }
+            for(int i=0;i<7;i++){
+                int x=88+i*216,code=HeistProfile.Track[i];
+                bool done=i<profile.Stamp || claimed && profile.Stamp==0;
+                bool hot=!done && i==profile.Stamp && !claimed;
+                Panel(x,665,200,103,hot?Gold:Slate,17);
+                Mark(done?11:26,x+35,693,17,done?Mint:hot?Ink:Grey);
+                Mid(x+35,670,155,43,done?"CLAIMED":"DROP "+(i+1),24,hot?Ink:done?Mint:Ice);
+                string name=code<0?HeistProfile.Payout[i]+" CR":(profile.Own(code/5,code%5) && !done?"120 CR":Items[code/5][code%5].ToUpperInvariant());
+                Mid(x,709,200,51,name,32,hot?Ink:White);
+            }
+        }
         void Contracts()
         {
             bool day=page==Page.Daily;
             int today=Today,week=HeistProfile.WeekOf(today), n=HeistRules.DailyVault(today),task=HeistRules.Challenge(today);
-            if(Header(day?"DAILY HEIST":"WEEKLY RELAY",day?"A new vault at 00:00 UTC. Missed days keep your progress.":"Three vaults, one score. Each completed leg is saved until Monday at 00:00 UTC.",Page.Home))return;
-            Panel(88,231,1496,359,Slate,30);
+            if(Header(day?"TODAY":"WEEKLY RELAY",day?"Daily Heist resets in "+Remaining(false)+". Missions count on any escape. Missed days keep your rewards.":"Three saved legs. Resets in "+Remaining(true)+" at 00:00 UTC on Monday.",Page.Home))return;
             if(day){
-                Text(135,251,920,99,Vault.Names[n-1].ToUpperInvariant(),72,White);
-                Mark(5,1101,288,23,Ice);
-                Text(1142,259,402,58,HeistRules.Titles[task].ToUpperInvariant(),34,Ice);
-                Text(139,348,975,56,"NORMAL     /     "+Vault.Par[n-1]*1.5f+"s LIMIT     /     NO ASSIST",34,Gold);
-                Text(139,420,927,69,HeistRules.Tasks[task]+"   +500 pts",39,Ice,false,true);
-                Text(139,501,970,47,profile.LastDay==today?"TODAY'S BEST    /    "+profile.DailyBest+" PTS":"FINISH TO CLAIM TODAY'S REWARD",28,Grey);
-                for(int i=0;i<7;i++){
-                    int x=88+i*216,code=HeistProfile.Track[i];
-                    bool done=i<profile.Stamp || profile.LastPaid==today && profile.Stamp==0;
-                    bool hot=!done && i==profile.Stamp && profile.LastPaid!=today;
-                    Panel(x,616,200,136,hot?Gold:Slate,20);
-                    Mark(done?11:26,x+33,652,23,done?Mint:hot?Ink:Grey);
-                    Mid(x+23,623,177,58,done?"CLAIMED":"DAY "+(i+1),30,hot?Ink:done?Ice:Grey);
-                    string name=code<0?HeistProfile.Payout[i]+" CR":(profile.Own(code/5,code%5) && !done?"120 CR":Items[code/5][code%5].ToUpperInvariant());
-                    Mid(x,679,200,63,name,36,hot?Ink:White);
+                TodayPanel(today,n,task);
+                if(Button(88,797,349,84,"EVENTS",false,32,5)){OpenClub();return;}
+                if(Button(1233,797,351,84,"YESTERDAY",false,31,19)){
+                    StartRun(HeistRules.DailyVault(today-1),training:true);
+                    caption="Yesterday’s vault    /    Practice only";toast=3;return;
                 }
-                if(Button(1072,361,454,106,profile.LastDay==today?"RETRY DAILY":"START DAILY",true,40))StartRun(n,false,true);
             }else{
+                Panel(88,231,1496,359,Slate,30);
                 int leg=CurrentLeg;
                 for(int i=0;i<3;i++){
                     int x=116+i*485,level=HeistRules.WeeklyVault(week,i);

@@ -69,7 +69,7 @@ namespace ShadowRunner
             Panel(438,222,1142,208,Slate,26);
             Mark(5,515,324,42,Gold);
             Text(592,246,591,72,"DAILY DROP",50,White);
-            Text(593,320,610,64,streak+" day streak    /    "+profile.Credits+" credits",33,Grey,false,true);
+            Text(593,320,610,64,streak+" visits    /    Next drop +"+HeistProfile.VisitPrize(streak+1)+" CR",33,Grey,false,true);
             bool taken=profile.CheckDay>=day;
             if(Button(1200,277,340,94,taken?"COLLECTED":"COLLECT",!taken,37) && !taken && !busy){
                 if(Ready)Call("checkin","POST","{}",(s,r)=>{
@@ -80,15 +80,17 @@ namespace ShadowRunner
             var color=RGB(HeistProfile.Tints[4+season]);
             Text(478,469,690,71,HeistProfile.Festivals[season],51,color);
             Mid(1195,483,342,53,"WEEK "+(week%4+1)+"  /  4",29,Grey);
-            Text(478,541,1028,53,Ready?"Clear 6 different vaults this season for the "+HeistProfile.Looks[4+season]+" outfit.":"Connect to qualify for weekly prizes and a seasonal outfit.",32,White,false,true);
-            int progress=Ready?me.seasonWins:0;
+            bool local=!OnlineAllowed, same=week==profile.LocalWeek;
+            int progress=Ready?me.seasonWins:local && profile.LocalSeason==week/4?HeistProfile.Bits(profile.LocalDistricts):0;
+            Text(478,541,1028,53,profile.OwnStyle(4+season)?HeistProfile.Looks[4+season]+" unlocked. Equip it in Outfits.":
+                "Clear 6 different vaults this season for the "+HeistProfile.Looks[4+season]+" outfit.",32,White,false,true);
             for(int i=0;i<6;i++)Box(480+i*177,609,164,11,i<progress?color:Line,5);
-            Text(478,643,1080,46,"WEEKLY MISSIONS    /    40 CREDITS EACH",27,Ice);
-            MissionStat(480,"Escape vaults",Ready?me.wins:0,3);
-            MissionStat(820,"Clean escape",Ready?me.clean:0,1);
-            MissionStat(1160,"Use an Echo",Ready?me.echo:0,2);
-            if(Button(478,778,505,78,Ready?"OPEN DAILY HEIST":"CONNECT",true,32)){
-                if(Ready)Show(Page.Daily);else ChangeTab(5);
+            Text(478,643,1080,46,"WEEKLY MISSIONS    /    40 CR EACH    /    DISTINCT VAULTS",27,Ice);
+            MissionStat(480,"Escape vaults",Ready?me.wins:local && same?HeistProfile.Bits(profile.LocalWins):0,3);
+            MissionStat(820,"Clean escape",Ready?me.clean:local && same?HeistProfile.Bits(profile.LocalClean):0,1);
+            MissionStat(1160,"Use an Echo",Ready?me.echo:local && same?HeistProfile.Bits(profile.LocalEchoes):0,2);
+            if(Button(478,778,505,78,"OPEN DAILY HEIST",true,32)){
+                Show(Page.Daily);
             }
             if(Button(1002,778,533,78,"WEEKLY RELAY",false,32))Show(Page.Contracts);
         }
