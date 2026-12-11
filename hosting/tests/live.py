@@ -4,7 +4,7 @@ import json
 import re
 import ssl
 
-HOST = 'play.cxsource.tech'
+HOST = 'echoheist.cxsource.tech'
 
 def check(path, status=200, method='GET'):
     connection = http.client.HTTPSConnection(HOST, timeout=30, context=ssl.create_default_context())
@@ -19,6 +19,8 @@ def check(path, status=200, method='GET'):
         connection.close()
 
 if __name__ == '__main__':
+    from origins import verify, live
+    verify(live)
     headers, data = check('/health')
     assert json.loads(data) == {'game': 'Echo Heist', 'version': '1.6.0', 'rules': 6}
     print('PASS trusted HTTPS and live database connection')

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace ShadowPartner
+namespace EchoHeist.Prototype
 {
     public sealed partial class ReactorView
     {

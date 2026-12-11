@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.Scripting;
 using static UnityEngine.Mathf;
 
-namespace ShadowRunner
+namespace EchoHeist
 {
     public sealed partial class RunnerView : MonoBehaviour
     {

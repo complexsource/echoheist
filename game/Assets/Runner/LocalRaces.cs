@@ -7,13 +7,13 @@ using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.Scripting;
 
-namespace ShadowRunner
+namespace EchoHeist
 {
     // The same client runs on native and WebGL. A missing server never blocks offline play.
     public sealed partial class RunnerView
     {
         [Serializable] sealed class LinkConfig {
-            public string origin="",pushAppId="",storeIOS="",storeAndroid="",publicGame="https://complexsource.github.io/shadowpartner/echo-heist/";
+            public string origin="",pushAppId="",storeIOS="",storeAndroid="",publicGame="https://echoheist.cxsource.tech/";
             public string[] gameCenter,playGames;
         }
         [Serializable] sealed class Account {
@@ -47,7 +47,12 @@ namespace ShadowRunner
         Row[] rows=Array.Empty<Row>();
         int section,offset,filterVault=1,filterMode=1,kind,wardrobe;
         bool friendsOnly,fastest;
-        string AccountKey=>LinkKey+origin+".";
+        const string ProductionGame="https://echoheist.cxsource.tech";
+        const string ProductionApi="https://apiechoheist.cxsource.tech";
+        // Native keychain and preference keys already include the original origin.
+        // Keep existing sessions, save revisions and queued recordings in place.
+        const string PreviousAccountScope="https://play.cxsource.tech";
+        string AccountKey=>LinkKey+(origin==ProductionApi?PreviousAccountScope:origin)+".";
         bool Joined=>!string.IsNullOrEmpty(token);
         bool Ready=>connected && me!=null;
         bool IsLocal=>origin.StartsWith("http://127.0.0.1:")||origin.StartsWith("http://localhost:");
@@ -58,14 +63,14 @@ namespace ShadowRunner
             var file=Resources.Load<TextAsset>("EchoNetwork");
             if(file)JsonUtility.FromJsonOverwrite(file.text,config);
 #if ECHO_HOSTED && !UNITY_WEBGL
-            config.origin="https://play.cxsource.tech";
-            config.publicGame=config.origin+"/";
+            config.origin=ProductionApi;
+            config.publicGame=ProductionGame+"/";
 #endif
             origin=(config.origin??"").TrimEnd('/');
 #if UNITY_WEBGL && !UNITY_EDITOR
             string here=EchoServer();
             if(!string.IsNullOrEmpty(here)){
-                origin=here;
+                origin=here==ProductionGame?ProductionApi:here;
                 if(here.StartsWith("https://",StringComparison.OrdinalIgnoreCase))config.publicGame=here.TrimEnd('/')+"/";
             }
 #endif

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace ShadowRunner
+namespace EchoHeist
 {
     // Every vertex has a rigid joint index and an emissive weight. A whole runner
     // (including visor, backpack, gloves and scarf) is one GPU submission.

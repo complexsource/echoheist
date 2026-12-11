@@ -7,7 +7,7 @@ repo='--repo' in sys.argv
 if repo:
     pkg=pkg.with_name('Git-checkout.zip')
     subprocess.run(['git','archive','--format=zip','--output',str(pkg),'HEAD:hosting'],cwd=root,check=True)
-origin='https://play.cxsource.tech'
+origin='https://echoheist.cxsource.tech'
 suffix=secrets.token_hex(4)
 net='echo-test-'+suffix
 db='echo-db-'+suffix
@@ -21,7 +21,7 @@ def docker(*args,check=True):
     return p.stdout.strip()
 def req(method,path,body=None,headers=None):
     c=http.client.HTTPConnection('127.0.0.1',18772,timeout=10)
-    h={'Host':'play.cxsource.tech','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
+    h={'Host':'echoheist.cxsource.tech','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
     c.request(method,path,json.dumps(body) if body is not None else None,h)
     r=c.getresponse()
     result=r.status,r.read(),r.headers
@@ -46,6 +46,8 @@ try:
         except OSError:pass
         time.sleep(1)
     else:raise RuntimeError(docker('exec',app,'tail','-c','450','/tmp/start.log').replace(pwd,'[redacted]'))
+    from origins import verify
+    verify(lambda host, method, path, headers: req(method, path, headers={'Host':host, 'Origin':'https://'+host, **headers}))
     assert req('GET','/health',headers={'Host':'other.example'})[0]==403
     assert req('GET','/',headers={'X-Forwarded-Proto':'http'})[0]==308
     assert req('POST','/api/guest',{},headers={'X-Forwarded-Proto':'http'})[0]==403

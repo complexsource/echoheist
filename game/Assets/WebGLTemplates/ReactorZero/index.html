@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="icon" href="icon.png">
   <link rel="manifest" href="game.webmanifest">
-  <title>Reactor Zero · Shadow Partner</title>
+  <title>Reactor Zero · Echo Heist</title>
   <style>
     :root { color-scheme:dark; background:#080f19; color:#e5f4f9; font: 1rem/1.45 system-ui,sans-serif }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; touch-action:none }
@@ -37,7 +37,7 @@
     <canvas id="game" tabindex="0" aria-label="Reactor Zero 3D game. Drag the left stick to move. Use Lock Run and Dash on the right."></canvas>
     <section id="loading" role="status">
       <img src="icon.png" alt="">
-      <small>SHADOW PARTNER</small>
+      <small>ECHO HEIST</small>
       <h1>REACTOR ZERO</h1>
       <progress max="1" value="0" aria-label="Loading game"></progress>
       <p id="status">Starting the reactor…</p>
@@ -80,7 +80,7 @@
           frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
           codeUrl: 'Build/{{{ CODE_FILENAME }}}',
           streamingAssetsUrl: 'StreamingAssets',
-          companyName: 'Shadow Partner', productName: 'Reactor Zero', productVersion: '{{{ PRODUCT_VERSION }}}',
+          companyName: 'Echo Heist', productName: 'Reactor Zero', productVersion: '{{{ PRODUCT_VERSION }}}',
           devicePixelRatio: Math.min(2, window.devicePixelRatio || 1),
           showBanner(message, type) {
             if (type === 'error') fail('The game could not start. Try reloading in an up-to-date Safari tab.');

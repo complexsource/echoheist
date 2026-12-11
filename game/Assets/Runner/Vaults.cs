@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using static ShadowRunner.RunnerGame;
+using static EchoHeist.RunnerGame;
 
-namespace ShadowRunner
+namespace EchoHeist
 {
     public enum Surface { Steel, Ice, Left, Right, Phase, Rail, Bridge }
     public enum Hazard { Arc, Press, Laser }

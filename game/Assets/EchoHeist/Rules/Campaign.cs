@@ -1,6 +1,6 @@
 using System;
 
-namespace ShadowPartner
+namespace EchoHeist.Prototype
 {
     public sealed class Chamber
     {

@@ -14,7 +14,7 @@ $mode = if ($Release) { 'AndroidRelease' } else { 'AndroidDev' }
 $artifact = if ($Release) { 'ReactorZero-release.aab' } else { 'ReactorZero-dev.apk' }
 $artifactPath = Join-Path $out $artifact
 $buildStarted = [DateTime]::UtcNow
-$argsForUnity = "-batchmode -nographics -quit -projectPath `"$root/game`" -buildTarget Android -executeMethod ShadowPartner.Editor.MobileBuild.$mode -logFile `"$out/unity-$mode.log`""
+$argsForUnity = "-batchmode -nographics -quit -projectPath `"$root/game`" -buildTarget Android -executeMethod EchoHeist.Editor.MobileBuild.$mode -logFile `"$out/unity-$mode.log`""
 $editorProcess = Start-Process -FilePath $UnityEditor -ArgumentList $argsForUnity -WindowStyle Hidden -PassThru
 $editorProcess.WaitForExit()
 if ($editorProcess.ExitCode -ne 0) { throw "Unity exited with $($editorProcess.ExitCode). Read $out/unity-$mode.log." }

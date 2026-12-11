@@ -10,9 +10,28 @@ The browser's Crew page supports guest accounts, recovery and device codes, one-
 
 The admin view shows check-ins indirectly through last activity, recent record-setting players, a level breakdown, active challenges, friendships and the current daily and weekly choices. A record is a personal best in a category. It does not count every play attempt. Activity timestamps update at most every five minutes. A moderator can hide or restore rankings and ghosts by player ID. Each change requires a reason and creates an audit entry. Hiding a player preserves their saves and account. Avoid personal information in the reason.
 
+## Echo Heist production addresses
+
+The repository is [complexsource/echoheist](https://github.com/complexsource/echoheist). Hostinger builds the `hosting` directory from `main` with Node 24, `npm run build` and `server.js`. Both public names point to one app and one existing MySQL database. Keep the original tables, database credentials, admin keys and platform application ID. No database import is part of a hostname change.
+
+| Purpose | URL |
+| --- | --- |
+| Game and public links | https://echoheist.cxsource.tech/ |
+| Operator dashboard | https://echoheist.cxsource.tech/admin/ |
+| API base | https://apiechoheist.cxsource.tech/api/ |
+| Health | https://apiechoheist.cxsource.tech/health |
+| Google callback | https://apiechoheist.cxsource.tech/callback/Google |
+| Apple callback | https://apiechoheist.cxsource.tech/callback/Apple |
+
+Set `ECHO_ORIGIN=https://echoheist.cxsource.tech` in the private hosting environment. The app also recognizes the previous setting to support a rolling switch. Enable provider sign-in only after registering the callback URLs with the providers and validating credentials. The API accepts the game origin for player requests, including authorized saves with conditional writes. Admin access stays same-origin. Staging and local servers do not gain these public hosts.
+
+Existing visitors can still use [the previous game address](https://play.cxsource.tech/). Browser storage is scoped to the original address. Keep that address and TLS active while players move. Do not clear browser data. For the live version with account linking available, use a one-time device code from the old session to open the same cloud profile on the new site. Local-only checkpoints remain on their original device and origin. Installed clients reuse their existing credential and save keys. The original API was served by the game host under `/api/`. There was no separate API site to retire.
+
+Use `python -B hosting/tests/origins.py` for read-only checks of the game, API, legacy access and allowed origins. To roll back a deployment, select the previous successful revision in Hostinger and keep DNS, certificates and the existing database in place. A pre-migration revision serves only the previous address.
+
 ## GitHub deployment
 
-Hostinger should import the existing `complexsource/shadowpartner` repository directly from GitHub. Select the `main` branch, the `hosting` project directory, Express, Node.js 24, npm, build command `npm run build`, and entry file `server.js`. Enable automatic deployments on push. This serves the game at the root of the new subdomain. Keep credentials in hPanel environment variables. Do not put credentials in Git or the Unity client.
+Hostinger should import the existing `complexsource/echoheist` repository directly from GitHub. Select the `main` branch, the `hosting` project directory, Express, Node.js 24, npm, build command `npm run build`, and entry file `server.js`. Enable automatic deployments on push. This serves the game at the root of the new subdomain. Keep credentials in hPanel environment variables. Do not put credentials in Git or the Unity client.
 
 Server code and dashboard changes take effect on a successful deployment. For changes to Unity gameplay, C# rules or the browser launcher, first export a fresh matching WebGL player, then run the following from the repository root. Commit the updated files in `hosting/release` alongside the source. The two ZIPs contain the player and server-side WebAssembly runtime only. Hostinger does not need a Unity license or .NET SDK. The build checks both SHA-256 values and, when the full repository is present, compares the C# rules sources too.
 
@@ -38,7 +57,7 @@ The builder compiles the React dashboard and shared C# verification code. It wri
 
 See Hostinger's [Node.js app setup](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/) and [environment variable guide](https://www.hostinger.com/support/how-to-add-environment-variables-during-node-js-application-deployment/). The app expects the hosting proxy to pass the original Host and X-Forwarded-Proto headers. Set up HTTPS before testing browser or native accounts.
 
-1. Use a dedicated Node.js website on the existing plan for `play.cxsource.tech`. Preserve the root domain and its files. Use a separate empty MySQL database and its own database user. Check the full prefixed names in hPanel. Keep database access local to the hosting account.
+1. Use a dedicated Node.js website on the existing plan for `echoheist.cxsource.tech`. Preserve the root domain and its files. Use a separate empty MySQL database and its own database user. Check the full prefixed names in hPanel. Keep database access local to the hosting account.
 2. Prepare a private environment file outside the repository using the variables below. Generate a **new** production admin key once with `node hosting/keygen.mjs "<private env file>" production`. The script saves the raw key only in `%LOCALAPPDATA%\EchoHeist\production-dashboard-key.txt` and adds its SHA-256 digest to the private environment file. Use a password manager for the raw key. Do not send keys through chat. Do not reuse the local database password or local admin key.
 3. Use the GitHub configuration above. If deploying a prebuilt ZIP for recovery, use the root of that archive, entry `server.js`, start command `npm start` and no build step. Import the private environment file into the **environment variables** panel. Keep that file outside the uploaded site and ZIP. Hostinger supplies PORT. Confirm the correct hostname, HTTPS and HTTP-to-HTTPS redirect before sign-in.
 4. Verify `/health` reports Echo Heist 1.6.0 with rules 6. Check the game's loading screen at `/`, a guest backup on Crew, a replay submission, and authenticated access at `/admin/`. Unauthenticated `/admin/data/overview` must return 401. Verify static paths cannot serve credentials. Confirm the platform supplies the client IP via a trusted reverse proxy before opening public registration.
@@ -46,7 +65,7 @@ See Hostinger's [Node.js app setup](https://www.hostinger.com/support/how-to-dep
 
 | Variable | Value |
 |---|---|
-| ECHO_ORIGIN | https://play.cxsource.tech |
+| ECHO_ORIGIN | https://echoheist.cxsource.tech |
 | NODE_ENV | production |
 | DB_HOST | 127.0.0.1 for a local hosting database, or the hostname provided by hPanel |
 | DB_PORT | 3306 unless hPanel specifies another port |
@@ -55,11 +74,11 @@ See Hostinger's [Node.js app setup](https://www.hostinger.com/support/how-to-dep
 | PROXY_HOPS | Defaults to 1. Match the verified proxy chain. |
 | DB_TLS | Set to 1 for a remote TLS database with a trusted certificate. |
 
-Apple and Google sign-in are off until the appropriate client ID and secret are configured. Use GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET with `/callback/Google`, or APPLE_CLIENT_ID and APPLE_CLIENT_SECRET with `/callback/Apple`. Register exact HTTPS redirect URLs at the provider. Rotate Apple's signed client secret before expiry. Test real account linking and recovery before enabling these providers for players. No third-party secrets are needed for guest play.
+Apple and Google sign-in are off until the appropriate client ID and secret are configured. Use GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET with `https://apiechoheist.cxsource.tech/callback/Google`, or APPLE_CLIENT_ID and APPLE_CLIENT_SECRET with `https://apiechoheist.cxsource.tech/callback/Apple`. Register exact HTTPS redirect URLs at the provider. Rotate Apple's signed client secret before expiry. Test real account linking and recovery before enabling these providers for players. No third-party secrets are needed for guest play.
 
 ## Native builds
 
-Set `$env:ECHO_HOSTED='1'` for the build process and run `./tools/build-echo.ps1 Android` or `./tools/build-echo.ps1 iOS`. These builds use https://play.cxsource.tech. Clear the variable when finished. Ordinary builds retain their existing configuration. The WebGL client uses the same-origin hub marker and keeps the static offline fallback. The Android development APK uses debug signing. The iOS export still needs macOS/Xcode and signing before it can run on a phone. Do not distribute these candidates until the live server is reachable.
+Set `$env:ECHO_HOSTED='1'` for the build process and run `./tools/build-echo.ps1 Android` or `./tools/build-echo.ps1 iOS`. These builds share links to https://echoheist.cxsource.tech and use https://apiechoheist.cxsource.tech for API requests. Clear the variable when finished. Ordinary builds retain their existing configuration. The WebGL client uses the same-origin hub marker and keeps the static offline fallback. The Android development APK uses debug signing. The iOS export still needs macOS/Xcode and signing before it can run on a phone. Do not distribute these candidates until the live server is reachable.
 
 ## Import and validation
 

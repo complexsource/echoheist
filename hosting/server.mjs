@@ -1,4 +1,5 @@
 import express from 'express';
+import { endpoints } from './endpoints.mjs';
 import { rateLimit } from 'express-rate-limit';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -13,10 +14,7 @@ const dir=import.meta.dirname;
 const fromHere=(...p)=>resolve(dir,...p);
 const web=fromHere(process.env.ECHO_WEB||'web');
 const runtime=fromHere(process.env.ECHO_RUNTIME||'runtime','wwwroot','main.mjs');
-const origin=new URL(required('ECHO_ORIGIN'));
-const local=['127.0.0.1','localhost'].includes(origin.hostname);
-if(!local&&origin.protocol!=='https:')throw Error('External game URLs require TLS');
-if(origin.href!==origin.origin+'/')throw Error('Only a bare origin is supported');
+const {origin,backend,local,routes}=endpoints(required('ECHO_ORIGIN'));
 const {default:rules}=await import(pathToFileURL(runtime).href);
 const html=(await readFile(resolve(web,'index.html'),'utf8')).replace('</body>',"<script src='/hub.js'></script></body>");
 await init();
@@ -29,17 +27,7 @@ const limit=max=>rateLimit({windowMs:60000,limit:max,standardHeaders:'draft-7',l
 app.use((req,res,next)=>{
   res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'});
   if(!local)res.set('Strict-Transport-Security','max-age=86400');
-  const host=req.get('host')?.toLowerCase();
-  check(host===origin.host||local&&host==='localhost:'+origin.port,403);
-  if(!local&&!req.secure&&req.path!=='/health'){
-    if(req.method==='GET'||req.method==='HEAD')return res.redirect(308,origin.origin+req.originalUrl);
-    return res.sendStatus(403);
-  }
-  if(/^\/(api|admin|signin|callback|health)(\/|$)/.test(req.path)){
-    res.set('Cache-Control','no-store');
-    if(!req.path.startsWith('/callback/')&&req.headers.origin)check(req.headers.origin===origin.protocol+'//'+host,403);
-  }
-  next();
+  routes(req,res,next);
 });
 app.get('/health',async(req,res)=>{
   await query('SELECT 1');
@@ -48,7 +36,7 @@ app.get('/health',async(req,res)=>{
 app.use(['/api/guest','/api/provider','/api/redeem','/signin','/callback'],limit(25));
 app.use('/api',limit(360),express.json({limit:110000,inflate:false}));
 app.use('/api/race',limit(90));
-const identity=providers(origin);
+const identity=providers(backend);
 app.use('/api',accounts(rules,identity.enabled));
 app.use(identity.routes);
 app.use('/api',competition(rules));

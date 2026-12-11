@@ -1,8 +1,8 @@
 # Echo Heist
 
-[Play Echo Heist in landscape](https://complexsource.github.io/shadowpartner/echo-heist/) on a phone or desktop. Open the link in Safari on iPhone and choose **Share → Add to Home Screen** for a shortcut. The first load requires internet access. On the public HTTPS site the browser stores a complete offline copy after the game opens. Keep the tab open until that download finishes. Offline launch depends on browser support and available storage. The operating system can evict the cache. A native install is separate.
+[Play Echo Heist in landscape](https://echoheist.cxsource.tech/) on a phone or desktop. Open the link in Safari on iPhone and choose **Share → Add to Home Screen** for a shortcut. The first load requires internet access. On the public HTTPS site the browser stores a complete offline copy after the game opens. Keep the tab open until that download finishes. Offline launch depends on browser support and available storage. The operating system can evict the cache. A native install is separate.
 
-Version 1.4 adds private climbing routes, responsive contact poses, new ability icons, a redesigned vault map, live score feedback and eleven rotating daily objectives. It retains the Operation Daybreak campaign ending, guided practice and mastery track. The [1.2 playtest](https://complexsource.github.io/shadowpartner/echo-heist/1.2/) remains available. Treat the two browser paths as separate save locations.
+Version 1.4 adds private climbing routes, responsive contact poses, new ability icons, a redesigned vault map, live score feedback and eleven rotating daily objectives. It retains the Operation Daybreak campaign ending, guided practice and mastery track. The [1.2 playtest](https://complexsource.github.io/echoheist/echo-heist/1.2/) remains available. Treat the two browser paths as separate save locations.
 
 ## Your first heist
 
@@ -67,15 +67,15 @@ Serve `Builds/EchoWeb` over HTTP or copy its contents to the Pages branch under 
 
 Run `dotnet run --project tests/Runner.Tests -c Release` for the deterministic gameplay routes. With Python Playwright and browser binaries installed, run `python tests/runner_web.py http://127.0.0.1:8769/ webkit` or use `chrome` as the last argument. Test an HTTP-served build with a fresh browser profile. Append `--all-vaults` to the Chrome test to exercise every daily map using simulated dates. Use `--route` separately to play Skyline Relay with keyboard and touch events, trigger a real extraction and open the leaderboard. Use Chrome with `--bench` to compare frame times, indexed draw calls and sound effects in normal and battery modes at the same viewport. Use Chrome with `--practice` to enter every vault, restart with unlimited lives, test stick release and verify campaign progress. Run Chrome with `--bridge` to test the Neon Junction shortcut, or `--layout` for mirrored touch controls, a weekly attempt and three landscape sizes. Use `--route --hub` on the local hub to verify a backup and a downloaded ghost. Run `--tour` to verify every route guide, timing controls and practice takeover. With the local hub and the test output folder configured above, run `--finale` to restore the two simulated endgame profiles in a fresh browser and check the debrief, mastery rewards and replay flow. Use `--presentation` to verify loss recovery, the guide shortcut and replacement prompts. Serve the web folder without the Local Hub on localhost, then run `--offline` with Chrome to check a full disconnected reload and resume. Run `python tools/bake-heist-icons.py` after changing the vector sheet in `tools/heist-icons.svg`. The generated atlas is checked in. Browser emulation cannot validate physical touch ergonomics, battery life or the native application.
 
-The [earlier two-vault prototype](https://complexsource.github.io/shadowpartner/runner/) and original Reactor Zero campaign remain available at their previous URLs.
+The [earlier two-vault prototype](https://complexsource.github.io/echoheist/runner/) and original Reactor Zero campaign remain available in the project archive.
 
 ## Reactor Zero
 
-Reactor Zero 0.2.0 is a ten-level, portrait 3D campaign for Android, iPhone and the web. Open the [Unity project](game/) with Unity **6000.3.18f1** (revision `5ebeb53e4c07`). The rules in `game/Assets/ShadowPartner/Rules` compile into both Unity and the headless test runner. The first layout lives in `game/Assets/ShadowPartner/Resources/ReactorZero.json`. The other chambers, par times and example routes are in [Campaign.cs](game/Assets/ShadowPartner/Rules/Campaign.cs).
+Reactor Zero 0.2.0 is a ten-level, portrait 3D campaign for Android, iPhone and the web. Open the [Unity project](game/) with Unity **6000.3.18f1** (revision `5ebeb53e4c07`). The rules in `game/Assets/EchoHeist/Rules` compile into both Unity and the headless test runner. The first layout lives in `game/Assets/EchoHeist/Resources/ReactorZero.json`. The other chambers, par times and example routes are in [Campaign.cs](game/Assets/EchoHeist/Rules/Campaign.cs).
 
 ## Play on iPhone
 
-Open [Reactor Zero in Safari](https://complexsource.github.io/shadowpartner/) in portrait. No Apple Developer membership, installation or TestFlight invitation is required. For a Home Screen shortcut, use **Share → Add to Home Screen**. The game needs an internet connection to load. [Unity supports iOS Safari 15 and newer](https://docs.unity3d.com/6000.3/Documentation/Manual/webgl-browsercompatibility.html).
+Open [Reactor Zero in Safari](https://complexsource.github.io/echoheist/) in portrait. No Apple Developer membership, installation or TestFlight invitation is required. For a Home Screen shortcut, use **Share → Add to Home Screen**. The game needs an internet connection to load. [Unity supports iOS Safari 15 and newer](https://docs.unity3d.com/6000.3/Documentation/Manual/webgl-browsercompatibility.html).
 
 Choose **Levels** to jump to any of the ten chambers in the web player. **Watch example** demonstrates the whole three-run solution without awarding points. Drag on the left to steer, then tap **Lock Run** on A and B in turn. On the third run, collect the core and return to the exit. Scores and stars are local to this browser. Clearing the site's data can erase them.
 
@@ -95,7 +95,7 @@ GitHub Pages serves the root of the separate `gh-pages` branch. Publish only the
 ## Play in the Unity Editor
 
 1. Add the `game` folder in Unity Hub and open it with the pinned editor.
-2. Open `Assets/ShadowPartner/Scenes/ReactorZero.unity` and use a portrait Game view. Press Play.
+2. Open `Assets/EchoHeist/Scenes/ReactorZero.unity` and use a portrait Game view. Press Play.
 3. Choose **Start mission** or **Watch example**. Use WASD or the arrow keys, Space to Dash, Enter to Lock or advance, and Escape to pause. On phones, drag in the left control area and use the buttons on the right.
 
 ## Campaign and scoring
@@ -145,7 +145,7 @@ pwsh -NoProfile -File tools/build-android.ps1 -UnityEditor "$env:LOCALAPPDATA/Re
 
 The development lane targets ARM64 and uses Unity's debug signing. A successful run writes `Builds/Android/ReactorZero-dev.apk`, its SHA-256 in the command output, and logs in the same directory. Use the SDK's `apksigner verify --print-certs` to verify signing and `adb install -r` on a connected ARM64 phone to install it.
 
-The separate `-Release` lane produces an AAB. Supply `REACTOR_ANDROID_APP_ID`, `REACTOR_ANDROID_KEYSTORE`, `REACTOR_ANDROID_STORE_PASSWORD`, `REACTOR_ANDROID_ALIAS`, and `REACTOR_ANDROID_KEY_PASSWORD` through an authorized signing environment. The development application ID is `com.shadowpartner.reactorzero.dev`.
+The separate `-Release` lane produces an AAB. Supply `REACTOR_ANDROID_APP_ID`, `REACTOR_ANDROID_KEYSTORE`, `REACTOR_ANDROID_STORE_PASSWORD`, `REACTOR_ANDROID_ALIAS`, and `REACTOR_ANDROID_KEY_PASSWORD` through an authorized signing environment. The development application ID is `com.complexsource.echoheist.prototype`.
 
 ## iOS
 
@@ -175,7 +175,7 @@ The manual **Archive an iOS export on a hosted Mac** workflow compiles the expor
 
 ### Unity Build Automation and TestFlight
 
-The source repository is `complexsource/shadowpartner`. In the Unity Dashboard, connect it under **Development → Build Automation → Source control**. Create an iOS configuration with branch `main`, project subfolder `game`, Unity `6000.3.18f1` and a compatible macOS/Xcode builder. Use the enabled Reactor Zero scene from Build Settings. Keep scheduling manual while testing. [Connect GitHub](https://docs.unity.com/en-us/build-automation/get-started-with-build-automation/connect-your-version-control-system) · [Configure the builder](https://docs.unity.com/en-us/build-automation/basic-build-configuration/overview)
+The source repository is `complexsource/echoheist`. In the Unity Dashboard, connect it under **Development → Build Automation → Source control**. Create an iOS configuration with branch `main`, project subfolder `game`, Unity `6000.3.18f1` and a compatible macOS/Xcode builder. Use the enabled Reactor Zero scene from Build Settings. Keep scheduling manual while testing. [Connect GitHub](https://docs.unity.com/en-us/build-automation/get-started-with-build-automation/connect-your-version-control-system) · [Configure the builder](https://docs.unity.com/en-us/build-automation/basic-build-configuration/overview)
 
 For TestFlight, the account owner needs an active Apple Developer Program membership, access to App Store Connect, a registered bundle ID and a matching app record. Configure the target with the approved ID, an Apple Distribution certificate and its private key in a password-protected P12, and a matching App Store provisioning profile. Store these in the builder's credential manager. Set a positive build number for the first signed build and increment it for each upload. The 0.2.0 Windows export uses iOS build number 1. From Windows, use the macOS builder or the App Store Connect API to deliver the signed IPA. After Apple processes it, assign the build to an internal tester group. Open the invitation in TestFlight on the iPhone. [Unity iOS signing](https://docs.unity.com/en-us/build-automation/sign-build-artifacts/sign-an-ios-application) · [Apple build uploads](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/) · [Apple internal testing](https://developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers/)
 

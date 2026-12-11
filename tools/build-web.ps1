@@ -17,7 +17,7 @@ $log = "$root/Builds/unity-$target.log"
 $out = "$root/Builds/$target"
 New-Item -ItemType Directory -Force "$root/Builds" | Out-Null
 $started = [DateTime]::UtcNow
-$arguments = "-batchmode -nographics -quit -projectPath `"$root/game`" -buildTarget WebGL -executeMethod ShadowPartner.Editor.MobileBuild.$method -logFile `"$log`""
+$arguments = "-batchmode -nographics -quit -projectPath `"$root/game`" -buildTarget WebGL -executeMethod EchoHeist.Editor.MobileBuild.$method -logFile `"$log`""
 $editor = Start-Process -FilePath $UnityEditor -ArgumentList $arguments -WindowStyle Hidden -PassThru
 $editor.WaitForExit()
 if ($editor.ExitCode -ne 0) { throw "Unity exited with $($editor.ExitCode). Read $log." }
