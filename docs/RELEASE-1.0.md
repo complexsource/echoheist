@@ -2,6 +2,22 @@
 
 1.0.0 is the public release line following internal 1.6.0 builds. Preserve the application ID, storage keys and competitive rules independently of the marketing label. Advance platform build counters beyond Android 12 and iOS 11. Do not use a lexicographic version comparison to decide whether a save can load.
 
+## Build 20 and the hosted access rollout
+
+11 December 2026. The owner confirmed a successful live login and the MFA indicator after setting up the authenticator. The previous dashboard key was rejected. Treat all operator enrollment and recovery material as secrets. The hosted update requires named operators on public servers. If the private list disappears, the dashboard closes while guest gameplay stays available.
+
+* The new public player can use the campaign offline. It does not register on launch. Crew offers an explicit status check and a route to the notices. The online release requires independent approvals and a signed adult check. Physical testing of this build, a real verifier, privacy and legal review, delivery credentials, real provider sign-ins, store signing and submissions remain open. Social play, online events, ads and purchases remain disabled in production.
+* See [the access runbook](../hosting/README.md#enabling-a-reviewed-online-market) and [launch market review](LAUNCH-MARKETS.md). The public notices cover privacy, cookies, terms, community rules, support and appeals, deletion and withdrawal. Verify the publisher's legal identity, retention and region-specific text before publication in stores.
+* An isolated restore applied the 25-table schema twice and passed table checks with unchanged checksums for the ten pre-upgrade tables. No production player rows were used for integration tests. Synthetic tests covered MFA and recovery reuse, permissions, deletion, regional restrictions, signed decisions, rejected minors and unsupported regions, device binding, expired peer visibility and consent withdrawal. The Apple and Google token issuers and Hostinger email delivery were simulated.
+* The simulation passed 30 vault and difficulty combinations, all 110 daily combinations, ten historical input streams, alternate exits, weekly schedules, checkpoints, Echo actions and 180,000 randomized ticks. Chrome and WebKit both passed private play, reporting and blocking, a friend ghost race, offline reconnect, one-time device transfer and save conflict resolution. Browser results are from desktop engines at phone sizes. They do not qualify a physical iPhone or Android device.
+* Native candidates use the Unity source from `21fbbbe`. The [hosted Mac archive](https://github.com/complexsource/echoheist/actions/runs/48766901972) compiled the ARM64 app and Unity framework. The later web changes replace synchronous prompts and defer external tabs until after the Unity frame. Native input still uses the phone keyboard and platform browser. Test packages stay outside source control.
+
+| Build 20 artifact | Validation | SHA-256 |
+| --- | --- | --- |
+| Android APK | ARM64, API 36, test certificate and APK v2 signature | `cd0d33f6a7d523f6dfaa080784283cd3939eeb650f23f175e88897fe0cd4169e` |
+| Android AAB | Debug certificate, manifest, bundletool, ARM64 and 16 KB alignment | `1d9763bd089d422e7c204ff4caa44afe509d9d1a2508a4b9103369ee8aae3453` |
+| iPhone IPA | Unsigned, SDK 26.2, bundle ID, executable permissions and archive integrity | `3523052352a6950e2c83c692bb0716378c8ad84b6920b9d757caa0a3e8abf1f4` |
+
 ## Reference and recovery
 
 Reference commit `cfdcc0c` has a matching Unity WebGL release and rules pack under `hosting/release`. The 6th input protocol runs at 60 Hz with a 14,400 tick limit. The 216-sample Echo, ten vault order, legacy campaign records and original 50 mastery marks form the compatibility baseline. Preserve `echo.profile.1`, `echo.run.1`, `echo.level.1`, `echo.tape.6` and the per-mode personal tapes. Do not renumber existing bits. A rules-breaking change needs a separate version and a migration test.
