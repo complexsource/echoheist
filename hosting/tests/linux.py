@@ -14,7 +14,7 @@ if '--package' in sys.argv:
     pkg=Path(sys.argv[sys.argv.index('--package')+1]).resolve(strict=True)
     with zipfile.ZipFile(pkg) as artifact:
         assert artifact.testzip() is None
-        for f in ('server.js','schema.sql','accounts.mjs','db.mjs','server.mjs','admin.mjs','competition.mjs',
+        for f in ('server.js','schema.sql','accounts.mjs','db.mjs','server.mjs','endpoints.mjs','admin.mjs','competition.mjs',
                   'launch.mjs','operators.mjs','safety.mjs','sharing.mjs','providers.mjs'):
             assert artifact.read(f).replace(b'\r\n',b'\n')==(root/'hosting'/f).read_bytes().replace(b'\r\n',b'\n'), f
     print('Testing deployment',hashlib.sha256(pkg.read_bytes()).hexdigest(),flush=True)

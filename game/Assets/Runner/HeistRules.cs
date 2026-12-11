@@ -1,7 +1,7 @@
 using System;
 using static System.Math;
 
-namespace ShadowRunner
+namespace EchoHeist
 {
     public static class HeistRules
     {

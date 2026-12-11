@@ -1,4 +1,4 @@
-using ShadowRunner;
+using EchoHeist;
 using static Database;
 static class Competition {
 static string Who(HttpContext c)=>(string)c.Items["id"];

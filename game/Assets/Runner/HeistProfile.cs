@@ -1,6 +1,6 @@
 using System;
 
-namespace ShadowRunner
+namespace EchoHeist
 {
     [Serializable]
     public sealed class HeistProfile

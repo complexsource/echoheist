@@ -36,7 +36,7 @@ switch ($Platform) {
 }
 if (!$VerifyBundleOnly) {
     $started=[datetime]::UtcNow
-    $arguments="-batchmode -nographics -quit -projectPath `"$root/game`" -buildTarget $target -executeMethod ShadowPartner.Editor.MobileBuild.$entry -logFile `"$log`""
+    $arguments="-batchmode -nographics -quit -projectPath `"$root/game`" -buildTarget $target -executeMethod EchoHeist.Editor.MobileBuild.$entry -logFile `"$log`""
     $p=Start-Process -FilePath $UnityEditor -ArgumentList $arguments -WindowStyle Hidden -PassThru
     $p.WaitForExit()
     if ($p.ExitCode -ne 0 -or !(Test-Path $artifact) -or (Get-Item $artifact).LastWriteTimeUtc -lt $started) {

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace ShadowPartner
+namespace EchoHeist.Prototype
 {
     // One mesh per rigid assembly. Facet lighting is baked into vertex colors at load time.
     internal sealed class DeckMesh

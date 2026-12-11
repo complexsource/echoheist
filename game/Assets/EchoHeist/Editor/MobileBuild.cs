@@ -5,7 +5,7 @@ using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
-namespace ShadowPartner.Editor
+namespace EchoHeist.Editor
 {
     // Headless Unity can render solid black when it resizes icons on the GPU.
     // Decode the authored silhouette and bake the platform-specific layers on the CPU.
@@ -98,7 +98,7 @@ namespace ShadowPartner.Editor
                     document.DocumentElement.PrependChild(permission);document.Save(file);
                 }
             }
-            string java=File.ReadAllText(Path.Combine(Application.dataPath,"ShadowPartner/Editor/CrewDevice.java.txt"));
+            string java=File.ReadAllText(Path.Combine(Application.dataPath,"EchoHeist/Editor/CrewDevice.java.txt"));
             var gameId=Environment.GetEnvironmentVariable("ECHO_PLAY_GAMES_ID");
             if(!string.IsNullOrEmpty(gameId)){
                 if(!long.TryParse(gameId,out long id)||id<1)throw new BuildFailedException("Invalid Play Games project number");
@@ -127,8 +127,8 @@ namespace ShadowPartner.Editor
 #endif
     public static class MobileBuild
     {
-        private const string DevelopmentId = "com.shadowpartner.reactorzero.dev";
-        private const string Scene = "Assets/ShadowPartner/Scenes/ReactorZero.unity";
+        private const string DevelopmentId = "com.complexsource.echoheist.prototype";
+        private const string Scene = "Assets/EchoHeist/Scenes/ReactorZero.unity";
 
         [MenuItem("Reactor Zero/Build Android Development APK")]
         public static void AndroidDev()
@@ -199,7 +199,7 @@ namespace ShadowPartner.Editor
             PlayerSettings.WebGL.maximumMemorySize = 512;
             Build(BuildTarget.WebGL, "Builds/Web", BuildOptions.None);
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Builds/Web"));
-            File.Copy(Path.Combine(Application.dataPath, "ShadowPartner/ReactorIcon.png"),
+            File.Copy(Path.Combine(Application.dataPath, "EchoHeist/ReactorIcon.png"),
                 Path.Combine(root, "icon.png"), true);
             File.WriteAllText(Path.Combine(root, ".nojekyll"), "");
         }
@@ -330,7 +330,7 @@ namespace ShadowPartner.Editor
                 }
 #endif
                 if(!web)return;
-                string assets=Path.Combine(Application.dataPath,"ShadowPartner");
+                string assets=Path.Combine(Application.dataPath,"EchoHeist");
                 foreach(string font in new[] { "BarlowCondensed-Bold.ttf", "Barlow-SemiBold.ttf" })
                     File.Copy(Path.Combine(assets,"Resources",font),Path.Combine(root,font),true);
                 foreach(string file in new[] { "barlow-OFL.txt", "barlowcondensed-OFL.txt" })
@@ -376,6 +376,14 @@ namespace ShadowPartner.Editor
                 throw new BuildFailedException($"Install Unity {Application.unityVersion} support for {target}.");
             if (EditorUserBuildSettings.activeBuildTarget != target)
                 throw new BuildFailedException($"Switch to {target} before building. Batch runs must pass -buildTarget.");
+            // The archived prototype must never overwrite the installed Echo Heist app.
+            if (scene == Scene)
+            {
+                PlayerSettings.productName = "Reactor Zero";
+                PlayerSettings.bundleVersion = "0.2.0";
+                if (target == BuildTarget.iOS)
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, DevelopmentId);
+            }
             PlayerSettings.defaultInterfaceOrientation = scene == Scene ? UIOrientation.Portrait : target == BuildTarget.WebGL ? UIOrientation.LandscapeLeft : UIOrientation.AutoRotation;
             string path = Path.GetFullPath(Path.Combine(Application.dataPath, "../..", relativePath));
             Directory.CreateDirectory(Path.GetDirectoryName(path));

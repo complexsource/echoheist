@@ -1,7 +1,7 @@
 using Microsoft.Data.Sqlite;
 using System.Security.Cryptography;
 using System.Text;
-using ShadowRunner;
+using EchoHeist;
 
 // One local SQLite database. A transaction spans each multi-row mutation, never a network request or replay.
 sealed class Database : IDisposable {

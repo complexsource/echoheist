@@ -8,7 +8,7 @@ using Unity.Notifications.Android;
 using Unity.Notifications.iOS;
 #endif
 
-namespace ShadowRunner {
+namespace EchoHeist {
     public sealed partial class RunnerView {
         const string AlertKey="echo.daily.reminder";
         bool reminders;

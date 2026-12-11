@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using UnityEngine;
 using static UnityEngine.Mathf;
 
-namespace ShadowRunner
+namespace EchoHeist
 {
     public sealed partial class RunnerView
     {

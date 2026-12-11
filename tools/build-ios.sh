@@ -15,7 +15,7 @@ case "${1:-}" in
     [[ "$product" == ReactorZero ]] || { echo 'For Echo Heist, use --archive-export with the Unity Xcode export.' >&2; exit 2; }
     [[ -x "$unity" ]] || { echo "Unity $version is missing at $unity." >&2; exit 1; }
     "$unity" -batchmode -nographics -quit -projectPath "$root/game" -buildTarget iOS \
-      -executeMethod ShadowPartner.Editor.MobileBuild.IosExport -logFile "$out/unity-export.log"
+      -executeMethod EchoHeist.Editor.MobileBuild.IosExport -logFile "$out/unity-export.log"
     ;;
   --archive-export) ;;
   *) echo "Usage: bash tools/build-ios.sh [--archive-export]" >&2; exit 2 ;;

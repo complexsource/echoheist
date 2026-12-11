@@ -1,6 +1,6 @@
 using System;
 
-namespace ShadowRunner
+namespace EchoHeist
 {
     // Units match the authored 1672 x 941 landscape composition. Y grows down.
     [Serializable]

@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
-using static ShadowPartner.DeckMesh;
+using static EchoHeist.Prototype.DeckMesh;
 
-namespace ShadowPartner
+namespace EchoHeist.Prototype
 {
     internal sealed class ReactorStage
     {

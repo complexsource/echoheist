@@ -29,7 +29,7 @@ try {
         $log=Join-Path $dest "$platform.log"
         $artifact=Join-Path $dest $file
         if(Test-Path -LiteralPath $artifact){throw "Use a new candidate name to preserve $artifact"}
-        $options='-batchmode -nographics -quit -projectPath "{0}/game" -buildTarget {1} -executeMethod ShadowPartner.Editor.MobileBuild.{2} -logFile "{3}"' -f $root,$target,$method,$log
+        $options='-batchmode -nographics -quit -projectPath "{0}/game" -buildTarget {1} -executeMethod EchoHeist.Editor.MobileBuild.{2} -logFile "{3}"' -f $root,$target,$method,$log
         Write-Output "Starting $platform for $Candidate"
         $editor=Start-Process -FilePath $UnityEditor -ArgumentList $options -WindowStyle Hidden -PassThru
         $editor.WaitForExit()

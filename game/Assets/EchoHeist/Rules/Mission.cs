@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace ShadowPartner
+namespace EchoHeist.Prototype
 {
     [Serializable]
     public struct Point : IEquatable<Point>

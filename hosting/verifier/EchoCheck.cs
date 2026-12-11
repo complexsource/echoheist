@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices.JavaScript;
 using System.Text.Json;
 using System.Linq;
-using ShadowRunner;
+using EchoHeist;
 
 [System.Runtime.Versioning.SupportedOSPlatform("browser")]
 public static partial class EchoCheck

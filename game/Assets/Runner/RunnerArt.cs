@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 using System.Collections.Generic;
 using static UnityEngine.Mathf;
 
-namespace ShadowRunner
+namespace EchoHeist
 {
     internal sealed class RunnerArt
     {

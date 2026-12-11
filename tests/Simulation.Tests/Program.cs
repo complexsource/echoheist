@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Text.Json;
-using ShadowPartner;
+using EchoHeist.Prototype;
 
 static class Checks
 {

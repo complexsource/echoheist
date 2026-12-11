@@ -11,7 +11,7 @@ if (!(Test-Path -LiteralPath $support)) { throw "Install iOS Build Support for U
 $out = Join-Path $root 'Builds/iOS'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $log = Join-Path $out 'unity-ios-export.log'
-$arguments = "-batchmode -nographics -quit -projectPath `"$root/game`" -buildTarget iOS -executeMethod ShadowPartner.Editor.MobileBuild.IosExport -logFile `"$log`""
+$arguments = "-batchmode -nographics -quit -projectPath `"$root/game`" -buildTarget iOS -executeMethod EchoHeist.Editor.MobileBuild.IosExport -logFile `"$log`""
 $editor = Start-Process -FilePath $UnityEditor -ArgumentList $arguments -WindowStyle Hidden -PassThru
 $editor.WaitForExit()
 if ($editor.ExitCode -ne 0) { throw "Unity exited with $($editor.ExitCode). Read $log." }

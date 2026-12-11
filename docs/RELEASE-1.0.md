@@ -40,7 +40,7 @@ One default-JIT benchmark measured 12,336 allocated bytes, above the unchanged 8
 
 ### Build 14 packages and service qualification
 
-The Android APK, Android test bundle, iOS device archive and web export use game version 1.0.0, build counter 14 on mobile, and the existing mobile application ID. Unity client source is unchanged from `216f2d6`. The subsequent safety branch adds server restrictions, dashboard work and QA. GitHub's [Mac archive job](https://github.com/complexsource/shadowpartner/actions/runs/48639693430) succeeded. The generated Xcode project was transferred in a collaborator-only draft. The job and its unsigned archive are accessible under the public repository's Actions policy. There was no store upload.
+The Android APK, Android test bundle, iOS device archive and web export use game version 1.0.0, build counter 14 on mobile, and the existing mobile application ID. Unity client source is unchanged from `216f2d6`. The subsequent safety branch adds server restrictions, dashboard work and QA. GitHub's [Mac archive job](https://github.com/complexsource/echoheist/actions/runs/48639693430) succeeded. The generated Xcode project was transferred in a collaborator-only draft. The job and its unsigned archive are accessible under the public repository's Actions policy. There was no store upload.
 
 | Artifact | Verification | SHA-256 |
 | --- | --- | --- |
@@ -108,7 +108,7 @@ Use `python -B tests/candidate.py Builds/Release100/Campaign16 --build 16` with 
 
 ### Build 16 artifacts
 
-The [hosted Mac build](https://github.com/complexsource/shadowpartner/actions/runs/48728492042) succeeded and the downloaded archive matched the GitHub SHA-256 digest. All three mobile files were checked against their hashes after copying. The Android packages use the debug certificate. The iPhone app requires valid signing before installation.
+The [hosted Mac build](https://github.com/complexsource/echoheist/actions/runs/48728492042) succeeded and the downloaded archive matched the GitHub SHA-256 digest. All three mobile files were checked against their hashes after copying. The Android packages use the debug certificate. The iPhone app requires valid signing before installation.
 
 | File | Validation | SHA-256 |
 | --- | --- | --- |
@@ -177,7 +177,7 @@ The initial handle counts varied because the runtime released groups of resource
 
 ### Internal artifacts
 
-[Hosted Mac run 48734797683](https://github.com/complexsource/shadowpartner/actions/runs/48734797683) compiled the device archive. The input digest, workflow revision and returned archive digest were checked. Local verification covered the ARM64 Unity framework and app, iOS SDK 26.2, Android ARM64 IL2CPP, bundletool validation, certificate match and release identity. The Desktop folder is separate from Build 16. The APK and AAB are debug-signed and the IPA requires signing before installation.
+[Hosted Mac run 48734797683](https://github.com/complexsource/echoheist/actions/runs/48734797683) compiled the device archive. The input digest, workflow revision and returned archive digest were checked. Local verification covered the ARM64 Unity framework and app, iOS SDK 26.2, Android ARM64 IL2CPP, bundletool validation, certificate match and release identity. The Desktop folder is separate from Build 16. The APK and AAB are debug-signed and the IPA requires signing before installation.
 
 | File | SHA-256 |
 | --- | --- |
