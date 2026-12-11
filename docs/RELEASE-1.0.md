@@ -2,6 +2,12 @@
 
 1.0.0 is the public release line following internal 1.6.0 builds. Preserve the application ID, storage keys and competitive rules independently of the marketing label. Advance platform build counters beyond Android 12 and iOS 11. Do not use a lexicographic version comparison to decide whether a save can load.
 
+## Email sign-in and age verification follow-up
+
+On 12 December 2026 the owner confirmed receipt of the hosted Gmail delivery test. In isolated staging, the Unity player linked an email address, recovered the same player and cloud save in a fresh browser profile, and retained the session after a reload. Chrome and WebKit used phone layouts and a synthetic mailbox. Backend tests rejected expired, replaced and reused codes. Production player sign-in still requires a reviewed market and a verified adult decision.
+
+The k-ID Test Mode endpoint was reachable. Checking the project's age rules requires access to its k-ID workspace and a test credential. No player data was submitted to k-ID. A successful rules check alone does not verify a player's age or country.
+
 ## Build 20 and the hosted access rollout
 
 11 December 2026. The owner confirmed a successful live login and the MFA indicator after setting up the authenticator. The previous dashboard key was rejected. Treat all operator enrollment and recovery material as secrets. The hosted update requires named operators on public servers. If the private list disappears, the dashboard closes while guest gameplay stays available.
