@@ -48,6 +48,21 @@ export async function admission(req,p){
   const [grant]=await query('SELECT a.* FROM online_access a JOIN sessions s ON s.hash=a.session_hash WHERE a.session_hash=? AND s.expires>?',[hash(bearer),now()]);
   return valid(grant,p)?grant:null;
 }
+// Only players with a current social grant may appear to another player.
+// A pause, age change or expiration hides past displays without erasing progress.
+export function socialAudience(p){
+  const stamp=now(),args=[stamp,stamp,p.revision,notice,hash(issuer)];
+  const filters=[];
+  for(const [country,rule] of Object.entries(p.rules)){
+    if(!rule.social)continue;
+    filters.push('(g.country=? AND g.threshold>=?)');
+    args.push(country,rule.minimumAge);
+  }
+  if(!filters.length)return {sql:'0',args:[]};
+  return {sql:`EXISTS (SELECT 1 FROM sessions u JOIN online_access g ON g.session_hash=u.hash
+    WHERE u.id=p.id AND u.expires>? AND g.expires>? AND g.revision=? AND g.notice=? AND g.authority=?
+    AND (${filters.join(' OR ')}))`,args};
+}
 export async function bindSession(q,token,g){
   if(!g)return;
   await q('INSERT INTO online_access(session_hash,subject,authority,country,threshold,revision,notice,expires) VALUES(?,?,?,?,?,?,?,?)',

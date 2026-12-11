@@ -4,7 +4,7 @@ import {check, now, hash, query, transaction} from './db.mjs';
 
 // Distribution and legal approval live outside the dashboard. Operators can
 // narrow the allowed set, but cannot override a missing approval or proof.
-import {effective,markets,admission,documentHead} from './eligibility.mjs';
+import {effective,markets,admission,socialAudience,documentHead} from './eligibility.mjs';
 export {effective,markets};
 const base={countries:[],minimumAge:18,accounts:false,social:false,events:false,overrides:{}};
 const defaults={...base,revision:0};
@@ -65,7 +65,10 @@ export function releaseGuard(origin) {
       const rule=sandbox?current:p.rules[req.grant.country];
       const {social,events}=rule;
       if(!social && /^\/privacy\/?$/i.test(req.path) && (req.body?.social || req.body?.rankings))return res.sendStatus(403);
-      if(/^\/(?:friends?|challenges?|ghost|board)(?:\/|$)/i.test(req.path) && !social)return res.sendStatus(403);
+      if(/^\/(?:friends?|challenges?|ghost|board)(?:\/|$)/i.test(req.path)){
+        if(!social)return res.sendStatus(403);
+        if(!sandbox)req.audience=socialAudience(p);
+      }
       if(!events && (/^\/checkin\/?$/i.test(req.path) || (req.body?.kind||req.query?.kind) && (req.body?.kind||req.query.kind)!=='campaign'))return res.sendStatus(403);
     }
     next();

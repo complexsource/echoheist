@@ -8,7 +8,14 @@ const integer=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
 const friends='((a=? AND b=?) OR (a=? AND b=?))';
 const pair=(a,b)=>[a,b,b,a];
 
-export async function board(rules,params,id) {
+// Staff and isolated fixtures do not serve the public player audience.
+const internal={sql:'1',args:[]};
+async function shared(q,a,b,audience){
+  await requireSocial(q,a,b);
+  if(audience)check((await q("SELECT 1 FROM players p WHERE p.id=? AND "+audience.sql,[b,...audience.args])).length,403);
+}
+
+export async function board(rules,params,id,audience=internal) {
   const {kind,sort,friend='',crew}=params,level=Number(params.level),mode=Number(params.mode);
   const weekly=kind==='weekly',fast=sort==='time',day=today();
   check(['campaign','weekly','daily','relay'].includes(kind)&&integer(mode,0,2)&&integer(level,0,10));
@@ -20,6 +27,7 @@ export async function board(rules,params,id) {
   if(friend){terms.push('s.id=?');args.push(friend);}
   terms.push('EXISTS(SELECT 1 FROM player_sharing c WHERE c.id=s.id AND c.notice=? AND c.rankings=1)');
   args.push(notice);
+  terms.push(audience.sql);args.push(...audience.args);
   if(id){terms.push('NOT EXISTS(SELECT 1 FROM player_blocks x WHERE (x.owner=? AND x.blocked=s.id) OR (x.owner=s.id AND x.blocked=?))');args.push(id,id);}
   if(crew==='true'){
     terms.push('(s.id=? OR EXISTS(SELECT 1 FROM friends WHERE confirmed=1 AND ((a=? AND b=s.id) OR (b=? AND a=s.id))))');
@@ -41,7 +49,7 @@ export function competition(rules) {
     await transaction(async q=>{
       const players=await q('SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE',[id,other]);
       check(players.length===2);
-      if(action!=='remove'){await canInteract(q,id,other);await requireSocial(q,id,other);}
+      if(action!=='remove'){await canInteract(q,id,other);await shared(q,id,other,req.audience);}
       if(action==='remove'){
         await q('DELETE FROM friends WHERE '+friends,pair(id,other));
         await q('DELETE FROM challenges WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)',pair(id,other));
@@ -58,11 +66,12 @@ export function competition(rules) {
   });
   api.get('/friends',async(req,res)=>{
     const id=req.player;
+    const {sql,args}=req.audience||internal;
     const rows=await query(`SELECT p.id,p.name,p.avatar,IF(f.confirmed=1,'friend',IF(f.a=?,'sent','invite')) status
       FROM friends f JOIN players p ON p.id=IF(f.a=?,f.b,f.a)
-      WHERE (f.a=? OR f.b=?) AND
+      WHERE (f.a=? OR f.b=?) AND ${sql} AND
         (SELECT COUNT(*) FROM player_sharing WHERE id IN (f.a,f.b) AND social=1 AND notice=?)=2
-        ORDER BY f.confirmed,f.b=? DESC,p.name`,[id,id,id,id,notice,id]);
+        ORDER BY f.confirmed,f.b=? DESC,p.name`,[id,id,id,id,...args,notice,id]);
     res.json({rows});
   });
   api.post('/challenge',async(req,res)=>{
@@ -71,7 +80,7 @@ export function competition(rules) {
     await transaction(async q=>{
       check((await q('SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE',[id,other])).length===2,404);
       await canInteract(q,id,other);
-      await requireSocial(q,id,other);
+      await shared(q,id,other,req.audience);
       check((await q('SELECT a FROM friends WHERE confirmed=1 AND '+friends+' FOR UPDATE',pair(id,other))).length,403);
       const [s]=await q(`SELECT points,ms,tape FROM scores s JOIN players p ON p.id=s.id WHERE s.id=? AND level=? AND mode=?
         AND kind='campaign' AND version=? AND fast=0 AND p.hidden=0`,[id,level,mode,version]);
@@ -83,10 +92,11 @@ export function competition(rules) {
     res.sendStatus(204);
   });
   api.get('/challenges',async(req,res)=>{
+    const {sql,args}=req.audience||internal;
     const rows=await query(`SELECT sender id,p.name,p.avatar,level,mode,points,ms FROM challenges JOIN players p ON p.id=sender
-      WHERE recipient=? AND expires>? AND version=? AND p.hidden=0 AND
+      WHERE recipient=? AND expires>? AND version=? AND p.hidden=0 AND ${sql} AND
       (SELECT COUNT(*) FROM player_sharing WHERE id IN (sender,recipient) AND social=1 AND notice=?)=2
-      ORDER BY expires DESC LIMIT 50`,[req.player,now(),version,notice]);
+      ORDER BY expires DESC LIMIT 50`,[req.player,now(),version,...args,notice]);
     res.json({rows});
   });
   api.post('/race',async(req,res)=>{
@@ -126,14 +136,14 @@ export function competition(rules) {
     res.json({points,ms,changed});
   });
   api.get('/board',async(req,res)=>{
-    const rows=await board(rules,req.query,req.player);
+    const rows=await board(rules,req.query,req.player,req.audience);
     res.json(req.query.details==='true'?{rows}:rows.map(({id,points,ms})=>({id,points,ms})));
   });
   api.get('/ghost/:id',async(req,res)=>{
     const id=req.params.id,level=Number(req.query.level),mode=Number(req.query.mode);
     check(validId(id)&&integer(level,1,10)&&integer(mode,0,2));
     await canInteract(query,req.player,id);
-    if(req.player!==id)await requireSocial(query,req.player,id);
+    if(req.player!==id)await shared(query,req.player,id,req.audience);
     if(req.player!==id)check((await query('SELECT 1 FROM friends WHERE confirmed=1 AND '+friends,pair(req.player,id))).length,403);
     const [run]=req.query.invite==='true'?
       await query(`SELECT tape FROM challenges JOIN players p ON p.id=sender WHERE sender=? AND recipient=? AND level=?

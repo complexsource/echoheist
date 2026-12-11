@@ -21,6 +21,25 @@ nodemailer.createTransport=options=>{
 Object.assign(process.env,{ECHO_SMTP_USER:'echoheist@cxsource.tech',ECHO_SMTP_PASSWORD:bytes(24),
  ECHO_EMAIL_SECRET:bytes(32),GOOGLE_CLIENT_ID:'test-id',GOOGLE_CLIENT_SECRET:bytes(24),
  APPLE_CLIENT_ID:'test-service',APPLE_CLIENT_SECRET:bytes(24)});
+// Local issuer fixture. Exercise the real code exchange, signature, nonce and
+// session checks without letting the container contact a provider.
+const oauth=generateKeyPairSync('rsa',{modulusLength:2048});
+let exchange=null;
+globalThis.fetch=async (url,options)=>{
+ const target=String(url);
+ if(['https://www.googleapis.com/oauth2/v3/certs','https://appleid.apple.com/auth/keys'].includes(target)){
+   return Response.json({keys:[{...oauth.publicKey.export({format:'jwk'}),kid:'test',alg:'RS256'}]});
+ }
+ const {name,params}=exchange,google=name==='Google',body=options.body;
+ assert.equal(target,google?'https://oauth2.googleapis.com/token':'https://appleid.apple.com/auth/token');
+ assert.equal(body.get('redirect_uri'),params.get('redirect_uri'));
+ if(google)assert.equal(Buffer.from(hash(body.get('code_verifier')),'hex').toString('base64url'),params.get('code_challenge'));
+ const nonce=body.get('code')==='mismatch'?bytes(32):params.get('nonce');
+ const id_token=await new SignJWT({nonce}).setProtectedHeader({alg:'RS256',kid:'test'})
+  .setSubject('qa-'+name).setIssuer(google?'https://accounts.google.com':'https://appleid.apple.com')
+  .setAudience(params.get('client_id')).setIssuedAt().setExpirationTime('90s').sign(oauth.privateKey);
+ return Response.json({id_token});
+};
 const {query,hash,now}=await import('./db.mjs');
 const {changePolicy,policy}=await import('./launch.mjs');
 const set=async (other={})=>changePolicy({revision:(await policy()).revision,reason:'Controlled adult eligibility test',
@@ -101,6 +120,15 @@ for(const name of ['Google','Apple']){
  await call(start,403);
  const cookie=redirect.h['set-cookie'][0].split(';')[0];
  await call('/callback/'+name+'?code=bad&state=wrong',400,null,{Cookie:cookie});
+ exchange={name,params};
+ const callback='/callback/'+name+'?state='+params.get('state')+'&code=';
+ await call(callback+'mismatch',401,null,{Cookie:cookie});
+ const result=await call(callback+'test',200,null,{Cookie:cookie});
+ const code=result.raw.match(/>([A-F0-9]{16})<\/strong>/)[1];
+ await call(callback+'test',403,null,{Cookie:cookie});
+ const linked=(await call('/api/provider',200,{code,restore:false},second)).json();
+ second={Authorization:'Bearer '+linked.token};
+ assert((await call('/api/me',200,null,second)).json()[name.toLowerCase()+'Linked']);
 }
 const msg={email:'qa@echo.invalid'};
 await call('/api/email',403,msg);
@@ -120,11 +148,28 @@ await query('DELETE FROM mail_cooldowns');
 await call('/api/email',204,msg,other);
 const recovered=(await call('/api/provider',200,{code:sent.text.match(/code is ([A-F0-9]{16})/)[1],restore:true},other)).json();
 assert.equal(recovered.id,linked.id);
-console.log('PASS session-bound Apple and Google redirects, mismatched state denial, email link, cooldown, restore and replay rejection');
+console.log('PASS simulated Apple and Google signature, nonce, state and linking, email link, cooldown, restore and replay rejection');
 await call('/api/checkin',200,{},second);
 await call('/api/board?level=1&mode=1&kind=campaign',200,null,second);
 const choices=(await call('/api/privacy',200,null,second)).json();
 await call('/api/privacy',200,{...choices,social:true,rankings:true},second,'PUT');
+const peer=await enroll(),me=(await call('/api/me',200,null,peer)).json();
+await call('/api/privacy',200,{...me.privacy,social:true,rankings:true},peer,'PUT');
+await call('/api/friend',204,{action:'request',id:me.id},second);
+await call('/api/friend',204,{action:'accept',id:linked.id},peer);
+const version=(await call('/health')).json().rules;
+await query("INSERT INTO scores(id,level,mode,kind,period,fast,version,points,ms,tape) VALUES(?,1,1,'campaign',0,0,?,300,8000,'sample')",[me.id,version]);
+await call('/api/challenge',204,{id:linked.id,level:1,mode:1},peer);
+const views=['/api/board?level=1&mode=1&kind=campaign&details=true','/api/friends','/api/challenges'];
+for(const path of views)assert((await call(path,200,null,second)).json().rows.some(r=>r.id===me.id));
+const replay='/api/ghost/'+me.id+'?level=1&mode=1';
+await call(replay,200,null,second);
+await query('UPDATE online_access SET expires=? WHERE session_hash=?',[now()-1,hash(peer.Authorization.slice(7))]);
+for(const path of views)assert(!(await call(path,200,null,second)).json().rows.some(r=>r.id===me.id));
+await call(replay,403,null,second);
+await call('/api/friend',403,{action:'request',id:me.id},second);
+await call('/api/account',204,null,peer,'DELETE');
+console.log('PASS expiration hides existing scores, replay, challenges and friends from eligible peers');
 await decide({action:'revoke'},204);
 await call('/api/me',403,null,second);
 assert.equal((await call('/api/privacy',200,null,second)).json().social,false);
