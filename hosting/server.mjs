@@ -69,7 +69,7 @@ app.use(express.static(web,{index:false,maxAge:0}));
 app.use((req,res)=>res.sendStatus(404));
 app.use((err,req,res,next)=>{
   if(res.headersSent)return next(err);
-  const status=err.status>=400&&err.status<=499?err.status:500;
+  const status=Number.isInteger(err.status) && ((err.status>=400&&err.status<=499)||err.status===503)?err.status:500;
   if(status===500)console.error('Server error',err.code||err.name);
   res.sendStatus(status);
 });
