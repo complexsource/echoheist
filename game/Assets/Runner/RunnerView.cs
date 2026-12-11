@@ -43,20 +43,22 @@ namespace ShadowRunner
         float StickRadius=>profile.ControlRadius(0);
         readonly float[] pressed=new float[3];
         readonly int[] tape=new int[HeistRules.TapeLimit], race=new int[HeistRules.TapeLimit];
-        const string TapeKey="echo.tape.6";
+        const string TapeKey="echo.tape.7", OldTapeKey="echo.tape.6";
         int frames, raceSize, raceFrame, tab, item, badgePage, focusVault, earned;
         bool eligible, faster;
         string guestTape;
         float turn;
         static readonly string[] Causes={"RESET","LOST IN THE PIT","CAUGHT BY PATROL","ELECTRIC ARC","CAUGHT IN PRESS","LASER GRID","TIME UP"};
-        string BestTape=>"echo.fast.6."+game.Mode+"."+game.Level;
+        string BestTape=>"echo.fast.7."+game.Mode+"."+game.Level;
+        string OldBestTape=>"echo.fast.6."+game.Mode+"."+game.Level;
         bool Campaign=>!practice && !game.Daily && !game.Weekly;
         void ResetRival(){
             raceFrame=0;art.Rival=null;
-            raceSize=!game.Continued && !guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(BestTape,""),race):0;
+            bool legacy=guestTape==null && !PlayerPrefs.HasKey(BestTape) && PlayerPrefs.HasKey(OldBestTape);
+            raceSize=!game.Continued && !guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(legacy?OldBestTape:BestTape,""),race):0;
             guestTape=null;
             if(raceSize>0){
-                art.Rival=new RunnerGame(game.Level,game.Mode);
+                art.Rival=new RunnerGame(game.Level,game.Mode){RuleSet=legacy?6:HeistRules.Version};
                 while(raceFrame<frames && raceFrame<raceSize)HeistRules.Apply(art.Rival,race[raceFrame++]);
             }
         }
@@ -229,7 +231,7 @@ namespace ShadowRunner
             PlayerPrefs.SetString(TapeKey,eligible?HeistRules.Encode(tape,frames):"");
             PlayerPrefs.SetString(Run,JsonUtility.ToJson(game));PlayerPrefs.Save();saved=Time.unscaledTime;
         }
-        void Forget(){PlayerPrefs.DeleteKey(TapeKey);PlayerPrefs.DeleteKey(Run);PlayerPrefs.DeleteKey(Slot);}
+        void Forget(){PlayerPrefs.DeleteKey(OldTapeKey);PlayerPrefs.DeleteKey(TapeKey);PlayerPrefs.DeleteKey(Run);PlayerPrefs.DeleteKey(Slot);}
         void StartRun(int level,bool resume=false,bool timed=false,int relay=-1,bool training=false,bool watch=false)
         {
             guide=watch;
@@ -244,7 +246,9 @@ namespace ShadowRunner
             game=new RunnerGame(level,guide || timed || relay>=0?1:profile.Mode,timed){Weekly=relay>=0,Leg=relay};
             if(resume) {
                 try {
+                    game.RuleSet=6; // absent in builds before 15
                     JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(Run),game);
+                    if(game.RuleSet!=6 && game.RuleSet!=HeistRules.Version)throw new ArgumentException();
                     game.Upgrade();
                     if(game.Level!=level || game.Weekly || game.Won || game.Failed && !game.CanContinue || game.Daily || game.checkpoint<0 || game.checkpoint>=game.Deck.Length ||
                       game.Written<0 || game.Read<0 || game.Read>game.ReplayEnd || game.ReplayEnd>game.Written ||
@@ -258,7 +262,7 @@ namespace ShadowRunner
             if(practice)game.Lives=-1;
             game.Day=HeistProfile.Today;game.AutoJump=!guide && (practice || Campaign) && (profile.Assist || game.Mode==0); game.Emit=Feedback;
             frames=resume?HeistRules.Decode(PlayerPrefs.GetString(TapeKey,""),tape):0;
-            eligible=!game.Continued && !game.Failed && (!resume || !game.Playing || frames>0) && (!game.AutoJump || game.Mode==0);
+            eligible=game.RuleSet==HeistRules.Version && !game.Continued && !game.Failed && (!resume || !game.Playing || frames>0) && (!game.AutoJump || game.Mode==0);
             ResetRival();art.Victory=0;
             ResetNearby();
             if(theme!=game.Map.Theme)

@@ -101,6 +101,8 @@ namespace ShadowRunner
                 if(game.Ground==game.Map.Roof)return "Reach the cyan portal to escape.";
                 return null;
             }
+            if(game.CacheReady)return game.Ground==game.Map.CacheRoute.Bottom && Abs(game.X-game.Map.CacheRoute.X)<100?
+                "Climb the blue ladder for a shortcut.":"Climb the blue shortcut or enter the gate.";
             if(game.Open)return "Enter the glowing gate to unlock the rooftop route.";
             if(game.CanCastLink)return "Tap Echo now. Stay on this pad until both light up.";
             if(!game.Linked && game.OnLink)return game.Echo>0?"Hold this pad while the copy crosses the other.":"Cross to the other violet pad in 3.6 seconds.";

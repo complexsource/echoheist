@@ -76,9 +76,9 @@ namespace ShadowRunner
             Panel(185,173,903,635,Slate,23);
             for(int i=0;i<game.Ladders.Length;i++){
                 var a=game.Ladders[i];
-                if(i==m.Bypass && !game.Express)continue;
+                if(i==m.Bypass && !game.Express || i>=m.CacheLadder && !game.Secret)continue;
                 float y=Y(game.Deck[a.Top].Y);
-                Box(X(a.X)-3,y,6,Y(game.Deck[a.Bottom].Y)-y,game.CanClimb(i)?Gold:Line,2);
+                Box(X(a.X)-3,y,6,Y(game.Deck[a.Bottom].Y)-y,i>=m.CacheLadder?Ice:game.CanClimb(i)?Gold:Line,2);
             }
             for(int i=0;i<game.Deck.Length;i++){
                 var d=game.Deck[i];
@@ -93,13 +93,14 @@ namespace ShadowRunner
             }
             if(m.Relay>=0)Dot(X(m.RelayX),Y(game.Deck[m.Relay].Y)-8,9,game.Charged?Mint:Gold);
             if(m.LinkDeck>=0)foreach(int x in new[]{m.LinkA,m.LinkB})Dot(X(x),Y(game.Deck[m.LinkDeck].Y)-7,7,game.Linked?Mint:Lilac);
+            if(game.CacheReady)Mark(3,X(m.CacheRoute.X),Y(game.Deck[m.CacheRoute.Bottom].Y)-15,14,Ice);
             if(game.Ascending)Mark(11,X(m.Beacon),Y(game.GoalY)-14,15,Mint);
             else Mark(11,X(game.Exit),Y(game.ExitY)-15,15,game.Open?Mint:Grey);
             Dot(X(game.X),Y(game.Y)-7,14,Ink);Dot(X(game.X),Y(game.Y)-7,10,White);
             if(game.Echo>0)Dot(X(game.EchoX),Y(game.EchoY)-6,8,Lilac);
             Text(1137,216,360,63,game.Ascending?"ROOFTOPS":"LOWER VAULT",39,Ice);
             Text(1137,280,360,61,game.Count+" / "+game.Gems.Length+" CRYSTALS",31,Gold);
-            string[] labels={"Your position","Visited deck","Loot or relay","Echo or link","Active gate"};
+            string[] labels={"Your position",game.Secret?"Deck / shortcut":"Visited deck","Loot or relay","Echo or link","Active gate"};
             Color[] hues={White,Ice,Gold,Lilac,Mint};
             for(int i=0;i<labels.Length;i++){
                 Dot(1150,406+i*58,9,hues[i]);Text(1179,381+i*58,328,50,labels[i],30,White,false,true);
@@ -122,7 +123,12 @@ namespace ShadowRunner
         void Navigator(){
             if(game.Echo>0)Direction(game.EchoX,game.EchoY-50,Lilac,2);
             if(game.Ascending && !game.SummitReady)Direction(game.Map.RelayX,game.Deck[game.Map.Relay].Y-48,Gold,11);
-            else if(game.Open)Direction(game.GoalX,game.GoalY-63,Mint,11);
+            else if(game.Open){
+                var alt=game.Map.CacheRoute;
+                if(game.CacheReady && !game.Ascending && Abs(game.X-alt.X)+Abs(game.Y-game.Deck[alt.Bottom].Y)<Abs(game.X-game.Exit)+Abs(game.Y-game.ExitY))
+                    Direction(alt.X,game.Deck[alt.Bottom].Y-56,Ice,3);
+                else Direction(game.GoalX,game.GoalY-63,Mint,11);
+            }
             else if(game.Gems.Length-game.Count<=3 && !game.All){
                 float best=float.MaxValue;int pick=-1;
                 for(int i=0;i<game.Gems.Length;i++){

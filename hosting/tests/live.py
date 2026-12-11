@@ -20,7 +20,7 @@ def check(path, status=200, method='GET'):
 
 if __name__ == '__main__':
     headers, data = check('/health')
-    assert json.loads(data) == {'game': 'Echo Heist', 'version': '1.0.0', 'rules': 6}
+    assert json.loads(data) == {'game': 'Echo Heist', 'version': '1.0.0', 'rules': 7}
     print('PASS trusted HTTPS and live database connection')
     _, home = check('/')
     assert b"src='/hub.js'" in home and b'echoPlayer.boot' in home

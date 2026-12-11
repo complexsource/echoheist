@@ -188,7 +188,9 @@ namespace ShadowRunner
             {
                 var link=game.Ladders[j];
                 bool service=j>=game.Map.PatrolRoutes;
-                if(tier>=0){
+                bool cache=j>=game.Map.CacheLadder;
+                if(cache ? tier!=(j==game.Map.CacheLadder?97:98) : tier==97 || tier==98)continue;
+                if(tier>=0 && !cache){
                     if(j==game.Map.Bypass ? tier!=99 : tier==99 || (game.Row(link.Top)-1)/3!=tier)continue;
                     service=j==game.Map.Bypass || link.Top==game.Map.Stash || link.X!=(link.Top==game.Map.Entry?game.Exit:game.Map.Spine[game.Row(link.Top)-2]);
                 }
@@ -197,14 +199,21 @@ namespace ShadowRunner
             float x=link.X, top=game.Deck[link.Top].Y, bottom=game.Deck[link.Bottom].Y;
             for(int side=-1;side<=1;side+=2)
             {
-                m.Bar(x+side*21,-(top+bottom)/2,-3,10,bottom-top+12,11,service?0x22dec5:0xffaf14);
-                m.Bar(x+side*21-2,-(top+bottom)/2,-9,2,bottom-top+7,2,service?0x99fff7:0xffdc74,0,.8f);
+                m.Bar(x+side*21,-(top+bottom)/2,-3,10,bottom-top+12,11,cache?0x3585d2:service?0x22dec5:0xffaf14);
+                m.Bar(x+side*21-2,-(top+bottom)/2,-9,2,bottom-top+7,2,cache?0xb3efff:service?0x99fff7:0xffdc74,0,.8f);
             }
-            for(float y=top+14;y<bottom;y+=31) m.Bar(x,-y,-2,42,7,9,service?0x38ead9:0xffb520);
+            for(float y=top+14;y<bottom;y+=31) m.Bar(x,-y,-2,42,7,9,cache?0x86d9ff:service?0x38ead9:0xffb520);
+              if(cache){
+                  // Double chevron and capped feet distinguish the shortcut without relying on color.
+                  for(int side=-1;side<=1;side+=2){
+                      m.Bar(x+side*22,-bottom+5,-12,16,18,10,0x234573);
+                      for(int k=0;k<2;k++)m.Bar(x+side*10,-bottom+36+k*16,-16,24,6,5,0xaffaff,-side*32,1);
+                  }
+              }
             }
             // Bake fixed geometry directly into one GPU submission. Only decks that
             // move, disappear or unlock during play require separate objects.
-            if(!bridge && tier!=99)for(int i=0;i<game.Deck.Length;i++){
+            if(!bridge && tier<97)for(int i=0;i<game.Deck.Length;i++){
                 var f=game.Deck[i];
                 if(tier<0?(painted || i>=game.Map.BaseDecks):i<game.Map.BaseDecks || (game.Row(i)-1)/3!=tier)continue;
                 if(f.Surface==Surface.Phase || f.Surface==Surface.Bridge)continue;
@@ -265,6 +274,11 @@ namespace ShadowRunner
                     float sign=f.Surface==Surface.Left?-1:1;
                     for(int z=-1;z<=1;z+=2)m.Bar(x+sign*46,-19+z*5,-35,16,5,4,light,-z*sign*35,1);
                 }
+                if(f.Surface==Surface.Ice){
+                    // Frost facets and a high-contrast braking seam.
+                    m.Bar(x-12,-14,-38,42,3,2,0xb4fbff,16,.58f);
+                    m.Bar(x+12,-17,-38,23,3,2,0x84cdf0,-32,.45f);
+                }
                 if(f.Surface==Surface.Phase)for(int a=-2;a<=2;a++)m.Bar(x+a*18,-21,-35,8,26,3,0xff8230,-30,.6f);
             }
             for(int k=-1;k<=1;k+=2){
@@ -283,6 +297,14 @@ namespace ShadowRunner
                 }
             }
             return m.Finish("Exit gate");
+        }
+        public static Mesh BalanceWeight()
+        {
+            var m=new RunnerMesh();
+            m.Bar(0,0,0,56,85,28,0x14253e);
+            for(int j=-2;j<=2;j++)m.Bar(0,j*15,-12,61,10,11,0x708da3);
+            for(int k=-1;k<=1;k+=2)m.Bar(k*22,0,-21,7,82,7,0xffb350,0,.64f);
+            return m.Finish("Lift counterweight");
         }
         public static Mesh Piston()
         {

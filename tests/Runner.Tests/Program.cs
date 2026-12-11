@@ -205,7 +205,7 @@ if(args.Length==0){
         Check(!g.CanClimb(m.BaseLadders) && !g.Solid(m.Entry),"Unpowered gate");
         g.Panels=new float[m.BaseDecks];Array.Resize(ref g.Bots,m.BaseBots);g.Upgrade();
         Check(g.Bots.Length==m.Bots.Count && g.Panels.Length==g.Deck.Length,"Legacy resume");
-        for(int j=m.BaseLadders;j<m.Ladders.Count;j++){
+        for(int j=m.BaseLadders;j<m.CacheLadder;j++){
             g=new RunnerGame(n){Ascending=true,Express=true,Invincible=20};
             var a=g.Ladders[j];g.Ground=a.Bottom;g.X=a.X;g.Y=g.Deck[a.Bottom].Y;
             for(int f=0;f<105 && g.Ground!=a.Top;f++)Step(0,-1);
@@ -228,6 +228,30 @@ if(args.Length==0){
         Check(g.Ground==m.Entry && g.Hits==1 && g.Falls==1 && g.Respawn>0,"Checkpoint recovery");
     }
     Check(express==8,"Missing express routes");
+    int cachePaths=0;
+    for(int level=1;level<=10;level++){
+        for(int mode=0;mode<3;mode++){
+            var m=new Vault(level);
+            for(int i=m.CacheLadder;i<m.Ladders.Count;i++){
+                var l=m.Ladders[i];
+                g=new RunnerGame(level,mode){Invincible=40,Ground=l.Bottom,Ascending=i>m.CacheLadder,Linked=true};
+                g.X=l.X;g.Y=g.Deck[l.Bottom].Y;
+                Check(!g.CanClimb(i),"Early cache ladder");
+                g.Secret=true;
+                Check(!g.CanClimb(i),"Bypassed gem requirement");
+                g.Count=g.Gems.Length;g.Switches=(1<<m.Plates.Count)-1;
+                g.RuleSet=6;Check(!g.CanClimb(i),"Changed restored v6 route");
+                g.RuleSet=HeistRules.Version;Check(g.CanClimb(i),"Missing shortcut");
+                for(int f=0;f<120 && g.Ground!=l.Top;f++)Step(0,-1);
+                Check(g.Ascending && g.Ground==l.Top,"Cache ladder climb "+level+"/"+i);
+                Check(i!=m.CacheLadder || g.SideExit && g.Score>=250,"Missing entry reward");
+                Check(m.Relay<0 || g.Charged || !g.SummitReady,"Shortcut bypassed rooftop relay");
+                cachePaths++;
+            }
+        }
+    }
+    Check(cachePaths==60,"Cache routes in all difficulty modes");
+    Console.WriteLine("PASS 10 alternate escapes and 10 extra rooftop routes in all modes, original gates retained");
     Console.WriteLine($"PASS 40 wall run/dash cases, {ladders} rooftop climbs, {express} Echo shortcuts, stashes, checkpoints, score and save migration");
     int maintenance=0;
     for(int level=1;level<=10;level++){

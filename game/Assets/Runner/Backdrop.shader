@@ -10,7 +10,7 @@ Shader "Runner/Stage"
    #pragma fragment frag
    #include "UnityCG.cginc"
    sampler2D _MainTex,_Sky;
-   float4 _Eye;
+   float4 _Eye, _Grade;
    float _Summit;
    float _Heat, _Moment, _Unlocked;
    float4 _Gate, _Framing;
@@ -96,6 +96,13 @@ Shader "Runner/Stage"
       sky+=half3(.21,.63,.95)*saturate(1.-lane*107.)*smoothstep(.907,.998,flyer)*_Motion;
       c=lerp(c,sky,1.-smoothstep(-27.,72.,p.y));
     }
+    // The sky warms towards extraction. The grade affects scenery only,
+    // leaving gameplay colors and the safe/danger states independent.
+    half rise=saturate((72.-p.y)/max(260.,-_Summit));
+    half3 grade=_Grade.rgb;
+    half horizon=saturate(1.-abs(v.uv.x-.56)*1.55);
+    c*=lerp(half3(.70,.70,.76)+grade*.30,half3(.76,.76,.82)+grade*.30,rise);
+    c+=grade*(horizon*horizon)*(.021+rise*.080);
     // End caps stay at the physical walls, with any extra bleed under a cutout.
     float edge=max(-p.x,p.x-1672.);
     if(edge>-3.){
