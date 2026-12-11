@@ -4,6 +4,8 @@
 
 Version 1.4 adds private climbing routes, responsive contact poses, new ability icons, a redesigned vault map, live score feedback and eleven rotating daily objectives. It retains the Operation Daybreak campaign ending, guided practice and mastery track. The [1.2 playtest](https://complexsource.github.io/echoheist/echo-heist/1.2/) remains available. Treat the two browser paths as separate save locations.
 
+For changed bookmarks, website saves or deployment details, see [Echo Heist addresses and saved games](docs/DEPLOYMENT-MIGRATION.md).
+
 ## Your first heist
 
 Collect all the crystals and activate any amber floor switches. The exit lights up when the vault is ready. The three stars reward escape, a clean run and beating the target time. The ten vaults introduce ladders, rail crossings, a lift, ice, conveyors, timed hazards, collapsing decks and a Warden who gets faster as you collect crystals.
@@ -75,7 +77,7 @@ Reactor Zero 0.2.0 is a ten-level, portrait 3D campaign for Android, iPhone and 
 
 ## Play on iPhone
 
-Open [Reactor Zero in Safari](https://complexsource.github.io/echoheist/) in portrait. No Apple Developer membership, installation or TestFlight invitation is required. For a Home Screen shortcut, use **Share → Add to Home Screen**. The game needs an internet connection to load. [Unity supports iOS Safari 15 and newer](https://docs.unity3d.com/6000.3/Documentation/Manual/webgl-browsercompatibility.html).
+Open [Reactor Zero in Safari](https://complexsource.github.io/echoheist/reactor-zero/) in portrait. No Apple Developer membership, installation or TestFlight invitation is required. For a Home Screen shortcut, use **Share → Add to Home Screen**. The game needs an internet connection to load. [Unity supports iOS Safari 15 and newer](https://docs.unity3d.com/6000.3/Documentation/Manual/webgl-browsercompatibility.html).
 
 Choose **Levels** to jump to any of the ten chambers in the web player. **Watch example** demonstrates the whole three-run solution without awarding points. Drag on the left to steer, then tap **Lock Run** on A and B in turn. On the third run, collect the core and return to the exit. Scores and stars are local to this browser. Clearing the site's data can erase them.
 

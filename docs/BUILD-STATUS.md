@@ -25,7 +25,7 @@ The reference clears total 39,076 points and 30 stars. The installed game starts
 
 ### Browser player
 
-[Play Reactor Zero](https://complexsource.github.io/echoheist/) on GitHub Pages. Unity produced the 3D WebAssembly player from the same scene and rules as the native builds. The web selector opens all ten chambers immediately. The native players retain their progressive unlocks. The seven served files at Pages commit `b1329b9` matched the local build byte for byte. Together they total about 4.86 MB.
+[Play Reactor Zero](https://complexsource.github.io/echoheist/reactor-zero/) on GitHub Pages. Unity produced the 3D WebAssembly player from the same scene and rules as the native builds. The web selector opens all ten chambers immediately. The native players retain their progressive unlocks. The seven served files at Pages commit `b1329b9` matched the local build byte for byte. Together they total about 4.86 MB.
 
 - The mobile WebKit test on Windows selected each chamber by touch and completed all ten examples. Each finished at the tick count above with zero hits. The Windows WebKit test browser lacks Web Audio, so this run also checked the silent fallback.
 - Chrome with mobile touch emulation completed the first and last examples. Additional checks covered simultaneous steering and dash, pause and the portrait prompt after rotation.
