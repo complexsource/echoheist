@@ -16,7 +16,9 @@ namespace EchoHeist
         }
         void ChangeTab(int index){
             ClearSafety();section=index;secret=confirm="";banner="";signIn=false;offset=0;rows=Array.Empty<Row>();wardrobe=profile.Style;
+            signInLink="";
             if(OnlineAllowed && index>=1 && index<=3)ListRows();
+            if(index==5 && !OnlineAllowed)CheckAccess();
         }
         void Portrait(float x,float y,int index,int size){
             int i=Clamp(index,0,5);
@@ -37,7 +39,7 @@ namespace EchoHeist
             if(safety!=SafetyView.Closed && Ready)SafetyPanel();
             else if(section==0)Events();
             else if(section==4)Outfits();
-            else if(!OnlineAllowed)PrivacyPanel();
+            else if(!OnlineAllowed || !CanShare && section!=5)PrivacyPanel();
             else if(section==5)AccountPanel();
             else if(!Ready)ConnectPanel();
             else if((section==2 || section==3) && !FriendsEnabled){
@@ -70,10 +72,21 @@ namespace EchoHeist
                 }
                 return;
             }
-            Mark(12,1006,337,45,Ice);
-            Mid(473,412,1070,83,"PRIVATE PLAY",57,White);
-            Mid(477,511,1062,58,"Online accounts and sharing are restricted in this build.",34,Grey);
-            Mid(477,578,1062,55,"Play the campaign, collect rewards and race your own best.",32,White);
+            bool verify=admission!=null && admission.accountAccess && !OnlineAllowed;
+            Mark(12,1006,302,38,Ice);
+            Mid(473,349,1070,77,verify?"ONLINE ACCESS":"PRIVATE PLAY",52,White);
+            Mid(477,434,1062,58,verify?"A verified adult account is required. Guest play stays free.":"Play the campaign, earn rewards and race your best.",32,Grey);
+            if(origin!=""){
+                if(Button(555,529,426,78,verify?"CHECK AGE":"CHECK ACCESS",true,30) && !busy){
+                    if(verify)VerifyAge();else CheckAccess();
+                }
+                bool enter=verify && proofSecret!="";
+                if(Button(1002,529,460,78,enter?"ENTER CODE":"PRIVACY & HELP",false,30)){
+                    if(enter)Ask("admit","Private verification code");
+                    else Application.OpenURL(config.publicGame.TrimEnd('/')+"/privacy");
+                }
+                if(enter)Mid(477,611,1062,52,"Return with your private code within three minutes.",27,Mint);
+            }
             if(Button(555,698,426,91,"MY RECORDS",true,33,6)){aim=profile.Mode;Show(Page.Records);}
             if(Joined){
                 if(Button(1002,698,460,91,"DELETE ACCOUNT",false,32) && !busy)confirm="delete";
@@ -90,7 +103,7 @@ namespace EchoHeist
             Text(593,320,610,64,streak+" visits    /    Next drop +"+HeistProfile.VisitPrize(streak+1)+" CR",33,Grey,false,true);
             bool taken=profile.CheckDay>=day;
             if(Button(1200,277,340,94,taken?"COLLECTED":"COLLECT",!taken,37) && !taken && !busy){
-                if(Ready)Call("checkin","POST","{}",(s,r)=>{
+                if(Ready && CanEnterEvents)Call("checkin","POST","{}",(s,r)=>{
                     me=JsonUtility.FromJson<Account>(s);ClaimDrop(me.day,me.streak);
                 });else ClaimDrop(day,0);
             }
@@ -98,7 +111,7 @@ namespace EchoHeist
             var color=RGB(HeistProfile.Tints[4+season]);
             Text(478,469,690,71,HeistProfile.Festivals[season],51,color);
             Mid(1195,483,342,53,"WEEK "+(week%4+1)+"  /  4",29,Grey);
-            bool local=!OnlineAllowed, same=week==profile.LocalWeek;
+            bool local=!CanEnterEvents, same=week==profile.LocalWeek;
             int progress=Ready?me.seasonWins:local && profile.LocalSeason==week/4?HeistProfile.Bits(profile.LocalDistricts):0;
             Text(478,541,1028,53,profile.OwnStyle(4+season)?HeistProfile.Looks[4+season]+" unlocked. Equip it in Outfits.":
                 "Clear 6 different vaults this season for the "+HeistProfile.Looks[4+season]+" outfit.",32,White,false,true);
@@ -245,7 +258,9 @@ namespace EchoHeist
                 return;
             }
             if(signIn){
-                Mid(452,406,1114,70,"RETURN WITH YOUR ONE-TIME CODE",40,Mint);
+                if(signInLink!=""){
+                    if(Button(609,411,787,86,"OPEN SECURE SIGN-IN",true,32))Application.OpenURL(signInLink);
+                }else Mid(452,406,1114,70,"RETURN WITH YOUR ONE-TIME CODE",40,Mint);
                 if(Button(477,521,510,84,"LINK ACCOUNT"))Ask("link","Provider code");
                 if(Button(1004,521,531,84,"RESTORE ACCOUNT"))Ask("restore","Provider code");
                 if(Button(740,700,531,84,"CANCEL"))signIn=false;
@@ -260,9 +275,10 @@ namespace EchoHeist
             if(Button(473,591,340,77,reminders?"ALERTS   /   ON":"ALERTS   /   OFF",reminders,29))ToggleAlerts();
             if(Button(832,591,341,77,"SHARE STATS",false,30))ShareGame(false);
             if(Button(1191,591,348,77,"RATE GAME",false,30))RateGame();
-            if(me.google && Button(473,692,511,76,me.googleLinked?"GOOGLE LINKED":"SIGN IN WITH GOOGLE",false,29))Provider("Google");
-            if(me.apple && Button(1001,692,537,76,me.appleLinked?"APPLE LINKED":"SIGN IN WITH APPLE",false,29))Provider("Apple");
-            if(!me.google&&!me.apple)Mid(455,692,1100,76,"Device codes link phones. Privacy controls who sees your runs.",29,Grey);
+            if(me.google && Button(473,692,340,76,me.googleLinked?"GOOGLE LINKED":"GOOGLE",false,28))Provider("Google");
+            if(me.apple && Button(832,692,341,76,me.appleLinked?"APPLE LINKED":"APPLE",false,28))Provider("Apple");
+            if(me.email && Button(1191,692,348,76,me.emailLinked?"EMAIL LINKED":"EMAIL CODE",false,28))Ask("email","Your email address");
+            if(!me.google&&!me.apple&&!me.email)Mid(455,692,1100,76,"Device codes link phones. Privacy controls who sees your runs.",29,Grey);
             Mid(456,788,1104,70,(dirty?"BACKUP PENDING":"SYNCED")+"    /    "+mail.items.Count+" RUNS QUEUED    /    "+(IsLocal?"LOCAL SERVER":"ONLINE"),27,Mint);
         }
         void MakeCode(bool recovery){
@@ -271,10 +287,27 @@ namespace EchoHeist
         void EditName(string name,int avatar){
             Call("profile","PUT",JsonUtility.ToJson(new Form{name=name,avatar=avatar}),(s,r)=>{me=JsonUtility.FromJson<Account>(s);banner="Profile updated";});
         }
-        void Provider(string provider){signIn=true;Application.OpenURL(origin+"/signin/"+provider);}
+        void Provider(string provider){
+            Call("auth/start","POST",JsonUtility.ToJson(new Form{name=provider}),(s,r)=>{
+                signInLink=origin+"/signin/"+provider+"?start="+JsonUtility.FromJson<Reply>(s).code;signIn=true;
+            });
+        }
         void Entered(string action,string value){
             value=value.Trim();if(value==""||busy)return;
-            if(action=="friend")Social("request",value);
+            if(action=="admit" && proofSecret!=""){
+                bool returning=Joined;
+                Call("access/activate","POST",JsonUtility.ToJson(new Form{code=value.ToUpperInvariant(),verifier=proofSecret}),(s,r)=>{
+                    proofSecret=proofLink="";admission.active=true;InitDevice();
+                    if(!returning){Grant(s,true);return;}
+                    // Re-verifying this device must preserve unsent scores and the local save revision.
+                    token=JsonUtility.FromJson<Reply>(s).token;WriteAccess(AccountKey+"session",token);
+                    PlayerPrefs.Save();Sync();
+                },status=>banner="Check your private code or try a new age check.");
+            }else if(action=="email"){
+                Call("email","POST",JsonUtility.ToJson(new Form{email=value}),(s,r)=>{
+                    signIn=true;signInLink="";banner="Check your email. Your code expires in ten minutes.";
+                });
+            }else if(action=="friend")Social("request",value);
             else if(action=="name"&&Ready)EditName(value,me.avatar);
             else{
                 signIn=false;

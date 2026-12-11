@@ -4,9 +4,9 @@ import {check, now, hash, query, transaction} from './db.mjs';
 
 // Distribution and legal approval live outside the dashboard. Operators can
 // narrow the allowed set, but cannot override a missing approval or proof.
-import {effective,markets,admission} from './eligibility.mjs';
+import {effective,markets,admission,documentHead} from './eligibility.mjs';
 export {effective,markets};
-const base={countries:[],minimumAge:18,accounts:false,social:false,events:false};
+const base={countries:[],minimumAge:18,accounts:false,social:false,events:false,overrides:{}};
 const defaults={...base,revision:0};
 export function validatePolicy(body) {
   check(body && typeof body==='object' && !Array.isArray(body));
@@ -17,7 +17,15 @@ export function validatePolicy(body) {
   check([accounts,social,events].every(v=>typeof v==='boolean') && (accounts||!social&&!events));
   check(!accounts || countries.length>0);
   check(Object.keys(body).every(k=>Object.hasOwn(base,k)));
-  return {countries:[...countries].sort(),minimumAge,accounts,social,events};
+  const overrides=body.overrides??{};
+  check(typeof overrides==='object'&&!Array.isArray(overrides));
+  for(const [c,rule] of Object.entries(overrides)){
+    check(countries.includes(c)&&rule&&typeof rule==='object'&&!Array.isArray(rule)&&
+      Object.keys(rule).every(k=>['minimumAge','social','events'].includes(k))&&
+      Number.isInteger(rule.minimumAge)&&rule.minimumAge>=18&&rule.minimumAge<=21&&
+      typeof rule.social==='boolean'&&typeof rule.events==='boolean');
+  }
+  return {countries:[...countries].sort(),minimumAge,accounts,social,events,overrides};
 }
 export async function policy(q=query,locked=false) {
   const [row]=await q('SELECT revision,settings FROM launch_policy WHERE id=1'+(locked?' FOR UPDATE':''));
@@ -54,7 +62,8 @@ export function releaseGuard(origin) {
     }
     if(!sandbox||p.revision>0){
       if(sandbox&&!p.accounts)return res.sendStatus(403);
-      const social=sandbox?p.social:p.socialAccess,events=sandbox?p.events:p.eventAccess;
+      const rule=sandbox?current:p.rules[req.grant.country];
+      const {social,events}=rule;
       if(!social && /^\/privacy\/?$/i.test(req.path) && (req.body?.social || req.body?.rankings))return res.sendStatus(403);
       if(/^\/(?:friends?|challenges?|ghost|board)(?:\/|$)/i.test(req.path) && !social)return res.sendStatus(403);
       if(!events && (/^\/checkin\/?$/i.test(req.path) || (req.body?.kind||req.query?.kind) && (req.body?.kind||req.query.kind)!=='campaign'))return res.sendStatus(403);
@@ -65,13 +74,13 @@ export function releaseGuard(origin) {
 
 export function privacy(origin,limit){
   const router=Router();
-  const head='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Echo Heist | Delete account</title><style>body{max-width:36rem;padding:4rem 1.5rem;margin:auto;background:#071629;color:#f4f8fc;font:1.06rem/1.55 system-ui}h1{line-height:1.15}strong{color:#61f6db}input,button{font:inherit;border:0;border-radius:.6rem;padding:.8rem}input[type=password]{box-sizing:border-box;width:100%}button{background:#ffc452;font-weight:700;margin-top:1.4rem}label{display:block;margin:1rem 0}a{color:#6df8e5}</style><main><strong>ECHO HEIST</strong>';
+  const head=documentHead('Account deletion and sharing');
   router.use((req,res,next)=>{
     res.set({'Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"});next();
   });
   router.get('/',(req,res)=>res.type('html').send(head+
-    '<h1>Manage your online account</h1><p><a href="/privacy">Privacy notice</a> · <a href="/support">Support and appeals</a></p><p><a href="/delete-account/withdraw">Stop sharing and keep your save</a></p><h2>Delete your online account</h2><p>This permanently removes your cloud save, friends, account links, sessions and scores. Local progress on your devices stays separate. Security reports may be retained without your account link. Backup copies expire under the backup retention policy.</p>'+
-    '<p>On a signed-in device, go to Crew, then Account and Delete account. You can also confirm here with your 32-character recovery code. Device pairing codes cannot delete accounts.</p>'+
+    '<p>Choose whether to keep your progress or permanently remove your account. These options are available even while new sign-ins are paused.</p><p><a href="/privacy">Privacy notice</a> · <a href="/support">Support and appeals</a></p><p><a href="/delete-account/withdraw">Stop sharing and keep your save</a></p><h2>Delete your online account</h2><p>This permanently removes your cloud save, friends, account links, sessions and scores. Local progress on your devices stays separate. Security reports may be retained without your account link. Encrypted backup copies may persist until they rotate. If you lost your code or need help, contact <a href="mailto:echoheist@cxsource.tech">echoheist@cxsource.tech</a>. Never email your code.</p>'+
+    '<p>On a signed-in device, open Crew, choose Account, then Delete Account and confirm. You can also confirm here with your 32-character recovery code. Device pairing codes cannot delete accounts.</p>'+
     '<form method="post" action="/delete-account/"><label>Recovery code<input type="password" autocomplete="off" required name="code" maxlength="32" minlength="32" pattern="[a-fA-F0-9]{32}"></label>'+
     '<label><input type="checkbox" required name="confirm" value="yes"> I understand that I cannot undo this.</label><button>Delete online account</button></form></main></html>'));
   router.get('/withdraw',(req,res)=>res.type('html').send(head+

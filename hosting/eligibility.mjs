@@ -6,7 +6,9 @@ import {setSharing} from './sharing.mjs';
 import {Router,urlencoded} from 'express';
 import {check,hash,key,login,now,query,transaction} from './db.mjs';
 
-export const markets=['IN','US','GB','CA','AU'];
+// Additional two-letter territories must be reviewed separately before activation.
+const extras=(process.env.ECHO_EXTRA_MARKETS||'').split(',').filter(s=>/^[A-Z]{2}$/.test(s));
+export const markets=[...new Set(['IN','US','GB','CA','AU',...extras])];
 const hex=(v,n=64)=>typeof v==='string'&&v.length===n&&/^[A-F0-9]+$/.test(v);
 const notice=1,issuer=process.env.ECHO_AGE_ISSUER;
 function settings(){
@@ -25,11 +27,19 @@ const config=settings();
 export function effective(p){
   const countries=p.countries.filter(c=>config?.approved.includes(c));
   const accountAccess=p.accounts && countries.length>0;
-  return {accountAccess,socialAccess:accountAccess&&p.social,eventAccess:accountAccess&&p.events,
-    countries,minimumAge:p.minimumAge,revision:p.revision,advertising:false,purchases:false};
+  const socialMarkets=(process.env.ECHO_SOCIAL_MARKETS||'').split(',');
+  const eventMarkets=(process.env.ECHO_EVENT_MARKETS||'').split(',');
+  const rules=Object.fromEntries(countries.map(c=>{
+    const region=p.overrides?.[c];
+    return [c,{minimumAge:Math.max(p.minimumAge,region?.minimumAge||18),
+      social:accountAccess&&p.social&&region?.social!==false&&socialMarkets.includes(c),
+      events:accountAccess&&p.events&&region?.events!==false&&eventMarkets.includes(c)}];
+  }));
+  return {accountAccess,socialAccess:countries.some(c=>rules[c].social),eventAccess:countries.some(c=>rules[c].events),
+    countries,rules,minimumAge:p.minimumAge,revision:p.revision,advertising:false,purchases:false};
 }
 function valid(grant,p){
-  return p.accountAccess && grant && p.countries.includes(grant.country) && grant.threshold>=p.minimumAge &&
+  return p.accountAccess && grant && p.countries.includes(grant.country) && grant.threshold>=p.rules[grant.country].minimumAge &&
     grant.notice===notice && grant.expires>now() && grant.revision===p.revision && grant.authority===hash(issuer);
 }
 export async function admission(req,p){
@@ -48,11 +58,22 @@ function cookieHash(req){
   const secret=req.get('cookie')?.split(/;\s*/).find(s=>s.startsWith(cookie+'='))?.slice(cookie.length+1);
   check(hex(secret),403);return hash(secret);
 }
+export function documentHead(title){
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${title} | Echo Heist</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark;background:#061328}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 80% -18%,#13465d,transparent 52%),#061328;color:#d5e2ef;font:1.03rem/1.65 system-ui,sans-serif}
+main{max-width:47rem;margin:auto;padding:clamp(22px,5vw,60px) max(22px,env(safe-area-inset-left)) 70px;overflow-wrap:anywhere}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #39546b;padding-bottom:16px;font-weight:800;letter-spacing:.07em;color:white}
+small,footer{color:#a2bcd1;font-size:.88rem}h1,h2{color:#fff;line-height:1.14;letter-spacing:-.03em}h1{font-size:clamp(2rem,6vw,3.3rem);margin:36px 0 16px}h2{font-size:1.42rem;margin-top:30px}
+strong,a{color:#75ead7}a{text-underline-offset:4px}a:hover{color:white}input,select,button{max-width:100%;border:1px solid #68839b;background:#11263c;border-radius:.65rem;padding:.85rem;font:inherit}input[type=password]{width:100%}input[type=checkbox]{width:1.2rem;height:1.2rem;vertical-align:middle}
+button{background:#ffc859;border:none;color:#091328;font-weight:750;cursor:pointer}button:hover{background:#ffdd96}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #9affeb;outline-offset:4px}
+label{display:block;margin:1em 0}form,nav{padding:clamp(16px,3vw,25px);margin:26px 0 15px;border:1px solid #385770;background:#0a2037;border-radius:19px}nav{display:flex;flex-wrap:wrap;gap:10px 19px}code{color:#ffc859;font-size:1.35rem}
+</style><main><header><span>ECHO <strong>HEIST</strong></span><small>CXSOURCE</small></header><h1>${title}</h1>`;
+}
 export function screen(res,heading,body){
   res.set({'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
-    'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'}).type('html').send(
-    '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Echo Heist | '+heading+'</title>'+
-    '<style>body{background:#061426;color:#ecf7ff;font:1.06rem/1.6 system-ui;margin:0}main{max-width:39rem;padding:clamp(20px,6vw,72px);margin:auto}h1{line-height:1.08;font-size:2.2rem}strong,a{color:#78f4da}input,button{padding:.9em;border:none;border-radius:.7em;font:inherit}button{background:#ffc859;color:#091328;font-weight:bold;cursor:pointer}label{display:block;margin:1em 0}code{color:#ffc859;overflow-wrap:anywhere;font-size:1.3em}</style><main><strong>ECHO HEIST</strong><h1>'+heading+'</h1>'+body+'</main></html>');
+    'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'}).type('html').send(documentHead(heading)+body+'</main></html>');
 }
 export function accessRoutes(backend,policy,limit){
   const r=Router(),status=async()=>effective(await policy());
@@ -60,7 +81,9 @@ export function accessRoutes(backend,policy,limit){
   const unavailable=res=>screen(res,'Play as a guest','<p>Online access is unavailable. Your campaign and rewards stay on this device. Return to the game to keep playing.</p>');
   r.get('/api/access/status',limit(30),async(req,res)=>{
     const p=await status();
-    res.json({...p,active:!!await admission(req,p)});
+    const g=await admission(req,p),rule=g&&p.rules[g.country];
+    res.json({accountAccess:p.accountAccess,active:!!g,minimumAge:p.minimumAge,countries:p.countries,
+      socialAccess:!!rule?.social,eventAccess:!!rule?.events});
   });
   r.get('/access',limit(20),async(req,res)=>{
     const p=await status();
@@ -69,16 +92,16 @@ export function accessRoutes(backend,policy,limit){
     screen(res,'Choose how to play','<p>Keep playing offline for free without an account. Online accounts are available only to verified adults aged '+p.minimumAge+' or older in approved markets.</p>'+
       '<p>Our age service returns an age threshold, country and private reference. Echo Heist does not ask for a birth date or ID image. Friends and rankings start off.</p>'+
       '<form method="post" action="/access/begin"><input type="hidden" name="device" value="'+device+'">'+
-      '<label>Country or region <select name="country" required><option value="">Choose</option>'+p.countries.map(c=>'<option>'+c+'</option>').join('')+'</select></label>'+
+      '<label>Country or region <select name="country" required><option value="">Choose</option>'+p.countries.map(c=>'<option value="'+c+'">'+c+' · '+p.rules[c].minimumAge+'+</option>').join('')+'</select></label>'+
       '<label><input type="checkbox" required name="accept" value="yes"> I have read the <a target="_blank" href="/privacy">privacy notice</a> and accept the <a target="_blank" href="/terms">terms</a>.</label><button>Continue to age check</button></form><p>Close this window to stay offline.</p>');
   });
   r.post('/access/begin',limit(8),form,async(req,res)=>{
     const p=await status(),{device,country,accept}=req.body||{};
     check(p.accountAccess&&req.headers.origin===backend.origin&&accept==='yes'&&hex(device)&&p.countries.includes(country),403);
-    const nonce=key(),secret=key();
+    const nonce=key(),secret=key(),threshold=p.rules[country].minimumAge;
     await query('INSERT INTO access_checks(nonce,browser,device,country,threshold,revision,notice,expires) VALUES(?,?,?,?,?,?,?,?)',
-      [hash(nonce),hash(secret),device,country,p.minimumAge,p.revision,notice,now()+600]);
-    const params=new URLSearchParams({nonce,country,minimum_age:String(p.minimumAge),return_uri:backend.origin+'/access/return'});
+      [hash(nonce),hash(secret),device,country,threshold,p.revision,notice,now()+600]);
+    const params=new URLSearchParams({nonce,country,minimum_age:String(threshold),return_uri:backend.origin+'/access/return'});
     res.cookie(cookie,secret,{...opts,maxAge:600000}).redirect(303,issuer+'/verify?'+params);
   });
   // Back-channel notification. No proof, bearer or personal data goes into a URL.

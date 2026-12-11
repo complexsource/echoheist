@@ -73,7 +73,8 @@ namespace EchoHeist {
             Entered(action,EchoAsk(caption)??"");
 #else
             entryAction=action;
-            keyboard=TouchScreenKeyboard.Open("",TouchScreenKeyboardType.ASCIICapable,false,false,action!="name" && action!="friend",false,caption,40);
+            keyboard=TouchScreenKeyboard.Open("",action=="email"?TouchScreenKeyboardType.EmailAddress:TouchScreenKeyboardType.ASCIICapable,false,false,
+                action!="name" && action!="friend" && action!="email",false,caption,action=="email"?254:40);
 #endif
         }
         void CheckEntry(){

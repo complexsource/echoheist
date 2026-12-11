@@ -84,7 +84,12 @@ const allowed={players:['support','moderator','security'],reports:['moderator','
 function Launch({data,reload,expire}){
  const {revision,...start}=data.current;
  const [plan,update]=useState(start),[reason,why]=useState(''),[error,fail]=useState(''),[saving,set]=useState(false);
- const setCountry=c=>update({...plan,countries:plan.countries.includes(c)?plan.countries.filter(x=>x!==c):[...plan.countries,c]});
+ const setCountry=c=>{
+   const removing=plan.countries.includes(c),overrides={...plan.overrides};
+   if(removing)delete overrides[c];
+   update({...plan,overrides,countries:removing?plan.countries.filter(x=>x!==c):[...plan.countries,c]});
+ };
+ const regional=(c,rule)=>update({...plan,overrides:{...plan.overrides,[c]:rule}});
  const change=key=>{
    const next={...plan,[key]:!plan[key]};
    if(!next.accounts){next.social=false;next.events=false}
@@ -102,9 +107,18 @@ function Launch({data,reload,expire}){
  }}>
  <h2>Requested rollout</h2>
  <p>Saving a policy requires connected players to verify again. Public access cannot exceed approved markets or bypass age checks.</p>
- <fieldset><legend>Planned markets</legend>{data.markets.map(c=><label key={c}><input type="checkbox" checked={plan.countries.includes(c)} onChange={()=>setCountry(c)}/>{markets[c]}</label>)}</fieldset>
+ <fieldset><legend>Planned markets</legend>{data.markets.map(c=><label key={c}><input type="checkbox" checked={plan.countries.includes(c)} onChange={()=>setCountry(c)}/>{markets[c]||c}</label>)}</fieldset>
  <label>Minimum online age <select value={plan.minimumAge} onChange={e=>update({...plan,minimumAge:+e.target.value})}>{[18,19,20,21].map(n=><option key={n} value={n}>{n}+</option>)}</select></label>
  <fieldset><legend>Online access</legend>{[['accounts','Accounts'],['social','Social and rankings'],['events','Online events']].map(([k,label])=><label key={k}><input type="checkbox" checked={plan[k]} disabled={k!=='accounts'&&!plan.accounts} onChange={()=>change(k)}/>{label}</label>)}</fieldset>
+ <details><summary>Country restrictions</summary>
+ <p>Only selected countries are listed. The higher age and stricter sharing rules apply. Global switches and release approvals take priority.</p>
+ {plan.countries.map(c=>{
+   const rule=plan.overrides?.[c]||{minimumAge:18,social:true,events:true};
+   return <fieldset key={c}><legend>{markets[c]||c} · {data.effective.rules[c]?'Eligible':'Paused'}</legend>
+    <label>Age floor <select value={rule.minimumAge} onChange={e=>regional(c,{...rule,minimumAge:+e.target.value})}>{[18,19,20,21].map(n=><option key={n} value={n}>{n}+</option>)}</select></label>
+    {['social','events'].map(k=><label key={k}><input type="checkbox" checked={rule[k]} onChange={e=>regional(c,{...rule,[k]:e.target.checked})}/>Allow {k} when approved</label>)}
+   </fieldset>;
+ })}</details>
  <label>Reason for change<input placeholder="No player or contact details" required minLength="8" maxLength="140" value={reason} onChange={e=>why(e.target.value)}/></label>
  {error&&<p role="alert">{error}</p>}
  <button className="primary" disabled={saving||plan.accounts&&!plan.countries.length||reason.trim().length<8}>{saving?'Saving…':'Save policy'}</button>

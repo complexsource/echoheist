@@ -11,6 +11,13 @@ mergeInto(LibraryManager.library, {
     var ptr=_malloc(size);
     stringToUTF8(str,ptr,size);return ptr;
   },
+  EchoDeviceSecret__deps: ['$echoAlloc'],
+  EchoDeviceSecret: function(){
+    if(!window.isSecureContext || !window.crypto)return echoAlloc("");
+    var bytes=window.crypto.getRandomValues(new Uint8Array(32)), hex="";
+    for(var i=0;i<bytes.length;i++)hex+=("0"+bytes[i].toString(16)).slice(-2);
+    return echoAlloc(hex.toUpperCase());
+  },
   EchoServer__deps: ['$echoAlloc'],
   EchoAccess__deps: ['$echoAlloc'],
   EchoAsk__deps: ['$echoAlloc'],

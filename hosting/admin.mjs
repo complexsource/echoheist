@@ -18,7 +18,7 @@ export function admin(rules,origin,limit) {
     check(operators.length,404);
     next();
   });
-  api.use('/data',limit(120),json({limit:2048,inflate:false}),(req,res,next)=>{
+  api.use('/data',limit(120),json({limit:24576,inflate:false}),(req,res,next)=>{
     if(req.method!=='GET'){
       check(req.headers.origin===origin.origin && req.get('X-Echo-Admin')==='1',403);
     }

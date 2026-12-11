@@ -21,7 +21,7 @@ namespace EchoHeist
         bool moreBlocks;
         bool withdrawAll;
         const int Notice=1;
-        bool FriendsEnabled=>Ready && me.privacy!=null && me.privacy.notice==Notice && me.privacy.social;
+        bool FriendsEnabled=>CanShare && Ready && me.privacy!=null && me.privacy.notice==Notice && me.privacy.social;
         static readonly string[] reasons={"alias","unsolicited","replay","conduct"};
         static readonly string[] reasonTitles={"OFFENSIVE NAME","UNWANTED CONTACT","SUSPICIOUS REPLAY","OTHER CONDUCT"};
         void ClearSafety(){
@@ -99,6 +99,10 @@ namespace EchoHeist
                 if(p==null || p.notice!=Notice){
                     Mid(480,390,1050,90,busy?"CHECKING CHOICES":"SHARING UNAVAILABLE",38,Gold);
                     Mid(480,490,1050,75,"You can still stop all sharing and keep your save.",32,Grey);
+                }else if(!CanShare){
+                    Mid(486,383,1042,73,"SHARING IS PAUSED",39,Gold);
+                    Mid(487,474,1040,77,"You can still review blocks or stop sharing.",32,Grey);
+                    if(Button(479,653,1052,77,"SIGN OUT OTHER DEVICES",false,30)&&!busy)safety=SafetyView.Revoke;
                 }else{
                     Text(486,355,668,63,"Show my verified scores",37,White);
                     Text(486,422,719,54,"Lists your alias, avatar, points and times on the board.",29,Grey,false,true);

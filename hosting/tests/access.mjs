@@ -10,7 +10,7 @@ const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
 const bytes=n=>randomBytes(n).toString('hex').toUpperCase();
 Object.assign(process.env,{PORT:'3002',ECHO_ISOLATED_TEST:'0',ECHO_AGE_ISSUER:issuer,
  ECHO_AGE_PUBLIC_KEY_B64:Buffer.from(publicKey.export({type:'spki',format:'pem'})).toString('base64'),
- ECHO_APPROVED_MARKETS:'IN,GB',ECHO_ELIGIBILITY_RELEASE:'adults-v1',
+ ECHO_APPROVED_MARKETS:'IN,GB',ECHO_SOCIAL_MARKETS:'IN',ECHO_EVENT_MARKETS:'IN',ECHO_ELIGIBILITY_RELEASE:'adults-v1',
  ECHO_OPERATORS:JSON.stringify([{id:'safety',digest:bytes(32),roles:['security'],totpHex:bytes(20)}])});
 const {default:nodemailer}=await import('nodemailer');
 let sent;
@@ -68,7 +68,7 @@ async function enroll(){
  assert((await call('/api/access/status',200,null,auth)).json().active);
  return auth;
 }
-for(const page of ['/privacy','/terms','/community','/support'])assert((await call(page)).raw.includes('Echo Heist'));
+for(const page of ['/privacy','/terms','/cookies','/community','/support','/delete-account/'])assert((await call(page)).raw.includes('Echo Heist'));
 assert.deepEqual((await call('/api/access/status')).json().countries,['IN']);
 await call('/api/access/decision',403,{assertion:'unverified'});
 await call('/api/guest',403,{age:99,country:'IN'});
@@ -77,6 +77,9 @@ const first=await enroll();
 await call('/api/me',200,null,first);
 await call('/api/board?level=1&mode=1&kind=campaign',403,null,first);
 await call('/api/checkin',403,{},first);
+await set({social:true,events:true,overrides:{IN:{minimumAge:21,social:false,events:true}}});
+const restricted=(await call('/access?device='+bytes(32))).raw;
+assert(restricted.includes('IN · 21+'));
 await set({social:true,events:true});
 await call('/api/me',403,null,first);
 await call('/api/privacy',200,null,first);

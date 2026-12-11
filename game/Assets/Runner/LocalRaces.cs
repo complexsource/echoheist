@@ -19,7 +19,7 @@ namespace EchoHeist
         [Serializable] sealed class Account {
             public string id,name;
             public int avatar,day,week,season,daily,revision,lastLogin,streak,wins,clean,echo,seasonWins;
-            public bool google,apple,googleLinked,appleLinked;
+            public bool google,apple,email,googleLinked,appleLinked,emailLinked;
             public Sharing privacy;
         }
         [Serializable] sealed class Row {
@@ -28,7 +28,7 @@ namespace EchoHeist
         }
         [Serializable] sealed class Reply {public string token,id,code,tape;public Row[] rows;public bool more;}
         [Serializable] sealed class Form {
-            public string name,id,action,code;
+            public string name,id,action,code,verifier,email;
             public int avatar,level,mode;
             public bool restore;
         }
@@ -59,9 +59,42 @@ namespace EchoHeist
         // No account, advertising or social traffic until a reviewed eligibility service
         // can attest the audience and market. Loopback is for isolated integration tests.
         bool IsLocal {get;set;}
-        bool OnlineAllowed=>IsLocal;
+        [Serializable] sealed class Admission {
+            public bool accountAccess,active,socialAccess,eventAccess;
+            public int minimumAge;
+        }
+        Admission admission;
+        string proofSecret="",proofLink="",signInLink="";
+        bool OnlineAllowed=>IsLocal || admission!=null && admission.active && Joined;
+        bool CanShare=>IsLocal || OnlineAllowed && admission.socialAccess;
+        bool CanEnterEvents=>IsLocal || OnlineAllowed && admission.eventAccess;
+        void CheckAccess(){
+            if(IsLocal || origin=="" || busy)return;
+            Call("access/status","GET",null,(s,r)=>{
+                admission=JsonUtility.FromJson<Admission>(s);
+                if(OnlineAllowed){InitDevice();Sync();}
+                else{connected=false;me=null;banner=admission.accountAccess?"Verify eligibility to connect.":"Guest play available. Online access is paused.";}
+            });
+        }
+        static string Hex(byte[] b)=>BitConverter.ToString(b).Replace("-","");
+        void VerifyAge(){
+            if(proofSecret==""){
+#if UNITY_WEBGL && !UNITY_EDITOR
+                proofSecret=EchoDeviceSecret();
+#else
+                var bytes=new byte[32];
+                using(var rng=System.Security.Cryptography.RandomNumberGenerator.Create())rng.GetBytes(bytes);
+                proofSecret=Hex(bytes);
+#endif
+                if(string.IsNullOrEmpty(proofSecret)){proofSecret="";banner="Secure access unavailable. You can keep playing offline.";return;}
+                using(var sha=System.Security.Cryptography.SHA256.Create())
+                    proofLink=origin+"/access?device="+Hex(sha.ComputeHash(Encoding.UTF8.GetBytes(proofSecret)));
+            }
+            Application.OpenURL(proofLink);
+        }
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern string EchoServer();
+        [DllImport("__Internal")] static extern string EchoDeviceSecret();
 #endif
         void InitClub(){
             var file=Resources.Load<TextAsset>("EchoNetwork");
@@ -87,7 +120,7 @@ namespace EchoHeist
             try{JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(AccountKey+"mail","{}"),mail);}catch(ArgumentException){}
             if(mail.items==null)mail=new Mail();
             lastStyles=profile.Styles;nextSync=Time.unscaledTime+2;refresh=Joined;
-            if(OnlineAllowed)InitDevice();
+            if(OnlineAllowed)InitDevice();else if(Joined)CheckAccess();
         }
         void DirtyClub(){
             if(!Joined)return;
@@ -96,19 +129,20 @@ namespace EchoHeist
         }
         void SaveMail(){PlayerPrefs.SetString(AccountKey+"mail",JsonUtility.ToJson(mail));PlayerPrefs.Save();}
         void ReportRace(string data){
-            if(!OnlineAllowed || !Joined || data.Length==0)return;
+            if(!OnlineAllowed || !Joined || data.Length==0 || !CanEnterEvents && (game.Daily || game.Weekly))return;
             var f=new RunPacket{level=game.Level,mode=game.Mode,kind=game.Daily?"daily":game.Weekly?"relay":"campaign",day=game.Day,leg=game.Leg,tape=data};
             while(mail.items.Count>0 && (mail.items.Count>=16 || JsonUtility.ToJson(mail).Length+data.Length>260000))mail.items.RemoveAt(0);
             mail.items.Add(f);SaveMail();nextSync=0;
         }
         void ClubTick(){
-            if(!OnlineAllowed)return;
             CheckEntry();
+            if(!OnlineAllowed)return;
             if(!Joined || busy || Time.unscaledTime<nextSync || page!=Page.Home && page!=Page.Club)return;
             if(refresh || Time.unscaledTime>refreshAt){if(safety==SafetyView.Closed && confirm=="")Sync();return;}
             if(!Ready)return;
             if(mail.items.Count>0){
                 var run=mail.items[0];
+                if(!CanEnterEvents && run.kind!="campaign"){mail.items.RemoveAt(0);SaveMail();return;}
                 Call("race","POST",JsonUtility.ToJson(run),(s,r)=>{
                     mail.items.RemoveAt(0);SaveMail();banner="Finish verified";refresh=mail.items.Count==0;
                 },status=>{if(status==400 || status==413){mail.items.RemoveAt(0);SaveMail();banner="Expired or invalid run skipped";}else nextSync=Time.unscaledTime+60;});
@@ -124,7 +158,7 @@ namespace EchoHeist
                     Download();return;
                 }
                 // An offline daily drop is posted once on reconnect. Never grant the credits twice.
-                if(profile.CheckDay==me.day && me.lastLogin<me.day){
+                if(CanEnterEvents && profile.CheckDay==me.day && me.lastLogin<me.day){
                     Call("checkin","POST","{}",(reply,etag)=>{me=JsonUtility.FromJson<Account>(reply);refresh=true;});
                     return;
                 }
@@ -206,7 +240,7 @@ namespace EchoHeist
         }
         void Call(string path,string method,string body,Action<string,int> done,Action<long> fail=null){
             if(busy||string.IsNullOrEmpty(origin))return;
-            if(!OnlineAllowed && !(Joined && (path=="account" || path=="privacy" || path=="sessions/others") && method=="DELETE"))return;
+            if(!OnlineAllowed && path!="access/status" && path!="access/activate" && !(Joined && (path=="account" || path=="privacy" || path=="sessions/others") && method=="DELETE"))return;
             busy=true;StartCoroutine(Request(path,method,body,done,fail));
         }
         IEnumerator Request(string path,string method,string body,Action<string,int> done,Action<long> fail){
@@ -233,6 +267,11 @@ namespace EchoHeist
                         ClearSafety();cloudPreview=null;confirm=secret="";rows=Array.Empty<Row>();
                         banner="Session expired. Use your recovery code.";
                     }else if(status==403){
+                        string response=req.downloadHandler.text;
+                        if(!IsLocal && (response.Contains("verification_required") || response.Contains("private_play"))){
+                            admission=null;connected=false;me=null;rows=Array.Empty<Row>();ClearSafety();
+                            banner="Online access paused. Progress stays on this device.";yield break;
+                        }
                         banner=path=="race" || path=="save"?"Sync is restricted. Progress kept on this device.":"Sharing unavailable. Check both players' settings.";
                         nextSync=Time.unscaledTime+60;
                     }else banner=status==404?"No matching run or save":status==409?"Already linked or pending":"Check the details and try again";
@@ -243,7 +282,7 @@ namespace EchoHeist
             }
         }
         void ListRows(){
-            if(!Ready || busy || safety!=SafetyView.Closed || ((section==2 || section==3) && !FriendsEnabled))return;
+            if(!CanShare || !Ready || busy || safety!=SafetyView.Closed || ((section==2 || section==3) && !FriendsEnabled))return;
             int selected=section;
             string path=section==2?"friends":section==3?"challenges":
                 "board?details=true&kind="+new[]{"campaign","daily","weekly"}[kind]+"&level="+(kind==1?me.daily:filterVault)+"&mode="+(kind==0?filterMode:1)+"&sort="+(fastest?"time":"points")+"&crew="+(friendsOnly?"true":"false");
