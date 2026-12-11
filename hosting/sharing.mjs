@@ -5,7 +5,7 @@ import {check,now,query,transaction} from './db.mjs';
 // A new material purpose requires a new notice and a fresh decision.
 export const notice=1;
 
-async function read(q,id){
+export async function readSharing(q,id){
   const [row]=await q('SELECT revision,notice,social,rankings FROM player_sharing WHERE id=?',[id]);
   return {revision:row?.revision||0,notice,social:row?.notice===notice&&!!row.social,
     rankings:row?.notice===notice&&!!row.rankings};
@@ -13,7 +13,7 @@ async function read(q,id){
 
 export async function setSharing(q,id,body){
   check((await q('SELECT id FROM players WHERE id=? FOR UPDATE',[id])).length,401);
-  const prior=await read(q,id);
+  const prior=await readSharing(q,id);
   const withdraw=body===null;
   const {social,rankings}=withdraw?{social:false,rankings:false}:body||{};
   check(typeof social==='boolean' && typeof rankings==='boolean');
@@ -36,7 +36,7 @@ export async function setSharing(q,id,body){
 
 export function sharingRoutes(){
   const r=Router();
-  r.get('/privacy',async(req,res)=>res.json(await read(query,req.player)));
+  r.get('/privacy',async(req,res)=>res.json(await readSharing(query,req.player)));
   r.put('/privacy',async(req,res)=>{
     check(req.body && !Array.isArray(req.body));
     res.json(await transaction(q=>setSharing(q,req.player,req.body)));

@@ -47,7 +47,7 @@ export function releaseGuard(origin) {
     origin.origin==='https://staging.echo.invalid' && process.env.ECHO_ISOLATED_TEST==='1';
   return async function guard(req,res,next) {
     const path=req.originalUrl.split('?')[0];
-    if(req.method==='DELETE' && ['/api/account','/api/privacy'].includes(path))return next();
+    if(req.method==='DELETE' && ['/api/account','/api/privacy','/api/sessions/others'].includes(path))return next();
     if(req.method==='GET' && path==='/api/privacy')return next();
     if(!sandbox)return res.status(403).json({error:'private_play'});
     // Local integration clients are synthetic. The stop switches are exercised

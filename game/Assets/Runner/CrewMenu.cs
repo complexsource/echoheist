@@ -15,7 +15,7 @@ namespace ShadowRunner
             ChangeTab(tab);if(Joined && !busy && section==0)Sync();
         }
         void ChangeTab(int index){
-            section=index;secret=confirm="";banner="";signIn=false;offset=0;rows=Array.Empty<Row>();wardrobe=profile.Style;
+            ClearSafety();section=index;secret=confirm="";banner="";signIn=false;offset=0;rows=Array.Empty<Row>();wardrobe=profile.Style;
             if(OnlineAllowed && index>=1 && index<=3)ListRows();
         }
         void Portrait(float x,float y,int index,int size){
@@ -25,7 +25,7 @@ namespace ShadowRunner
         }
         void Club(){
             if(Header("CREW",busy?"Connecting...":!OnlineAllowed?(banner!=""?banner:"Offline guest    /    Progress stays on this device."):clash?"Two saves found. Open Account to choose which progress to keep.":banner!=""?banner:
-                Ready?(IsLocal?"Local server":"Connected")+"    /    "+me.name+"    /    "+me.id:Joined?"Offline    /    Progress will sync when you reconnect":"Play offline or join a crew to share verified runs.",Page.Home))return;
+                Ready?(IsLocal?"Local server":"Connected")+"    /    "+me.name+"    /    "+me.id:Joined?"Offline    /    Progress will sync when you reconnect":"Play offline or join a crew to back up your progress.",Page.Home))return;
             Panel(88,222,322,666,Dim(Slate,.96f),28);
             for(int i=0;i<6;i++){
                 int y=246+i*104;
@@ -34,15 +34,31 @@ namespace ShadowRunner
                 Text(199,y,188,89,Panels[i],34,section==i?White:Grey);
                 if(Hit(102,y,293,89)){ChangeTab(i);return;}
             }
-            if(section==0)Events();
+            if(safety!=SafetyView.Closed && Ready)SafetyPanel();
+            else if(section==0)Events();
             else if(section==4)Outfits();
             else if(!OnlineAllowed)PrivacyPanel();
             else if(section==5)AccountPanel();
             else if(!Ready)ConnectPanel();
-            else Table();
+            else if((section==2 || section==3) && !FriendsEnabled){
+                Panel(438,222,1142,666,Slate,26);
+                Mark(12,1006,349,48,Ice);
+                Mid(464,440,1089,79,"FRIENDS ARE OFF",48,White);
+                Mid(477,539,1062,58,"Invites and replay races require both players to opt in.",33,Grey);
+                if(Button(657,679,689,94,"PRIVACY & SAFETY",true,34))OpenPrivacy();
+            }else Table();
         }
         void PrivacyPanel(){
             Panel(438,222,1142,666,Slate,26);
+            if(confirm=="revoke"){RevokePanel();return;}
+            if(confirm=="withdraw"){
+                Mid(483,325,1050,85,"STOP ALL SHARING?",51,Gold);
+                Mid(472,426,1076,67,"Scores will be hidden. Friend links and invites will be removed.",32,White);
+                Mid(472,504,1076,60,"Your local game and cloud save stay available.",31,Grey);
+                if(Button(564,655,425,94,"CANCEL",true,35)&&!busy)confirm="";
+                if(Button(1014,655,425,94,"STOP SHARING",false,32))WithdrawSharing();
+                return;
+            }
             if(confirm=="delete"){
                 Mid(483,332,1050,85,"DELETE ONLINE ACCOUNT?",54,Coral);
                 Mid(483,435,1050,69,"Server progress and friend links will be erased.",36,White);
@@ -61,6 +77,8 @@ namespace ShadowRunner
             if(Button(555,698,426,91,"MY RECORDS",true,33,6)){aim=profile.Mode;Show(Page.Records);}
             if(Joined){
                 if(Button(1002,698,460,91,"DELETE ACCOUNT",false,32) && !busy)confirm="delete";
+                if(Button(555,802,426,70,"STOP SHARING",false,28) && !busy)confirm="withdraw";
+                if(Button(1002,802,460,70,"SIGN OUT OTHERS",false,28) && !busy)confirm="revoke";
             }else if(Button(1002,698,460,91,"VAULTS",false,33))Show(Page.Levels);
         }
         void Events(){
@@ -128,7 +146,7 @@ namespace ShadowRunner
             Panel(438,222,1142,666,Slate,26);
             Portrait(1004,351,0,65);
             Mid(455,446,1100,83,Joined?"RECONNECT":origin==""?"OFFLINE EDITION":"JOIN THE CREW",58,White);
-            Mid(455,534,1100,65,origin==""?"This build has no server. You can still play, earn credits and equip outfits.":Joined?"Your device keeps unfinished uploads until you reconnect.":"Share verified scores and back up your progress with a guest ID.",31,Grey);
+            Mid(455,534,1100,65,origin==""?"This build has no server. You can still play, earn credits and equip outfits.":Joined?"Your device keeps unfinished uploads until you reconnect.":"Back up progress and verify runs. Sharing is off until you choose it.",31,Grey);
             if(origin==""){
                 if(Button(494,656,512,90,reminders?"REMINDERS ON":"DAILY REMINDER",reminders,32))ToggleAlerts();
                 if(Button(1026,656,492,90,"RATE GAME",false,32))RateGame();
@@ -162,8 +180,12 @@ namespace ShadowRunner
                 Row row=rows[n+offset];int y=331+n*111;
                 Panel(438,y,1142,99,row.id==me.id?Line:Slate,21);
                 Portrait(506,y+50,row.avatar,34);
-                Text(565,y+1,438,54,(board?(n+offset+1).ToString("00")+"   ":"")+row.name,34,White);
-                Text(566,y+49,438,41,people?row.id:board?row.id==me.id?"YOUR BEST":"VERIFIED":"VAULT "+row.level+"   /   "+Difficulties[row.mode],24,Grey);
+                Text(565,y+1,300,54,(board?(n+offset+1).ToString("00")+"   ":"")+row.name,34,White);
+                Text(566,y+49,304,41,people?row.id:board?row.id==me.id?"YOUR BEST":"VERIFIED":"VAULT "+row.level+"   /   "+Difficulties[row.mode],24,Grey);
+                if(row.id!=me.id){
+                    Mark(17,890,y+48,20,Ice);
+                    if(Hit(452,y,480,99) && !busy){subject=row;safety=SafetyView.Person;return;}
+                }
                 if(people){
                     if(row.status=="sent")Mid(945,y,324,99,"INVITED",31,Grey);
                     else if(Button(942,y+14,330,71,row.status=="invite"?"ACCEPT":"CHALLENGE",true,29)&&!busy)Social(row.status=="invite"?"accept":"send",row.id);
@@ -180,9 +202,10 @@ namespace ShadowRunner
                 Mid(450,615,1114,61,people?"Share your ID, then accept a friend request.":board?"Finish a ranked run without jump assist.":"Ask a friend to send a verified run. Invites last 7 days.",31,Grey);
             }
             if(offset>0 && Button(440,794,212,79,"PREV",false,30))offset-=4;
-            Mid(661,794,672,79,people?"Challenge with your best score for the selected vault.":rows.Length+" RUNS    /    "+(1+offset/4)+" OF "+Max(1,(rows.Length+3)/4),27,Grey);
+            Mid(661,794,672,79,rows.Length>0?"Tap a player to report or block    /    "+(1+offset/4)+" OF "+Max(1,(rows.Length+3)/4):"",28,Grey);
             if(offset+4<rows.Length&&Button(1360,794,218,79,"NEXT",false,30))offset+=4;
         }
+        static string SaveSummary(HeistProfile p)=>p.Total+" STARS    /    "+p.Credits+" CR    /    "+p.Clears+" CLEARS";
         void AccountPanel(){
             if(!Ready){ConnectPanel();return;}
             Panel(438,222,1142,666,Slate,26);
@@ -207,11 +230,18 @@ namespace ShadowRunner
             if(Hit(465,250,130,130)&&!busy)EditName(me.name,(me.avatar+1)%6);
             Text(619,251,478,72,me.name,45,White);Text(621,323,475,51,me.id,28,Ice);
             if(Button(1090,266,203,83,"RENAME",false,29)&&!busy)Ask("name","Name (3-16 letters or digits)");
-            if(Button(1306,266,228,83,"SHARE ID",true,29))ShareGame(true);
+            if(Button(1306,266,228,83,"PRIVACY",true,29))OpenPrivacy();
             if(clash){
-                Mid(457,440,1103,95,"CHOOSE YOUR SAVE",46,Gold);
-                if(Button(480,624,511,91,"KEEP DEVICE"))confirm="push";
-                if(Button(1008,624,523,91,"USE CLOUD"))confirm="load";
+                Mid(457,378,1103,71,"CHOOSE YOUR SAVE",43,Gold);
+                Mid(480,461,511,54,"THIS DEVICE",30,Ice);
+                Mid(1008,461,523,54,"CLOUD    /    REV "+shownRev,30,Ice);
+                Mid(480,523,511,55,SaveSummary(profile),29,White);
+                Mid(1008,523,523,55,cloudPreview!=null?SaveSummary(cloudPreview):shownRev==0?"NO BACKUP":busy?"LOADING":"RETRY TO REVIEW",29,White);
+                Mid(492,747,1047,67,"Device controls and the active checkpoint stay on this phone.",30,Grey);
+                if(Button(480,624,511,91,"KEEP DEVICE") && !busy && (shownRev==0 || cloudPreview!=null))confirm="push";
+                if(shownRev!=0 && Button(1008,624,523,91,cloudPreview==null?"RETRY":"USE CLOUD") && !busy){
+                    if(cloudPreview==null)Conflict();else confirm="load";
+                }
                 return;
             }
             if(signIn){
@@ -232,7 +262,7 @@ namespace ShadowRunner
             if(Button(1191,591,348,77,"RATE GAME",false,30))RateGame();
             if(me.google && Button(473,692,511,76,me.googleLinked?"GOOGLE LINKED":"SIGN IN WITH GOOGLE",false,29))Provider("Google");
             if(me.apple && Button(1001,692,537,76,me.appleLinked?"APPLE LINKED":"SIGN IN WITH APPLE",false,29))Provider("Apple");
-            if(!me.google&&!me.apple)Mid(455,692,1100,76,"Tap your avatar to change it. Device codes link another phone.",29,Grey);
+            if(!me.google&&!me.apple)Mid(455,692,1100,76,"Device codes link phones. Privacy controls who sees your runs.",29,Grey);
             Mid(456,788,1104,70,(dirty?"BACKUP PENDING":"SYNCED")+"    /    "+mail.items.Count+" RUNS QUEUED    /    "+(IsLocal?"LOCAL SERVER":"ONLINE"),27,Mint);
         }
         void MakeCode(bool recovery){

@@ -467,6 +467,63 @@ with sync_playwright() as p:
         token=page.evaluate("localStorage[Object.keys(localStorage).find(k=>k.startsWith('echo.crew.')&&k.endsWith('.session'))]")
         page.wait_for_timeout(1900)
         return {"Authorization":"Bearer "+token}
+    def player_safety():
+        from urllib.parse import urlsplit
+        assert urlsplit(url).hostname=="127.0.0.1"
+        page.goto(url,wait_until="domcontentloaded",timeout=90000);ready()
+        auth=join_crew()
+        def api(method,path,data=None,actor=auth):
+            r=page.request.fetch(url+"api/"+path,method=method,data=data,headers=actor)
+            assert r.ok,(method,path,r.status)
+            return r.json() if r.status!=204 else None
+        def action(x,y,method,path):
+            with page.expect_response(lambda r:r.request.method==method and r.url.split("?")[0]==url+"api/"+path,timeout=10000) as response:
+                tap(x,y,15,420)
+            assert response.value.ok,(method,path,response.value.status)
+            page.wait_for_timeout(380)
+        try:
+            me=api("GET","me")
+            assert me["revision"]>=1 and not me["privacy"]["social"] and not me["privacy"]["rankings"]
+            action(1425,303,"GET","privacy")
+            action(1380,410,"PUT","privacy")
+            action(1380,559,"PUT","privacy")
+            prefs=api("GET","privacy")
+            assert prefs["rankings"] and prefs["social"]
+            capture("safety-sharing")
+            other=api("POST","guest",{},{}); peer={"Authorization":"Bearer "+other["token"]}
+            choices=api("GET","privacy",actor=peer)
+            api("PUT","privacy",{**choices,"social":True,"rankings":True},peer)
+            api("POST","friend",{"id":me["id"],"action":"request"},peer)
+            tap(1405,280,15)
+            action(220,498,"GET","friends")
+            action(1100,379,"POST","friend")
+            assert api("GET","friends")["rows"][0]["id"]==other["id"]
+            tap(700,377,15);tap(730,511,15)
+            capture("safety-report")
+            action(720,480,"POST","report")
+            tap(1240,510,15);action(1260,729,"POST","block")
+            assert not api("GET","friends")["rows"]
+            assert api("GET","blocks")["rows"]==[{"id":other["id"]}]
+            tap(220,805,15)
+            action(1425,303,"GET","privacy")
+            action(734,790,"GET","blocks")
+            tap(1340,390,15);action(1260,720,"POST","block")
+            assert not api("GET","blocks")["rows"] and not api("GET","friends")["rows"]
+            tap(1405,280,15)
+            link=api("POST","code",{"code":"device"})["code"]
+            token=api("POST","redeem",{"code":link},{})["token"]
+            tap(950,688,15);action(1220,700,"DELETE","sessions/others")
+            assert page.request.get(url+"api/me",headers={"Authorization":"Bearer "+token}).status==401
+            action(1425,303,"GET","privacy")
+            tap(1250,794,15);action(1250,726,"DELETE","privacy")
+            current=api("GET","me")
+            assert not current["privacy"]["social"] and not current["privacy"]["rankings"]
+            assert current["revision"]>=me["revision"] and api("GET","save")["Unlocked"]>=1
+            assert not errors,errors
+            print("PASS Unity privacy, invite, report, block, unblock, remote sign-out, withdrawal and retained save")
+        except Exception:
+            capture("safety-failure")
+            raise
     def crew():
         page.goto(url,wait_until="domcontentloaded",timeout=90000);ready()
         capture("crew-home")
@@ -481,6 +538,9 @@ with sync_playwright() as p:
             return r.json() if r.status!=204 else None
         me=call("me");assert me["revision"]>=1
         capture("crew-account")
+        tap(1425,303,15,680)
+        tap(1380,410,15,680);tap(1380,559,15,680);tap(1400,285,15,400)
+        assert call("privacy")["social"] and call("privacy")["rankings"]
         tap(524,320,15,650);assert call("me")["avatar"]==1
         page.remove_listener("dialog",dismiss)
         page.once("dialog",lambda d:d.accept("Nova 16"))
@@ -493,6 +553,8 @@ with sync_playwright() as p:
         tap(215,693,15);tap(694,412,15);capture("crew-outfits")
         other=post("guest",{})
         second={"Authorization":"Bearer "+other["token"]}
+        choice=call("privacy",second)
+        assert page.request.put(url+"api/privacy",headers=second,data={**choice,"social":True,"rankings":True}).ok
         post("friend",{"id":me["id"],"action":"request"},second)
         tape=Path("game/Assets/Runner/Resources/HeistRoutes.txt").read_text().splitlines()[0]
         post("race",dict(kind="campaign",level=1,mode=1,tape=tape,leg=-1),second)
@@ -539,7 +601,7 @@ with sync_playwright() as p:
         second.goto(url,wait_until="domcontentloaded",timeout=90000)
         second.wait_for_selector("#loading[hidden]",state="attached",timeout=120000)
         second.wait_for_timeout(1750)
-        for x,y in [(800,840),(205,806)]:
+        for x,y in [(224,848),(205,806)]:
             second.touchscreen.tap(*coords(x,y));second.wait_for_timeout(500)
         second.once("dialog",lambda d:d.accept(code))
         with second.expect_response(lambda r:r.url.endswith("/api/save") and r.request.method=="GET",timeout=25000) as restored:
@@ -940,6 +1002,8 @@ with sync_playwright() as p:
     try:
         if "--recovery" in sys.argv:
             recovery_test();sys.exit(0)
+        if "--player-safety" in sys.argv:
+            player_safety();sys.exit(0)
         if "--crew-sync" in sys.argv:
             crew_sync();sys.exit(0)
         if "--crew" in sys.argv:

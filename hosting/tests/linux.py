@@ -60,6 +60,10 @@ try:
         except OSError:pass
         time.sleep(1)
     else:raise RuntimeError(docker('exec',app,'tail','-c','450','/tmp/start.log').replace(pwd,'[redacted]'))
+    if '--player-only' in sys.argv:
+        from player_ui import exercise
+        exercise(req,root)
+        sys.exit(0)
     assert req('GET','/health',headers={'Host':'other.example'})[0]==403
     assert req('GET','/',headers={'X-Forwarded-Proto':'http'})[0]==308
     assert req('POST','/api/guest',{},headers={'X-Forwarded-Proto':'http'})[0]==403

@@ -14,8 +14,10 @@ async function lockPlayers(q,a,b){
 export function safetyRoutes(){
   const r=Router();
   r.get('/blocks',async(req,res)=>{
-    const rows=await query('SELECT blocked id FROM player_blocks WHERE owner=? ORDER BY created DESC,blocked LIMIT 200',[req.player]);
-    res.json({rows});
+    const page=Number(req.query.page??0);
+    check(Number.isSafeInteger(page) && page>=0 && page<=250000);
+    const rows=await query('SELECT blocked id FROM player_blocks WHERE owner=? ORDER BY created DESC,blocked LIMIT 5 OFFSET ?',[req.player,page*4]);
+    res.json({rows:rows.slice(0,4),more:rows.length>4});
   });
   r.post('/block',async(req,res)=>{
     const a=req.player,b=req.body?.id,block=req.body?.blocked;

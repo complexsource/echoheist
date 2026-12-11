@@ -26,6 +26,16 @@ def exercise(req, headers, account, auth, docker, app, key):
         status,raw,_=req("GET",path,headers=actor)
         assert status==200,(path,status)
         return json.loads(raw)
+    assert fetch("/api/me",auth)["privacy"]==fetch(sharing,auth)
+    link=post("/api/code",{"code":"device"},auth,200)["code"]
+    linked={"Authorization":"Bearer "+post("/api/redeem",{"code":link},{},200)["token"]}
+    pending=post("/api/code",{"code":"device"},auth,200)["code"]
+    assert fetch("/api/me",linked)["id"]==a
+    status,raw,_=req("DELETE","/api/sessions/others",headers=auth)
+    assert status==200 and json.loads(raw)["removed"]>=1
+    assert req("GET","/api/me",headers=linked)[0]==401
+    post("/api/redeem",{"code":pending},{},400)
+    assert fetch("/api/me",auth)["id"]==a
     def enable(actor):
         current=fetch(sharing,actor)
         assert not current["social"] and not current["rankings"]
@@ -52,6 +62,9 @@ def exercise(req, headers, account, auth, docker, app, key):
     post("/api/challenge", {"id": b, "level": 1, "mode": 1}, auth)
     assert req("GET", ghost + "&invite=true", headers=second)[0] == 200
     post("/api/block", {"id": a, "blocked": True}, second)
+    assert fetch("/api/blocks?page=0",second)=={"rows":[{"id":a}],"more":False}
+    assert req("GET","/api/blocks?page=-1",headers=second)[0]==400
+    assert fetch("/api/blocks",auth)["rows"]==[]
     post("/api/friend", {"id": b, "action": "request"}, auth, 403)
     post("/api/friend", {"id": a, "action": "request"}, second, 403)
     post("/api/challenge", {"id": b, "level": 1, "mode": 1}, auth, 403)
@@ -69,6 +82,7 @@ def exercise(req, headers, account, auth, docker, app, key):
     post("/admin/data/resolve", close, admin)
     post("/admin/data/resolve", close, admin, 409)
     post("/api/block", {"id": a, "blocked": False}, second)
+    assert fetch("/api/blocks",second)["rows"]==[]
     assert req("GET", ghost, headers=second)[0] == 403
     for hidden in (True, False):
         post("/admin/data/visibility",{"id":b,"hidden":hidden,"reason":"Rate limit review"},admin)
@@ -144,6 +158,7 @@ def exercise(req, headers, account, auth, docker, app, key):
     status,raw,_=public("GET",sharing,headers=auth)
     assert status==200 and not json.loads(raw)["rankings"]
     print("PASS private defaults, notice and revision checks, withdrawal, social teardown and ranking visibility")
+    assert public("DELETE","/api/sessions/others",headers=auth)[0]==200
     assert public("DELETE","/api/account",headers=auth)[0]==204
     assert public("DELETE","/api/account",headers=auth)[0]==401
     print("PASS restricted public access, MFA replay, roles, revision guard, release locks and deletion during lockdown")

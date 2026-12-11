@@ -20,12 +20,13 @@ namespace ShadowRunner
             public string id,name;
             public int avatar,day,week,season,daily,revision,lastLogin,streak,wins,clean,echo,seasonWins;
             public bool google,apple,googleLinked,appleLinked;
+            public Sharing privacy;
         }
         [Serializable] sealed class Row {
             public string id,name,status;
             public int avatar,points,ms,mode,level;
         }
-        [Serializable] sealed class Reply {public string token,id,code,tape;public Row[] rows;}
+        [Serializable] sealed class Reply {public string token,id,code,tape;public Row[] rows;public bool more;}
         [Serializable] sealed class Form {
             public string name,id,action,code;
             public int avatar,level,mode;
@@ -52,7 +53,7 @@ namespace ShadowRunner
         bool Ready=>connected && me!=null;
         // No account, advertising or social traffic until a reviewed eligibility service
         // can attest the audience and market. Loopback is for isolated integration tests.
-        bool IsLocal=>Uri.TryCreate(origin,UriKind.Absolute,out var server) && server.IsLoopback;
+        bool IsLocal {get;set;}
         bool OnlineAllowed=>IsLocal;
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern string EchoServer();
@@ -73,6 +74,8 @@ namespace ShadowRunner
             }
 #endif
             if(!Uri.TryCreate(origin,UriKind.Absolute,out var addr) || addr.Scheme!="https" && !(addr.Scheme=="http" && addr.IsLoopback))origin="";
+            // The origin is fixed at startup. Avoid allocating a URI per frame.
+            IsLocal=origin!="" && addr.IsLoopback;
             token=origin==""?"":ReadAccess(AccountKey+"session");
             revision=PlayerPrefs.GetInt(AccountKey+"revision");
             dirty=Joined && PlayerPrefs.GetInt(AccountKey+"dirty")!=0;
@@ -97,13 +100,13 @@ namespace ShadowRunner
             if(!OnlineAllowed)return;
             CheckEntry();
             if(!Joined || busy || Time.unscaledTime<nextSync || page!=Page.Home && page!=Page.Club)return;
-            if(refresh || Time.unscaledTime>refreshAt){Sync();return;}
+            if(refresh || Time.unscaledTime>refreshAt){if(safety==SafetyView.Closed && confirm=="")Sync();return;}
             if(!Ready)return;
             if(mail.items.Count>0){
                 var run=mail.items[0];
                 Call("race","POST",JsonUtility.ToJson(run),(s,r)=>{
                     mail.items.RemoveAt(0);SaveMail();banner="Finish verified";refresh=mail.items.Count==0;
-                },status=>{if(status==400 || status==413){mail.items.RemoveAt(0);SaveMail();banner="Expired or invalid run skipped";}});
+                },status=>{if(status==400 || status==413){mail.items.RemoveAt(0);SaveMail();banner="Expired or invalid run skipped";}else nextSync=Time.unscaledTime+60;});
             }else if(dirty && !clash)Upload();
         }
         void Sync(){
@@ -128,15 +131,24 @@ namespace ShadowRunner
             });
         }
         int lastStyles;
+        HeistProfile cloudPreview;
         void Conflict(){
-            clash=true;shownRev=me.revision;
+            clash=true;shownRev=me.revision;cloudPreview=null;
             banner="Two saves found. Choose one in Account.";
+            if(busy || shownRev==0)return;
+            Call("save","GET",null,(s,rev)=>{
+                if(!clash || rev<=0)return;
+                var copy=new HeistProfile();
+                JsonUtility.FromJsonOverwrite(s,copy);
+                if(!copy.Valid){banner="Cloud copy needs review. Device progress kept.";return;}
+                cloudPreview=copy;shownRev=rev;
+            });
         }
         void Ack(int rev,bool clear){
             revision=rev;me.revision=rev;
             PlayerPrefs.SetInt(AccountKey+"revision",rev);
             if(clear){dirty=false;PlayerPrefs.SetInt(AccountKey+"dirty",0);}
-            PlayerPrefs.Save();clash=false;
+            PlayerPrefs.Save();clash=false;cloudPreview=null;
         }
         void Upload(){
             int change=changes;
@@ -148,7 +160,10 @@ namespace ShadowRunner
         void Download(){
             int change=changes;
             Call("save","GET",null,(s,r)=>{
-                if(changes!=change || (page!=Page.Home && page!=Page.Club)){Conflict();return;}
+                if(changes!=change || (page!=Page.Home && page!=Page.Club) || (clash && r!=shownRev)){
+                    if(r>0)me.revision=r;
+                    confirm="";Conflict();return;
+                }
                 var p=new HeistProfile();JsonUtility.FromJsonOverwrite(s,p);
                 if(!p.Valid){banner="Save could not be restored";return;}
                 p.InitTouch();p.NewSeason();
@@ -168,9 +183,10 @@ namespace ShadowRunner
             bool same=me!=null&&me.id==result.id;
             token=result.token;WriteAccess(AccountKey+"session",token);
             if(!same){
-                secret=confirm="";rows=Array.Empty<Row>();section=5;
+                ClearSafety();cloudPreview=null;secret=confirm="";rows=Array.Empty<Row>();section=5;
                 revision=0;PlayerPrefs.SetInt(AccountKey+"revision",0);
-                if(!fresh){mail=new Mail();SaveMail();}
+                // Never submit a previous account's queued recordings as a new guest.
+                mail=new Mail();SaveMail();
                 me=null;connected=false;clash=false;
                 dirty=fresh||profile.Clears>0||profile.CheckDay>=0||profile.Credits>0;
                 PlayerPrefs.SetInt(AccountKey+"dirty",dirty?1:0);
@@ -178,13 +194,14 @@ namespace ShadowRunner
             PlayerPrefs.Save();banner=fresh?"Guest profile created":"Account linked";Sync();
         }
         void Leave(){
+            ClearSafety();cloudPreview=null;
             WriteAccess(AccountKey+"session","");token="";me=null;
             connected=dirty=clash=refresh=false;secret=confirm="";rows=Array.Empty<Row>();
             mail=new Mail();SaveMail();banner="Account removed. Local progress is safe.";section=0;
         }
         void Call(string path,string method,string body,Action<string,int> done,Action<long> fail=null){
             if(busy||string.IsNullOrEmpty(origin))return;
-            if(!OnlineAllowed && !(Joined && path=="account" && method=="DELETE"))return;
+            if(!OnlineAllowed && !(Joined && (path=="account" || path=="privacy" || path=="sessions/others") && method=="DELETE"))return;
             busy=true;StartCoroutine(Request(path,method,body,done,fail));
         }
         IEnumerator Request(string path,string method,string body,Action<string,int> done,Action<long> fail){
@@ -200,13 +217,20 @@ namespace ShadowRunner
                 busy=false;
                 long status=req.responseCode;
                 if(req.result!=UnityWebRequest.Result.Success){
-                    if(status==0 || status>=500 || status==429){
+                    if(status==429){
+                        refresh=true;nextSync=Time.unscaledTime+60;
+                        banner="Please wait a minute before trying again.";
+                    }else if(status==0 || status>=500){
                         connected=false;refresh=true;nextSync=Time.unscaledTime+30;
                         banner="Offline. Saved on this device.";
                     }else if(status==401){
                         token="";WriteAccess(AccountKey+"session","");connected=false;me=null;
+                        ClearSafety();cloudPreview=null;confirm=secret="";rows=Array.Empty<Row>();
                         banner="Session expired. Use your recovery code.";
-                    }else banner=status==404?"No matching run or save":status==409?"Already linked or pending":status==403?"Friends only":"Check the details and try again";
+                    }else if(status==403){
+                        banner=path=="race" || path=="save"?"Sync is restricted. Progress kept on this device.":"Sharing unavailable. Check both players' settings.";
+                        nextSync=Time.unscaledTime+60;
+                    }else banner=status==404?"No matching run or save":status==409?"Already linked or pending":"Check the details and try again";
                     fail?.Invoke(status);yield break;
                 }
                 int.TryParse((req.GetResponseHeader("ETag")??"").Trim('"'),out int rev);
@@ -214,12 +238,12 @@ namespace ShadowRunner
             }
         }
         void ListRows(){
-            if(!Ready || busy)return;
+            if(!Ready || busy || safety!=SafetyView.Closed || ((section==2 || section==3) && !FriendsEnabled))return;
             int selected=section;
             string path=section==2?"friends":section==3?"challenges":
                 "board?details=true&kind="+new[]{"campaign","daily","weekly"}[kind]+"&level="+(kind==1?me.daily:filterVault)+"&mode="+(kind==0?filterMode:1)+"&sort="+(fastest?"time":"points")+"&crew="+(friendsOnly?"true":"false");
             Call(path,"GET",null,(s,r)=>{
-                if(section!=selected)return;
+                if(section!=selected || page!=Page.Club || safety!=SafetyView.Closed)return;
                 rows=JsonUtility.FromJson<Reply>(s).rows??Array.Empty<Row>();offset=0;
             });
         }
@@ -231,6 +255,7 @@ namespace ShadowRunner
             });
         }
         void RaceFriend(Row row,bool invite){
+            if(row.id!=me.id && !FriendsEnabled){banner="Enable friends in Account privacy to race a friend.";return;}
             int vault=invite?row.level:filterVault,mode=invite?row.mode:filterMode;
             if(vault>profile.Unlocked){banner="Unlock this vault first";return;}
             Call("ghost/"+row.id+"?level="+vault+"&mode="+mode+"&sort="+(fastest?"time":"points")+"&invite="+(invite?"true":"false"),"GET",null,(s,r)=>{

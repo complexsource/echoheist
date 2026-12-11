@@ -1,3 +1,4 @@
+import { readSharing } from './sharing.mjs';
 import { Router } from 'express';
 import { check, hash, key, login, now, query, today, transaction } from './db.mjs';
 
@@ -14,7 +15,7 @@ export function accounts(rules,enabled) {
       COUNT(DISTINCT IF(day>=? AND clean=1,level,NULL)) clean,
       COUNT(DISTINCT IF(day>=? AND echo=1,level,NULL)) echo,COUNT(DISTINCT level) seasonWins
       FROM wins WHERE id=? AND day>=?`,[since,since,since,id,season*28-2]);
-    return {...player,id,...counts,day,week,season,daily:rules.Daily(day),google:enabled.has('Google'),
+    return {...player,id,...counts,day,week,season,privacy:await readSharing(query,id),daily:rules.Daily(day),google:enabled.has('Google'),
       apple:enabled.has('Apple'),googleLinked:!!player.googleLinked,appleLinked:!!player.appleLinked};
   }
   api.post('/guest',async(req,res)=>res.json(await transaction(async q=>{
@@ -41,10 +42,22 @@ export function accounts(rules,enabled) {
     const [p]=await query('SELECT s.id,p.lastSeen FROM sessions s JOIN players p ON p.id=s.id WHERE s.hash=? AND s.expires>?',[hash(token),now()]);
     check(p,401);
     req.player=p.id;
+    req.sessionHash=hash(token);
     if(now()-Number(p.lastSeen)>300)await query('UPDATE players SET lastSeen=? WHERE id=?',[now(),p.id]);
     next();
   });
   api.get('/me',async(req,res)=>res.json(await me(req.player)));
+  api.delete('/sessions/others',async(req,res)=>{
+    const removed=await transaction(async q=>{
+      check((await q('SELECT id FROM players WHERE id=? FOR UPDATE',[req.player])).length,401);
+      check((await q('SELECT id FROM sessions WHERE id=? AND hash=? AND expires>? FOR UPDATE',
+        [req.player,req.sessionHash,now()])).length,401);
+      await q('UPDATE players SET invite=NULL,inviteUntil=0 WHERE id=?',[req.player]);
+      const result=await q('DELETE FROM sessions WHERE id=? AND hash<>?',[req.player,req.sessionHash]);
+      return result.affectedRows;
+    });
+    res.json({removed});
+  });
   api.post('/checkin',async(req,res)=>{
     const day=today();
     await query('UPDATE players SET streak=streak+1,login=?,loginTotal=loginTotal+1 WHERE id=? AND login<?',[day,req.player,day]);
