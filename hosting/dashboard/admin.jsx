@@ -51,7 +51,7 @@ function Summary({data:d}){
    <section className="panel special"><small>Daily Heist</small><h2>{vault(d.daily)}</h2><div className="route">{d.weekly.map(i=><b key={i}>{String(i).padStart(2,'0')}</b>)}</div><small>Weekly relay · 3 vaults</small></section>
    <section className="panel"><h2>Vault breakdown</h2><p>Players with a new record in the past 7 days</p>
    {vaults.map((v,i)=><div className="line" key={v}><span>{vault(i+1)}</span><meter min="0" max={Math.max(1,...d.vaults.map(x=>x.runners))} value={d.vaults.find(x=>x.level===i+1)?.runners||0}/><b>{d.vaults.find(x=>x.level===i+1)?.runners||0}</b></div>)}</section>
-   <section className="panel"><h2>Service details</h2>{[['Crew friendships',d.friendships],['Open challenges',d.challenges],['Hidden from rankings',d.hidden],['Rules version',d.version],['Server',d.region]].map(([name,v])=><div className="kv" key={name}>{name}<b>{v}</b></div>)}</section>
+   <section className="panel"><h2>Service details</h2>{[['Crew friendships',d.friendships],['Open challenges',d.challenges],['Hidden from rankings',d.hidden],['Records from earlier rules',d.previousRecords],['Rules version',d.version],['Server',d.region]].map(([name,v])=><div className="kv" key={name}>{name}<b>{v}</b></div>)}</section>
   </div></>
 }
 function Table({titles,children}){return <div className="table"><table><thead><tr>{titles.map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{children}</tbody></table>{!children.length&&<p className="empty">No matching records yet.</p>}</div>}

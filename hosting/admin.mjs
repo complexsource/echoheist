@@ -57,7 +57,8 @@ export function admin(rules,origin,limit) {
       COUNT(save) saves, COUNT(IF(hidden=1,1,NULL)) hidden FROM players`,[date-86400]);
     const [social]=await query(`SELECT (SELECT COUNT(*) FROM challenges WHERE expires>?) challenges,
       (SELECT COUNT(*) FROM friends WHERE confirmed=1) friendships,
-      (SELECT COUNT(*) FROM scores WHERE fast=0 AND version=?) records`,[date,rules.Version()]);
+      (SELECT COUNT(*) FROM scores WHERE fast=0 AND version=?) records,
+      (SELECT COUNT(*) FROM scores WHERE fast=0 AND version<?) previousRecords`,[date,rules.Version(),rules.Version()]);
     const activity=await query(`SELECT day,COUNT(DISTINCT id) runners,COUNT(*) wins FROM wins
       WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day`,[day-6,day]);
     const vaults=await query('SELECT level,COUNT(DISTINCT id) runners FROM wins WHERE day BETWEEN ? AND ? GROUP BY level ORDER BY level',[day-6,day]);

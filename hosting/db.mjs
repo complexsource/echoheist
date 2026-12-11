@@ -33,7 +33,19 @@ export async function transaction(fn) {
 }
 export async function init() {
   const schema=await readFile(new URL('./schema.sql',import.meta.url),'utf8');
-  for(const sql of schema.split(';')) if(sql.trim()) await pool.query(sql);
+  // A restored database can have a newer default collation than its player IDs.
+  // Foreign keys must match the parent column without rewriting any saved data.
+  const [id]=await query(`SELECT CHARACTER_SET_NAME AS charsetName, COLLATION_NAME AS collationName
+    FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='players' AND COLUMN_NAME='id'`);
+  if(id && ![id.charsetName,id.collationName].every(s=>typeof s==='string' && /^[a-z0-9_]+$/i.test(s)))
+    throw Error('Unsupported player identifier collation');
+  for(const statement of schema.split(';')){
+    const sql=statement.trim();
+    if(!sql)continue;
+    const suffix=id && /^CREATE TABLE /i.test(sql) && /REFERENCES players\(id\)/i.test(sql)
+      ? ` DEFAULT CHARACTER SET ${id.charsetName} COLLATE ${id.collationName}` : '';
+    await pool.query(sql+suffix);
+  }
 }
 export async function cleanup() {
   for(const t of ['sessions','admin_sessions','challenges','login_codes'])

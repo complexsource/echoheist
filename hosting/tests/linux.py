@@ -53,6 +53,21 @@ try:
     for i in range(60):
         if docker('exec',db,'sh','-c','healthcheck.sh --connect --innodb_initialized >/dev/null && echo READY',check=False)=='READY':break
         time.sleep(1)
+    # Reproduce a restore where existing IDs and the new server default differ.
+    # Use the real players DDL and initializer. Leave the synthetic account table empty.
+    if '--upgrade-db' in sys.argv:
+        docker('exec',app,'node','--input-type=module','-e',"""
+          import {readFileSync} from 'node:fs';
+          import {pool,init,query} from './db.mjs';
+          const [db]=await query('SELECT @@collation_database AS currentDefault');
+          const wanted=db.currentDefault==='utf8mb4_unicode_ci'?'utf8mb4_bin':'utf8mb4_unicode_ci';
+          await pool.query(readFileSync('schema.sql','utf8').split(';')[0]+' DEFAULT CHARACTER SET utf8mb4 COLLATE '+wanted);
+          await init(); await init();
+          const [child]=await query("SELECT COLLATION_NAME AS actual FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='player_sharing' AND COLUMN_NAME='id'");
+          if(child?.actual!==wanted)throw Error('New ID collation does not match legacy player table');
+          await pool.end();
+        """)
+        print('PASS repeated upgrade with a restored player collation',flush=True)
     docker('exec','-d',app,'sh','-c',"""node -e "require('./server.js')" >/tmp/start.log 2>&1""")
     for i in range(80):
         try:
@@ -80,7 +95,8 @@ try:
     assert req('GET','/admin/data/overview')[0]==401
     a,_,h=req('POST','/admin/data/login',{'key':key},{'X-Echo-Admin':'1'})
     assert a==204 and all(x in h['Set-Cookie'] for x in ['__Host-','Secure','HttpOnly','SameSite=Strict'])
-    assert req('GET','/admin/data/overview',headers={'Cookie':h['Set-Cookie'].split(';')[0]})[0]==200
+    status,overview,_=req('GET','/admin/data/overview',headers={'Cookie':h['Set-Cookie'].split(';')[0]})
+    assert status==200 and json.loads(overview)['previousRecords']==0
     home=req('GET','/')[1]
     assert b"src='/hub.js'" in home
     for path in ['/admin/','/admin/admin.js','/admin/admin.css','/icon.png','/hub.js','/offline.js','/game.webmanifest']:
