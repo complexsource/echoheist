@@ -118,3 +118,72 @@ The [hosted Mac build](https://github.com/complexsource/shadowpartner/actions/ru
 | Server ZIP | Local matched player, verifier, API and dashboard | `3cb2dcd8ca5c71acae5e6174fa426bd6889c7417667f5a4c95691ca4f6263d69` |
 
 No physical Build 16 session has been recorded here. The owner's Build 14 test is separate. The campaign remains on its development branch. No production deployment, account enablement, monetization, release signing, TestFlight submission or store upload was performed. Keep [the qualification gates](QUALIFICATION-1.0.md) open for installed upgrades, real input and haptics, device performance, player comprehension, release services and approvals.
+
+## Performance and player safety candidate 17
+
+11 December 2026. Internal release line 1.0.0. Build 16 remains available for the owner's iPhone session. The client, server and hosted player are at `d3c296a`, including renderer change `dcc57bd`. Later commits on this branch add test coverage and documentation. No changes to campaign rules, save keys, package identifiers or store access were needed.
+
+### Changes for players
+
+- Restarting a vault reuses its terrain. A fresh run still resets hazards, particles and movement. Crystal draws share a mesh and use separate poses. Solid scenery renders ahead of the painted backdrop, while replay characters retain blending.
+- On an isolated server, Crew → Account → Privacy has separate choices for verified scores and friends. Both start off. A player can report a name, replay, unwanted contact or other conduct, block a player or reverse a block. Unblocking does not recreate a friendship.
+- Signing out other devices cancels unused device links while preserving the current session. Withdrawing sharing hides rankings, removes invitations and links and retains the save. Existing sessions can still withdraw, sign out other devices and delete the account in restricted mode.
+- Concurrent edits show a comparison of stars, credits and clears. Saving over another revision requires a new decision. A restored profile keeps local controls and the in-progress checkpoint. Account changes clear queued recordings from the previous player. A restricted sync keeps local progress.
+- Real sign-in and social play remain closed to the public. The local integration bridge is test code. It is excluded from the deployment ZIP.
+
+### Qualification
+
+| Check | Result |
+| --- | --- |
+| Gameplay and replay | The committed hosting tree and exact deployment ZIP each passed the release gate. Ten historical input streams matched their reference hashes. All ten alternate escapes matched server scores and times. All 30 difficulty pairs, 50 goals, 24 achievements, 110 bonus clears and 30 weekly legs passed. The simulation reported zero managed bytes allocated across 180,000 randomized ticks. |
+| Unity on mobile-sized browsers | Chrome and WebKit covered alternate routes, the Echo bridge, daily and weekly activities, recovery, the lobby and offline reload. WebKit covered eight layouts. Two-thumb input used Chromium touch events and synthetic canvas contacts in WebKit. Chrome also matched all ten guide scores and exercised audio, control opacity and haptic dispatch. |
+| Build 16 upgrade | Chrome and WebKit updated the service worker, restored the checkpoint, reopened offline and collected the next crystal. Retain separate installed-app checks for iOS and Android. |
+| Two devices | Chrome and WebKit each covered opt-in, friend invitation and acceptance, report, block and unblock, remote sign-out, withdrawal, save retention, verified ghost challenge, offline claim, reconnect, account linking, a second browser and conflicting saves. In both engines a second cloud edit during confirmation forced a fresh comparison. The subsequent explicit device choice sent the newer revision and retained the original device balance. |
+| Server and operations | Isolated Node 24 and MariaDB, with a one-CPU, 1 GiB app container. The Git checkout and deployment ZIP passed HTTPS and host controls, session checks, replay rejection, deletion, review, staff role boundaries, MFA replay protection, restricted access, dashboard tests in Chrome and WebKit and a disposable database restore. The npm production dependency audit reported zero known vulnerabilities on the test date. |
+| Contention | Two writers at the same save revision and two sharing edits each yielded one success and one conflict. One device redemption succeeded, four simultaneous check-ins counted once and seven blocks paged correctly. Across 128 local reads by eight clients, p50 was 30.9 ms, p95 51.9 ms and maximum 60.8 ms. This is a small local measurement. Production network, peak load, backup custody and regional recovery remain open. |
+
+### Reproduction
+
+Run the service checks sequentially with Docker Desktop, Playwright, Chrome, WebKit, the Unity Android SDK and the same test environment as Build 16. See [isolated player checks](../hosting/README.md#isolated-player-tests) for the additional client and contention suites.
+
+```powershell
+$env:ECHO_DASHBOARD_QA = '1'
+$dir = 'Builds/Release100/Safety17'
+python -B tests/release_gate.py --staging
+python -B tests/release_gate.py --package "$dir/Hostinger-17.zip"
+python -B tests/candidate.py $dir --build 17 --internal-set --deployment "$dir/Hostinger-17.zip"
+```
+
+The internal check requires the IPA and both Android artifacts. It compares certificate fingerprints, validates the package identities and checks the exact player and verifier packs against the deployment. The only permitted change to the exported WASM is a same-length editor path redaction. The negative test rejected the Build 16 export paired with the Build 17 deployment. This does not authorize store publication.
+
+### Rendering and frame timing
+
+The same desktop ran six benchmark passes sequentially in Chrome at 1688 × 780 with Intel graphics. The order was 16, 17, 17, 16, 16, 17. Each run included six actions per mode followed by a sound and mute check. Use `--bench` with each web export to repeat. Timings below measure the intervals between WebGL frames and counts cover indexed draws. They do not measure battery use, native GPU duration or real touch latency.
+
+| Build and mode | Mean draws | Peak draws | Median frame | Three p95 results |
+| --- | ---: | ---: | ---: | --- |
+| 16 normal | 47.91 | 52 | 16.7 ms | 17.1 / 17.4 / 17.5 ms |
+| 17 normal | 40.91 | 45 | 16.7 ms | 17.3 / 17.2 / 17.1 ms |
+| 16 saver | 47.11 | 51 | 33.4 ms | 48.1 / 35.0 / 34.2 ms |
+| 17 saver | 40.15 | 44 | 33.4 ms | 37.8 / 37.0 / 34.0 ms |
+
+Mean submissions fell by 14.6% in normal mode and 14.8% in saver mode. The normal-mode p95 stayed below 18 ms. Saver missed 35 ms in two out of three runs. Other exploratory runs had variable timing as well. Do not sign off the battery target without real-device measurements. Record device thermals, sustained pacing and battery use on phones before release.
+
+### Repeated vaults
+
+Run `python -B tests/runner_web.py http://127.0.0.1:18787/ chrome --soak` with the new player served from that loopback address. The script opens and restarts all ten practice vaults three times. It measures the interval between tapping Restart and the game reporting an active run with reset state. Median was 66 ms and the maximum was 93 ms on the desktop.
+
+The initial handle counts varied because the runtime released groups of resources after delays. A fixed-time comparison also saw handles left over. The final test follows the lifetime of individual WebGL buffers allocated during the middle rotation. Of the 368 still allocated at the end of that pass, 359 were deleted by the final check and all nine remaining buffers received new data after the pass. Texture, renderbuffer, framebuffer and program counts matched the first warm pass. This covers the measured WebGL resources only. Native memory, thermals and long sessions still need device evidence.
+
+### Internal artifacts
+
+[Hosted Mac run 48734797683](https://github.com/complexsource/shadowpartner/actions/runs/48734797683) compiled the device archive. The input digest, workflow revision and returned archive digest were checked. Local verification covered the ARM64 Unity framework and app, iOS SDK 26.2, Android ARM64 IL2CPP, bundletool validation, certificate match and release identity. The Desktop folder is separate from Build 16. The APK and AAB are debug-signed and the IPA requires signing before installation.
+
+| File | SHA-256 |
+| --- | --- |
+| Android APK | `18fef9e5834a7f1a3b6ff61fe83e2524078d8c9eb8e94d4a95314796e15e517b` |
+| Android test bundle | `f5e4565ac9779af0250e6afa4482c6844a992a26ef720b989066d9d45eec3283` |
+| iPhone IPA | `add1145221e3356fd7e071c9efb11367988b423a40f266ab671c6e05fc0e44e5` |
+| Server ZIP | `2f28e589d628456880785f5a2c7cc6f63fe417c3a958f74688ae0898e6f85bc5` |
+
+There is no physical Build 17 result from this run. The owner is testing Build 16. No merge into main, public deployment, release signing, store upload or TestFlight submission was performed. The [qualification gates](QUALIFICATION-1.0.md) remain open. Before activating accounts, complete the age, guardian, provider, recovery and support work and approve the privacy review. Advertising and purchases stay disabled.

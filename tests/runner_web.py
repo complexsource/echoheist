@@ -235,6 +235,101 @@ with sync_playwright() as p:
         page.keyboard.press('Space');page.wait_for_timeout(1200)
         assert page.evaluate("window.fxCount")==previous and not errors,errors
         print("PASS Web Audio started and mute suppressed further effects")
+    def resource_soak():
+        # Count actual WebGL allocations and matching deletes across level
+        # switches. WeakSet avoids retaining resources in the test itself.
+        page.add_init_script("""(()=>{
+            const proto=WebGL2RenderingContext.prototype,live={Survivors:0,Reused:0};
+            const tracked=new WeakSet(),reused=new WeakSet();
+            for(const kind of ['Buffer','Texture','Renderbuffer','Framebuffer','Program','VertexArray']){
+                const create=proto['create'+kind],drop=proto['delete'+kind],seen=new WeakSet();
+                live[kind]=0;
+                proto['create'+kind]=function(...args){
+                    const value=create.apply(this,args);
+                    if(value){
+                        seen.add(value);live[kind]++;
+                        if(kind==='Buffer'&&window.qaMeasure){tracked.add(value);live.Survivors++}
+                    }
+                    return value
+                };
+                proto['delete'+kind]=function(value){
+                    if(value&&seen.delete(value))live[kind]--;
+                    if(value&&tracked.delete(value))live.Survivors--;
+                    if(value&&reused.delete(value))live.Reused--;
+                    return drop.call(this,value)
+                };
+            }
+            // Unity pools transient buffers and retires them in batches. Track
+            // allocated bytes as well as handles, without querying GL mid-frame.
+            const bound=new Map(),sizes=new WeakMap(),bind=proto.bindBuffer,
+                store=proto.bufferData,release=proto.deleteBuffer;
+            live.BufferBytes=0;
+            // A buffer receiving fresh data in the next pass is in active use.
+            // Track it separately from handles left behind by a destroyed mesh.
+            const wrote=buffer=>{
+                if(window.qaNextPass&&tracked.has(buffer)&&!reused.has(buffer)){
+                    reused.add(buffer);live.Reused++;
+                }
+            };
+            const sub=proto.bufferSubData;
+            proto.bufferSubData=function(target){
+                wrote(bound.get(target));return sub.apply(this,arguments);
+            };
+            proto.bindBuffer=function(target,buffer){
+                bound.set(target,buffer);return bind.call(this,target,buffer);
+            };
+            proto.bufferData=function(target,data,usage,offset=0,length=0){
+                const buffer=bound.get(target);
+                if(buffer){
+                    wrote(buffer);
+                    const stride=data?.BYTES_PER_ELEMENT||1;
+                    const bytes=typeof data==='number'?data:length?length*stride:(data?.byteLength||0)-offset*stride;
+                    live.BufferBytes+=bytes-(sizes.get(buffer)||0);sizes.set(buffer,bytes);
+                }
+                return store.apply(this,arguments);
+            };
+            proto.deleteBuffer=function(buffer){
+                live.BufferBytes-=sizes.get(buffer)||0;sizes.delete(buffer);
+                for(const [key,value] of bound)if(buffer===value)bound.delete(key);
+                return release.call(this,buffer);
+            };
+            window.qaLive=live;
+        })()""")
+        page.goto(url,wait_until="domcontentloaded",timeout=90000);ready()
+        restarts=[];samples=[]
+        # Warm all ten backgrounds, track the next ten vaults' buffer handles,
+        # then allow a full third rotation for Unity's pooled buffers to expire.
+        for cycle in range(3):
+            page.evaluate("n=>{window.qaMeasure=n===1;window.qaNextPass=n===2}",cycle)
+            for i in (9,1,7,2,3,4,5,6,8,0):
+                tap(223,735,1);tap(1144,100,1)
+                tap(220+(i if i<5 else 9-i)*307,300 if i<5 else 480,1)
+                tap(1415,677,2,520)
+                expect(f"s.level==={i+1} && s.lives===-1 && s.count===0")
+                page.keyboard.press('Space');page.wait_for_timeout(440)
+                tap(1594,63,3)
+                start=monotonic()
+                tap(530,741,2,0)
+                expect(f"s.level==={i+1} && s.lives===-1 && s.count===0 && !(s.flags&8)")
+                restarts.append(round((monotonic()-start)*1000))
+                page.wait_for_timeout(410)
+                tap(1594,63,3);tap(1140,735,0,650)
+                sample=page.evaluate("()=>({...window.qaLive})")
+                assert sample['Buffer']>0 and sample['Texture']>0,sample
+                samples.append(sample)
+                print("cycle",cycle+1,"vault",i+1,"restart ms",restarts[-1],"live",sample,flush=True)
+        assert samples[19]["Survivors"]>0
+        for _ in range(18):
+            if sample["Survivors"]==sample["Reused"]:break
+            page.wait_for_timeout(5000)
+            sample=page.evaluate("()=>({...window.qaLive})")
+            print("idle",sample,flush=True)
+        assert not errors, errors
+        assert max(restarts)<1000,restarts
+        assert sample["Survivors"]==sample["Reused"],sample
+        for resource in ("Texture","Renderbuffer","Framebuffer","Program","VertexArray"):
+            assert sample[resource]<=samples[9][resource],(resource,sample)
+        print("PASS 30 vault entries and restarts, median/max ms",sorted(restarts)[15],max(restarts))
     def practice():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
@@ -620,9 +715,24 @@ with sync_playwright() as p:
         tap(224,848,15,1700);tap(200,789,15,450);capture("crew-conflict")
         assert remote()["Credits"]==first+65
         with page.expect_response(lambda r:r.url.endswith("/api/save") and r.request.method=="GET",timeout=18000):
-            tap(1250,663,15);tap(1250,688,15,800)
+            tap(1250,663,15)
+            # Another device advances the save during the confirmation dialog.
+            # The game must reload the comparison, never apply a different copy.
+            save["Credits"]+=11
+            rev=page.request.get(url+"api/me",headers=auth).json()["revision"]
+            assert page.request.put(url+"api/save",headers={**auth,"If-Match":str(rev)},data=save).status==204
+            tap(1250,688,15,1300)
+        capture("crew-newer-revision")
+        assert remote()["Credits"]==first+76
+        # Reconfirming the device copy proves that the first choice never
+        # replaced it. Check the conditional write and its actual contents.
+        with page.expect_response(lambda r:r.url.endswith("/api/save") and r.request.method=="PUT",timeout=14000) as choice:
+            tap(740,663,15);tap(1250,688,15,900)
+        assert choice.value.status==204
+        assert int(choice.value.request.headers["if-match"].strip('"'))==rev+1
+        assert remote()["Credits"]==first+10
         assert not [e for e in errors if "Exception:" in e or "Shader error" in e],errors[:4]
-        print("PASS offline drop, reconnect, one-time account transfer, second browser restore, concurrent save choice")
+        print("PASS offline drop, reconnect, one-time account transfer, second browser restore, stale cloud rejection and explicit local save choice")
     def finale():
         import json,os
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
@@ -1053,6 +1163,8 @@ with sync_playwright() as p:
         if "--finale" in sys.argv:
             finale()
             sys.exit(0)
+        if "--soak" in sys.argv:
+            resource_soak();sys.exit(0)
         if "--bench" in sys.argv:
             performance()
             sys.exit(0)
