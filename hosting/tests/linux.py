@@ -60,6 +60,10 @@ try:
         except OSError:pass
         time.sleep(1)
     else:raise RuntimeError(docker('exec',app,'tail','-c','450','/tmp/start.log').replace(pwd,'[redacted]'))
+    if '--contention-only' in sys.argv:
+        from concurrent_players import exercise
+        exercise(req)
+        sys.exit(0)
     if '--player-only' in sys.argv:
         from player_ui import exercise
         exercise(req,root)

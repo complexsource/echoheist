@@ -910,11 +910,26 @@ with sync_playwright() as p:
         ready()
         tap(340,624,2,700)
         walk(427)
-        session=page.context.new_cdp_session(page)
+        session=page.context.new_cdp_session(page) if engine!="webkit" else None
         def point(x,y,i=1):
             return dict(zip(("x","y"),coords(x,y,"left-bottom" if i==1 else "right-bottom")),id=i)
         def send(kind,*args):
-            session.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":list(args)})
+            if session:
+                session.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":list(args)})
+                return
+            # Playwright's WebKit has single taps only. Deliver the complete set
+            # of synthetic touch contacts to the Unity canvas, never to game state.
+            page.evaluate("""([kind,points])=>{
+                const canvas=document.querySelector('canvas'),prev=window.testContacts||[];
+                const current=points.map(({x,y,id})=>({identifier:id,target:canvas,
+                    screenX:x,screenY:y,pageX:x,pageY:y,clientX:x,clientY:y,
+                    radiusX:2,radiusY:2,force:1,rotationAngle:0}));
+                const changed=kind==='touchEnd'?prev:kind==='touchStart'?
+                    current.filter(t=>!prev.some(p=>p.identifier===t.identifier)):current;
+                const event=new Event(kind.toLowerCase(),{bubbles:true,cancelable:true});
+                Object.assign(event,{touches:current,targetTouches:current,changedTouches:changed});
+                canvas.dispatchEvent(event);window.testContacts=current;
+            }""",[kind,list(args)])
         home=point(168,773);up=point(168,643);down=point(168,900);left=point(38,773);jump=point(1528,797,2)
         send('touchStart',home);page.wait_for_timeout(70);send('touchMove',down)
         expect('(s.flags&4) && s.y>465',2200)
