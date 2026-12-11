@@ -686,6 +686,80 @@ with sync_playwright() as p:
         assert call("me")["name"]=="Nova 16"
         assert not errors,errors
         print("PASS guest, backup, profile, check-in, streak, avatar, friends, filters, verified invitation, ghost race and restart")
+    def crew_email():
+        global page
+        import os,re,subprocess
+        from urllib.parse import urlsplit
+        container=os.environ['ECHO_UI_MAIL_CONTAINER']
+        assert re.fullmatch('echo-app-[0-9a-f]{8}',container) and urlsplit(url).hostname=='127.0.0.1'
+        mailbox=engine+'@echo.invalid'
+        def submit(x,y,caption,value,path):
+            tap(x,y,15)
+            field=page.locator('#crew-value')
+            field.wait_for(state='visible')
+            assert page.locator('#crew-caption').inner_text()==caption
+            field.fill(value)
+            with page.expect_response(lambda r:r.request.method=='POST' and r.url.endswith('/api/'+path)) as reply:
+                page.get_by_role('button',name='Continue').tap()
+            page.wait_for_timeout(550)
+            return reply.value
+        def code():
+            result=subprocess.check_output(['docker','exec',container,'cat','/tmp/ui-mail-'+engine],text=True)
+            assert re.fullmatch('[0-9A-F]{16}',result)
+            return result
+        def account(auth):
+            reply=page.request.get(url+'api/me',headers=auth)
+            assert reply.ok
+            return reply.json()
+        page.goto(url,wait_until='domcontentloaded');ready()
+        first=join_crew()
+        owner=account(first)
+        assert owner['email'] and not owner['emailLinked']
+        tap(1190,305,15)
+        page.locator('#crew-value').fill('Mail Runner')
+        with page.expect_response(lambda r:r.request.method=='PUT' and r.url.endswith('/api/profile')) as renamed:
+            page.get_by_role('button',name='Continue').tap()
+        assert renamed.value.ok
+        page.wait_for_timeout(550)
+        tap(214,291,15)
+        with page.expect_response(lambda r:r.url.endswith('/api/save') and r.request.method=='PUT') as deposit:
+            tap(1320,320,15,700)
+        assert deposit.value.ok
+        tap(220,802,15,500)
+        assert submit(1360,735,'Your email address',mailbox,'email').status==204
+        sent_at=monotonic()
+        linked=submit(725,565,'Provider code',code().lower(),'provider')
+        assert linked.ok and linked.json()['id']==owner['id']
+        assert page.request.get(url+'api/me',headers=first).status==401
+        auth={'Authorization':'Bearer '+linked.json()['token']}
+        assert account(auth)['emailLinked']
+        saved=page.request.get(url+'api/save',headers=auth)
+        assert saved.ok
+        profile=saved.json()
+        assert profile['Credits']>0
+        page.close()
+        page=browser.new_page(**{**phone,'viewport':{'width':844,'height':390},'device_scale_factor':2})
+        page.goto(url,wait_until='domcontentloaded');ready()
+        fresh=join_crew()
+        assert account(fresh)['id']!=owner['id']
+        page.wait_for_timeout(max(0,int((92-(monotonic()-sent_at))*1000)))
+        assert submit(1360,735,'Your email address',mailbox,'email').status==204
+        with page.expect_response(lambda r:r.url.endswith('/api/save') and r.request.method=='GET') as load:
+            recovered=submit(1260,565,'Provider code',code(),'provider')
+        assert recovered.ok and recovered.json()['id']==owner['id']
+        assert load.value.ok and load.value.json()==profile
+        restored={'Authorization':'Bearer '+recovered.json()['token']}
+        assert account(restored)['name']=='Mail Runner' and account(restored)['emailLinked']
+        assert page.request.get(url+'api/save',headers=restored).json()==profile
+        def session_saved(token):
+            page.wait_for_function("t=>Object.keys(localStorage).some(k=>k.startsWith('echo.crew.') && k.endsWith('.session') && localStorage[k]===t)",arg=token)
+        session_saved(recovered.json()['token'])
+        with page.expect_response(lambda r:r.url.endswith('/api/me') and r.request.headers.get('authorization')==restored['Authorization']) as resumed:
+            page.reload(wait_until='domcontentloaded');ready()
+            tap(224,848,15,500)
+            tap(220,802,15,300)
+        assert resumed.value.json()['emailLinked'] and resumed.value.json()['id']==owner['id']
+        print('PASS Unity email link, fresh device restore, same profile and cloud save, and persisted session after reload on',engine)
     def crew_sync():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
@@ -1150,6 +1224,8 @@ with sync_playwright() as p:
             recovery_test();sys.exit(0)
         if "--player-safety" in sys.argv:
             player_safety();sys.exit(0)
+        if "--crew-email" in sys.argv:
+            crew_email();sys.exit(0)
         if "--crew-sync" in sys.argv:
             crew_sync();sys.exit(0)
         if "--crew" in sys.argv:

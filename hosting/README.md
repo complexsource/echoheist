@@ -38,6 +38,8 @@ Use the authorized business account and an approved browser and device. Keep tes
 
 Run `node --test hosting/tests/gmail.mjs` and `python -B tests/gmail_enroll_test.py` for offline checks. Run `python -B tests/release_gate.py --staging` for simulated provider callbacks, linked mail delivery, rejected-code cleanup and recovery using disposable MariaDB.
 
+To test the actual Unity email screens, set `ECHO_PLAYER_ENGINES` to `chrome webkit` and run `python -B hosting/tests/linux.py --repo --email-player`. Each browser links an email, restores the same account and save on a second browser profile, and reopens the game. A disposable mailbox captures the sign-in code inside the test container. This requires the same Playwright environment as the player tests below.
+
 ### Isolated player tests
 
 Use Docker Desktop and a Python environment with Playwright, Chrome and WebKit. Run these commands from the repository root one at a time. These commands build the committed hosting tree. Replace `--repo` with `--package <zip>` to test a matching prebuilt archive. The runner creates and discards its own Node and MariaDB containers and binds only to loopback. Leave ports 18772 and 18773 free.

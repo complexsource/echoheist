@@ -68,7 +68,11 @@ try:
           await pool.end();
         """)
         print('PASS repeated upgrade with a restored player collation',flush=True)
-    docker('exec','-d',app,'sh','-c',"""node -e "require('./server.js')" >/tmp/start.log 2>&1""")
+    email_ui='--email-player' in sys.argv
+    if email_ui:
+        docker('cp',str(root/'hosting/tests/player_mail_fixture.mjs'),app+':/app/player-mail-fixture.mjs')
+    node_start='node --import ./player-mail-fixture.mjs server.js' if email_ui else 'node server.js'
+    docker('exec','-d',app,'sh','-c',node_start+' >/tmp/start.log 2>&1')
     for i in range(80):
         try:
             if req('GET','/health')[0]==200:break
@@ -79,9 +83,9 @@ try:
         from concurrent_players import exercise
         exercise(req)
         sys.exit(0)
-    if '--player-only' in sys.argv:
+    if '--player-only' in sys.argv or email_ui:
         from player_ui import exercise
-        exercise(req,root)
+        exercise(req,root,mail_container=app if email_ui else None)
         sys.exit(0)
     status,body,meta=req('GET','/release.json')
     assert status==200 and meta['Cache-Control']=='no-store'

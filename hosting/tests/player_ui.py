@@ -6,7 +6,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
-def exercise(req, root):
+def exercise(req, root, mail_container=None):
     class Bridge(BaseHTTPRequestHandler):
         def serve(self):
             if self.headers.get('Host') != authority or self.headers.get('Origin', local) != local:
@@ -38,9 +38,10 @@ def exercise(req, root):
         try:
             for engine in os.environ.get('ECHO_PLAYER_ENGINES','chrome').split():
                 assert engine in ('chrome', 'webkit')
-                for mode in os.environ.get('ECHO_PLAYER_SCENARIOS','player-safety crew crew-sync').split():
-                    assert mode in ('player-safety','crew','crew-sync')
+                modes=['crew-email'] if mail_container else os.environ.get('ECHO_PLAYER_SCENARIOS','player-safety crew crew-sync').split()
+                for mode in modes:
+                    assert mode in ('player-safety','crew','crew-sync') or mode=='crew-email' and mail_container
                     subprocess.run([sys.executable,'-B','-u','tests/runner_web.py',local+'/',engine,'--'+mode],
-                                   cwd=root, check=True, timeout=240)
+                                   cwd=root, check=True, timeout=360,env={**os.environ,'ECHO_UI_MAIL_CONTAINER':mail_container or ''})
         finally:
             server.shutdown()
