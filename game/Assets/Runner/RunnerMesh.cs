@@ -20,7 +20,9 @@ namespace ShadowRunner
             if(positions.Count>65535) mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(positions); mesh.SetNormals(normals); mesh.SetUVs(0,uv);
             mesh.SetColors(colors); mesh.SetTriangles(indices,0);
-            mesh.bounds=new Bounds(Vector3.zero,new Vector3(4100,2500,500));
+            // Static geometry uses the actual bounds from SetTriangles. Animated
+            // joints move outside bind space, so only rigs need padded bounds.
+            if(Bone>0)mesh.bounds=new Bounds(new Vector3(0,45,0),new Vector3(520,490,420));
             mesh.UploadMeshData(true);
             return mesh;
         }
@@ -30,12 +32,13 @@ namespace ShadowRunner
         }
         static float Pow(float x,float p) => Mathf.Sign(x)*Mathf.Pow(Mathf.Abs(x),p);
         static Vector3 Shape(float a,float b,float p) => new Vector3(Pow(Mathf.Cos(a)*Mathf.Cos(b),p),Pow(Mathf.Sin(b),p),Pow(Mathf.Sin(a)*Mathf.Cos(b),p));
-        public void Form(float x,float y,float z,float rx,float ry,float rz,int color,float round=1,float tilt=0,float yaw=0,float glow=0,int n=12)
-        {
-            Quaternion rot=Quaternion.Euler(0,yaw,tilt);
-            Vector3 centre=new Vector3(x,y,z), radii=new Vector3(rx,ry,rz);
-            var inv=new Vector3(1/rx,1/ry,1/rz);
-            int first=positions.Count, steps=n/2;
+        // Reuse each rounded unit shape. The deck rails alone use thousands
+        // of identical samples. Keep the cache local to one generated mesh.
+        readonly Dictionary<(int,float),(Vector3 point,Vector3 normal)[]> shapes=new Dictionary<(int,float),(Vector3,Vector3)[]>();
+        (Vector3 point,Vector3 normal)[] UnitShape(int n,float round){
+            if(shapes.TryGetValue((n,round),out var samples))return samples;
+            int steps=n/2;
+            samples=new (Vector3,Vector3)[(steps+1)*n];
             for(int j=0;j<=steps;j++)
             for(int i=0;i<n;i++)
             {
@@ -44,6 +47,22 @@ namespace ShadowRunner
                 for(int k=0;k<3;k++) if(Mathf.Abs(v[k])<.0001f) v[k]=0;
                 Vector3 s=new Vector3(Pow(v.x,round),Pow(v.y,round),Pow(v.z,round));
                 Vector3 norm=new Vector3(Pow(v.x,2-round),Pow(v.y,2-round),Pow(v.z,2-round));
+                samples[j*n+i]=(s,norm);
+            }
+            shapes[(n,round)]=samples;
+            return samples;
+        }
+        public void Form(float x,float y,float z,float rx,float ry,float rz,int color,float round=1,float tilt=0,float yaw=0,float glow=0,int n=12)
+        {
+            Quaternion rot=Quaternion.Euler(0,yaw,tilt);
+            Vector3 centre=new Vector3(x,y,z), radii=new Vector3(rx,ry,rz);
+            var inv=new Vector3(1/rx,1/ry,1/rz);
+            var samples=UnitShape(n,round);
+            int first=positions.Count, steps=n/2;
+            for(int j=0;j<=steps;j++)
+            for(int i=0;i<n;i++)
+            {
+                var (s,norm)=samples[j*n+i];
                 Vertex(centre+rot*Vector3.Scale(s,radii),rot*Vector3.Scale(norm,inv).normalized,color,glow);
                 if(j==steps) continue;
                 int l=first+j*n+i, r=first+j*n+(i+1)%n;
@@ -62,9 +81,20 @@ namespace ShadowRunner
             Vertex(a,n,color,glow); Vertex(b,n,color,glow); Vertex(c,n,color,glow);
             indices.Add(i); indices.Add(i+1); indices.Add(i+2);
         }
-        public static Mesh Crystal()
+        public static Mesh Crystal(int count=1)
         {
             var m=new RunnerMesh();
+            for(int i=0;i<count;i++){
+                m.Bone=i;
+                m.AppendCrystal();
+            }
+            var mesh=m.Finish("Sunstone");
+            if(count>1)mesh.bounds=new Bounds(new Vector3(836,-420,0),new Vector3(1900,1400,240));
+            return mesh;
+        }
+        void AppendCrystal()
+        {
+            var m=this;
             Vector3 top=new Vector3(0,29),bottom=new Vector3(0,-29);
             for(int i=0;i<6;i++)
             {
@@ -77,7 +107,7 @@ namespace ShadowRunner
                 m.Tri(a-d,bottom,b-d,i%2==0?0xffcc12:0xffad00,.7f);
                 m.Bar(a.x,0,a.z,1.1f,17,1.1f,0xfff491,0,1);
             }
-            return m.Finish("Sunstone");
+
         }
 
         const int Dark=0x20233a, Coal=0x101626, Steel=0x8591a9, Ice=0xf0f5ff, Gold=0xffae18, Teal=0x13bbbf;
@@ -234,9 +264,7 @@ namespace ShadowRunner
                     for(int j=0;j<3;j++)m.Bar(x,-y+23+j*23,-44,21,6,8,0xffbe39,k==0?28:-28,.65f);
                 }
             }
-            var batch=m.Finish(bridge?"Shortcut ladder":"Fixed decks and ladders");
-            if(tier>=0)batch.bounds=new Bounds(new Vector3(836,-game.Map.Top*.5f,0),new Vector3(2050,1100-game.Map.Top,600));
-            return batch;
+            return m.Finish(bridge?"Shortcut ladder":"Fixed decks and ladders");
         }
         public static Mesh Platform(RunnerGame.Floor f,int theme)
         {

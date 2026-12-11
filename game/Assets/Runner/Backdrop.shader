@@ -20,6 +20,8 @@ Shader "Runner/Stage"
    fixed4 frag(V v):SV_Target{
     float2 p=float2(v.uv.x,1-v.uv.y)*float2(1672,941);
     float art=step(.5,_District)*(1-step(1.5,_District)+step(2.5,_District));
+    half3 c=0;
+    if(p.y> -27.){
     // The two hand-painted maps have collision-aligned platforms. Extend their
     // perimeter with dark architectural ribs. Free scenery can fill the lens.
     float2 outside=max(abs(v.uv-.5)-.5,0.)*float2(1672,941);
@@ -35,7 +37,7 @@ Shader "Runner/Stage"
     }
     float2 landscape=(v.uv-_Framing.xy)*_Framing.z*.985+.5;
     float2 sampleUV=lerp(painted,landscape,art);
-    half3 c=tex2D(_MainTex,sampleUV+float2(_Shift*(.6+.4*v.uv.y),0)*art*_Motion).rgb;
+    c=tex2D(_MainTex,sampleUV+float2(_Shift*(.6+.4*v.uv.y),0)*art*_Motion).rgb;
     if(border>0. && art<.5){
       half3 trim=lerp(half3(.077,.235,.33),half3(.34,.17,.058),_Heat);
       if(outside.x>0.){
@@ -82,6 +84,7 @@ Shader "Runner/Stage"
     float heat=saturate(c.r-c.b)*saturate((p.y-550)/200.);
     c+=_Heat*heat*float3(.3,1,.18)*(flicker+.035);
     c+=_Heat*float3(.11,.048,.006)*(.6+.4*sin(_Moment*3))*saturate(1-length(p-float2(1055,198))/274);
+    }
     }
     if(p.y<72.){
       // Keep the original painted decks in world space and crossfade above
