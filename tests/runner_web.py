@@ -392,6 +392,12 @@ with sync_playwright() as p:
         class Web(SimpleHTTPRequestHandler):
             def __init__(self,*args,**kwargs):
                 super().__init__(*args,directory=str(active),**kwargs)
+            def do_GET(self):
+                # Both archives are extracted in one second. Our host always
+                # returns the current HTML, even if the filesystem times match.
+                if self.path.split('?')[0] in ('/','/index.html'):
+                    if 'If-Modified-Since' in self.headers:del self.headers['If-Modified-Since']
+                super().do_GET()
             def log_message(self,*args):pass
         active=before
         with ThreadingHTTPServer(('127.0.0.1',0),Web) as server:
@@ -418,6 +424,16 @@ with sync_playwright() as p:
                 page.wait_for_timeout(950)
                 active=after
                 page.reload(wait_until='domcontentloaded',timeout=60000);ready();installed(new)
+                if "--check-shell" in sys.argv:
+                    assert page.evaluate("typeof window.echoPlayer.openPage==='function'"),page.evaluate(
+                        "[Object.keys(window.echoPlayer),Array.from(document.scripts,s=>s.src),navigator.serviceWorker.controller.scriptURL]")
+                    assert page.evaluate("""()=>{
+                        const v=path=>new URL(path).searchParams.get('v');
+                        const script=v(document.querySelector('script[src*="runner.js"]').src);
+                        const style=v(document.querySelector('link[href*="runner.css"]').href);
+                        return script===style && script.length>10;
+                    }""")
+                    print("PASS first navigation loaded matching controller, JavaScript and CSS")
                 for offline_mode in [False,True]:
                     if offline_mode:
                         context.set_offline(True)
@@ -1273,7 +1289,8 @@ with sync_playwright() as p:
         print("PASS",engine,"landscape menus, manual jump, echo, dash, pause, reload, rotation and daily isolation")
     except Exception:
         print("Errors",errors[:4])
-        capture("failure")
+        if not page.is_closed():
+            page.screenshot(path=out/"failure.png",scale="css",timeout=5000)
         raise
     finally:
         browser.close()

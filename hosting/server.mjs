@@ -1,4 +1,5 @@
 import express from 'express';
+import {createHash} from 'node:crypto';
 import { endpoints } from './endpoints.mjs';
 import { rateLimit } from 'express-rate-limit';
 import { readFile } from 'node:fs/promises';
@@ -20,6 +21,15 @@ const runtime=fromHere(process.env.ECHO_RUNTIME||'runtime','wwwroot','main.mjs')
 const {origin,backend,local,routes}=endpoints(required('ECHO_ORIGIN'));
 const {default:rules}=await import(pathToFileURL(runtime).href);
 const html=(await readFile(resolve(web,'index.html'),'utf8')).replace('</body>',"<script src='/hub.js'></script></body>");
+// Only public release files enter these fingerprints. No environment values or customer data.
+const fingerprint=async files=>{
+  const digest=createHash('sha256');
+  for(const file of files)digest.update((await readFile(file,'utf8')).replaceAll('\r\n','\n')).update('\0');
+  return digest.digest('hex').slice(0,20);
+};
+const files=JSON.parse(await readFile(fromHere('runtime-files.json'),'utf8'));
+const release={version:'1.0.0',rules:rules.Version(),player:await fingerprint([resolve(web,'index.html')]),
+  server:await fingerprint(files.map(name=>fromHere(name)))};
 await init();
 const app=express();
 app.disable('x-powered-by');
@@ -32,6 +42,7 @@ app.use((req,res,next)=>{
   if(!local)res.set('Strict-Transport-Security','max-age=86400');
   routes(req,res,next);
 });
+app.get('/release.json',(_req,res)=>res.set('Cache-Control','no-store').json(release));
 app.get('/health',async(req,res)=>{
   await query('SELECT 1');
   res.json({game:'Echo Heist',version:'1.0.0',rules:rules.Version()});

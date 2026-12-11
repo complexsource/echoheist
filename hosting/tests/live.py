@@ -3,6 +3,11 @@ import http.client
 import json
 import re
 import ssl
+import hashlib
+from pathlib import Path
+import sys
+import time
+import zipfile
 
 HOST = 'echoheist.cxsource.tech'
 
@@ -18,8 +23,49 @@ def check(path, status=200, method='GET'):
     finally:
         connection.close()
 
+def deployment(wait_seconds):
+    """Compare the installed app and game with this checkout, not just the marketing version."""
+    from origins import API, live
+    base=Path(__file__).resolve().parents[1]
+    def digest(parts):
+        h=hashlib.sha256()
+        for data in parts:
+            h.update(data.replace(b'\r\n',b'\n')+b'\0')
+        return h.hexdigest()[:20]
+    with zipfile.ZipFile(base/'release/player.zip') as pack:
+        index=pack.read('web/index.html')
+    files=json.loads((base/'runtime-files.json').read_text())
+    expected={'version':'1.0.0','rules':7,'player':digest([index]),
+              'server':digest((base/name).read_bytes() for name in files)}
+    deadline=time.monotonic()+wait_seconds
+    while True:
+        try:
+            for host in (HOST,API):
+                status,body,headers=live(host,'GET','/release.json',{})
+                assert status==200 and 'no-store' in headers.get('Cache-Control',''),(host,status)
+                assert json.loads(body)==expected,host
+            print('PASS both hostnames match the release',expected,flush=True)
+            break
+        except (AssertionError,ValueError,OSError,http.client.HTTPException) as error:
+            if time.monotonic()>=deadline:
+                raise RuntimeError('Expected release not confirmed on '+host) from error
+            print('Waiting for rollout on',host,flush=True)
+            time.sleep(15)
+    assert check('/')[1].replace(b'\r\n',b'\n')==index.replace(b'</body>',b"<script src='/hub.js'></script></body>").replace(b'\r\n',b'\n')
+    with zipfile.ZipFile(base/'release/player.zip') as pack:
+        shell=re.findall(rb'runner\.(?:js|css)\?v=[0-9.]+',index)
+        assert len(shell)==2 and shell[0].split(b'=')[1]==shell[1].split(b'=')[1]
+        for asset in shell:
+            path=asset.decode()
+            data=check('/'+path)[1].replace(b'\r\n',b'\n')
+            assert data==pack.read('web/'+path.split('?')[0]).replace(b'\r\n',b'\n'),path
+    print('PASS live HTML and versioned controls match the packaged player',flush=True)
+
+
 if __name__ == '__main__':
     from origins import verify, live, API
+    if '--match-release' in sys.argv:
+        deployment(1200 if '--wait' in sys.argv else 0)
     verify(live)
     headers, data = check('/health')
     assert json.loads(data) == {'game': 'Echo Heist', 'version': '1.0.0', 'rules': 7}

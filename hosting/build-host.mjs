@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate';
-import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -23,9 +23,10 @@ for (const [pack,folder] of [['player','web'],['rules','runtime']]) {
     await writeFile(path,data);
   }
 }
-// When the entire repo is available, shell-only changes can ship immediately.
+// Never replace a versioned offline asset under the previous cache key.
 for (const file of ['offline.js','game.webmanifest','runner.css','runner.js']) {
   const src='../web/runner/'+file;
-  if(existsSync(src))await copyFile(src,'web/'+file);
+  if(existsSync(src) && (await readFile(src,'utf8')).replaceAll('\r\n','\n')!==await readFile('web/'+file,'utf8'))
+    throw Error('Stale web player. Run hosting/package.py --sync before deploying '+file);
 }
 console.log('Echo Heist player, replay verifier and operations dashboard ready.');

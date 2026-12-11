@@ -33,6 +33,15 @@ if redacted!=raw:
     if gzip.decompress(packet)!=redacted or len(raw)!=len(redacted):raise ValueError('WASM verification failed')
 public_wasm='Build/'+hashlib.md5(redacted).hexdigest()+'.wasm.unityweb'
 index=index.replace(wasm,public_wasm)
+# One content key for the browser shell. Numeric keys also work with old offline workers.
+shell={name:(root/'web/runner'/name).read_text(encoding='utf8').encode()
+       for name in ['offline.js','game.webmanifest','runner.css','runner.js']}
+template=re.sub(r'(runner\.(?:js|css)\?v=)[\w.-]+', r'\1',index)
+digest=hashlib.sha256(b'\0'.join([template.encode(),*shell.values()])).digest()
+revision=str(int.from_bytes(digest[:8],'big'))
+for name in ['runner.js','runner.css']:
+    index,count=re.subn(re.escape(name)+r'\?v=[\w.-]+',name+'?v='+revision,index)
+    if count!=1:raise ValueError('Missing or duplicate player reference: '+name)
 manifest=json.loads((base/'package.json').read_text(encoding='utf-8-sig'))
 lock=json.loads((base/'package-lock.json').read_text(encoding='utf-8-sig'))
 manifest.pop('devDependencies',None)
@@ -44,9 +53,7 @@ dest.parent.mkdir(parents=True,exist_ok=True)
 with zipfile.ZipFile(dest.with_suffix('.zip.tmp'),'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     z.writestr('package.json',json.dumps(manifest,indent=2))
     z.writestr('package-lock.json',json.dumps(lock,indent=2))
-    z.write(base/'server.js','server.js')
-    for name in ['server.mjs','endpoints.mjs','accounts.mjs','competition.mjs','db.mjs','admin.mjs','providers.mjs','schema.sql','launch.mjs','eligibility.mjs','notices.mjs','email.mjs','operators.mjs','safety.mjs','sharing.mjs',
-                 'dist/index.html','dist/admin.js','dist/admin.css']:
+    for name in ['runtime-files.json',*json.loads((base/'runtime-files.json').read_text())]:
         z.write(base/name,name)
     for path in (runtime/'wwwroot/_framework').iterdir():
         if path.suffix in ['.js','.wasm']:z.write(path,'runtime/wwwroot/_framework/'+path.name)
@@ -59,8 +66,7 @@ with zipfile.ZipFile(dest.with_suffix('.zip.tmp'),'w',compression=zipfile.ZIP_DE
     z.writestr('web/'+public_wasm,packet)
     for name in sorted((assets-{wasm})|{'icon.png','Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf','barlow-OFL.txt','barlowcondensed-OFL.txt'}):
         z.write(web/name,'web/'+name)
-    for name in ['offline.js','game.webmanifest','runner.css','runner.js']:
-        z.write(root/'web/runner'/name,'web/'+name)
+    for name,data in shell.items():z.writestr('web/'+name,data)
     z.write(web/'maskable.png' if (web/'maskable.png').is_file() else root/'Builds/EchoHeist-1.6.0/Web/maskable.png','web/maskable.png')
 with zipfile.ZipFile(dest.with_suffix('.zip.tmp')) as z:
     assert z.testzip() is None

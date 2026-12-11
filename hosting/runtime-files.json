@@ -1,0 +1,21 @@
+[
+  "server.js",
+  "server.mjs",
+  "endpoints.mjs",
+  "accounts.mjs",
+  "competition.mjs",
+  "db.mjs",
+  "admin.mjs",
+  "providers.mjs",
+  "schema.sql",
+  "launch.mjs",
+  "eligibility.mjs",
+  "notices.mjs",
+  "email.mjs",
+  "operators.mjs",
+  "safety.mjs",
+  "sharing.mjs",
+  "dist/index.html",
+  "dist/admin.js",
+  "dist/admin.css"
+]

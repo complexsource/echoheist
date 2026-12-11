@@ -83,6 +83,12 @@ try:
         from player_ui import exercise
         exercise(req,root)
         sys.exit(0)
+    status,body,meta=req('GET','/release.json')
+    assert status==200 and meta['Cache-Control']=='no-store'
+    release=json.loads(body)
+    assert set(release)=={'version','rules','server','player'} and release['rules']==7
+    assert release['version']=='1.0.0' and len(release['server'])==len(release['player'])==20
+    print('PASS release fingerprints',release,flush=True)
     assert req('GET','/health',headers={'Host':'other.example'})[0]==403
     # A stale proxy entry must never serve the game or admin UI on the retired host.
     retired = 'play.cxsource.tech'
