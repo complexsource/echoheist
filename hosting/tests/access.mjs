@@ -9,7 +9,7 @@ assert.equal(process.env.ECHO_ISOLATED_TEST,'1');
 const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
 const bytes=n=>randomBytes(n).toString('hex').toUpperCase();
 Object.assign(process.env,{PORT:'3002',ECHO_ISOLATED_TEST:'0',ECHO_AGE_ISSUER:issuer,
- ECHO_AGE_PUBLIC_KEY_B64:publicKey.export({type:'spki',format:'pem',encoding:'buffer'}).toString('base64'),
+ ECHO_AGE_PUBLIC_KEY_B64:Buffer.from(publicKey.export({type:'spki',format:'pem'})).toString('base64'),
  ECHO_APPROVED_MARKETS:'IN,GB',ECHO_ELIGIBILITY_RELEASE:'adults-v1',
  ECHO_OPERATORS:JSON.stringify([{id:'safety',digest:bytes(32),roles:['security'],totpHex:bytes(20)}])});
 const {query,hash,now}=await import('./db.mjs');
