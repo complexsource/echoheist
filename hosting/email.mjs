@@ -18,7 +18,7 @@ function gmailSender(env){
     const response=await fetch('https://oauth2.googleapis.com/token',{
       method:'POST',body:new URLSearchParams({grant_type:'refresh_token',client_id,client_secret,refresh_token}),
       redirect:'error',signal:AbortSignal.timeout(5000)});
-    check(response.ok,503);
+    if(!response.ok)throw await gmailError(response,'authorization');
     const data=await response.json();
     check(data.token_type==='Bearer' && data.scope===gmailScope &&
       typeof data.access_token==='string' && /^\S+$/.test(data.access_token) &&
@@ -27,16 +27,30 @@ function gmailSender(env){
     token=data.access_token;
     return token;
   }
-  return async ({to,subject,text})=>{
+  return async ({to,subject,text},mailbox='me')=>{
     const {message}=await mime.sendMail({from,to,subject,text});
-    const access=expires>now()?token:await (pending??=refresh().finally(()=>{pending=null;}));
-    const response=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{
+    let access;
+    try{access=expires>now()?token:await (pending??=refresh().finally(()=>{pending=null;}));}
+    catch(e){if(!e.stage)e.stage='authorization';throw e;}
+    const response=await fetch('https://gmail.googleapis.com/gmail/v1/users/'+encodeURIComponent(mailbox)+'/messages/send',{
       method:'POST',headers:{Authorization:'Bearer '+access,'Content-Type':'application/json'},
       body:JSON.stringify({raw:message.toString('base64url')}),redirect:'error',signal:AbortSignal.timeout(8000)});
     // No retry after a send. The previous request may already have delivered the code.
     if(response.status===401 && token===access){token=null;expires=0;}
-    check(response.ok && (await response.json()).id,503);
+    if(!response.ok)throw await gmailError(response,'delivery');
+    check((await response.json()).id,503);
   };
+}
+
+async function gmailError(response,stage){
+  const body=await response.json().catch(()=>null);
+  const details=body?.error;
+  const reasons=[typeof details==='string'?details:null,details?.details?.[0]?.reason,details?.errors?.[0]?.reason];
+  const known=['SERVICE_DISABLED','ACCESS_TOKEN_SCOPE_INSUFFICIENT','accessNotConfigured','domainPolicy',
+    'insufficientPermissions','userRateLimitExceeded','rateLimitExceeded','dailyLimitExceeded',
+    'invalid_grant','invalid_client','unauthorized_client','admin_policy_enforced','forbidden'];
+  return Object.assign(Error('Gmail request failed'),{status:503,stage,http:response.status,
+    reason:reasons.find(reason=>known.includes(reason))||''});
 }
 
 export function mailSettings(env=process.env){
@@ -52,6 +66,36 @@ export function mailSettings(env=process.env){
     tls:{minVersion:'TLSv1.2',rejectUnauthorized:true},auth:{user,pass},
     connectionTimeout:5000,greetingTimeout:5000,socketTimeout:8000,disableFileAccess:true,disableUrlAccess:true});
   return {secret,send:msg=>mail.sendMail({from,...msg})};
+}
+
+const testMailbox=from.address;
+export async function mailTestStatus(){
+  const [last]=await query('SELECT reference,outcome,detail,started FROM admin_mail_test WHERE id=1');
+  return {configured:process.env.ECHO_EMAIL_PROVIDER==='gmail' && !!mailSettings(),last:last||null};
+}
+
+// A single durable reservation covers double taps, restarts and concurrent replicas.
+// Only an explicit repeat after a definite rejection may replace the reservation.
+export async function testMailDelivery(operator,previous){
+  const mail=process.env.ECHO_EMAIL_PROVIDER==='gmail' && mailSettings();
+  check(mail,503);
+  const reference='EH-MAIL-'+key(5);
+  const started=now();
+  const claim=previous
+    ?await query("UPDATE admin_mail_test SET reference=?,operator_id=?,started=?,outcome='pending',detail='' WHERE id=1 AND reference=? AND outcome='rejected' AND started<=?",[reference,operator,started,previous,started-60])
+    :await query("INSERT IGNORE INTO admin_mail_test(id,reference,operator_id,started,outcome,detail) VALUES(1,?,?,?,'pending','')",[reference,operator,started]);
+  if(claim.affectedRows===1){
+    let outcome='accepted',detail='';
+    try{
+      await mail.send({to:testMailbox,subject:'Echo Heist delivery test '+reference,
+        text:'Echo Heist mail delivery test. Reference '+reference+'.'},testMailbox);
+    }catch(e){
+      outcome=e.stage==='authorization' || (e.stage==='delivery' && e.http>=400 && e.http<500)?'rejected':'unconfirmed';
+      if(e.stage)detail=e.stage+(e.http?' HTTP '+e.http:'')+(e.reason?' · '+e.reason:'');
+    }
+    await query('UPDATE admin_mail_test SET outcome=?,detail=? WHERE id=1 AND reference=?',[outcome,detail,reference]);
+  }
+  return mailTestStatus();
 }
 
 export async function sendCode(req,config){

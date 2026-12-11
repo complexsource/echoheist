@@ -52,6 +52,31 @@ function SessionHistory({operator}){
   <button onClick={async()=>{try{await request('revoke',{});set('Other sessions closed.')}catch(e){set(e.message)}}}>Sign out other devices</button>
   {message&&<p role="status">{message}</p>}</section>
 }
+function MailDelivery(){
+ const [state,show]=useState(null),[busy,wait]=useState(false),[error,fail]=useState('');
+ useEffect(()=>{let active=true;request('mail-test').then(r=>{if(active)show(r)}).catch(e=>{if(active)fail(e.message)});return ()=>{active=false}},[]);
+ const last=state?.last;
+ const labels={accepted:'Gmail accepted the message. Check the mailbox for this reference.',
+   rejected:'Google rejected the test. After fixing the settings, wait one minute before retrying.',
+   pending:'A test was started. Check its status before taking any further action.',
+   unconfirmed:'Gmail acceptance is uncertain. Search the mailbox for this reference.'};
+ async function action(send){
+   if(busy)return;
+   wait(true);fail('');
+   try{show(await request('mail-test',send?{previous:last?.reference||null}:undefined));}
+   catch(e){fail(e.status===401?'Sign in again to check delivery.':e.message);}
+   finally{wait(false);}
+ }
+ return <section className="panel"><h2>Gmail delivery test</h2>
+   <p>Send one reference to echoheist@cxsource.tech from the game mailbox.</p>
+   {state&&!state.configured&&<p>Configure the Gmail sender in Hostinger and redeploy.</p>}
+   {last&&<div role="status"><p><strong>{last.reference}</strong> · {stamp(last.started)}</p>
+     <p>{labels[last.outcome]} {last.detail}</p></div>}
+   {error&&<p role="alert">{error}</p>}
+   {state?.configured&&(!last||last.outcome==='rejected')&&<button className="primary" disabled={busy} onClick={()=>action(true)}>{last?'Retry rejected test':'Send test email'}</button>}
+   <button disabled={busy} onClick={()=>action(false)}>Check delivery status</button>
+ </section>;
+}
 function Summary({data:d}){
  const activity=Array.from({length:7},(_,i)=>d.activity.find(a=>a.day===d.day-6+i)||{day:d.day-6+i,wins:0,runners:0});
  const max=Math.max(1,...activity.map(a=>a.runners));
@@ -66,6 +91,7 @@ function Summary({data:d}){
    <section className="panel"><h2>Vault breakdown</h2><p>Players with a new record in the past 7 days</p>
    {vaults.map((v,i)=><div className="line" key={v}><span>{vault(i+1)}</span><meter min="0" max={Math.max(1,...d.vaults.map(x=>x.runners))} value={d.vaults.find(x=>x.level===i+1)?.runners||0}/><b>{d.vaults.find(x=>x.level===i+1)?.runners||0}</b></div>)}</section>
    <SessionHistory operator={d.operator}/>
+   {d.operator.mfa&&d.operator.roles.includes('security')&&<MailDelivery/>}
    <section className="panel"><h2>Service details</h2>{[['Crew friendships',d.friendships],['Open challenges',d.challenges],['Hidden from rankings',d.hidden],['Records from earlier rules',d.previousRecords],['Rules version',d.version],['Server',d.region]].map(([name,v])=><div className="kv" key={name}>{name}<b>{v}</b></div>)}</section>
   </div></>
 }

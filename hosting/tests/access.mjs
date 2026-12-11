@@ -1,18 +1,20 @@
 // Runs only inside the disposable Linux service container. No public accounts or network providers.
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import {generateKeyPairSync,randomBytes} from 'node:crypto';
+import {createHash,generateKeyPairSync,randomBytes} from 'node:crypto';
 import {SignJWT} from 'jose';
 const host='staging.echo.invalid',origin='https://'+host,issuer='https://age.example.invalid';
 assert.equal(process.env.ECHO_ORIGIN,origin);
 assert.equal(process.env.ECHO_ISOLATED_TEST,'1');
 const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});
 const bytes=n=>randomBytes(n).toString('hex').toUpperCase();
+const operatorKey=bytes(32),operatorSeed=bytes(20);
+const operatorDigest=createHash('sha256').update(operatorKey).digest('hex').toUpperCase();
 Object.assign(process.env,{PORT:'3002',ECHO_ISOLATED_TEST:'0',ECHO_AGE_ISSUER:issuer,
  ECHO_AGE_PUBLIC_KEY_B64:Buffer.from(publicKey.export({type:'spki',format:'pem'})).toString('base64'),
  ECHO_APPROVED_MARKETS:'IN,GB',ECHO_SOCIAL_MARKETS:'IN',ECHO_EVENT_MARKETS:'IN',ECHO_ELIGIBILITY_RELEASE:'adults-v1',
- ECHO_OPERATORS:JSON.stringify([{id:'safety',digest:bytes(32),roles:['security'],totpHex:bytes(20)}])});
-let sent,rejectMail=false;
+ ECHO_OPERATORS:JSON.stringify([{id:'safety',digest:operatorDigest,roles:['security'],totpHex:operatorSeed}])});
+let sent,rejectMail=false,testSends=0,testStatus=403;
 Object.assign(process.env,{ECHO_EMAIL_PROVIDER:'gmail',ECHO_GMAIL_CLIENT_ID:'sender.invalid',
  ECHO_GMAIL_CLIENT_SECRET:bytes(24),ECHO_GMAIL_REFRESH_TOKEN:bytes(24),
  ECHO_EMAIL_SECRET:bytes(32),GOOGLE_CLIENT_ID:'test-id',GOOGLE_CLIENT_SECRET:bytes(24),
@@ -35,6 +37,16 @@ globalThis.fetch=async (url,options)=>{
    sent={to:raw.match(/^To: (.+)$/m)[1],text:raw.split('\r\n\r\n')[1]};
    return rejectMail?Response.json({},{status:503}):Response.json({id:'sent'});
  }
+ if(target==='https://gmail.googleapis.com/gmail/v1/users/echoheist%40cxsource.tech/messages/send'){
+   assert.equal(options.headers.Authorization,'Bearer simulated');
+   const mime=Buffer.from(JSON.parse(options.body).raw,'base64url').toString();
+   assert.match(mime,/^To: echoheist@cxsource\.tech\r?$/m);
+   assert.match(mime,/^Subject: Echo Heist delivery test EH-MAIL-[A-F0-9]{10}\r?$/m);
+   assert.doesNotMatch(mime,/login code|sign-in code|^Cc:|^Bcc:/im);
+   testSends++;
+   return testStatus===200?Response.json({id:'test-receipt'}):Response.json({error:{message:'private details',
+     details:[{reason:'SERVICE_DISABLED'}]}},{status:testStatus});
+ }
  if(['https://www.googleapis.com/oauth2/v3/certs','https://appleid.apple.com/auth/keys'].includes(target)){
    return Response.json({keys:[{...oauth.publicKey.export({format:'jwk'}),kid:'test',alg:'RS256'}]});
  }
@@ -49,7 +61,7 @@ globalThis.fetch=async (url,options)=>{
  return Response.json({id_token});
 };
 const {query,hash,now}=await import('./db.mjs');
-const {staff}=await import('./operators.mjs');
+const {staff,totp}=await import('./operators.mjs');
 const operators=process.env.ECHO_OPERATORS;
 delete process.env.ECHO_OPERATORS;
 assert.deepEqual(staff(new URL('https://echoheist.cxsource.tech')),[]);
@@ -76,6 +88,30 @@ function call(path,status=200,body=null,extra={},method=body?'POST':'GET'){
  });
 }
 const form={'Content-Type':'application/x-www-form-urlencoded'};
+const testPath='/admin/data/mail-test';
+const testWrite={'X-Echo-Admin':'1'};
+await call(testPath,401);await call(testPath,401,{previous:null},testWrite);
+const signed=await call('/admin/data/login',204,{key:operatorKey,code:totp(operatorSeed,Math.floor(now()/30))},testWrite);
+const adminHeaders={...testWrite,Cookie:signed.h['set-cookie'][0].split(';')[0]};
+assert.equal((await call(testPath,200,null,adminHeaders)).json().configured,true);
+await call(testPath,403,{previous:null},{Cookie:adminHeaders.Cookie});
+await call(testPath,400,{previous:null,to:'other@example.invalid'},adminHeaders);
+const attempt=async previous=>(await call(testPath,200,{previous},adminHeaders)).json().last;
+const failed=await attempt(null);
+assert.equal(failed.outcome,'rejected');assert.equal(failed.detail,'delivery HTTP 403 · SERVICE_DISABLED');
+assert.equal((await attempt(null)).reference,failed.reference);assert.equal(testSends,1);
+await query('UPDATE admin_mail_test SET started=started-61');
+testStatus=200;
+const repeats=await Promise.all([attempt(failed.reference),attempt(failed.reference)]);
+const saved=(await call(testPath,200,null,adminHeaders)).json().last;
+assert.equal(saved.outcome,'accepted');assert.equal(testSends,2);
+assert(repeats.every(r=>r.reference===saved.reference));
+assert.equal((await attempt(null)).reference,saved.reference);assert.equal(testSends,2);
+await query('DELETE FROM admin_mail_test');
+testStatus=503;
+const uncertain=await attempt(null);
+assert.equal(uncertain.outcome,'unconfirmed');await attempt(uncertain.reference);assert.equal(testSends,3);
+console.log('PASS MFA delivery check, fixed recipient, redacted rejection, explicit retry, concurrent claims and uncertain send protection');
 const subject=bytes(16);
 async function sign(fields){
  return new SignJWT(fields).setProtectedHeader({alg:'RS256'}).setSubject(subject).setIssuer(issuer).setAudience(origin)

@@ -4,6 +4,7 @@ import {policy,changePolicy,effective,markets} from './launch.mjs';
 import {resolveReport} from './safety.mjs';
 import { check, now, today, hash, key, query, transaction } from './db.mjs';
 import { board } from './competition.mjs';
+import {mailTestStatus,testMailDelivery} from './email.mjs';
 
 export function admin(rules,origin,limit) {
   const api=Router(),secure=origin.protocol==='https:';
@@ -46,13 +47,23 @@ export function admin(rules,origin,limit) {
     const access={
       '/players':['support','moderator','security'], '/visibility':['moderator','security'],
       '/reports':['moderator','security'], '/resolve':['moderator','security'], '/audit':['security','moderator'],
-      '/launch':['publisher','security']
+      '/launch':['publisher','security'], '/mail-test':['security']
     };
     const route=req.path.replace(/\/+$/,'').toLowerCase();
     if(!['/overview','/board','/logout','/revoke'].includes(route)){
       check(Object.hasOwn(access,route) && access[route].some(r=>operator.roles.includes(r)),403);
     }
     next();
+  });
+  api.get('/data/mail-test',async(req,res)=>{
+    check(req.operator.totpHex,403);
+    res.json(await mailTestStatus());
+  });
+  api.post('/data/mail-test',async(req,res)=>{
+    check(req.operator.totpHex,403);
+    const previous=req.body?.previous;
+    check(req.body && Object.keys(req.body).length===1 && (previous===null || typeof previous==='string' && /^EH-MAIL-[A-F0-9]{10}$/.test(previous)));
+    res.json(await testMailDelivery(req.operator.id,previous));
   });
   api.post('/data/revoke',async(req,res)=>{
     const {fingerprint,id}=req.operator;
