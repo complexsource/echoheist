@@ -9,6 +9,7 @@ export function accounts(rules,enabled) {
     const day=today(),week=rules.Week(day),season=Math.floor(week/4);
     const [player]=await query(`SELECT name,avatar,rev revision,login lastLogin,streak,loginTotal total,
       EXISTS(SELECT 1 FROM providers WHERE id=p.id AND provider='Google') googleLinked,
+      EXISTS(SELECT 1 FROM providers WHERE id=p.id AND provider='Email') emailLinked,
       EXISTS(SELECT 1 FROM providers WHERE id=p.id AND provider='Apple') appleLinked FROM players p WHERE id=?`,[id]);
     check(player,401);
     const since=week*7-2;
@@ -17,7 +18,7 @@ export function accounts(rules,enabled) {
       COUNT(DISTINCT IF(day>=? AND echo=1,level,NULL)) echo,COUNT(DISTINCT level) seasonWins
       FROM wins WHERE id=? AND day>=?`,[since,since,since,id,season*28-2]);
     return {...player,id,...counts,day,week,season,privacy:await readSharing(query,id),daily:rules.Daily(day),google:enabled.has('Google'),
-      apple:enabled.has('Apple'),googleLinked:!!player.googleLinked,appleLinked:!!player.appleLinked};
+      apple:enabled.has('Apple'),email:enabled.has('Email'),emailLinked:!!player.emailLinked,googleLinked:!!player.googleLinked,appleLinked:!!player.appleLinked};
   }
   api.post('/guest',async(req,res)=>res.json(await transaction(async q=>{
     const id=key(8);

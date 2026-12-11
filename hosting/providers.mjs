@@ -1,3 +1,5 @@
+import {bindSession} from './eligibility.mjs';
+import {mailSettings,sendCode} from './email.mjs';
 import { Router } from 'express';
 import { createRemoteJWKSet,jwtVerify } from 'jose';
 import { check, hash, key, login, now, query, transaction } from './db.mjs';
@@ -11,6 +13,21 @@ const providersByName={
 
 export function providers(origin) {
   const routes=Router(),enabled=new Set();
+  const mail=mailSettings();
+  if(mail){
+    enabled.add('Email');
+    routes.post('/api/email',async(req,res)=>{
+      await sendCode(req,mail);res.sendStatus(204);
+    });
+  }
+  routes.post('/api/auth/start',async(req,res)=>{
+    const name=req.body?.name;
+    check((name==='Google'||name==='Apple')&&enabled.has(name));
+    const code=key();
+    await query('INSERT INTO sign_in_codes(digest,provider,session_hash,expires) VALUES(?,?,?,?)',
+      [hash(code),name,req.sessionHash,now()+120]);
+    res.json({code});
+  });
   for(const [name,cfg] of Object.entries(providersByName)){
     const id=process.env[name.toUpperCase()+'_CLIENT_ID'],secret=process.env[name.toUpperCase()+'_CLIENT_SECRET'];
     if(origin.protocol!=='https:'||!id||!secret)continue;
@@ -18,8 +35,13 @@ export function providers(origin) {
     const keys=createRemoteJWKSet(new URL(cfg.keys));
     const redirect=origin.origin+'/callback/'+name,cookie='__Host-Echo'+name;
     const options={httpOnly:true,secure:true,sameSite:'lax',path:'/'};
-    routes.get('/signin/'+name,(req,res)=>{
+    routes.get('/signin/'+name,async(req,res)=>{
+      const start=req.query.start;
+      check(typeof start==='string'&&/^[A-F0-9]{64}$/.test(start),403);
       const state=key(),verifier=key(),nonce=key();
+      const rotated=await query('UPDATE sign_in_codes SET digest=?,expires=? WHERE digest=? AND provider=? AND subject IS NULL AND expires>?',
+        [hash(state),now()+300,hash(start),name,now()]);
+      check(rotated.affectedRows===1,403);
       const params=new URLSearchParams({client_id:id,redirect_uri:redirect,response_type:'code',scope:'openid',state,nonce,response_mode:'query'});
       if(name==='Google'){
         params.set('code_challenge_method','S256');
@@ -46,7 +68,9 @@ export function providers(origin) {
         subject=hash(payload.sub);
       }catch{return res.status(401).send('Sign-in failed. Return to Echo Heist and try again.')}
       const code=key(8);
-      await query('INSERT INTO login_codes(hash,provider,sub,expires) VALUES(?,?,?,?)',[hash(code),name,subject,now()+180]);
+      const result=await query('UPDATE sign_in_codes SET digest=?,subject=?,expires=? WHERE digest=? AND provider=? AND subject IS NULL AND expires>?',
+        [hash(code),subject,now()+180,hash(state),name,now()]);
+      check(result.affectedRows===1,403);
       res.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'").type('html')
         .send('<meta name="viewport" content="width=device-width, initial-scale=1"><title>Echo Heist</title><body style="background:#071224;color:white;font:20px system-ui;padding:8%"><h1>Echo Heist</h1><p>Enter this code in your game within three minutes.</p><strong style="color:#67ffe0">'+code+'</strong><p>Keep this code private. If you did not request it, close this page.</p>');
     });
@@ -56,9 +80,9 @@ export function providers(origin) {
     check(typeof code==='string'&&/^[a-fA-F0-9]{16}$/.test(code));
     const ticket=await transaction(async q=>{
       const digest=hash(code.toUpperCase());
-      const [t]=await q('SELECT provider,sub FROM login_codes WHERE hash=? AND expires>? FOR UPDATE',[digest,now()]);
+      const [t]=await q('SELECT provider,subject AS sub FROM sign_in_codes WHERE digest=? AND session_hash=? AND expires>? AND subject IS NOT NULL FOR UPDATE',[digest,req.sessionHash,now()]);
       check(t&&enabled.has(t.provider));
-      await q('DELETE FROM login_codes WHERE hash=?',[digest]);
+      await q('DELETE FROM sign_in_codes WHERE digest=?',[digest]);
       return t;
     });
     const {provider,sub}=ticket;
@@ -70,7 +94,10 @@ export function providers(origin) {
         try {await q('INSERT INTO providers(provider,sub,id) VALUES(?,?,?)',[provider,sub,req.player]);}
         catch(e){if(e.code==='ER_DUP_ENTRY')check(false,409);throw e;}
       }
-      return login(q,existing?.id||req.player);
+      const session=await login(q,existing?.id||req.player);
+      await bindSession(q,session.token,req.grant);
+      await q('DELETE FROM sessions WHERE hash=?',[req.sessionHash]);
+      return session;
     });
     res.json(result);
   });

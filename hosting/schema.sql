@@ -57,6 +57,13 @@ CREATE TABLE IF NOT EXISTS moderation_actors (
  seq BIGINT PRIMARY KEY, operator_id VARCHAR(48) NOT NULL,
  FOREIGN KEY(seq) REFERENCES moderation(seq)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS mail_cooldowns (
+ recipient CHAR(64) PRIMARY KEY, available BIGINT NOT NULL, INDEX available_at(available)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS sign_in_codes (
+ digest CHAR(64) PRIMARY KEY, provider VARCHAR(10) NOT NULL, subject CHAR(64), session_hash CHAR(64) NOT NULL,
+ expires BIGINT NOT NULL, INDEX expired(expires), FOREIGN KEY(session_hash) REFERENCES sessions(hash) ON DELETE CASCADE
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS login_codes (
  hash CHAR(64) PRIMARY KEY, provider VARCHAR(10), sub CHAR(64), expires BIGINT NOT NULL, INDEX expired(expires)
 ) ENGINE=InnoDB;

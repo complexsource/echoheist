@@ -47,6 +47,8 @@ export function releaseGuard(origin) {
     const current=await policy(),p=sandbox?current:effective(current);
     if(!sandbox){
       if(!p.accountAccess||path==='/api/guest')return res.status(403).json({error:'private_play'});
+      // Browser OAuth navigations carry single-use, device-bound start and state tickets.
+      if(req.method==='GET'&&/^\/(signin|callback)\/(Google|Apple)$/.test(path))return next();
       req.grant=await admission(req,p);
       if(!req.grant)return res.status(403).json({error:'verification_required'});
     }

@@ -12,6 +12,15 @@ Object.assign(process.env,{PORT:'3002',ECHO_ISOLATED_TEST:'0',ECHO_AGE_ISSUER:is
  ECHO_AGE_PUBLIC_KEY_B64:Buffer.from(publicKey.export({type:'spki',format:'pem'})).toString('base64'),
  ECHO_APPROVED_MARKETS:'IN,GB',ECHO_ELIGIBILITY_RELEASE:'adults-v1',
  ECHO_OPERATORS:JSON.stringify([{id:'safety',digest:bytes(32),roles:['security'],totpHex:bytes(20)}])});
+const {default:nodemailer}=await import('nodemailer');
+let sent;
+nodemailer.createTransport=options=>{
+ assert.equal(options.secure,true);assert.equal(options.tls.rejectUnauthorized,true);
+ return {sendMail:async msg=>{sent=msg;}};
+};
+Object.assign(process.env,{ECHO_SMTP_USER:'echoheist@cxsource.tech',ECHO_SMTP_PASSWORD:bytes(24),
+ ECHO_EMAIL_SECRET:bytes(32),GOOGLE_CLIENT_ID:'test-id',GOOGLE_CLIENT_SECRET:bytes(24),
+ APPLE_CLIENT_ID:'test-service',APPLE_CLIENT_SECRET:bytes(24)});
 const {query,hash,now}=await import('./db.mjs');
 const {changePolicy,policy}=await import('./launch.mjs');
 const set=async (other={})=>changePolicy({revision:(await policy()).revision,reason:'Controlled adult eligibility test',
@@ -69,7 +78,39 @@ await call('/api/checkin',403,{},first);
 await set({social:true,events:true});
 await call('/api/me',403,null,first);
 await call('/api/privacy',200,null,first);
-const second=await enroll();
+let second=await enroll();
+for(const name of ['Google','Apple']){
+ await call('/signin/'+name,403);
+ const ticket=(await call('/api/auth/start',200,{name},second)).json().code;
+ const start='/signin/'+name+'?start='+ticket;
+ const redirect=await call(start,302);
+ const params=new URL(redirect.h.location).searchParams;
+ assert.equal(params.get('redirect_uri'),origin+'/callback/'+name);
+ assert(params.get('state')&&params.get('nonce'));
+ if(name==='Google')assert.equal(params.get('code_challenge_method'),'S256');
+ await call(start,403);
+ const cookie=redirect.h['set-cookie'][0].split(';')[0];
+ await call('/callback/'+name+'?code=bad&state=wrong',400,null,{Cookie:cookie});
+}
+const msg={email:'qa@echo.invalid'};
+await call('/api/email',403,msg);
+await call('/api/email',400,{email:'invalid'},second);
+await call('/api/email',204,msg,second);
+assert.equal(sent.to,msg.email);
+await call('/api/email',429,msg,second);
+const code=sent.text.match(/code is ([A-F0-9]{16})/)[1];
+const other=await enroll();
+await call('/api/provider',400,{code,restore:true},other);
+const linked=(await call('/api/provider',200,{code,restore:false},second)).json();
+await call('/api/me',403,null,second);
+second={Authorization:'Bearer '+linked.token};
+await call('/api/provider',400,{code,restore:false},second);
+assert.equal((await call('/api/me',200,null,second)).json().emailLinked,true);
+await query('DELETE FROM mail_cooldowns');
+await call('/api/email',204,msg,other);
+const recovered=(await call('/api/provider',200,{code:sent.text.match(/code is ([A-F0-9]{16})/)[1],restore:true},other)).json();
+assert.equal(recovered.id,linked.id);
+console.log('PASS session-bound Apple and Google redirects, mismatched state denial, email link, cooldown, restore and replay rejection');
 await call('/api/checkin',200,{},second);
 await call('/api/board?level=1&mode=1&kind=campaign',200,null,second);
 const choices=(await call('/api/privacy',200,null,second)).json();
