@@ -235,6 +235,13 @@ if(args.Length==0){
             var m=new Vault(level);
             for(int i=m.CacheLadder;i<m.Ladders.Count;i++){
                 var l=m.Ladders[i];
+                // A grounded directional grab reaches 63 units each way. Keep
+                // both mouths distinct, including ladders between different rows.
+                for(int j=0;j<i;j++){
+                    var other=m.Ladders[j];
+                    if(m.Deck[l.Bottom].Y<=m.Deck[other.Top].Y || m.Deck[other.Bottom].Y<=m.Deck[l.Top].Y)continue;
+                    Check(Abs(other.X-l.X)>=126,"Overlapping ladder grabs "+level+"/"+i+"/"+j);
+                }
                 g=new RunnerGame(level,mode){Invincible=40,Ground=l.Bottom,Ascending=i>m.CacheLadder,Linked=true};
                 g.X=l.X;g.Y=g.Deck[l.Bottom].Y;
                 Check(!g.CanClimb(i),"Early cache ladder");

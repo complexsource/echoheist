@@ -63,7 +63,7 @@ namespace ShadowRunner
                 case 1:L(493,Entry,2);break;
                 case 2:L(238,Entry,6);break;
                 case 3:L(345,Entry,5);break;
-                case 4:L(1346,Entry,5);break;
+                case 4:L(1160,Entry,5);break;
                 case 5:L(510,Entry,4);break;
                 case 6:L(587,Entry,6);break;
                 case 7:L(1318,Entry,6);break;
@@ -78,13 +78,13 @@ namespace ShadowRunner
             switch(n){
                 case 2:Cut(1325,0,1);break;
                 case 3:Cut(1122,0,1);break;
-                case 4:Cut(1351,0,1);break;
+                case 4:Cut(1160,0,1);break;
                 case 5:Cut(957,1,2);break;
-                case 6:Cut(714,2,4);break;
-                case 7:Cut(920,3,5);break;
-                case 8:Cut(783,4,6);break;
+                case 6:Cut(505,2,4);break;
+                case 7:Cut(525,3,5);break;
+                case 8:Cut(1060,4,6);break;
                 case 9:Cut(557,4,6);break;
-                case 10:Cut(1246,5,7);Cut(1177,8,9);break;
+                case 10:Cut(943,5,7);Cut(1177,8,9);break;
             }
         }
         static readonly int[][] Skyline={
