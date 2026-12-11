@@ -1,5 +1,6 @@
 """Inspect a set of exports without installing them or accessing player accounts."""
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -24,7 +25,40 @@ def summary(path):
     return {"bytes": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
-def inspect(root, build, sdk):
+def inspect_deployment(web, package, html, assets):
+    """Match the shipped, sanitized WebGL build with its export and both Git packs."""
+    release = ROOT / "hosting/release"
+    index = json.loads((release / "manifest.json").read_text())
+    for source, digest in index["rulesSource"].items():
+        code = (ROOT / "game/Assets/Runner" / source).read_text(encoding="utf-8")
+        require(hashlib.sha256(code.encode()).hexdigest() == digest, f"Gameplay source changed: {source}")
+    with zipfile.ZipFile(package) as z:
+        names = z.namelist()
+        require(len(names) == len(set(names)) and z.testzip() is None, "Duplicate or corrupt deployment entry")
+        for name, prefix in (("player", "web/"), ("rules", "runtime/")):
+            path = release / (name + ".zip")
+            require(summary(path)["sha256"] == index[name], f"Incorrect {name} digest")
+            with zipfile.ZipFile(path) as pack:
+                require(sorted(pack.namelist()) == sorted(n for n in names if n.startswith(prefix)),
+                        f"Unexpected files in {name} pack")
+                for member in pack.namelist():
+                    require(pack.read(member) == z.read(member), f"Deployment differs from Git pack: {member}")
+        # Unity includes the local editor path in diagnostic strings. The only
+        # allowed WASM change is the packaging step's length-preserving redaction.
+        original = next(item for item in assets if item.endswith(".wasm.unityweb"))
+        wasm = gzip.decompress((web / original).read_bytes())
+        masked = re.sub(rb'[A-Za-z]:/Users/([^/\x00]+)/(?=AppData/Local/[^/\x00]+/Unity/[^/\x00]+/Editor/Data/il2cpp/libil2cpp/)',
+                        lambda m: b'C:/Users/' + b'_' * len(m[1]) + b'/', wasm)
+        public = "Build/" + hashlib.md5(masked).hexdigest() + ".wasm.unityweb"
+        require(gzip.decompress(z.read("web/" + public)) == masked, "Wrong player binary")
+        require(z.read("web/index.html").decode("utf-8") == html.replace(original, public), "Wrong player shell")
+        for item in (assets - {original}) | {"runner.css", "runner.js", "icon.png", "maskable.png",
+                                            "game.webmanifest", "offline.js"}:
+            require(z.read("web/" + item) == (web / item).read_bytes(), f"Wrong player asset: {item}")
+    return {**summary(package), "player": index["player"], "rules": index["rules"]}
+
+
+def inspect(root, build, sdk, deployment=None, internal_set=False):
     product = json.loads((ROOT / "hosting/package.json").read_text())["version"]
     results = {"version": product, "build": build}
     web = root / "EchoWeb"
@@ -33,6 +67,8 @@ def inspect(root, build, sdk):
     assets = set(re.findall(r"Build/[a-f0-9]{32}\.(?:loader\.js|(?:framework\.js|data|wasm)\.unityweb)", html))
     require(len(assets) == 4, "Expected four WebGL build assets")
     results["web"] = {name: summary(web / name) for name in sorted(assets | {"index.html", "runner.js", "runner.css", "icon.png", "maskable.png"})}
+    if deployment:
+        results["deployment"] = inspect_deployment(web, deployment, html, assets)
     xcode = root / "EchoHeist/iOS/Xcode"
     info = plistlib.loads((xcode / "Info.plist").read_bytes())
     project = xcode / "Unity-iPhone.xcodeproj/project.pbxproj"
@@ -86,6 +122,15 @@ def inspect(root, build, sdk):
             require(all(prefix + rel not in z.namelist() for rel in ("embedded.mobileprovision","_CodeSignature/CodeResources")),
                     "Unexpected distribution material in unsigned app")
             results["unsignedIPA"] = {**summary(ipa), "sdk":info["DTSDKName"]}
+    if internal_set:
+        require("androidBundle" in results and "unsignedIPA" in results, "Internal handoff requires both the AAB and IPA")
+        require(results["android"]["debugCertificate"] and results["androidBundle"]["debugCertificate"],
+                "Unexpected signing identity for an internal test build")
+        fingerprint = re.search(r"certificate SHA-256 digest: ([A-Fa-f0-9]{64})", cert)
+        bundle_cert = re.search(r"SHA256: ([A-Fa-f0-9:]{95})", owner)
+        require(fingerprint and bundle_cert and fingerprint[1].upper() == bundle_cert[1].replace(":", "").upper(),
+                "APK and bundle signing certificates differ")
+        results["distribution"] = "internal-only"
     return results
 
 
@@ -94,8 +139,12 @@ if __name__ == "__main__":
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--build", type=int, required=True)
     parser.add_argument("--sdk", type=Path, default=Path(os.environ.get("ANDROID_SDK_ROOT", "")))
+    parser.add_argument("--deployment", type=Path, help="Compare a deployment ZIP to the Git packs and Unity export")
+    parser.add_argument("--internal-set", action="store_true", help="Require a matching debug APK, test AAB and unsigned IPA")
     args = parser.parse_args()
-    result = inspect(args.candidate, args.build, args.sdk)
+    result = inspect(args.candidate, args.build, args.sdk, args.deployment, args.internal_set)
+    if args.deployment:
+        print("PASS deployment matches exported player, rules and Git packs")
     (args.candidate / "checked.json").write_text(json.dumps(result, indent=2) + "\n")
     if "unsignedIPA" in result:
         print("PASS unsigned iOS device app", result["unsignedIPA"]["sdk"])

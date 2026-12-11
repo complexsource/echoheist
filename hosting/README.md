@@ -4,11 +4,26 @@ The hosted game, API and operator dashboard share one Express process and one Ma
 
 ## Restrictions on the 1.0.0 branch
 
-Keep this candidate on an isolated branch until the documented release gates pass. Public hosts serve the offline campaign and deny account creation, sign-in, cloud play, sharing and events. An established session can still read and withdraw its sharing decisions or delete its account. Existing recovery codes can withdraw sharing at `/delete-account/withdraw` and delete at `/delete-account/`. Both forms require a same-origin confirmation. An expired code or lost session needs a verified support route before launch. Keep test account traffic on loopback or the isolated test harness. Do not enable `ECHO_ISOLATED_TEST` on any deployed host.
+Keep this candidate on an isolated branch until the documented release gates pass. Public hosts serve the offline campaign and deny account creation, sign-in, cloud play, sharing and events. An established session can still read and withdraw its sharing decisions, revoke other sessions or delete its account. Existing recovery codes can withdraw sharing at `/delete-account/withdraw` and delete at `/delete-account/`. Both forms require a same-origin confirmation. An expired code or lost session needs a verified support route before launch. Keep test account traffic on loopback or the isolated test harness. Do not enable `ECHO_ISOLATED_TEST` on any deployed host.
 
 Public access stays restricted regardless of a claimed age or country, provider configuration or a dashboard edit. There is no production admission provider in this candidate. Market choices and the adult-only online threshold are a request for review. They cannot activate stores, advertising or payments. The 13+ intended audience for guest play is separate from this threshold.
 
-Authenticated synthetic clients read `GET /api/privacy` and submit both booleans, returned revision and notice via `PUT /api/privacy`. Rankings and friend sharing start off. Both players must agree to sharing before a friend link or challenge. Withdrawing removes invitations and relationships. `DELETE /api/privacy` withdraws both without removing progress. The server keeps a per-account version history until deletion. This does not constitute age verification, legal consent to process a minor's data, advertising consent, or a guardian service. The Unity account choices still require integration and accessibility validation.
+Authenticated synthetic clients read `GET /api/privacy` and submit both booleans, returned revision and notice via `PUT /api/privacy`. Rankings and friend sharing start off. Both players must agree to sharing before a friend link or challenge. Withdrawing removes invitations and relationships. `DELETE /api/privacy` withdraws both without removing progress. The server keeps a per-account version history until deletion. This does not constitute age verification, legal consent to process a minor's data, advertising consent, or a guardian service. In the Unity client, open Crew, Account, Privacy. The two switches are separate. Tap a player's name to report or block them. Opening Blocked Players lists four identifiers at a time. Unblocking never restores a relationship. Accessibility and real-device review remain open.
+
+`DELETE /api/sessions/others` retains the calling session and cancels pending device links. This does not rotate a separate recovery code. Two saves based on one revision cannot both replace it. The player can compare stars, credits and clears before explicitly choosing which copy to keep. A downloaded profile preserves the local controls, settings and current checkpoint.
+
+### Isolated player tests
+
+Use Docker Desktop and a Python environment with Playwright, Chrome and WebKit. Run these commands from the repository root one at a time. Supply a matching deployment package. The runner creates and discards its own Node and MariaDB containers and binds only to loopback. Leave ports 18772 and 18773 free.
+
+```powershell
+$archive = 'Builds/Release100/Safety17/Hostinger-17.zip'
+$env:ECHO_PLAYER_ENGINES = 'chrome webkit'
+python -B hosting/tests/linux.py --package $archive --player-only
+python -B hosting/tests/linux.py --package $archive --contention-only
+```
+
+The first test drives Unity through private defaults, reporting, blocking, withdrawal, ghost racing and two save devices. The second races simultaneous updates and checks eight local clients. Its timing is a regression check on a local service. Measure the launch region and network separately.
 
 ## Staff access
 
