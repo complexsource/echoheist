@@ -16,3 +16,4 @@
 *.p8
 *.key
 *.pem
+client_secret*.json
