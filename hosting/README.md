@@ -23,11 +23,11 @@ The repository is [complexsource/echoheist](https://github.com/complexsource/ech
 | Google callback | https://apiechoheist.cxsource.tech/callback/Google |
 | Apple callback | https://apiechoheist.cxsource.tech/callback/Apple |
 
-Set `ECHO_ORIGIN=https://echoheist.cxsource.tech` in the private hosting environment. The app also recognizes the previous setting to support a rolling switch. Enable provider sign-in only after registering the callback URLs with the providers and validating credentials. The API accepts the game origin for player requests, including authorized saves with conditional writes. Admin access stays same-origin. Staging and local servers do not gain these public hosts.
+Set `ECHO_ORIGIN=https://echoheist.cxsource.tech` in the private hosting environment. Enable provider sign-in only after registering the callback URLs with the providers and validating credentials. The API accepts the game origin for player requests, including authorized saves with conditional writes. Admin access stays same-origin. Staging and local servers do not gain these public hosts.
 
-Existing visitors can still use [the previous game address](https://play.cxsource.tech/). Browser storage is scoped to the original address. Keep that address and TLS active while players move. Do not clear browser data. For the live version with account linking available, use a one-time device code from the old session to open the same cloud profile on the new site. Local-only checkpoints remain on their original device and origin. Installed clients reuse their existing credential and save keys. The original API was served by the game host under `/api/`. There was no separate API site to retire.
+Hostinger uses the game address as the primary domain and the API as a parked domain. The earlier hostname and its www variant have been retired. Keep the existing database and native account storage keys. See [deployment and save continuity](../docs/DEPLOYMENT-MIGRATION.md).
 
-Use `python -B hosting/tests/origins.py` for read-only checks of the game, API, legacy access and allowed origins. To roll back a deployment, select the previous successful revision in Hostinger and keep DNS, certificates and the existing database in place. A pre-migration revision serves only the previous address.
+Use `python -B hosting/tests/origins.py` for read-only checks of the game, API and allowed origins. To roll back a deployment, select the previous successful revision in Hostinger and keep DNS, certificates and the existing database in place. Use a revision that supports the current game and API addresses.
 
 ## GitHub deployment
 

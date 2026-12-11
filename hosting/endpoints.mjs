@@ -1,8 +1,6 @@
 // The game and API are two hostnames on a single Hostinger web app.
-// Keep the original origin usable for installed players and browser-local saves.
 const game = new URL('https://echoheist.cxsource.tech');
 const api = new URL('https://apiechoheist.cxsource.tech');
-const previous = new URL('https://play.cxsource.tech');
 const methods = new Set(['GET','POST','PUT','DELETE']);
 const headers = new Set(['authorization','content-type','if-match','if-none-match','x-unity-version']);
 
@@ -11,10 +9,10 @@ export function endpoints(configured) {
   const local = ['127.0.0.1','localhost'].includes(source.hostname);
   if(source.href!==source.origin+'/' || (!local && source.protocol!=='https:') ||
       (local && !['https:','http:'].includes(source.protocol)))throw Error('Use a bare HTTPS game origin');
-  const hosted = source.origin===game.origin || source.origin===previous.origin;
-  const origin = hosted ? game : source;
+  const hosted = source.origin===game.origin;
+  const origin = source;
   const backend = hosted ? api : source;
-  const accepted = new Set(hosted ? [game.host, api.host, previous.host] : [source.host]);
+  const accepted = new Set(hosted ? [game.host, api.host] : [source.host]);
   if(local)accepted.add('localhost'+(source.port?':'+source.port:''));
 
   function routes(req,res,next) {
@@ -49,8 +47,6 @@ export function endpoints(configured) {
       if(from && from!==requestOrigin && !req.path.startsWith('/callback/'))return res.sendStatus(403);
       if(hosted && !apiHost && req.method==='GET' && /^\/signin\/(Google|Apple)$/.test(req.path))
         return res.redirect(302,api.origin+req.path);
-      if(hosted && host===previous.host && req.method==='GET' && /^\/(admin|delete-account)(\/|$)/.test(req.path))
-        return res.redirect(302,game.origin+req.originalUrl);
     }
     next();
   }

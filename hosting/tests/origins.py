@@ -4,7 +4,6 @@ import json
 
 GAME = 'echoheist.cxsource.tech'
 API = 'apiechoheist.cxsource.tech'
-PREVIOUS = 'play.cxsource.tech'
 
 
 def verify(request):
@@ -12,9 +11,8 @@ def verify(request):
     caller = {'Origin': site}
     status, data, _ = request(GAME, 'GET', '/health', {})
     assert status == 200 and json.loads(data)['game'] == 'Echo Heist'
-    for host in (PREVIOUS, API):
-        status, body, _ = request(host, 'GET', '/health', {})
-        assert status == 200 and json.loads(body) == json.loads(data), (host, status)
+    status, body, _ = request(API, 'GET', '/health', {})
+    assert status == 200 and json.loads(body) == json.loads(data), (API, status)
     preflight = {**caller, 'Access-Control-Request-Method':'PUT',
                  'Access-Control-Request-Headers':'authorization, content-type, if-match, x-unity-version'}
     status, _, h = request(API, 'OPTIONS', '/api/save', preflight)
@@ -33,7 +31,7 @@ def verify(request):
         status, _, h = request(API, 'GET', path, {})
         assert status == 404 and 'Access-Control-Allow-Origin' not in h, (path,status)
     assert request(GAME, 'GET', '/admin/data/overview', {'Origin':'https://'+API})[0] == 403
-    print('PASS game, API, legacy continuity, restricted CORS, private response and admin separation')
+    print('PASS game, API, restricted CORS, private response and admin separation')
 
 
 def live(host, method, path, headers):
