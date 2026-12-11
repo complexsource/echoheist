@@ -357,6 +357,29 @@ if(args.Length==0){
     Check(career.Valid && career.Perfect && career.Leg==3 && career.DailyClears==10,"Event progression");
     for(int badge=0;badge<24;badge++)Check((career.Medals&(1<<badge))!=0,"Missing badge "+HeistProfile.Badges[badge]);
     Console.WriteLine("PASS three stars on 30 vault/difficulty pairs, 24 achievements, all daily maps and a weekly relay");
+    // From a fresh spawn, clear each vault via the new ladder. No edits to
+    // the player, clock, patrols, inventory or invulnerability are permitted.
+    var escapes=new System.Collections.Generic.List<object>();
+    foreach(string route in System.IO.File.ReadAllLines(System.IO.Path.Combine(project,"tests/Runner.Tests/escape-routes.txt"))){
+        var p=route.Split(' ');
+        int vault=int.Parse(p[0]),size=HeistRules.Decode(p[1],input);
+        g=new RunnerGame(vault);
+        var reached=new bool[g.Ladders.Length-g.Map.CacheLadder];
+        for(int i=0;i<size;i++){
+            Check(!g.Won && !g.Failed,"Extra shortcut input");
+            HeistRules.Apply(g,input[i]);
+            if(g.Climbing>=g.Map.CacheLadder)reached[g.Climbing-g.Map.CacheLadder]=true;
+        }
+        Check(g.Level==escapes.Count+1 && g.Won && g.CacheReady && g.SideExit && g.SummitReady &&
+            g.Hits==0 && g.Stars==3 && g.ReceiptTotal==g.Score && Array.TrueForAll(reached,b=>b),"Incomplete alternate escape");
+        escapes.Add(new {level=vault,mode=1,kind="campaign",version=HeistRules.Version,tape=p[1],
+            points=g.Score,ms=(int)Round(g.Clock*1000)});
+    }
+    Check(escapes.Count==10,"Missing side route");
+    if(!string.IsNullOrEmpty(outputDirectory))
+        System.IO.File.WriteAllText(System.IO.Path.Combine(outputDirectory,"escapes.json"),
+            System.Text.Json.JsonSerializer.Serialize(escapes));
+    Console.WriteLine("PASS 10 clean full runs from spawn through every new ladder and required relay to the roof");
     // Play the least common multiple of ten vaults and eleven rotating goals.
     // Use production inputs throughout, including the no-Dash and lure routes.
     var paths=new System.Collections.Generic.List<string>[10];

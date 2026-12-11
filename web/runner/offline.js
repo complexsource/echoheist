@@ -9,7 +9,9 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
   if(!response.ok)throw Error('Offline index unavailable');
   const html=await response.clone().text();
   const files=[...new Set(html.match(/Build\/[a-f0-9]{32}\.(?:loader\.js|(?:data|wasm|framework\.js)\.unityweb)/g))];
-  if(files.length!==4||!files.includes('Build/'+build+'.loader.js'))throw Error('Build changed during install');
+  const shell=/runner\.js\?v=([\d.]+)/.exec(html)?.[1];
+  const expected=files.map(file=>file.slice(6,38)).sort().join('-')+'-'+shell;
+  if(files.length!==4||!shell||expected!==build)throw Error('Build changed during install');
   // Multiple links and the loading screen share an icon. Cache.addAll rejects duplicate URLs.
   const assets=new Set(['icon.png','maskable.png','game.webmanifest','Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf',...files,
      ...(html.match(/(?:icon\.png|runner\.(?:css|js))\?v=[\d.]+/g)||[])]);

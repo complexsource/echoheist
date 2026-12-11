@@ -276,6 +276,69 @@ with sync_playwright() as p:
             assert restored[key]==saved[key],(saved,restored)
         assert not errors,errors
         print("PASS all ten practice vaults, unlimited lives, restart, thumb press/release and campaign restoration")
+    def upgrade():
+        # Serve both real exports at exactly the same origin and path so Unity
+        # uses the same saved profile and the installed worker sees the upgrade.
+        from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+        from threading import Thread
+        before=Path(sys.argv[sys.argv.index('--upgrade')+1]).resolve(strict=True)
+        after=Path(url).resolve(strict=True)
+        def loader(folder):
+            import re
+            html=(folder/'index.html').read_text(encoding='utf-8-sig')
+            shell=re.search(r'runner\.js\?v=([\d.]+)',html)[1]
+            if shell!='1.6.1':
+                ids=sorted(set(re.findall(r'Build/([a-f0-9]{32})\.',html)))
+                assert len(ids)==4
+                return '-'.join(ids+[shell])
+            return re.search(r'Build/([a-f0-9]{32})\.loader',html)[1]
+        old,new=loader(before),loader(after)
+        assert old!=new
+        class Web(SimpleHTTPRequestHandler):
+            def __init__(self,*args,**kwargs):
+                super().__init__(*args,directory=str(active),**kwargs)
+            def log_message(self,*args):pass
+        active=before
+        with ThreadingHTTPServer(('127.0.0.1',0),Web) as server:
+            thread=Thread(target=server.serve_forever,daemon=True)
+            thread.start()
+            try:
+                root='http://127.0.0.1:%d/'%server.server_port
+                def installed(ver):
+                    page.wait_for_function("""async v=>navigator.serviceWorker.controller?.scriptURL.endsWith(v)
+                        && (await caches.keys()).filter(k=>k.startsWith('echo-heist:')).join('').endsWith(v)
+                        && (await caches.keys()).filter(k=>k.startsWith('echo-heist:')).length===1""",
+                        arg=ver,timeout=95000)
+                page.goto(root,wait_until='domcontentloaded')
+                ready();installed(old)
+                tap(350,625,2,550)
+                walk(310);expect('s.count===1')
+                climb(427,601,'s')
+                tap(1595,55,3);saved=state()
+                assert saved['level']==1 and saved['y']==601 and saved['score']>0,saved
+                capture('pre-upgrade')
+                page.wait_for_timeout(950)
+                active=after
+                page.reload(wait_until='domcontentloaded',timeout=60000);ready();installed(new)
+                for offline_mode in [False,True]:
+                    if offline_mode:
+                        context.set_offline(True)
+                        page.reload(wait_until='domcontentloaded',timeout=60000);ready()
+                    tap(350,625,2)
+                    restored=state()
+                    for key in ['level','x','y','score','count','lives']:
+                        assert restored[key]==saved[key],(saved,restored)
+                    if not offline_mode:
+                        tap(1595,55,3);page.wait_for_timeout(950)
+                walk(670);expect('s.count===2')
+                capture('upgraded-offline')
+                assert not errors,errors
+                print('PASS previous Unity save, worker replacement, offline restart and next crystal on upgraded player')
+            finally:
+                context.set_offline(False)
+                server.shutdown()
+                thread.join()
+
     def offline():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
@@ -893,6 +956,8 @@ with sync_playwright() as p:
             feedback_test();sys.exit(0)
         if "--tune" in sys.argv:
             tune();sys.exit(0)
+        if "--upgrade" in sys.argv:
+            upgrade();sys.exit(0)
         if "--offline" in sys.argv:
             offline()
             sys.exit(0)

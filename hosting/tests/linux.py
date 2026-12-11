@@ -92,6 +92,19 @@ try:
     assert repeat[0]==200 and json.loads(repeat[1])=={**result,'changed':False}
     for bad in ['',tape[:-5],tape+'!',tape+tape]:
         assert 400 <= submit(bad)[0] < 500
+    # Compare client receipts with the independent server replay for the new
+    # exits, preserving the same player's ten distinct campaign wins.
+    if os.environ.get('ECHO_TEST_TAPES'):
+        escapes=json.loads((tapes/'escapes.json').read_text())
+        assert [run['level'] for run in escapes]==list(range(1,11))
+        for run in escapes:
+            points,ms=run.pop('points'),run.pop('ms')
+            status,body,_=req('POST','/api/race',run,auth)
+            assert status==200,(run['level'],status)
+            got=json.loads(body)
+            assert (got['points'],got['ms'])==(points,ms),(run['level'],got,points,ms)
+        assert req('POST','/api/race',{**escapes[0],'version':6},auth)[0]==400
+        print('PASS every alternate exit with identical points and milliseconds, stale rules rejected')
     # Restore only the ephemeral Linux test database into a separate schema.
     recovery='''set -eu
 export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"

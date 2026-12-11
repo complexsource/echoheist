@@ -151,8 +151,14 @@ window.echoPlayer=(()=>{
     // Start caching after first paint so the initial download stays on the critical path.
     function cachePlayer(){
       if(!('serviceWorker' in navigator) || !isSecureContext)return;
-      const build=/Build\/([a-f0-9]{32})\.loader/.exec(source);
-      if(build)navigator.serviceWorker.register('./offline.js?v='+build[1],{scope:'./',updateViaCache:'none'})
+      // The Unity loader can stay identical when levels or gameplay code change.
+      const files=[source,config.dataUrl,config.frameworkUrl,config.codeUrl];
+      const ids=files.map(file=>/Build\/([a-f0-9]{32})\./.exec(file)?.[1]);
+      if(ids.some(id=>!id))return;
+      const shell=document.querySelector('script[src*="runner.js?v="]')?.src;
+      if(!shell)return;
+      const build=ids.sort().join('-')+'-'+new URL(shell).searchParams.get('v');
+      navigator.serviceWorker.register('./offline.js?v='+build,{scope:'./',updateViaCache:'none'})
         .catch(()=>{ /* Storage may be restricted. The online player remains available. */ });
     }
     const script=document.createElement('script');script.src=source;script.onerror=failed;
