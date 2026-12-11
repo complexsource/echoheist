@@ -1,7 +1,8 @@
 param(
     [ValidateSet('Android','AndroidBundle','AndroidRelease','iOS','WebGL')][string]$Platform='WebGL',
     [string]$UnityEditor=$env:UNITY_EDITOR,
-    [switch]$VerifyBundleOnly
+    [switch]$VerifyBundleOnly,
+    [string]$BundlePath
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
@@ -14,6 +15,7 @@ if (!$UnityEditor) {
 if ($VerifyBundleOnly -and $Platform -notin 'AndroidBundle','AndroidRelease') {
     throw 'Choose AndroidBundle or AndroidRelease to verify an existing bundle.'
 }
+if ($BundlePath -and !$VerifyBundleOnly) { throw 'Use -BundlePath only with -VerifyBundleOnly.' }
 if ($Platform -eq 'WebGL') {
     & "$PSScriptRoot/build-web.ps1" -Runner -UnityEditor $UnityEditor
     return
@@ -34,7 +36,12 @@ switch ($Platform) {
     'AndroidRelease' { $entry='EchoStoreBundle'; $artifact="$dest/EchoHeist-release.aab" }
     'iOS'            { $entry='EchoIos'; $artifact="$dest/Xcode/Unity-iPhone.xcodeproj/project.pbxproj" }
 }
-if (!$VerifyBundleOnly) {
+if ($VerifyBundleOnly) {
+    if ($BundlePath) { $artifact=(Resolve-Path -LiteralPath $BundlePath).Path }
+    if (!(Test-Path -LiteralPath $artifact -PathType Leaf) -or !($artifact.EndsWith('.aab'))) {
+        throw 'Supply an existing .aab file to verify.'
+    }
+} else {
     $started=[datetime]::UtcNow
     $arguments="-batchmode -nographics -quit -projectPath `"$root/game`" -buildTarget $target -executeMethod EchoHeist.Editor.MobileBuild.$entry -logFile `"$log`""
     $p=Start-Process -FilePath $UnityEditor -ArgumentList $arguments -WindowStyle Hidden -PassThru
@@ -56,6 +63,26 @@ if ($Platform -eq 'iOS') {
         if ($LASTEXITCODE -ne 0 -or !($certificate -match 'SHA256:')) { throw "Bundle has no readable signing certificate." }
         if ($Platform -eq 'AndroidRelease' -and ($certificate -match 'CN=Android Debug')) { throw "Debug certificate on release bundle." }
         $certificate | Select-String 'Owner:|SHA256:' | ForEach-Object { $_.Line }
+        $bundletool=Get-ChildItem (Join-Path $jdk '../../Tools') -Filter 'bundletool-all-*.jar' | Select-Object -First 1
+        if (!$bundletool) { throw 'Install the Unity Android Build Support tools including bundletool.' }
+        $java=Join-Path $jdk 'java.exe'
+        & $java -jar $bundletool.FullName validate "--bundle=$artifact" | Out-Null
+        if ($LASTEXITCODE) { throw 'Invalid Android App Bundle.' }
+        $manifest=& $java -jar $bundletool.FullName dump manifest "--bundle=$artifact"
+        if ($LASTEXITCODE) { throw 'Unable to inspect Android manifest.' }
+        $app=([xml]($manifest -join [Environment]::NewLine)).manifest
+        $target=[int]$app.'uses-sdk'.targetSdkVersion
+        if ($app.package -ne 'com.complexsource.echoheist' -or $target -lt 36 -or
+            $app.application.debuggable -eq 'true' -or $app.application.testOnly -eq 'true' -or
+            [int]$app.versionCode -lt 1) { throw 'Check the Play package ID, build number, target SDK and release flags.' }
+        $config=& $java -jar $bundletool.FullName dump config "--bundle=$artifact"
+        if ($LASTEXITCODE -or !($config -match 'PAGE_ALIGNMENT_16K')) { throw 'Expected 16 KB bundle alignment.' }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip=[IO.Compression.ZipFile]::OpenRead($artifact)
+        try {
+            if (!$zip.GetEntry('base/lib/arm64-v8a/libil2cpp.so') -or !$zip.GetEntry('base/lib/arm64-v8a/libunity.so')) { throw 'ARM64 Unity player is missing.' }
+        } finally { $zip.Dispose() }
+        Write-Output "$($app.package) $($app.versionName) ($($app.versionCode)), ARM64, target API $target, 16 KB bundle alignment"
     }
     Get-FileHash $artifact
 }

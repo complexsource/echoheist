@@ -64,7 +64,25 @@ namespace EchoHeist
         public bool SummitReady => Ascending && (Map.Relay<0 || Charged);
         public int GoalX=>Ascending?Map.Beacon:Exit;
         public float GoalY=>Ascending?Deck[Map.Roof].Y:ExitY;
-        public bool CanClimb(int i)=>i<Map.BaseLadders || Ascending && (i!=Map.Bypass || Express);
+        public int RuleSet=HeistRules.Version;
+        public bool SideExit;
+        public int CrystalPoints,LostPoints;
+        public int RoutePoints=>(Linked?300:0)+HeistProfile.Bits(Switches)*150+
+            (Ascending?250:0)+(Charged?200:0)+(Express?250:0);
+        public int TreasurePoints=>(Secret?500:0)+(Bounty?750:0);
+        public int PatrolPoints=>Stuns*100+Lures*50+(ScanResult==1?350:0);
+        public int ClearPoints=>!Won?0:1000+Math.Max(0,1000-(int)(Clock*15*60/Math.Max(60,Vault.Par[Level-1])))+
+            (Hits==0?750:0)+(!Detected?500:0)+(Daily && HeistRules.Meets(this,HeistRules.Challenge(Day))?500:0);
+        public int ReceiptTotal=>CrystalPoints+RoutePoints+TreasurePoints+PatrolPoints+ClearPoints-LostPoints;
+        public bool CacheReady=>RuleSet>=7 && Secret && Open;
+        public bool CanClimb(int i){
+            if(i>=Map.CacheLadder)return CacheReady && (Ascending || i==Map.CacheLadder);
+            return i<Map.BaseLadders || Ascending && (i!=Map.Bypass || Express);
+        }
+        void Ascend(int deck,int x,bool side){
+            Ascending=true;SideExit=side;checkpoint=deck;safeX=x;
+            Score+=250;Burst(Effect.Ascent);
+        }
         public int Row(int deck)=>deck<Map.Entry?0:1+(int)Math.Round((-34-Deck[deck].Y)/228f);
         public void Upgrade(){
             if(Panels!=null && (Panels.Length==Map.BaseDecks || Level==2 && Panels.Length==5))
@@ -96,6 +114,7 @@ namespace EchoHeist
             if(Exposure>=.48f){ScanResult=-1;Detected=true;AlertCount++;Burst(Effect.Scan);}
         }
         // Presentation follows the same fixed clock as the courier and the recorded double.
+        public float Impact;
         public float Gait,AirBlend,AlignX,TurnFace=1,RunBlend,Brake,BoostBlend,Lean,FootLoad;
         public Trace Double;
         public bool Synced => Linked || !Map.NeedsLink;
@@ -104,6 +123,24 @@ namespace EchoHeist
         public bool OnLink => Map.LinkDeck>=0 && (OnPad(Map.LinkA)||OnPad(Map.LinkB));
         public int ComboPercent=>100+25*Math.Max(0,Chain-1);
         public bool Failed, AutoJump, Jumping, Daily, Weekly;
+        // Persisted with the attempt, independent of the player's credit balance.
+        public bool Continued;
+        public bool CanContinue => Failed && !Won && !Continued && !Daily && !Weekly &&
+            Mode==1 && Lives==0 && Hits>=3 && DeathCause>=1 && DeathCause<=5;
+        // The optional first-room exercise is visual only. It cannot alter verified scores.
+        public const int LessonA=498, LessonB=309, LessonFloor=2;
+        public bool LessonSolved;
+        public bool LessonReady => Level==1 && !LessonSolved && Ground==LessonFloor &&
+            Math.Abs(X-LessonB)<54 && EchoCooldown<=0 && HasCrossing(LessonFloor,LessonA);
+        public bool CanCastLink => OnLink && !Linked && EchoCooldown<=0 &&
+            HasCrossing(Map.LinkDeck,OnPad(Map.LinkA)?Map.LinkB:Map.LinkA);
+        bool HasCrossing(int deck,int target){
+            for(int i=Written-1;i>=Math.Max(0,Written-History.Length);i--){
+                var frame=History[i%History.Length];
+                if(frame.Floor==deck && Math.Abs(frame.X-target)<54)return true;
+            }
+            return false;
+        }
         public int Leg;
         public float[] Panels;
         public bool Open => All && Synced && Switches==(1<<Map.Plates.Count)-1;
@@ -145,15 +182,17 @@ namespace EchoHeist
             if(Lift>=0) Deck[Lift]=Car();
         }
         public bool Solid(int i) => (i<Map.BaseDecks || Ascending) && Panels[i]>=0 && (i!=Map.Bridge || Linked || LinkGrace>0);
+        public float Cycle=>Mode==0?4.5f:3.6f;
+        public float TrapTime(Trap t)=>(Clock+t.X*.013f)%Cycle;
         public int Danger(Trap t)
         {
-            float phase=(Clock+t.X*.013f)%(Mode==0?4.5f:3.6f);
+            float phase=TrapTime(t);
             return phase<.85f?2:phase>=(Mode==0?3.75f:2.85f)?1:0;
         }
         public float GemY(int i) => Deck[Gems[i].Floor].Y-54;
         public float ExitY => Deck[ExitDeck].Y;
         public bool All => Count==Gems.Length;
-        public int Stars => Won ? 1+(Hits==0?1:0)+(Clock<=Vault.Par[Level-1]?1:0) : 0;
+        public int Stars => !Won?0:Continued?1:1+(Hits==0?1:0)+(Clock<=Vault.Par[Level-1]?1:0);
         public static float LiftHeight(float time)
         {
             // Pauses at both docks leave enough time for a player to board.
@@ -236,13 +275,17 @@ namespace EchoHeist
                 {
                     Ladder a=Ladders[i];
                     float distance=Math.Abs(X-a.X);
-                    if(!CanClimb(i) || i+1==Departed || distance>=nearest || !Solid(a.Top) || !Solid(a.Bottom))continue;
+                    if(!CanClimb(i) || i+1==Departed || distance>=nearest || !Solid(a.Bottom))continue;
+                    if(i==Map.CacheLadder && !Ascending){
+                        if(Ground!=a.Bottom || dy>=0)continue;
+                    }else if(!Solid(a.Top))continue;
                     if(Y<Deck[a.Top].Y-6 || Y>Deck[a.Bottom].Y+10)continue;
                     if(dy<0 && Y<=Deck[a.Top].Y+3 || dy>0 && Y>=Deck[a.Bottom].Y-3)continue;
                     if(Ground>=0 && Ground!=a.Top && Ground!=a.Bottom)continue;
                     pick=i;nearest=distance;
                 }
                 if(pick>=0){
+                    if(!Ascending && pick==Map.CacheLadder)Ascend(Ground,Ladders[pick].X,true);
                     AlignX=X-Ladders[pick].X;
                     Jumping=false;Ground=-1;Climbing=pick;Vx=Vy=0;SideTicks=0;
                     LastClimb=dy;Landing=0;Departed=0;
@@ -308,7 +351,7 @@ namespace EchoHeist
                     {
                         Floor deck=Deck[i];
                         if(!Solid(i) || !deck.Covers(X) || old>(i==Lift?oldLift:deck.Y)+.2f || Y<deck.Y || Vy<0) continue;
-                        if(Vy>450) { Landing=.16f; Emit?.Invoke(Effect.Land,X,deck.Y); }
+                        if(Vy>450) { Impact=Math.Min(1,Math.Max(.26f,(Vy-300)/680));Landing=.16f; Emit?.Invoke(Effect.Land,X,deck.Y); }
                         Ground=i; Jumping=false; Y=deck.Y; Vy=0; break;
                     }
                 }
@@ -318,7 +361,9 @@ namespace EchoHeist
                         // Start the landing foot over the contact point, not mid-swing.
                         Span=HeistRules.StepLength(Vx-belt);Stride=FootSide*(float)Math.PI;
                     }
-                    if(surface==Surface.Ice && Math.Abs(dx)<.12f) distance=0;
+                    // The planted boot skids while momentum still opposes steering.
+                    // Never run the support phase backwards during a quick turn.
+                    if((surface==Surface.Ice && Math.Abs(dx)<.12f) || distance*Facing<0)distance=0;
                     TravelSpeed=distance/Step;
                     if(Math.Abs(distance)>.02f){
                         if(Span<38)Span=38;
@@ -347,7 +392,7 @@ namespace EchoHeist
             BoostBlend=Approach(BoostBlend,Dash>0?1:0,Step*(Dash>0?23:10));
             float acceleration=Math.Max(-1,Math.Min(1,(Vx-previousVx)*Facing/63));
             Lean=Approach(Lean,Ground>=0 && Dash<=0?acceleration:0,Step*11);
-            FootLoad=Approach(FootLoad,Landing>0?Math.Min(1,Landing*9):0,Step*21);
+            FootLoad=Approach(FootLoad,Landing>0?Math.Min(1,Landing*9)*Math.Max(.26f,Impact):0,Step*21);
             if(Y>Map.Bottom) { DeathCause=1;Falls++;Hurt(true); return; }
             foreach(Trap t in Map.Traps)
                 if(Danger(t)==2 && Math.Abs(X-t.X)<(t.Type==Hazard.Press?56:37) &&
@@ -366,6 +411,8 @@ namespace EchoHeist
             if(!Secret && Ground==Map.CacheDeck && Math.Abs(X-Map.CacheX)<38){
                 Secret=true; CachePop=.7f;Score+=500;Burst(Effect.Cache);
             }
+            if(Level==1 && !LessonSolved && Ground==LessonFloor && Math.Abs(X-LessonB)<54 &&
+                Echo>0 && EchoDeck==LessonFloor && Math.Abs(EchoX-LessonA)<54)LessonSolved=true;
             if(Map.LinkDeck>=0 && !Linked){
                 if(OnLink)SawLink=true;
                 if(CopyOnPad(Map.LinkA) || CopyOnPad(Map.LinkB))LinkGrace=1.25f;
@@ -384,14 +431,13 @@ namespace EchoHeist
             {
                 if(Gems[i].Taken || Math.Abs(X-Gems[i].X)>50 || Math.Abs(Y-55-GemY(i))>67) continue;
                 Gems[i].Taken=true; Count++; Chain=Math.Min(5,Chain+1); ChainTime=2.25f;
-                PeakChain=Math.Max(PeakChain,Chain); Score+=100+25*(Chain-1); Pop=.32f;
+                PeakChain=Math.Max(PeakChain,Chain); int value=100+25*(Chain-1);CrystalPoints+=value;Score+=value; Pop=.32f;
                 Emit?.Invoke(Effect.Pickup,Gems[i].X,GemY(i));
 
             }
             if(!wasOpen && Open) Emit?.Invoke(Effect.Open,Exit,ExitY-64);
             if(!Ascending && Open && Ground==ExitDeck && Math.Abs(X-Exit)<61){
-                Ascending=true;checkpoint=ExitDeck;safeX=Exit;
-                Score+=250;Burst(Effect.Ascent);
+                Ascend(ExitDeck,Exit,false);
             }
             if(Ascending && Ground>=Map.Entry){
                 int row=Row(Ground);
@@ -414,8 +460,7 @@ namespace EchoHeist
             if(SummitReady && Ground==Map.Roof && Math.Abs(X-Map.Beacon)<61)
             {
                 Won=true;
-                Score+=1000+Math.Max(0,1000-(int)(Clock*15*60/Math.Max(60,Vault.Par[Level-1])))+(Hits==0?750:0)+(!Detected?500:0);
-                if(Daily && HeistRules.Meets(this,HeistRules.Challenge(Day)))Score+=500;
+                Score+=ClearPoints;
                 Burst(Effect.Win);
             }
         }
@@ -492,7 +537,7 @@ namespace EchoHeist
             if(b.Ladder>=0)
             {
                 b.Y=Approach(b.Y,Deck[b.Target].Y,Step*scale*(b.Kind==Kind.Climber?258:145));
-                b.Stride+=Step*11;
+                b.Stride=(b.Y-Deck[Ladders[b.Ladder].Top].Y-14)*(float)Math.PI/31;
                 if(b.Y==Deck[b.Target].Y) { b.Deck=b.Target; b.Ladder=-1; b.Delay=.38f; }
             }
             else
@@ -531,7 +576,7 @@ namespace EchoHeist
                     if(b.Deck==Map.LeftFloor || b.Deck==Map.RightFloor)f=Map.Deck[b.Deck];
                     if(b.X<=f.L+30) { b.Dir=1; b.X=f.L+30; }
                     if(b.X>=f.R-30) { b.Dir=-1; b.X=f.R-30; }
-                    b.Stride+=Math.Abs(b.Speed)*Step*.058f;
+                    b.Stride+=Math.Abs(b.Speed)*Step*(float)Math.PI/43;
                 }
             }
             bool lure=fooled && Math.Abs(EchoX-b.X)<52 && Math.Abs(EchoY-b.Y)<69;
@@ -548,8 +593,49 @@ namespace EchoHeist
         }
         void Hurt(bool fall)
         {
-            Burst(Effect.Hurt); Hits++; Chain=0; ChainTime=0; Score=Math.Max(0,Score-100);
+            Burst(Effect.Hurt); Hits++; Chain=0; ChainTime=0; LostPoints+=Math.Min(Score,100);Score=Math.Max(0,Score-100);
             if(Lives>0 && --Lives==0) { Failed=true; return; }
+            // Historical respawns already have two seconds of protection. Re-site
+            // only if the surface itself is gone.
+            if(RuleSet>=7 && !Solid(checkpoint))FindLanding();
+            ReturnToCheckpoint();
+        }
+        // Continue and practice cannot be encoded as competitive input. They never
+        // change the respawn positions of historical verified routes.
+        public bool Recover(bool practice=false)
+        {
+            if(Won || Daily || Weekly || (!practice && !CanContinue))return false;
+            if(!FindLanding())return false;
+            Continued=true; Lives=practice?-1:1; Failed=false; DeathCause=0;
+            Chain=0; ChainTime=0; EchoCooldown=DashCooldown=LinkGrace=coyote=Landing=0;
+            ReturnToCheckpoint();
+            return true;
+        }
+        bool FindLanding()
+        {
+            // Preserve the earned deck when a patrol has walked onto the checkpoint.
+            // A fallback is always a stable floor, never a temporary bridge or lift.
+            for(int pass=0;pass<3;pass++){
+                int index=pass==0?checkpoint:pass==1 && Ascending?ExitDeck:Map.Ground;
+                if(index<0 || index>=Deck.Length || index==Lift || index==Map.Bridge ||
+                    !Solid(index) || Deck[index].Surface==Surface.Phase || Deck[index].Surface==Surface.Rail)continue;
+                var f=Deck[index];
+                if(f.R-f.L<82)continue;
+                float x=Math.Max(f.L+40,Math.Min(f.R-40,pass==0?safeX:pass==1 && Ascending?Exit:Map.Start));
+                for(int j=0;j<=2*(int)((f.R-f.L)/24+1);j++){
+                    float at=x+((j+1)/2)*24*(j%2==0?1:-1);
+                    if(at<f.L+40 || at>f.R-40)continue;
+                    bool clear=true;
+                    foreach(var t in Map.Traps)if(t.Deck==index && Math.Abs(t.X-at)<130)clear=false;
+                    foreach(var b in Bots)if(Math.Abs(b.Y-f.Y)<84 && Math.Abs(b.X-at)<112)clear=false;
+                    if(!clear)continue;
+                    safeX=at;checkpoint=index;return true;
+                }
+            }
+            return false;
+        }
+        void ReturnToCheckpoint()
+        {
             Invincible=Mode==0?2.4f:2; Respawn=.44f; X=safeX; Ground=checkpoint; Y=Deck[Ground].Y; Vx=Vy=TravelSpeed=Stride=LadderBlend=0;
             Gait=AirBlend=RunBlend=Brake=AlignX=BoostBlend=Lean=FootLoad=0;TurnFace=Facing;
             Written=Read=ReplayEnd=0; Echo=Dash=jumpBuffer=0; Jumping=false; Climbing=-1; grabLock=.12f; Departed=SideTicks=NeutralTicks=0;

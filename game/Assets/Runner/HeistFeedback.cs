@@ -198,7 +198,12 @@ namespace EchoHeist
         void AdvancePlayer(int input){
             bool descending=game.Ground<0 && game.Climbing<0 && game.Vy>135;
             heavyContact=false;
+            bool lesson=FirstSplit;
             HeistRules.Apply(game,input);
+            if(lesson && game.LessonSolved){
+                caption="Linked! Move to the ladder and push down."; toast=2.6f;
+                PlayCue((int)RunnerGame.Effect.Sync,.65f,PushOff);
+            }
             if(!descending || heavyContact || game.Ground<0 || game.Respawn>0 || game.Failed || game.Won || guide && pace>1)return;
             lastFoot=Time.unscaledTime;
             PlayCue((int)RunnerGame.Effect.Land,.32f,guide?0:PushOff,rate:1.13f);
@@ -211,7 +216,14 @@ namespace EchoHeist
                 case RunnerGame.Effect.Step:
                     if(now-lastFoot<.067f)return;
                     if(Abs(game.TravelSpeed)>245)id=RunFoot;
-                    gain=id==RunFoot?.31f:.23f;rate=game.FootSide==0?.96f:1.04f;lastFoot=now;break;
+                    gain=id==RunFoot?.31f:.23f;rate=game.FootSide==0?.96f:1.04f;
+                    if(game.Ground>=0){
+                        var mat=game.Deck[game.Ground].Surface;
+                        if(mat==Surface.Ice){rate*=1.31f;gain*=.74f;}
+                        else if(mat==Surface.Rail)rate*=1.16f;
+                        else if(mat==Surface.Left || mat==Surface.Right)rate*=.83f;
+                    }
+                    lastFoot=now;break;
                 case RunnerGame.Effect.Rung:gain=.31f;rate=game.LastClimb<0?1.05f:.94f;break;
                 case RunnerGame.Effect.Echo:lastEchoX=game.X;lastEchoY=game.Y;echoTravel=0;break;
                 case RunnerGame.Effect.Land:heavyContact=true;gain=Clamp(game.Vy/1200f,.4f,.8f);lastFoot=now;break;
@@ -232,17 +244,17 @@ namespace EchoHeist
             if(effect==RunnerGame.Effect.Sync)Award(game.Ascending?"+200":"+300",x,y,Lilac);
             if(effect==RunnerGame.Effect.Open && !game.Open)Award("+150",x,y,Gold);
             EventCue(effect,x);
-            if(effect==RunnerGame.Effect.Ascent){caption="GATE ONLINE    /    CLIMB UP";toast=2f;}
+            if(effect==RunnerGame.Effect.Ascent){caption=game.SideExit?"CACHE ROUTE    /    CLIMB UP":"GATE ONLINE    /    CLIMB UP";toast=2f;}
             if(effect==RunnerGame.Effect.Secure){caption="CHECKPOINT SAVED";toast=1.05f;}
             if(effect==RunnerGame.Effect.Bounty){caption="ROOFTOP STASH    +750";toast=1.4f;}
             if(effect==RunnerGame.Effect.Express){caption="ECHO LADDER ONLINE    +250";toast=1.45f;}
             if(effect==RunnerGame.Effect.Hurt) {alert=.42f;caption=Causes[game.DeathCause]+"    /    2s SHIELD";toast=1.65f;}
             if(effect==RunnerGame.Effect.Strike){caption="PATROL STUNNED";toast=.85f;}
             if(effect==RunnerGame.Effect.Sync){caption=game.Ascending?"RELAY ONLINE    +200":game.Map.NeedsLink?"PADS LINKED    +300":"BRIDGE ACTIVE    +300";toast=1.5f;}
-            if(effect==RunnerGame.Effect.Cache){caption="HIDDEN CACHE    +500";toast=1.3f;}
+            if(effect==RunnerGame.Effect.Cache){caption=game.RuleSet>=7?"CACHE +500    /    BLUE EXIT WHEN CLEAR":"HIDDEN CACHE    +500";toast=2f;}
             if(effect==RunnerGame.Effect.Alarm){caption=game.Phase==2?"WARDEN    /    FINAL PURSUIT":"WARDEN    /    SPEED INCREASED";toast=1.4f;}
             if(effect==RunnerGame.Effect.Scan){caption=game.ScanResult>0?"SCANNER JAMMED    +350":"SCANNED    /    STEALTH LOST";toast=1.5f;}
-            if(effect==RunnerGame.Effect.Open){caption=game.Open?"ASCENT GATE READY":"SWITCH ACTIVE";toast=1.25f;}
+            if(effect==RunnerGame.Effect.Open){caption=game.Open?game.CacheReady?"GATE + BLUE SHORTCUT OPEN":"ASCENT GATE READY":"SWITCH ACTIVE";toast=1.25f;}
         }
     }
 }

@@ -43,20 +43,22 @@ namespace EchoHeist
         float StickRadius=>profile.ControlRadius(0);
         readonly float[] pressed=new float[3];
         readonly int[] tape=new int[HeistRules.TapeLimit], race=new int[HeistRules.TapeLimit];
-        const string TapeKey="echo.tape.6";
+        const string TapeKey="echo.tape.7", OldTapeKey="echo.tape.6";
         int frames, raceSize, raceFrame, tab, item, badgePage, focusVault, earned;
         bool eligible, faster;
         string guestTape;
         float turn;
         static readonly string[] Causes={"RESET","LOST IN THE PIT","CAUGHT BY PATROL","ELECTRIC ARC","CAUGHT IN PRESS","LASER GRID","TIME UP"};
-        string BestTape=>"echo.fast.6."+game.Mode+"."+game.Level;
+        string BestTape=>"echo.fast.7."+game.Mode+"."+game.Level;
+        string OldBestTape=>"echo.fast.6."+game.Mode+"."+game.Level;
         bool Campaign=>!practice && !game.Daily && !game.Weekly;
         void ResetRival(){
             raceFrame=0;art.Rival=null;
-            raceSize=!guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(BestTape,""),race):0;
+            bool legacy=guestTape==null && !PlayerPrefs.HasKey(BestTape) && PlayerPrefs.HasKey(OldBestTape);
+            raceSize=!game.Continued && !guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(legacy?OldBestTape:BestTape,""),race):0;
             guestTape=null;
             if(raceSize>0){
-                art.Rival=new RunnerGame(game.Level,game.Mode);
+                art.Rival=new RunnerGame(game.Level,game.Mode){RuleSet=legacy?6:HeistRules.Version};
                 while(raceFrame<frames && raceFrame<raceSize)HeistRules.Apply(art.Rival,race[raceFrame++]);
             }
         }
@@ -119,7 +121,7 @@ namespace EchoHeist
             Input.multiTouchEnabled=true;
             InitSounds(); Fit(); Show(Page.Home);InitClub();
 #if UNITY_ANDROID || UNITY_IOS
-            if(!profile.Reduced){hero=Decode(Resources.Load<TextAsset>("HeistHero"));bootTime=Time.unscaledTime+1.32f;}
+            if(!profile.Reduced && !profile.Trained && profile.Total==0 && !HasSave){hero=Decode(Resources.Load<TextAsset>("HeistHero"));bootTime=Time.unscaledTime+1.32f;}
 #endif
         }
         // All camera coordinates are presentation-only. Keep touch layout, simulation,
@@ -202,7 +204,7 @@ namespace EchoHeist
         }
         void Show(Page target)
         {
-            if(target!=Page.Pause)mapVisible=false;
+            mapVisible=hintVisible=receiptVisible=false;
             if(target==Page.Home || target==Page.Levels)guestTape=null;
             if(target==Page.Collection || target==Page.Home){
                 cam.orthographicSize=view.height*.5f;
@@ -223,13 +225,13 @@ namespace EchoHeist
         void SavePrefs(){ PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile));DirtyClub(); PlayerPrefs.Save(); }
         void Store()
         {
-            if(game==null || !Campaign || game.Won || game.Failed)return;
+            if(game==null || !Campaign || game.Won || game.Failed && !game.CanContinue)return;
             lastSaveClock=game.Clock;
             PlayerPrefs.SetInt(Slot,game.Level);
             PlayerPrefs.SetString(TapeKey,eligible?HeistRules.Encode(tape,frames):"");
             PlayerPrefs.SetString(Run,JsonUtility.ToJson(game));PlayerPrefs.Save();saved=Time.unscaledTime;
         }
-        void Forget(){PlayerPrefs.DeleteKey(TapeKey);PlayerPrefs.DeleteKey(Run);PlayerPrefs.DeleteKey(Slot);}
+        void Forget(){PlayerPrefs.DeleteKey(OldTapeKey);PlayerPrefs.DeleteKey(TapeKey);PlayerPrefs.DeleteKey(Run);PlayerPrefs.DeleteKey(Slot);}
         void StartRun(int level,bool resume=false,bool timed=false,int relay=-1,bool training=false,bool watch=false)
         {
             guide=watch;
@@ -244,9 +246,11 @@ namespace EchoHeist
             game=new RunnerGame(level,guide || timed || relay>=0?1:profile.Mode,timed){Weekly=relay>=0,Leg=relay};
             if(resume) {
                 try {
+                    game.RuleSet=6; // absent in builds before 15
                     JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(Run),game);
+                    if(game.RuleSet!=6 && game.RuleSet!=HeistRules.Version)throw new ArgumentException();
                     game.Upgrade();
-                    if(game.Level!=level || game.Weekly || game.Won || game.Failed || game.Daily || game.checkpoint<0 || game.checkpoint>=game.Deck.Length ||
+                    if(game.Level!=level || game.Weekly || game.Won || game.Failed && !game.CanContinue || game.Daily || game.checkpoint<0 || game.checkpoint>=game.Deck.Length ||
                       game.Written<0 || game.Read<0 || game.Read>game.ReplayEnd || game.ReplayEnd>game.Written ||
                       game.Ground< -1 || game.Climbing< -1 || game.Gems?.Length!=game.Map.Gems.Count ||
                       game.History?.Length!=216 || game.Bots?.Length!=game.Map.Bots.Count ||
@@ -258,7 +262,7 @@ namespace EchoHeist
             if(practice)game.Lives=-1;
             game.Day=HeistProfile.Today;game.AutoJump=!guide && (practice || Campaign) && (profile.Assist || game.Mode==0); game.Emit=Feedback;
             frames=resume?HeistRules.Decode(PlayerPrefs.GetString(TapeKey,""),tape):0;
-            eligible=(!resume || !game.Playing || frames>0) && (!game.AutoJump || game.Mode==0);
+            eligible=game.RuleSet==HeistRules.Version && !game.Continued && !game.Failed && (!resume || !game.Playing || frames>0) && (!game.AutoJump || game.Mode==0);
             ResetRival();art.Victory=0;
             ResetNearby();
             if(theme!=game.Map.Theme)
@@ -275,14 +279,15 @@ namespace EchoHeist
             lastDash=lastEcho=0;
             for(int k=0;k<3;k++)pressed[k]=-10;
             ResetReadouts();
+            ResetHintClock();
             if(Campaign)Store();
-            Show(Page.Play);
+            Show(game.CanContinue?Page.Result:Page.Play);
         }
         void Select(int n,bool resume=false)
         {
             requested=n;restoring=resume;
             if(!resume && HasSave) {Show(Page.Replace);return;}
-            if(!profile.Trained) {back=page;Show(Page.Training);return;}
+            if(!profile.Trained){profile.Trained=true;SavePrefs();}
             StartRun(n,resume);
         }
         [Preserve] public void Suspend()
@@ -300,13 +305,21 @@ namespace EchoHeist
         void OnDestroy(){foreach(var diagram in diagrams)if(diagram)Destroy(diagram);if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(atlas)Destroy(atlas);if(glaze)Destroy(glaze);if(veil)Destroy(veil);if(star)Destroy(star);art?.Dispose();if(hero)Destroy(hero);if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
         void Finish()
         {
+            goalPrize=weekPrize=0;
             if(practice){earned=0;faster=false;reward=guide?"GUIDE COMPLETE    /    TRY THIS ROUTE IN PRACTICE":"PRACTICE COMPLETE    /    NO RECORDS SAVED";Show(Page.Result);return;}
-            if(Campaign)Forget();
+            if(Campaign){
+                if(game.CanContinue){eligible=false;Store();}
+                else Forget();
+            }
+            if(game.Won && (game.Daily && game.Day!=Today || game.Weekly && HeistProfile.WeekOf(game.Day)!=HeistProfile.WeekOf(Today))){
+                earned=0;faster=newMission=false;reward="EVENT ENDED    /    THIS RUN WAS PRACTICE";
+                Show(Page.Result);return;
+            }
             int old=profile.Credits, badges=profile.Medals, owned=profile.Owned;
             int best=profile.Times[game.Mode*10+game.Level-1];
-            faster=game.Won && Campaign && (best==0 || RoundToInt(game.Clock*1000)<best);
+            faster=game.Won && !game.Continued && Campaign && (best==0 || RoundToInt(game.Clock*1000)<best);
             if(game.Won){
-                if(eligible && frames>0){
+                if(eligible && !game.Continued && frames>0){
                     var packed=HeistRules.Encode(tape,frames);
                     int raceBest=PlayerPrefs.GetInt(BestTape+".time",int.MaxValue);
                     if(Campaign && packed.Length<=18000 && game.Clock*1000<raceBest){
@@ -315,17 +328,21 @@ namespace EchoHeist
                     ReportRace(packed);
                 }
                 int before=profile.Contracts;
-                profile.Record(game);ReportMedals();
+                profile.Record(game);goalPrize=profile.RecordGoals(game,Today);
+                if(!OnlineAllowed)weekPrize=profile.RecordLocalEvent(game,Today);
+                if(!game.Continued)ReportMedals();
                 newMission=before!=profile.Contracts;
             }
             earned=profile.Credits-old;
-            reward=!game.Won?"":newMission?"CONTRACT COMPLETE    /    +50 CR INCLUDED":owned!=profile.Owned?"DAILY GEAR UNLOCKED":game.Weekly && game.Leg==2?"RELAY COMPLETE    /    "+profile.WeeklyPoints+" PTS":
+            reward=!game.Won?"":game.Continued?"CONTINUED    /    CLEAR ONLY    /    UNRANKED":newMission?"CONTRACT COMPLETE    /    +50 CR INCLUDED":owned!=profile.Owned?"DAILY GEAR UNLOCKED":game.Weekly && game.Leg==2?"RELAY COMPLETE    /    "+profile.WeeklyPoints+" PTS":
                 game.Daily && HeistRules.Meets(game,HeistRules.Challenge(game.Day))?"DAILY BONUS    +500 PTS":"";
+            if(goalPrize>0 && reward=="")reward="TODAY’S MISSIONS    /    +40 CR INCLUDED";
+            if(weekPrize>0 && reward=="")reward="WEEKLY MISSIONS    /    +"+weekPrize+" CR INCLUDED";
             if(reward=="" && badges!=profile.Medals)
                 for(int i=0;i<24;i++)if(((badges^profile.Medals)&(1<<i))!=0){reward="BADGE    /    "+HeistProfile.Badges[i].ToUpperInvariant();break;}
             SavePrefs();Show(Page.Result);
             if(game.Failed)PlayCue(Over,.86f,game.DeathCause==6?Damage:0,game.DeathCause==6?0:.18f);
-            else if(badges!=profile.Medals || newMission || owned!=profile.Owned)PlayCue(Prize,.74f,0,.32f);
+            else if(weekPrize>0 || goalPrize>0 || badges!=profile.Medals || newMission || owned!=profile.Owned)PlayCue(Prize,.74f,0,.32f);
         }
         Vector2 Point(Vector2 p)=>new Vector2((p.x-left)/scale,(Screen.height-p.y-top)/scale);
         void Finger(int id,Vector2 p,bool start,bool end)
@@ -387,6 +404,7 @@ namespace EchoHeist
             Vector2 knobTarget=axis==Vector2.zero?Vector2.zero:rawStick;
             knobVector=profile.Reduced?knobTarget:Vector2.MoveTowards(knobVector,knobTarget,Time.unscaledDeltaTime*(knobTarget==Vector2.zero?13:30));
             if(Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.Escape)){
+                if(hintVisible || mapVisible || receiptVisible){hintVisible=mapVisible=receiptVisible=false;return;}
                 if(page==Page.Pause)Show(Page.Play);else if(page==Page.Play)Suspend();else if(page==Page.Settings || page==Page.Training)Show(back);
                 else if(page==Page.Controls || page==Page.Sound)Show(Page.Settings);else Show(Page.Home);
             }
@@ -443,7 +461,7 @@ namespace EchoHeist
                 if(lastDash>0 && game.DashCooldown<=0)readyAt[1]=Time.unscaledTime;
                 if(lastEcho>0 && game.EchoCooldown<=0)readyAt[2]=Time.unscaledTime;
                 lastDash=game.DashCooldown;lastEcho=game.EchoCooldown;
-                if(!game.Won && !game.Failed)NearbySounds();
+                if(!game.Won && !game.Failed){NearbySounds();UpdateHintClock();}
                 if(game.Won || game.Failed)Finish();
                 else if(game.Playing && Campaign && game.Clock!=lastSaveClock && Time.unscaledTime-saved>6 &&
                     (game.Ground>=0 && Abs(game.Vx)<1 || Time.unscaledTime-saved>12))Store();

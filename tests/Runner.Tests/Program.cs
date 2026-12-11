@@ -85,6 +85,7 @@ void Verify()
     int score=g.Score;
     for(int i=0;i<12;i++) Step(-1,0,true,true,true);
     Check(g.Score==score,"Repeat reward");
+    Check(g.Score==g.ReceiptTotal,"Incorrect score after hits");
     profile.Record(g);
     Check(profile.Valid && profile.Stars[g.Level-1]==g.Stars && profile.Best[9+g.Level]==g.Score,"Campaign score or stars");
     Console.WriteLine($"PASS level {g.Level}, {g.Count} gems, {g.Score} points, {g.Hits} hits, {g.Clock:F2} s");
@@ -205,7 +206,7 @@ if(args.Length==0){
         Check(!g.CanClimb(m.BaseLadders) && !g.Solid(m.Entry),"Unpowered gate");
         g.Panels=new float[m.BaseDecks];Array.Resize(ref g.Bots,m.BaseBots);g.Upgrade();
         Check(g.Bots.Length==m.Bots.Count && g.Panels.Length==g.Deck.Length,"Legacy resume");
-        for(int j=m.BaseLadders;j<m.Ladders.Count;j++){
+        for(int j=m.BaseLadders;j<m.CacheLadder;j++){
             g=new RunnerGame(n){Ascending=true,Express=true,Invincible=20};
             var a=g.Ladders[j];g.Ground=a.Bottom;g.X=a.X;g.Y=g.Deck[a.Bottom].Y;
             for(int f=0;f<105 && g.Ground!=a.Top;f++)Step(0,-1);
@@ -228,6 +229,37 @@ if(args.Length==0){
         Check(g.Ground==m.Entry && g.Hits==1 && g.Falls==1 && g.Respawn>0,"Checkpoint recovery");
     }
     Check(express==8,"Missing express routes");
+    int cachePaths=0;
+    for(int level=1;level<=10;level++){
+        for(int mode=0;mode<3;mode++){
+            var m=new Vault(level);
+            for(int i=m.CacheLadder;i<m.Ladders.Count;i++){
+                var l=m.Ladders[i];
+                // A grounded directional grab reaches 63 units each way. Keep
+                // both mouths distinct, including ladders between different rows.
+                for(int j=0;j<i;j++){
+                    var other=m.Ladders[j];
+                    if(m.Deck[l.Bottom].Y<=m.Deck[other.Top].Y || m.Deck[other.Bottom].Y<=m.Deck[l.Top].Y)continue;
+                    Check(Abs(other.X-l.X)>=126,"Overlapping ladder grabs "+level+"/"+i+"/"+j);
+                }
+                g=new RunnerGame(level,mode){Invincible=40,Ground=l.Bottom,Ascending=i>m.CacheLadder,Linked=true};
+                g.X=l.X;g.Y=g.Deck[l.Bottom].Y;
+                Check(!g.CanClimb(i),"Early cache ladder");
+                g.Secret=true;
+                Check(!g.CanClimb(i),"Bypassed gem requirement");
+                g.Count=g.Gems.Length;g.Switches=(1<<m.Plates.Count)-1;
+                g.RuleSet=6;Check(!g.CanClimb(i),"Changed restored v6 route");
+                g.RuleSet=HeistRules.Version;Check(g.CanClimb(i),"Missing shortcut");
+                for(int f=0;f<120 && g.Ground!=l.Top;f++)Step(0,-1);
+                Check(g.Ascending && g.Ground==l.Top,"Cache ladder climb "+level+"/"+i);
+                Check(i!=m.CacheLadder || g.SideExit && g.Score>=250,"Missing entry reward");
+                Check(m.Relay<0 || g.Charged || !g.SummitReady,"Shortcut bypassed rooftop relay");
+                cachePaths++;
+            }
+        }
+    }
+    Check(cachePaths==60,"Cache routes in all difficulty modes");
+    Console.WriteLine("PASS 10 alternate escapes and 10 extra rooftop routes in all modes, original gates retained");
     Console.WriteLine($"PASS 40 wall run/dash cases, {ladders} rooftop climbs, {express} Echo shortcuts, stashes, checkpoints, score and save migration");
     int maintenance=0;
     for(int level=1;level<=10;level++){
@@ -280,6 +312,7 @@ if(args.Length==0){
             HeistRules.Apply(g,input[i]);
         }
         Check(g.Won && g.Open && g.Stars==3,"Unplayable route");
+        Check(g.ReceiptTotal==g.Score,"Itemized score mismatch");
         career.Record(g);
         Check(career.Valid,"The campaign could not be saved");
     }
@@ -324,6 +357,83 @@ if(args.Length==0){
     Check(career.Valid && career.Perfect && career.Leg==3 && career.DailyClears==10,"Event progression");
     for(int badge=0;badge<24;badge++)Check((career.Medals&(1<<badge))!=0,"Missing badge "+HeistProfile.Badges[badge]);
     Console.WriteLine("PASS three stars on 30 vault/difficulty pairs, 24 achievements, all daily maps and a weekly relay");
+    // From a fresh spawn, clear each vault via the new ladder. No edits to
+    // the player, clock, patrols, inventory or invulnerability are permitted.
+    var escapes=new System.Collections.Generic.List<object>();
+    foreach(string route in System.IO.File.ReadAllLines(System.IO.Path.Combine(project,"tests/Runner.Tests/escape-routes.txt"))){
+        var p=route.Split(' ');
+        int vault=int.Parse(p[0]),size=HeistRules.Decode(p[1],input);
+        g=new RunnerGame(vault);
+        var reached=new bool[g.Ladders.Length-g.Map.CacheLadder];
+        for(int i=0;i<size;i++){
+            Check(!g.Won && !g.Failed,"Extra shortcut input");
+            HeistRules.Apply(g,input[i]);
+            if(g.Climbing>=g.Map.CacheLadder)reached[g.Climbing-g.Map.CacheLadder]=true;
+        }
+        Check(g.Level==escapes.Count+1 && g.Won && g.CacheReady && g.SideExit && g.SummitReady &&
+            g.Hits==0 && g.Stars==3 && g.ReceiptTotal==g.Score && Array.TrueForAll(reached,b=>b),"Incomplete alternate escape");
+        escapes.Add(new {level=vault,mode=1,kind="campaign",version=HeistRules.Version,tape=p[1],
+            points=g.Score,ms=(int)Round(g.Clock*1000)});
+    }
+    Check(escapes.Count==10,"Missing side route");
+    if(!string.IsNullOrEmpty(outputDirectory))
+        System.IO.File.WriteAllText(System.IO.Path.Combine(outputDirectory,"escapes.json"),
+            System.Text.Json.JsonSerializer.Serialize(escapes));
+    Console.WriteLine("PASS 10 clean full runs from spawn through every new ladder and required relay to the roof");
+    // Play the least common multiple of ten vaults and eleven rotating goals.
+    // Use production inputs throughout, including the no-Dash and lure routes.
+    var paths=new System.Collections.Generic.List<string>[10];
+    for(int i=0;i<paths.Length;i++)paths[i]=new System.Collections.Generic.List<string>{guides[i]};
+    foreach(string file in new[]{"cache-routes","daily-routes","difficulty-routes"})
+        foreach(string line in System.IO.File.ReadAllLines(System.IO.Path.Combine(project,"tests/Runner.Tests",file+".txt"))){
+            var p=line.Split(' ');
+            paths[int.Parse(p[^2])-1].Add(p[^1]);
+        }
+    var events=new HeistProfile{Trained=true};
+    int perfectDays=0;
+    for(int day=880;day<990;day++){
+        int vault=HeistRules.DailyVault(day),task=HeistRules.Challenge(day);
+        bool achieved=false;
+        foreach(string tape in paths[vault-1]){
+            int size=HeistRules.Decode(tape,input);
+            g=new RunnerGame(vault,1,true){Day=day};
+            for(int i=0;i<size && !g.Failed && !g.Won;i++)HeistRules.Apply(g,input[i]);
+            if(!g.Won || g.Hits!=0 || g.Stars!=3 || g.Clock>g.Deadline || !HeistRules.Meets(g,task))continue;
+            Check(g.Open && g.Score==g.ReceiptTotal && !g.Failed && !g.Continued,"Daily receipt");
+            var control=new RunnerGame(vault);
+            for(int i=0;i<size && !control.Failed && !control.Won;i++)HeistRules.Apply(control,input[i]);
+            Check(control.Won && g.Score==control.Score+500,"Missing or duplicate daily bonus");
+            events.Record(g);
+            int paid=events.Credits,stamp=events.Stamp,badges=events.Medals;
+            events.Record(g);
+            // The tenth clean escape can earn an independent achievement on a retry.
+            int medals=System.Numerics.BitOperations.PopCount((uint)(events.Medals^badges));
+            Check(events.Valid && events.Credits==paid+15*medals && events.Stamp==stamp &&
+                events.DailyClears==day-879 && events.LastPaid==day,"Repeat daily payment");
+            achieved=true;
+            perfectDays++;
+            break;
+        }
+        Check(achieved,"Daily goal unreachable on day "+day+" / "+HeistRules.Tasks[task]);
+    }
+    Console.WriteLine($"PASS all 110 daily combinations within deadline with earned bonus, {perfectDays} clean three-star clears");
+    for(int week=160;week<170;week++){
+        int points=0,day=week*7-2;
+        for(int leg=0;leg<3;leg++){
+            int vault=HeistRules.WeeklyVault(week,leg);
+            int size=HeistRules.Decode(guides[vault-1],input);
+            g=new RunnerGame(vault){Weekly=true,Day=day,Leg=leg};
+            for(int i=0;i<size;i++)HeistRules.Apply(g,input[i]);
+            Check(g.Won && g.Stars==3 && g.Score==g.ReceiptTotal,"Relay route");
+            points+=g.Score;
+            events.Record(g);
+            int paid=events.Credits;
+            events.Record(g);
+            Check(events.Week==week && events.Leg==leg+1 && events.WeeklyPoints==points &&
+                events.Credits==paid && events.Valid && events.Unlocked==1,"Duplicate relay or campaign credit");
+        }
+    }
+    Console.WriteLine("PASS all ten weekly schedules, 30 legs, repeated claims and reset points");
     foreach(int level in new[]{5,8,10}){
         g=new RunnerGame(level){Playing=true,Invincible=10};
         g.Ground=g.ScanDeck;g.Y=g.Deck[g.Ground].Y;g.X=g.ScanX;Step(1,0,false,true);
@@ -465,8 +575,8 @@ if(args.Length==0){
         }
         allocated+=GC.GetAllocatedBytesForCurrentThread()-before;
     }
+    Check(allocated<8192,$"Unexpected simulation allocations ({allocated} bytes)");
     Console.WriteLine($"PASS active hazards, echo switches and 180,000 randomized ticks. {allocated} managed bytes during tick loops. {timer.ElapsedMilliseconds} ms.");
-    Check(allocated<8192,"Unexpected simulation allocations");
 }
 
 {
@@ -476,7 +586,36 @@ if(args.Length==0){
         Check(p.CheckIn(707+i)==0 && p.CheckIn(600)==0,"Repeated or backdated login");
     }
     Check(earned==235 && p.LoginChain==7,"Seven-day reward");
-    Check(p.CheckIn(715)==10 && p.LoginChain==1,"Login after gap");
+    Check(p.CheckIn(715)==10 && p.LoginChain==8,"Visit track after gap");
+    Check(p.CheckIn(799)==15 && p.LoginChain==9,"Missed days erased progress");
+    for(int day=500;day<610;day++){
+        var q=new HeistProfile();
+        int old=q.GoalAt(day,1);
+        Check(q.SwapGoal(day,1) && !q.SwapGoal(day,2) && q.GoalAt(day,1)!=old,"Swap limit");
+        var goals=new System.Collections.Generic.HashSet<int>();
+        for(int k=0;k<3;k++)Check(goals.Add(q.GoalAt(day,k)),"Repeated goal");
+        g=new RunnerGame(1){Won=true,PeakChain=5,Stuns=1,Replays=1,Bounty=true,Secret=true,Continued=true};
+        Check(q.RecordGoals(g,day)==0 && q.GoalBits==0,"Continued mission");
+        g.Continued=false;
+        Check(q.RecordGoals(g,day)==40 && q.RecordGoals(g,day)==0 && q.Credits==40 && q.GoalBits==7,"Daily mission award");
+        Check(q.RecordGoals(g,day-1)==0 && !q.SwapGoal(day-1,1) && q.GoalsOn(day+1)==0,"UTC rollback");
+        g.Daily=true;g.Day=day;
+        Check(q.RecordGoals(g,day+1)==0,"Expired daily goal");
+    }
+    var local=new HeistProfile();
+    for(int j=1;j<=6;j++){
+        g=new RunnerGame(j){Won=true,Replays=1};
+        local.RecordLocalEvent(g,705);
+        Check(local.RecordLocalEvent(g,705)==0,"Replay paid a second time");
+    }
+    int localWeek=HeistProfile.WeekOf(705);
+    Check(local.Credits==120 && local.OwnStyle(3) && local.OwnStyle(4+localWeek/4%3),"Local season");
+    Check(local.EventRewards(localWeek,6,6,6,6)==0,"Server re-granted local prizes");
+    g.Continued=true;
+    Check(local.RecordLocalEvent(g,740)==0 && local.LocalWeek==localWeek,"Continued run advanced season");
+    g.Continued=false;local.RecordLocalEvent(g,740);
+    Check(HeistProfile.Bits(local.LocalDistricts)==1 && local.RecordLocalEvent(g,705)==0,"Season rollback");
+    Console.WriteLine("PASS 110 daily mission sets, free swaps, missed days, cooldown and duplicate grant guards");
     Check(p.EventRewards(100,3,1,2,6)==120 && p.EventRewards(100,10,10,10,10)==0,"Weekly prize paid once");
     Check(p.OwnStyle(3) && p.OwnStyle(5) && !p.OwnStyle(4),"Four-week season outfit");
     Check(p.EventRewards(99,8,8,8,10)==0 && p.EventRewards(101,3,0,0,3)==40,"New week and prior week");
@@ -484,5 +623,62 @@ if(args.Length==0){
     int before=p.Credits;
     Check(p.Wear(1) && p.Wear(1) && p.Credits==before-100 && p.Valid,"Outfit bought twice");
     Check(p.Wear(0) && p.OwnStyle(1) && p.Wear(3) && p.Valid,"Return to locker");
-    Console.WriteLine("PASS login streak, reset, repeat guard, weekly awards, rotating season and permanent outfits");
+    Console.WriteLine("PASS visit track, missed days, repeat guard, weekly awards, rotating season and permanent outfits");
+}
+
+// The continue belongs to one saved attempt. A training copy is always unranked.
+if(args.Length==0){
+    for(int n=1;n<=10;n++){
+        g=new RunnerGame(n);
+        g.Count=1; g.Gems[0].Taken=true; g.Score=600;
+        for(int k=0;k<3;k++){
+            g.Ground=-1;g.Y=g.Map.Bottom+300;g.Respawn=g.Invincible=0;g.Playing=true;
+            g.Tick(0,0,false,false,false,false);
+            Check(g.Lives==2-k && g.CanContinue==(k==2),"Continue availability");
+        }
+        var originalScore=g.Score;
+        g.Written=400;g.Echo=1;g.Dash=.1f;
+        Check(g.Recover() && g.Continued && !g.CanContinue && !g.Failed && g.Lives==1,"Checkpoint continue");
+        Check(g.Gems[0].Taken && g.Count==1 && g.Score==originalScore && g.Hits==3 &&
+              g.Dash==0 && g.Echo==0 && g.Written==0 && g.Invincible>0 && g.Solid(g.Ground),"Pickup, history and protection");
+        Check(!g.Recover(),"Duplicate continue");
+        g.Ground=-1;g.Y=g.Map.Bottom+300;g.Respawn=g.Invincible=0;
+        g.Tick(0,0,false,false,false,false);
+        Check(g.Failed && !g.CanContinue && !g.Recover(),"Second final loss");
+        Check(g.Recover(true) && g.Lives==-1 && !g.Failed,"Practice after loss");
+    }
+    foreach(int mode in new[]{0,1,2}){
+        g=new RunnerGame(1,mode){Failed=true,Hits=3,Lives=0,DeathCause=2,Daily=true};
+        Check(!g.Recover() && !g.Recover(true),"No daily recovery");
+        g.Daily=false;g.Weekly=true;
+        Check(!g.Recover(),"No relay recovery");
+        g.Weekly=false;
+        Check(g.CanContinue==(mode==1),"Difficulty-specific continue");
+    }
+    g=new RunnerGame(1){Failed=true,Hits=3,Lives=0,DeathCause=2};
+    g.Bots[0].Y=g.Deck[g.checkpoint].Y;g.Bots[0].X=g.safeX;
+    Check(g.Recover() && Abs(g.X-g.Bots[0].X)>=112,"Avoid occupied landing");
+    var p=new HeistProfile();
+    g.Won=true;g.Clock=3;g.Secret=true;g.Score=5000;
+    p.Record(g);p.Record(g);
+    Check(g.Stars==1 && p.Unlocked==2 && p.Stars[0]==1 && p.Credits==30 && p.Best[10]==0 &&
+          p.Times[10]==0 && p.Caches==0 && p.Contracts==0 && p.Medals==0,"Only story progress, once");
+    g=new RunnerGame(3);
+    g.Ground=g.Map.LinkDeck;g.X=g.Map.LinkB;g.Y=g.Deck[g.Ground].Y;
+    g.Written=217;g.History[0]=new RunnerGame.Trace{Floor=g.Ground,X=g.Map.LinkA,Y=g.Y};
+    Check(g.CanCastLink,"Link at end of circular buffer");
+    g.EchoCooldown=1;Check(!g.CanCastLink,"Cooling down");g.EchoCooldown=0;
+    g.Written=433;g.History[0]=default;
+    Check(!g.CanCastLink,"Expired crossing");
+    g.History[1]=new RunnerGame.Trace{Floor=g.Ground,X=g.Map.LinkA,Y=g.Y};
+    Check(g.CanCastLink,"Oldest recorded position valid");
+    g.Tick(0,0,false,false,true,false);
+    Check(g.Linked && !g.CanCastLink,"Actual link matches preview");
+    g=new RunnerGame(1);
+    for(int i=0;i<120 && g.X>RunnerGame.LessonB+24;i++)g.Tick(-1,0,false,false,false,false);
+    Check(g.LessonReady && !g.LessonSolved,"First-room split appears on the first crystal");
+    int earned=g.Score;
+    g.Tick(0,0,false,false,true,false);
+    Check(g.LessonSolved && !g.Linked && !g.LessonReady && g.Score==earned,"Optional exercise never affects rankings");
+    Console.WriteLine("PASS ten final-loss landings, continued clear, practice, mode isolation and circular Echo guidance");
 }

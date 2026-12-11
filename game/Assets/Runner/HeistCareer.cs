@@ -29,7 +29,7 @@ namespace EchoHeist
                 }
                 for(int j=0;j<v.Ladders.Count;j++){
                     var l=v.Ladders[j];
-                    Stripe(l.X-5,l.X+5,v.Deck[l.Bottom].Y,Max(1,RoundToInt((v.Deck[l.Bottom].Y-v.Deck[l.Top].Y)*unit)),j>=v.PatrolRoutes?Mint:Gold);
+                    Stripe(l.X-5,l.X+5,v.Deck[l.Bottom].Y,Max(1,RoundToInt((v.Deck[l.Bottom].Y-v.Deck[l.Top].Y)*unit)),j>=v.CacheLadder?Ice:j>=v.PatrolRoutes?Mint:Gold);
                 }
                 foreach(var f in v.Deck)Stripe(f.L,f.R,f.Y,5,f.Surface==Surface.Bridge?Lilac:Grey);
                 foreach(var t in v.Traps)Stripe(t.X-19,t.X+19,v.Deck[t.Deck].Y-21,7,RGB(0xff6580));
@@ -52,6 +52,29 @@ namespace EchoHeist
                 if(r>.4f)Bar(x,y,r*2,r*2,45,Dim(i%2==0?Gold:Ice,r*.17f));
             }
         }
+        // Each tower is one vault. The five illuminated windows correspond to
+        // three stars, the cache and the optional contract in the saved profile.
+        void Districts(float x,float y){
+            float elapsedTime=profile.Reduced || profile.Saver?5:Time.unscaledTime-changed;
+            for(int i=0;i<10;i++){
+                float px=x+i*141;
+                int stars=profile.Stars[i];
+                float height=32+(i*19%4)*7;
+                float t=Clamp01((elapsedTime-.052f*i)*4);
+                Color hue=stars==0?Line:i<3?Ice:i<6?Gold:Lilac;
+                Color stripe=Color.Lerp(Line,hue,t);
+                Box(px,y-height,131,height,RGB(0x0a172e),5);
+                Box(px+13,y-height-5,105,7,stripe,3);
+                Box(px+39,y-height-10,53,6,Dim(stripe,.6f),2);
+                if(i%3!=1)Box(px+66,y-height-18,3,11,stripe,1);
+                for(int j=0;j<5;j++){
+                    bool lit=j<3?stars>j:j==3?(profile.Caches&(1<<i))!=0:(profile.Contracts&(1<<i))!=0;
+                    Color color=j<3?Gold:j==3?Mint:Lilac;
+                    Box(px+12+j*22,y-24,17,17,lit?Color.Lerp(Line,color,t):Line,4);
+                }
+                if(stars>0 && t<1 && t>0)Box(px+14,y-height-7-14*t,103,4,Dim(White,1-t),2);
+            }
+        }
         void Career(){
             bool done=profile.Perfect, clear=profile.Complete;
             int n=profile.Pursuit-1;
@@ -63,10 +86,12 @@ namespace EchoHeist
             Motes();
             Panel(90,235,1492,238,Dim(Slate,.92f),29);
             Text(130,262,890,74,profile.Rank+"    /    "+profile.Progress+" OF 50",56,White);
+            if(Button(884,261,260,77,"RECORDS",false,32,6)){aim=profile.Mode;Show(Page.Records);}
             if(Button(1165,261,366,77,"ACHIEVEMENTS",false,32))Show(Page.Medals);
-            float u=profile.Reduced?1:SmoothStep(0,1,(Time.unscaledTime-changed)*1.35f);
-            for(int i=0;i<50;i++)Box(135+i*28,355,23,21,i<profile.Progress*u?i<30?Gold:Ice:Line,5);
-            Text(134,392,1390,58,profile.Total+" / 30 STARS          "+HeistProfile.Bits(profile.Caches)+" / 10 CACHES          "+HeistProfile.Bits(profile.Contracts)+" / 10 CONTRACTS",35,White);
+            Districts(134,411);
+            Dot(148,440,10,Gold);Text(174,413,381,50,profile.Total+" / 30 STARS",31,White);
+            Dot(610,440,10,Mint);Text(636,413,396,50,HeistProfile.Bits(profile.Caches)+" / 10 CACHES",31,White);
+            Dot(1067,440,10,Lilac);Text(1093,413,448,50,HeistProfile.Bits(profile.Contracts)+" / 10 CONTRACTS",31,White);
             Panel(90,499,1492,229,Dim(Ink,.92f),26);
             Blueprint(n,125,523,364);
             Text(531,528,1006,58,done?"SIGNATURE REWARD":(clear?"NEXT TARGET":"NEXT VAULT")+"    /    "+Vault.Names[n].ToUpperInvariant(),42,Gold);
@@ -92,7 +117,8 @@ namespace EchoHeist
         }
         string Coach(){
             if(game.Ascending){
-                if(game.Y>10 && game.Climbing<0)return "Climb the glowing gate ladder to the rooftops.";
+                if(game.Y>10 && game.Climbing<0)return game.SideExit?"Climb the blue ladder to the rooftops.":"Climb the glowing gate ladder to the rooftops.";
+                if(!game.SummitReady && game.Ground>game.Map.Relay && game.Map.Relay>=0)return "Go back down to the amber relay to power the roof.";
                 if(game.Map.Bypass>=0 && !game.Express && game.Ground==game.Map.Entry && Abs(game.X-game.Ladders[game.Map.Bypass].X)<165)
                     return "Record a step on violet, then Echo to reveal a ladder.";
                 if(!game.SummitReady && game.Ground>=game.Map.Relay)return "Activate the amber relay to power the roof exit.";
@@ -100,13 +126,18 @@ namespace EchoHeist
                 if(game.Ground==game.Map.Roof)return "Reach the cyan portal to escape.";
                 return null;
             }
+            if(game.CacheReady)return game.Ground==game.Map.CacheRoute.Bottom && Abs(game.X-game.Map.CacheRoute.X)<100?
+                "Climb the blue ladder for a shortcut.":"Climb the blue shortcut or enter the gate.";
             if(game.Open)return "Enter the glowing gate to unlock the rooftop route.";
-            if(game.All && !game.Synced || !game.Linked && game.OnLink)return "Cross both pads, then tap Echo and stay on the second.";
+            if(game.CanCastLink)return "Tap Echo now. Stay on this pad until both light up.";
+            if(!game.Linked && game.OnLink)return game.Echo>0?"Hold this pad while the copy crosses the other.":"Cross to the other violet pad in 3.6 seconds.";
+            if(game.All && !game.Synced)return "Find the two violet pads. Pause for a route hint.";
             if(game.All)return "ACTIVATE THE AMBER PADS";
             if(game.ScanDeck>=0 && game.ScanResult==0 && game.Ground==game.ScanDeck && Abs(game.X-game.ScanX)<349)
                 return "Dash through the scan or send your Echo for +350.";
             if(Campaign && profile.Stars[game.Level-1]==0 && game.Level==1){
-                if(game.Count==0 && Abs(game.X-498)<165)return "Move left to collect the first crystal.";
+                if(game.Count==0 && Abs(game.X-498)<165)return profile.Mirror?"Drag the right stick left to collect a crystal.":"Drag the left stick toward the first crystal.";
+                if(game.LessonReady)return "Tap the violet Echo. Your copy takes the other pad.";
                 if(game.Count==1 && game.Ground==2)return "Push down at the ladder to descend.";
                 if(game.Ground==0 && game.Stuns==0)return "Dash through the patrol to stun it.";
                 if(game.Ground==1 && game.Count>=5)return "Climb the right ladder toward the exit.";

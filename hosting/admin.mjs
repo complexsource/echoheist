@@ -1,17 +1,19 @@
 import { Router, json } from 'express';
-import { timingSafeEqual } from 'node:crypto';
+import {staff,verifyOperator} from './operators.mjs';
+import {policy,changePolicy,effective,markets} from './launch.mjs';
+import {resolveReport} from './safety.mjs';
 import { check, now, today, hash, key, query, transaction } from './db.mjs';
 import { board } from './competition.mjs';
 
 export function admin(rules,origin,limit) {
   const api=Router(),secure=origin.protocol==='https:';
   const cookie=secure?'__Host-echoAdmin':'echoAdmin';
-  const fingerprint=process.env.ADMIN_KEY_HASH||'';
+  const operators=staff(origin);
   const ttl=4*3600;
   api.use((req,res,next)=>{
     res.set({'Content-Security-Policy':"default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
       'X-Robots-Tag':'noindex, nofollow'});
-    check(/^[A-F0-9]{64}$/.test(fingerprint),404);
+    check(operators.length,404);
     next();
   });
   api.use('/data',limit(120),json({limit:2048,inflate:false}),(req,res,next)=>{
@@ -21,8 +23,7 @@ export function admin(rules,origin,limit) {
     next();
   });
   api.post('/data/login',limit(8),async(req,res)=>{
-    const secret=req.body?.key;
-    check(typeof secret==='string'&&secret.length>=32&&timingSafeEqual(Buffer.from(hash(secret)),Buffer.from(fingerprint)),401);
+    const {fingerprint}=await verifyOperator(operators,req.body?.key,req.body?.code,now());
     const token=key();
     await query('INSERT INTO admin_sessions(hash,fingerprint,expires) VALUES(?,?,?)',[hash(token),fingerprint,now()+ttl]);
     res.cookie(cookie,token,{httpOnly:true,sameSite:'strict',secure,path:'/',maxAge:ttl*1000}).sendStatus(204);
@@ -31,7 +32,19 @@ export function admin(rules,origin,limit) {
     const value=(req.get('cookie')||'').split(/;\s*/).find(v=>v.startsWith(cookie+'='))?.slice(cookie.length+1);
     check(value&&/^[A-F0-9]{64}$/.test(value),401);
     req.sessionHash=hash(value);
-    check((await query('SELECT 1 FROM admin_sessions WHERE hash=? AND expires>? AND fingerprint=?',[req.sessionHash,now(),fingerprint])).length,401);
+    const [session]=await query('SELECT fingerprint FROM admin_sessions WHERE hash=? AND expires>?',[req.sessionHash,now()]);
+    const operator=operators.find(o=>o.fingerprint===session?.fingerprint);
+    check(operator,401);
+    req.operator=operator;
+    const access={
+      '/players':['support','moderator','security'], '/visibility':['moderator','security'],
+      '/reports':['moderator','security'], '/resolve':['moderator','security'], '/audit':['security','moderator'],
+      '/launch':['publisher','security']
+    };
+    const route=req.path.replace(/\/+$/,'').toLowerCase();
+    if(!['/overview','/board','/logout'].includes(route)){
+      check(Object.hasOwn(access,route) && access[route].some(r=>operator.roles.includes(r)),403);
+    }
     next();
   });
   api.post('/data/logout',async(req,res)=>{
@@ -44,12 +57,30 @@ export function admin(rules,origin,limit) {
       COUNT(save) saves, COUNT(IF(hidden=1,1,NULL)) hidden FROM players`,[date-86400]);
     const [social]=await query(`SELECT (SELECT COUNT(*) FROM challenges WHERE expires>?) challenges,
       (SELECT COUNT(*) FROM friends WHERE confirmed=1) friendships,
-      (SELECT COUNT(*) FROM scores WHERE fast=0 AND version=?) records`,[date,rules.Version()]);
+      (SELECT COUNT(*) FROM scores WHERE fast=0 AND version=?) records,
+      (SELECT COUNT(*) FROM scores WHERE fast=0 AND version<?) previousRecords`,[date,rules.Version(),rules.Version()]);
     const activity=await query(`SELECT day,COUNT(DISTINCT id) runners,COUNT(*) wins FROM wins
       WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day`,[day-6,day]);
     const vaults=await query('SELECT level,COUNT(DISTINCT id) runners FROM wins WHERE day BETWEEN ? AND ? GROUP BY level ORDER BY level',[day-6,day]);
-    res.json({...stats,...social,day,activity,vaults,daily:rules.Daily(day),weekly:[0,1,2].map(i=>rules.Weekly(week,i)),date,
+    res.json({...stats,...social,operator:{id:req.operator.id,roles:req.operator.roles},day,activity,vaults,daily:rules.Daily(day),weekly:[0,1,2].map(i=>rules.Weekly(week,i)),date,
       version:rules.Version(),region:origin.hostname});
+  });
+  api.get('/data/launch',async(req,res)=>{
+    const current=await policy();
+    const history=await query('SELECT revision,changed_at,operator_id,reason FROM launch_history ORDER BY revision DESC LIMIT 25');
+    res.json({markets,current,effective:effective(current),history});
+  });
+  api.post('/data/launch',async(req,res)=>{
+    const current=await changePolicy(req.body,req.operator.id);
+    res.json({current,effective:effective(current)});
+  });
+  api.get('/data/reports',async(req,res)=>{
+    const rows=await query("SELECT ticket,subject,category,submitted,status,reviewed,reviewer,decision FROM player_reports ORDER BY status='open' DESC,submitted DESC LIMIT 100");
+    res.json({rows});
+  });
+  api.post('/data/resolve',async(req,res)=>{
+    await resolveReport(req.body,req.operator.id);
+    res.sendStatus(204);
   });
   api.get('/data/players',async(req,res)=>{
     const term=String(req.query.q||'').trim().slice(0,32),offset=Number(req.query.offset||0);
@@ -72,13 +103,15 @@ export function admin(rules,origin,limit) {
     await transaction(async q=>{
       const change=await q('UPDATE players SET hidden=? WHERE id=? AND hidden<>?',[Number(hidden),id,Number(hidden)]);
       check(change.affectedRows===1,409);
-      await q('INSERT INTO moderation(player,atTime,hidden,reason) VALUES(?,?,?,?)',[id,now(),Number(hidden),reason.trim()]);
+      const record=await q('INSERT INTO moderation(player,atTime,hidden,reason) VALUES(?,?,?,?)',[id,now(),Number(hidden),reason.trim()]);
+      await q('INSERT INTO moderation_actors(seq,operator_id) VALUES(?,?)',[record.insertId,req.operator.id]);
     });
     res.sendStatus(204);
   });
   api.get('/data/audit',async(req,res)=>{
-    const rows=await query(`SELECT seq,player,atTime,m.hidden,reason,p.name FROM moderation m
-      LEFT JOIN players p ON m.player=p.id ORDER BY seq DESC LIMIT 100`);
+    const rows=await query(`SELECT m.seq,player,atTime,m.hidden,reason,p.name,a.operator_id FROM moderation m
+      LEFT JOIN moderation_actors a ON a.seq=m.seq
+      LEFT JOIN players p ON m.player=p.id ORDER BY m.seq DESC LIMIT 100`);
     res.json({rows});
   });
   api.use('/data',(req,res)=>res.sendStatus(404));

@@ -38,6 +38,46 @@ CREATE TABLE IF NOT EXISTS moderation (
  seq BIGINT AUTO_INCREMENT PRIMARY KEY, player CHAR(16), atTime BIGINT NOT NULL, hidden TINYINT NOT NULL, reason VARCHAR(140) NOT NULL,
  FOREIGN KEY(player) REFERENCES players(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS moderation_actors (
+ seq BIGINT PRIMARY KEY, operator_id VARCHAR(48) NOT NULL,
+ FOREIGN KEY(seq) REFERENCES moderation(seq)
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS login_codes (
  hash CHAR(64) PRIMARY KEY, provider VARCHAR(10), sub CHAR(64), expires BIGINT NOT NULL, INDEX expired(expires)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS launch_policy (
+ id TINYINT PRIMARY KEY, revision INT UNSIGNED NOT NULL, settings TEXT NOT NULL
+) ENGINE=InnoDB;
+INSERT IGNORE INTO launch_policy(id,revision,settings) VALUES
+ (1,0,'{"countries":[],"minimumAge":18,"accounts":false,"social":false,"events":false}');
+CREATE TABLE IF NOT EXISTS launch_history (
+ revision INT UNSIGNED PRIMARY KEY, operator_id VARCHAR(48) NOT NULL, changed_at BIGINT NOT NULL,
+ previous_settings TEXT NOT NULL, settings TEXT NOT NULL, reason VARCHAR(140) NOT NULL
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS player_sharing (
+ id CHAR(16) PRIMARY KEY, revision INT UNSIGNED NOT NULL, notice INT UNSIGNED NOT NULL,
+ social TINYINT NOT NULL, rankings TINYINT NOT NULL,
+ FOREIGN KEY(id) REFERENCES players(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS sharing_history (
+ id CHAR(16), revision INT UNSIGNED, notice INT UNSIGNED NOT NULL, changed_at BIGINT NOT NULL,
+ social TINYINT NOT NULL, rankings TINYINT NOT NULL, PRIMARY KEY(id,revision),
+ FOREIGN KEY(id) REFERENCES players(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS player_blocks (
+ owner CHAR(16), blocked CHAR(16), created BIGINT NOT NULL, PRIMARY KEY(owner,blocked),
+ FOREIGN KEY(owner) REFERENCES players(id) ON DELETE CASCADE,
+ FOREIGN KEY(blocked) REFERENCES players(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS player_reports (
+ ticket BIGINT AUTO_INCREMENT PRIMARY KEY, reporter CHAR(16), subject CHAR(16),
+ category VARCHAR(20) NOT NULL, submitted BIGINT NOT NULL, status VARCHAR(12) NOT NULL DEFAULT 'open',
+ reviewed BIGINT, reviewer VARCHAR(48), decision VARCHAR(140),
+ INDEX report_queue(status,submitted), INDEX abuse_limit(reporter,submitted),
+ FOREIGN KEY(reporter) REFERENCES players(id) ON DELETE SET NULL,
+ FOREIGN KEY(subject) REFERENCES players(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS admin_mfa (
+ operator_id VARCHAR(48) PRIMARY KEY, last_step BIGINT NOT NULL
 ) ENGINE=InnoDB;

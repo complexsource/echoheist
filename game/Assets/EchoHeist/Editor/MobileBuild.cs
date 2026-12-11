@@ -241,6 +241,12 @@ namespace EchoHeist.Editor
         public static void EchoIos() => Heist(BuildTarget.iOS,"Builds/EchoHeist/iOS/Xcode");
         static void Heist(BuildTarget target,string path,bool signedBundle=false)
         {
+            string folder=Environment.GetEnvironmentVariable("ECHO_CANDIDATE");
+            if(!string.IsNullOrEmpty(folder)){
+                if(!System.Text.RegularExpressions.Regex.IsMatch(folder,@"^[A-Za-z0-9_-]{1,64}$"))
+                    throw new BuildFailedException("Invalid candidate folder name.");
+                path="Builds/Release100/"+folder+"/"+path.Substring("Builds/".Length);
+            }
             bool web=target==BuildTarget.WebGL, android=target==BuildTarget.Android;
             var platform=android?NamedBuildTarget.Android:NamedBuildTarget.iOS;
             var orientation=PlayerSettings.defaultInterfaceOrientation;
@@ -260,10 +266,13 @@ namespace EchoHeist.Editor
             try
             {
                 PlayerSettings.productName="Echo Heist";
-                PlayerSettings.bundleVersion="1.6.0";
-                bool hosted=Environment.GetEnvironmentVariable("ECHO_HOSTED")=="1";
-                if(android)PlayerSettings.Android.bundleVersionCode=hosted?12:9;
-                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber=hosted?"11":"8";
+                PlayerSettings.bundleVersion="1.0.0";
+                // Marketing version starts at 1.0.0. Store build numbers must keep increasing.
+                string requested=Environment.GetEnvironmentVariable("ECHO_BUILD_NUMBER") ?? "13";
+                if(!int.TryParse(requested,out int sequence) || sequence<13 || sequence>2100000000)
+                    throw new BuildFailedException("Invalid ECHO_BUILD_NUMBER. Expected 13 through 2100000000.");
+                if(android)PlayerSettings.Android.bundleVersionCode=sequence;
+                if(target==BuildTarget.iOS)PlayerSettings.iOS.buildNumber=sequence.ToString();
                 PlayerSettings.SplashScreen.show=false;
                 if(!web)
                 {

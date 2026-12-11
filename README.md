@@ -1,8 +1,12 @@
 # Echo Heist
 
+**Test a local edit on both phones.** Double-click [Start Echo Heist.cmd](Start%20Echo%20Heist.cmd) on Windows. On the same trusted Wi-Fi, scan the [PC dashboard](http://127.0.0.1:8814/) QR with each phone's camera. Use Safari or Chrome in landscape. See [phone preview and native release builds](docs/PHONE-PREVIEW.md) for reload behavior, network access and signing.
+
 [Play Echo Heist in landscape](https://echoheist.cxsource.tech/) on a phone or desktop. Open the link in Safari on iPhone and choose **Share → Add to Home Screen** for a shortcut. The first load requires internet access. On the public HTTPS site the browser stores a complete offline copy after the game opens. Keep the tab open until that download finishes. Offline launch depends on browser support and available storage. The operating system can evict the cache. A native install is separate.
 
-Version 1.4 adds private climbing routes, responsive contact poses, new ability icons, a redesigned vault map, live score feedback and eleven rotating daily objectives. It retains the Operation Daybreak campaign ending, guided practice and mastery track. The [1.2 playtest](https://complexsource.github.io/echoheist/echo-heist/1.2/) remains available. Treat the two browser paths as separate save locations.
+**Echo Heist 1.0.0** follows the internal 1.6.0 playtest. The hosted campaign has ten vaults, ten alternate escapes, optional training and a 50-objective mastery track. Daily and weekly challenges work locally. Progress stays on this browser or device. Public account sign-in, cloud sync, social challenges and online rankings are paused until the player safeguards are approved. Existing accounts and cloud saves are retained. Scores from earlier rules stay separate from the current rankings.
+
+The [1.2 playtest](https://complexsource.github.io/echoheist/echo-heist/1.2/) is a separate save location.
 
 For changed bookmarks, website saves or deployment details, see [Echo Heist addresses and saved games](docs/DEPLOYMENT-MIGRATION.md).
 
@@ -43,7 +47,7 @@ Tap the rank in the upper right of the home screen to open **Operation Daybreak*
 
 Each new star earns 30 credits. Finding a vault's hidden cache for the first time earns 40, and most new badges earn 15. Preview gear in the Locker. Three scarf colors unlock at 3, 10 and 20 stars. Daily Heist gives one stamp per completed UTC day, with gear on stamps 3, 5 and 7. Missed days keep your stamps. Duplicate gear converts to credits. Finish a weekly three-vault relay for 150 credits and the Comet trail before the Monday reset. Daily and weekly escapes keep your campaign save intact.
 
-**Settings → Touch Layout** changes reach, opacity, stick response and personal ghosts. Version 1.4 starts a new set of ghost recordings to keep replays consistent with the new collision rules. Existing campaign progress and personal scores remain. A ghost follows the fastest saved input recording for the selected vault and difficulty. Runs over four minutes, recordings over 18,000 encoded characters, and optional jump assistance on Normal or Expert are excluded from personal ghost storage. Score and time records remain available.
+**Settings → Touch Layout** changes reach, opacity, stick response and personal ghosts. The current rules use a separate set of ghost recordings to keep replays consistent with the new collision rules. Existing campaign progress and personal scores remain. A ghost follows the fastest saved input recording for the selected vault and difficulty. Runs over four minutes, recordings over 18,000 encoded characters, and optional jump assistance on Normal or Expert are excluded from personal ghost storage. Score and time records remain available.
 
 ## Local Hub
 

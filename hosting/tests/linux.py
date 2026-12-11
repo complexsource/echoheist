@@ -3,42 +3,71 @@ import hashlib,http.client,json,os,secrets,subprocess,sys,time
 from pathlib import Path
 root=Path(__file__).resolve().parents[2]
 pkg=root/'Builds/Hosting17/EchoHeist-Hostinger.zip'
+if not __debug__: raise RuntimeError('Run this test without Python optimization')
+pkg.parent.mkdir(parents=True,exist_ok=True)
+tapes=Path(os.environ.get('ECHO_TEST_TAPES',root/'Builds/Link16'))
+expected=json.loads((root/'tests/Runner.Tests/legacy-v6.json').read_text())
 repo='--repo' in sys.argv
+if '--package' in sys.argv:
+    if repo:raise ValueError('Choose one deployment source')
+    import zipfile
+    pkg=Path(sys.argv[sys.argv.index('--package')+1]).resolve(strict=True)
+    with zipfile.ZipFile(pkg) as artifact:
+        assert artifact.testzip() is None
+        for f in ('server.js','schema.sql','accounts.mjs','db.mjs','server.mjs','endpoints.mjs','admin.mjs','competition.mjs',
+                  'launch.mjs','operators.mjs','safety.mjs','sharing.mjs','providers.mjs'):
+            assert artifact.read(f).replace(b'\r\n',b'\n')==(root/'hosting'/f).read_bytes().replace(b'\r\n',b'\n'), f
+    print('Testing deployment',hashlib.sha256(pkg.read_bytes()).hexdigest(),flush=True)
 if repo:
     pkg=pkg.with_name('Git-checkout.zip')
     subprocess.run(['git','archive','--format=zip','--output',str(pkg),'HEAD:hosting'],cwd=root,check=True)
-origin='https://echoheist.cxsource.tech'
+origin='https://staging.echo.invalid'
 suffix=secrets.token_hex(4)
 net='echo-test-'+suffix
 db='echo-db-'+suffix
 app='echo-app-'+suffix
 key=secrets.token_urlsafe(32)
 pwd=secrets.token_hex(32)
-env={**os.environ,'MARIADB_PASSWORD':pwd,'DB_PASSWORD':pwd,'ADMIN_KEY_HASH':hashlib.sha256(key.encode()).hexdigest().upper()}
+env={**os.environ,'MARIADB_ROOT_PASSWORD':secrets.token_hex(32),'MARIADB_PASSWORD':pwd,'DB_PASSWORD':pwd,'ADMIN_KEY_HASH':hashlib.sha256(key.encode()).hexdigest().upper()}
 def docker(*args,check=True):
     p=subprocess.run(['docker',*args],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     if check and p.returncode:raise RuntimeError('Docker '+args[0]+' failed. '+p.stdout[-400:].replace(pwd,'[redacted]'))
     return p.stdout.strip()
-def req(method,path,body=None,headers=None):
-    c=http.client.HTTPConnection('127.0.0.1',18772,timeout=10)
-    h={'Host':'echoheist.cxsource.tech','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
-    c.request(method,path,json.dumps(body) if body is not None else None,h)
+def req(method,path,body=None,headers=None,port=18772):
+    c=http.client.HTTPConnection('127.0.0.1',port,timeout=10)
+    h={'Host':'staging.echo.invalid','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
+    c.request(method,path,body if isinstance(body,bytes) else json.dumps(body) if body is not None else None,h)
     r=c.getresponse()
     result=r.status,r.read(),r.headers
     c.close()
     return result
 docker('network','create',net)
 try:
-    docker('run','--rm','--network',net,'--name',db,'-e','MARIADB_RANDOM_ROOT_PASSWORD=1','-e','MARIADB_USER=echo','-e','MARIADB_DATABASE=echoheist','-e','MARIADB_PASSWORD','-d','mariadb:11.4')
-    docker('run','--rm','--network',net,'--name',app,'-p','127.0.0.1:18772:3000','--cpus=1','--memory=1g',
+    docker('run','--rm','--network',net,'--name',db,'-e','MARIADB_ROOT_PASSWORD','-e','MARIADB_USER=echo','-e','MARIADB_DATABASE=echoheist','-e','MARIADB_PASSWORD','-d','mariadb:11.4')
+    docker('run','--rm','--network',net,'--name',app,'-p','127.0.0.1:18772:3000','-p','127.0.0.1:18773:3001','--cpus=1','--memory=1g',
       '-e','DB_HOST='+db,'-e','DB_NAME=echoheist','-e','DB_USER=echo','-e','DB_PASSWORD','-e','ADMIN_KEY_HASH',
-      '-e','NODE_ENV=production','-e','ECHO_ORIGIN='+origin,'-w','/app','-d','node:24-bookworm','sleep','900')
+      '-e','NODE_ENV=production','-e','ECHO_ISOLATED_TEST=1','-e','ECHO_ORIGIN='+origin,'-w','/app','-d','node:24-bookworm','sleep','900')
     docker('cp',str(pkg),app+':/tmp/echo.zip')
     install='unzip -q /tmp/echo.zip && npm ci --omit=dev --no-fund --ignore-scripts --fetch-retries=2 && node --version'
     print(docker('exec',app,'sh','-ec',install+(' && npm run build' if repo else ''))[-260:],flush=True)
     for i in range(60):
         if docker('exec',db,'sh','-c','healthcheck.sh --connect --innodb_initialized >/dev/null && echo READY',check=False)=='READY':break
         time.sleep(1)
+    # Reproduce a restore where existing IDs and the new server default differ.
+    # Use the real players DDL and initializer. Leave the synthetic account table empty.
+    if '--upgrade-db' in sys.argv:
+        docker('exec',app,'node','--input-type=module','-e',"""
+          import {readFileSync} from 'node:fs';
+          import {pool,init,query} from './db.mjs';
+          const [db]=await query('SELECT @@collation_database AS currentDefault');
+          const wanted=db.currentDefault==='utf8mb4_unicode_ci'?'utf8mb4_bin':'utf8mb4_unicode_ci';
+          await pool.query(readFileSync('schema.sql','utf8').split(';')[0]+' DEFAULT CHARACTER SET utf8mb4 COLLATE '+wanted);
+          await init(); await init();
+          const [child]=await query("SELECT COLLATION_NAME AS actual FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='player_sharing' AND COLUMN_NAME='id'");
+          if(child?.actual!==wanted)throw Error('New ID collation does not match legacy player table');
+          await pool.end();
+        """)
+        print('PASS repeated upgrade with a restored player collation',flush=True)
     docker('exec','-d',app,'sh','-c',"""node -e "require('./server.js')" >/tmp/start.log 2>&1""")
     for i in range(80):
         try:
@@ -46,8 +75,14 @@ try:
         except OSError:pass
         time.sleep(1)
     else:raise RuntimeError(docker('exec',app,'tail','-c','450','/tmp/start.log').replace(pwd,'[redacted]'))
-    from origins import verify
-    verify(lambda host, method, path, headers: req(method, path, headers={'Host':host, 'Origin':'https://'+host, **headers}))
+    if '--contention-only' in sys.argv:
+        from concurrent_players import exercise
+        exercise(req)
+        sys.exit(0)
+    if '--player-only' in sys.argv:
+        from player_ui import exercise
+        exercise(req,root)
+        sys.exit(0)
     assert req('GET','/health',headers={'Host':'other.example'})[0]==403
     # A stale proxy entry must never serve the game or admin UI on the retired host.
     retired = 'play.cxsource.tech'
@@ -60,18 +95,59 @@ try:
     assert req('GET','/admin/data/overview')[0]==401
     a,_,h=req('POST','/admin/data/login',{'key':key},{'X-Echo-Admin':'1'})
     assert a==204 and all(x in h['Set-Cookie'] for x in ['__Host-','Secure','HttpOnly','SameSite=Strict'])
-    assert req('GET','/admin/data/overview',headers={'Cookie':h['Set-Cookie'].split(';')[0]})[0]==200
+    status,overview,_=req('GET','/admin/data/overview',headers={'Cookie':h['Set-Cookie'].split(';')[0]})
+    assert status==200 and json.loads(overview)['previousRecords']==0
     home=req('GET','/')[1]
     assert b"src='/hub.js'" in home
     for path in ['/admin/','/admin/admin.js','/admin/admin.css','/icon.png','/hub.js','/offline.js','/game.webmanifest']:
         assert req('GET',path)[0]==200,path
+    subprocess.run([sys.executable,'-B','tests/hub_test.py'],cwd=root,check=True,env={
+        **os.environ,'ECHO_TEST_URL':'http://127.0.0.1:18772/','ECHO_HUB_STAGING':'1',
+        'ECHO_TEST_TAPES':str(tapes),'ECHO_LEGACY_HUB':'0'})
     account=json.loads(req('POST','/api/guest',{})[1])
     auth={'Authorization':'Bearer '+account['token']}
     start=time.perf_counter()
     for level in range(1,11):
-        tape=(root/('Builds/Link16/%d.tape'%level)).read_text()
+        tape=(tapes/f'{level}.tape').read_text()
         response=req('POST','/api/race',{'kind':'campaign','mode':1,'level':level,'tape':tape},auth)
-        assert response[0]==200 and json.loads(response[1])['points']>0
+        assert response[0]==200, (level,response[0])
+        result=json.loads(response[1])
+        golden=expected['runs'][str(level)]
+        assert result['points']==golden['points'] and abs(result['ms']/1000-golden['seconds'])<.006, (level,result)
+    # Never accept a claimed score, duplicate best, malformed tape or trailing input.
+    def submit(t):
+        return req('POST','/api/race',{'kind':'campaign','mode':1,'level':10,'tape':t,'points':99999999},auth)
+    repeat=submit(tape)
+    assert repeat[0]==200 and json.loads(repeat[1])=={**result,'changed':False}
+    for bad in ['',tape[:-5],tape+'!',tape+tape]:
+        assert 400 <= submit(bad)[0] < 500
+    # Compare client receipts with the independent server replay for the new
+    # exits, preserving the same player's ten distinct campaign wins.
+    if os.environ.get('ECHO_TEST_TAPES'):
+        escapes=json.loads((tapes/'escapes.json').read_text())
+        assert [run['level'] for run in escapes]==list(range(1,11))
+        for run in escapes:
+            points,ms=run.pop('points'),run.pop('ms')
+            status,body,_=req('POST','/api/race',run,auth)
+            assert status==200,(run['level'],status)
+            got=json.loads(body)
+            assert (got['points'],got['ms'])==(points,ms),(run['level'],got,points,ms)
+        assert req('POST','/api/race',{**escapes[0],'version':6},auth)[0]==400
+        print('PASS every alternate exit with identical points and milliseconds, stale rules rejected')
+    # Restore only the ephemeral Linux test database into a separate schema.
+    recovery='''set -eu
+export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"
+mariadb -uroot -e 'CREATE DATABASE rehearsal'
+mariadb-dump -uroot --single-transaction echoheist >/tmp/fixture.sql
+mariadb -uroot rehearsal </tmp/fixture.sql
+for schema in echoheist rehearsal; do
+  mariadb -uroot -N "$schema" -e 'SELECT COUNT(*),SUM(points),SUM(ms),BIT_XOR(CRC32(tape)) FROM scores; SELECT COUNT(*) FROM players; SELECT COUNT(*) FROM wins'
+done'''
+    rows=docker('exec',db,'sh','-ec',recovery).splitlines()
+    assert len(rows)==6 and rows[:3]==rows[3:] and rows[0].split()[0]=='20' and rows[2]=='10',rows
+    from safeguards import exercise
+    exercise(req,h,account,auth,docker,app,key)
+    print('PASS C# vs WASM score/time parity, rejection, deduplication and isolated database restore')
     print('PASS Linux package, HTTPS proxy checks, admin session, all 10 verified levels in %.2f seconds'%(time.perf_counter()-start))
     print(docker('stats','--no-stream','--format','{{.MemUsage}}',app))
 finally:

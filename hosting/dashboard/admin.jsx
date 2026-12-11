@@ -2,15 +2,17 @@ import React,{useState,useEffect,useRef} from 'react';
 import {createRoot} from 'react-dom/client';
 
 const vaults=['Skyline Relay','Neon Junction','Central Station','Molten Vault','Frozen Circuit','Gearworks','Shadow District','Reactor Depths','Sky Fortress','Chrono Core'];
-const links={overview:'Overview',players:'Players',board:'Rankings',audit:'Activity log'};
+const links={overview:'Overview',players:'Players',board:'Rankings',reports:'Reports',launch:'Launch policy',audit:'Activity log'};
 const paths={
+ launch:'M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M10 16v4',
+ reports:'M12 3 3 7v6q1 5 9 9 8-4 9-9V7zM12 8v5M12 17h.1',
  overview:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
  players:'M3 21v-2a6 6 0 0 1 12 0v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M16 4a4 4 0 0 1 0 7 M18 14q4 1 4 6',
  board:'M3 21v-9h6v9 M9 21V4h6v17 M15 21V9h6v12 M2 21h20',
  audit:'M5 6a9 9 0 1 1-2 8 M5 2v5H1 M12 7v5l4 2',
  refresh:'M4 9a8 8 0 0 1 14-3l2 3 M20 4v5h-5 M20 15a8 8 0 0 1-14 3l-2-3 M4 20v-5h5',
  out:'M9 3H3v18h6 M10 12h12 M17 7l5 5-5 5',
- launch:'M13 4h7v7 M20 4 10 14 M10 5H4v15h15v-6',
+ open:'M13 4h7v7 M20 4 10 14 M10 5H4v15h15v-6',
  save:'M4 16a6 6 0 0 1 3-11 7 7 0 0 1 13 5 4 4 0 0 1-1 8 M9 16l3 3 5-6',
  medal:'M7 3h10v7a5 5 0 0 1-10 0z M7 5H3q0 7 5 7 M17 5h4q0 7-5 7 M12 15v5 M7 21h10'
 };
@@ -28,9 +30,10 @@ function Access({onLogin}){
  const [error,fail]=useState(''),[wait,set]=useState(false);
  return <main className="entry"><form className="panel" onSubmit={async e=>{
    e.preventDefault();set(true);
-   try{await request('login',{key:e.target.elements.secret.value.trim()});onLogin()}catch(err){fail(err.message)}finally{set(false)}
+   try{await request('login',{key:e.target.elements.secret.value.trim(),code:e.target.elements.code.value.trim()});onLogin()}catch(err){fail(err.message)}finally{set(false)}
  }}>
   <Brand/><h1>Admin sign in</h1><label>Access key<input required autoFocus type="password" name="secret" autoComplete="current-password"/></label>
+  <label>Authenticator code<input name="code" type="text" inputMode="numeric" pattern="[0-9]{6}" maxLength="6" autoComplete="one-time-code" placeholder="If configured"/></label>
   {error&&<p role="alert">{error}</p>}<button className="primary" disabled={wait}>{wait?'Checking…':'Open dashboard'}</button>
   <a href="/">Go to the game <Icon name="launch"/></a>
  </form></main>
@@ -48,7 +51,7 @@ function Summary({data:d}){
    <section className="panel special"><small>Daily Heist</small><h2>{vault(d.daily)}</h2><div className="route">{d.weekly.map(i=><b key={i}>{String(i).padStart(2,'0')}</b>)}</div><small>Weekly relay · 3 vaults</small></section>
    <section className="panel"><h2>Vault breakdown</h2><p>Players with a new record in the past 7 days</p>
    {vaults.map((v,i)=><div className="line" key={v}><span>{vault(i+1)}</span><meter min="0" max={Math.max(1,...d.vaults.map(x=>x.runners))} value={d.vaults.find(x=>x.level===i+1)?.runners||0}/><b>{d.vaults.find(x=>x.level===i+1)?.runners||0}</b></div>)}</section>
-   <section className="panel"><h2>Service details</h2>{[['Crew friendships',d.friendships],['Open challenges',d.challenges],['Hidden from rankings',d.hidden],['Rules version',d.version],['Server',d.region]].map(([name,v])=><div className="kv" key={name}>{name}<b>{v}</b></div>)}</section>
+   <section className="panel"><h2>Service details</h2>{[['Crew friendships',d.friendships],['Open challenges',d.challenges],['Hidden from rankings',d.hidden],['Records from earlier rules',d.previousRecords],['Rules version',d.version],['Server',d.region]].map(([name,v])=><div className="kv" key={name}>{name}<b>{v}</b></div>)}</section>
   </div></>
 }
 function Table({titles,children}){return <div className="table"><table><thead><tr>{titles.map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{children}</tbody></table>{!children.length&&<p className="empty">No matching records yet.</p>}</div>}
@@ -64,6 +67,54 @@ function Moderation({p,close,done,expire}){
  }}><h2>{action}</h2><Name p={p}/><p>{p.hidden?'Show this player’s verified runs and ghosts again.':'Remove this player from public boards, ghosts and challenges. Their saved game stays intact.'}</p>
  <label>Reason for the activity log<input required minLength="3" maxLength="140" name="reason"/></label>{err&&<p role="alert">{err}</p>}
  <div className="row"><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={busy}>{action}</button></div></form></dialog>
+}
+const markets={IN:'India',US:'United States',GB:'United Kingdom',CA:'Canada',AU:'Australia'};
+const allowed={players:['support','moderator','security'],reports:['moderator','security'],audit:['moderator','security'],launch:['publisher','security']};
+function Launch({data,reload,expire}){
+ const {revision,...start}=data.current;
+ const [plan,update]=useState(start),[reason,why]=useState(''),[error,fail]=useState(''),[saving,set]=useState(false);
+ const setCountry=c=>update({...plan,countries:plan.countries.includes(c)?plan.countries.filter(x=>x!==c):[...plan.countries,c]});
+ const change=key=>{
+   const next={...plan,[key]:!plan[key]};
+   if(!next.accounts){next.social=false;next.events=false}
+   update(next);
+ };
+ return <div className="policy">
+ <section className="panel"><small>Release safeguards · revision {revision}</small>
+ <h2>Private play</h2><p>Offline campaign and device saves are available. Online access, social sharing, ads and purchases are locked in the public candidate. Changing a request here cannot override the release safeguards or change store territories.</p></section>
+ <form className="panel" onSubmit={async e=>{
+  e.preventDefault();if(saving)return;set(true);fail('');
+  try{await request('launch',{settings:plan,revision,reason});why('');reload()}
+  catch(e){if(e.status===401)expire();else fail(e.message)}finally{set(false)}
+ }}>
+ <h2>Requested rollout</h2>
+ <p>Changes apply to isolated integration accounts. Public activation requires separate review and verified eligibility.</p>
+ <fieldset><legend>Planned markets</legend>{data.markets.map(c=><label key={c}><input type="checkbox" checked={plan.countries.includes(c)} onChange={()=>setCountry(c)}/>{markets[c]}</label>)}</fieldset>
+ <label>Minimum online age <select value={plan.minimumAge} onChange={e=>update({...plan,minimumAge:+e.target.value})}>{[18,19,20,21].map(n=><option key={n} value={n}>{n}+</option>)}</select></label>
+ <fieldset><legend>Online access</legend>{[['accounts','Accounts'],['social','Social and rankings'],['events','Online events']].map(([k,label])=><label key={k}><input type="checkbox" checked={plan[k]} disabled={k!=='accounts'&&!plan.accounts} onChange={()=>change(k)}/>{label}</label>)}</fieldset>
+ <label>Reason for change<input placeholder="No player or contact details" required minLength="8" maxLength="140" value={reason} onChange={e=>why(e.target.value)}/></label>
+ {error&&<p role="alert">{error}</p>}
+ <button className="primary" disabled={saving||plan.accounts&&!plan.countries.length||reason.trim().length<8}>{saving?'Saving…':'Save policy'}</button>
+ </form>
+ <section className="panel list"><h2>Change history</h2><Table titles={['Revision','Date','Operator','Reason']}>{data.history.map(h=><tr key={h.revision}><td>{h.revision}</td><td>{stamp(h.changed_at)}</td><td>{h.operator_id}</td><td className="reason">{h.reason}</td></tr>)}</Table>{!data.history.length&&<p>No changes recorded.</p>}</section>
+ </div>
+}
+function Reports({data,reload,expire}){
+ const [item,choose]=useState(null),[error,fail]=useState(''),[saving,set]=useState(false);
+ return <div className="policy">
+ {item&&<form className="panel" onSubmit={async e=>{
+   e.preventDefault();if(saving)return;const form=new FormData(e.currentTarget);set(true);
+   try{await request('resolve',{ticket:item.ticket,status:form.get('status'),decision:form.get('decision')});choose(null);reload()}
+   catch(e){if(e.status===401)expire();else fail(e.message)}finally{set(false)}
+ }}>
+  <h2>Review report #{item.ticket}</h2><p>{item.subject||'Deleted account'} · {item.category}. Record the outcome after reviewing evidence. Closing a report does not change the player’s visibility.</p>
+  <select name="status" aria-label="Decision" required defaultValue=""><option value="" disabled>Choose outcome</option><option value="actioned">Action taken</option><option value="dismissed">No action warranted</option></select>
+  <label>Review note<input name="decision" minLength="8" maxLength="140" required placeholder="Reason without personal information"/></label>
+  {error&&<p role="alert">{error}</p>}
+  <div className="row"><button type="button" onClick={()=>choose(null)}>Cancel</button><button disabled={saving} className="primary">Close report</button></div>
+ </form>}
+ <section className="panel list"><Table titles={['Ticket','Date','Player ID','Category','Review']}>{data.rows.map(row=><tr key={row.ticket}><td>#{row.ticket}</td><td>{stamp(row.submitted)}</td><td><code>{row.subject||'Removed'}</code></td><td>{row.category}</td><td>{row.status==='open'?<button disabled={!!item} onClick={()=>{choose(row);fail('')}}>Review</button>:<span>{row.status} · {row.reviewer}</span>}</td></tr>)}</Table>
+ {!data.rows.length&&<p>No reports to review.</p>}</section></div>
 }
 function App(){
  const [page,nav]=useState('overview'),[auth,sign]=useState(null),[data,put]=useState(null),[failure,fail]=useState('');
@@ -88,8 +139,9 @@ function App(){
  function expire(){sign(false);put(null);select(null);nav('overview');search('');move(0)}
  if(auth===false)return <Access onLogin={()=>{sign(true);reload()}}/>;
  const d=data?.route===route?data.result:null;
- return <div className="app"><aside><Brand/><nav>{Object.entries(links).map(([key,text])=><button key={key} aria-current={page===key?'page':undefined} onClick={()=>nav(key)}><Icon name={key}/>{text}</button>)}</nav>
-  <a href="/" target="_blank" rel="noreferrer"><Icon name="launch"/>Open game</a>
+ const canModerate=data?.summary.operator.roles.some(role=>['moderator','security'].includes(role));
+ return <div className="app"><aside><Brand/><nav>{Object.entries(links).filter(([k])=>!allowed[k]||allowed[k].some(r=>data?.summary.operator?.roles.includes(r))).map(([key,text])=><button key={key} aria-current={page===key?'page':undefined} onClick={()=>nav(key)}><Icon name={key}/>{text}</button>)}</nav>
+  <a href="/" target="_blank" rel="noreferrer"><Icon name="open"/>Open game</a>
   <button onClick={async()=>{try{await request('logout',{});expire()}catch(e){if(e.status===401)expire();else fail(e.message)}}}><Icon name="out"/>Sign out</button></aside>
  <main><header><div><small>{data?.summary.region==='127.0.0.1'?'Local · Test data':data?.summary.region||'Echo Heist'}</small><h1>{links[page]}</h1></div><div className="row"><small>{data&&stamp(data.summary.date)}</small><button aria-label="Refresh" onClick={reload}><Icon name="refresh"/></button></div></header>
  {failure&&<p role="alert">{failure}</p>}
@@ -101,10 +153,12 @@ function App(){
  <select aria-label="Sort" value={sort} onChange={e=>order(e.target.value)}><option value="points">Best score</option><option value="time">Fastest time</option></select></div>}
  {!d&&!failure&&<p role="status">Loading…</p>}
  {d&&page==='overview'&&<Summary data={d}/>}
- {d&&page==='players'&&<section className="panel list"><Table titles={['Player','Last active','Save revision','Records','Rankings','Manage']}>{d.rows.map(p=><tr key={p.id}><td><Name p={p}/></td><td>{stamp(p.lastSeen)}</td><td>{p.rev||'—'}</td><td>{p.records}</td><td>{p.hidden?'Hidden':'Visible'}</td><td><button onClick={()=>select(p)}>{p.hidden?'Restore':'Hide'}</button></td></tr>)}</Table>
+ {d&&page==='reports'&&<Reports data={d} reload={reload} expire={expire}/>}
+ {d&&page==='launch'&&<Launch data={d} key={d.current.revision} reload={reload} expire={expire}/>}
+ {d&&page==='players'&&<section className="panel list"><Table titles={['Player','Last active','Save revision','Records','Rankings','Manage']}>{d.rows.map(p=><tr key={p.id}><td><Name p={p}/></td><td>{stamp(p.lastSeen)}</td><td>{p.rev||'—'}</td><td>{p.records}</td><td>{p.hidden?'Hidden':'Visible'}</td><td>{canModerate?<button onClick={()=>select(p)}>{p.hidden?'Restore':'Hide'}</button>:'View only'}</td></tr>)}</Table>
  <div className="pager"><button disabled={!offset} onClick={()=>move(offset-20)}>Previous</button><span>Page {offset/20+1}</span><button disabled={!d.more} onClick={()=>move(offset+20)}>Next</button></div></section>}
  {d&&page==='board'&&<section className="panel list"><Table titles={['Rank','Player','Score','Time']}>{d.rows.map((p,i)=><tr key={p.id}><td>#{i+1}</td><td><Name p={p}/></td><td>{fmt(p.points)}</td><td>{(p.ms/1000).toFixed(3)}s</td></tr>)}</Table></section>}
- {d&&page==='audit'&&<section className="panel list"><Table titles={['Date','Player','Action','Reason']}>{d.rows.map(p=><tr key={p.seq}><td>{stamp(p.atTime)}</td><td><Name p={p}/></td><td>{p.hidden?'Hidden':'Restored'}</td><td className="reason">{p.reason}</td></tr>)}</Table></section>}
+ {d&&page==='audit'&&<section className="panel list"><Table titles={['Date','Player','Operator','Action','Reason']}>{d.rows.map(p=><tr key={p.seq}><td>{stamp(p.atTime)}</td><td><Name p={p}/></td><td>{p.operator_id||'Legacy'}</td><td>{p.hidden?'Hidden':'Restored'}</td><td className="reason">{p.reason}</td></tr>)}</Table></section>}
  {player&&<Moderation p={player} close={()=>select(null)} done={()=>{select(null);reload()}} expire={expire}/>}
  </main></div>
 }

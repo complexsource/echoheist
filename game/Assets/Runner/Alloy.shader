@@ -1,10 +1,11 @@
 Shader "Runner/Alloy"
 {
+ Properties { [HideInInspector] _Src ("Source", Float)=1 [HideInInspector] _Dst ("Destination", Float)=0 }
  SubShader {
   Tags { "Queue"="Geometry+2" }
   Pass {
    Cull Off
-   Blend SrcAlpha OneMinusSrcAlpha
+   Blend [_Src] [_Dst]
    CGPROGRAM
    #pragma vertex vert
    #pragma fragment frag

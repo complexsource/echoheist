@@ -52,6 +52,41 @@ namespace EchoHeist
         public float Left=35,Right=1637,Bottom=914,Top;
         public int[] Spine;
         public int LeftFloor,RightFloor;
+        // Additional routes are appended after all v6 indices, including patrol lanes.
+        public int CacheLadder;
+        public Ladder CacheRoute => Ladders[CacheLadder];
+        void EscapeRoutes(int n){
+            CacheLadder=Ladders.Count;
+            // Climb from the opposite wing, or follow the original gate. In both
+            // cases all switches, crystals and mandatory links are required.
+            switch(n){
+                case 1:L(493,Entry,2);break;
+                case 2:L(238,Entry,6);break;
+                case 3:L(345,Entry,5);break;
+                case 4:L(1160,Entry,5);break;
+                case 5:L(510,Entry,4);break;
+                case 6:L(587,Entry,6);break;
+                case 7:L(1318,Entry,6);break;
+                case 8:L(367,Entry,6);break;
+                case 9:L(579,Entry,6);break;
+                case 10:L(1442,Entry,8);break;
+            }
+            // The maintenance balcony occupies Entry+1. These ladders let a
+            // cache carrier choose a different side of the skyline after entry.
+            int DeckAt(int row)=>row==0?Entry:Entry+row+1;
+            void Cut(int x,int from,int to)=>L(x,DeckAt(to),DeckAt(from));
+            switch(n){
+                case 2:Cut(1325,0,1);break;
+                case 3:Cut(1122,0,1);break;
+                case 4:Cut(1160,0,1);break;
+                case 5:Cut(957,1,2);break;
+                case 6:Cut(505,2,4);break;
+                case 7:Cut(525,3,5);break;
+                case 8:Cut(1060,4,6);break;
+                case 9:Cut(557,4,6);break;
+                case 10:Cut(943,5,7);Cut(1177,8,9);break;
+            }
+        }
         static readonly int[][] Skyline={
             new[]{742},
             new[]{657,1304},
@@ -213,7 +248,7 @@ namespace EchoHeist
                 case 9:L(1094,4,2);break;
                 case 10:L(940,7,5);break;
             }
-            Extend(n);
+            Extend(n);EscapeRoutes(n);
             CacheDeck=new[]{1,6,4,2,3,6,4,5,1,4}[n-1];
             CacheX=new[]{840,221,1450,328,1330,452,285,1480,156,165}[n-1];
         }

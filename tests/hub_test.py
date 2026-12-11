@@ -8,10 +8,17 @@ from pathlib import Path
 url=os.environ.get("ECHO_TEST_URL","http://127.0.0.1:8787/")+"api/"
 tapes=Path(os.environ.get("ECHO_TEST_TAPES","Builds"))
 token = ""
+staged=os.environ.get("ECHO_HUB_STAGING")=="1"
+legacy=os.environ.get("ECHO_LEGACY_HUB")=="1"
+if staged and (legacy or url!="http://127.0.0.1:18772/api/"):
+    raise ValueError("Only the isolated loopback adapter can use test proxy headers")
 
 def request(route, value=None, method=None, key=None, status=200,rev=None):
     if key is None:key=token
     headers = {"Content-Type": "application/json", "Authorization": "Bearer " + key}
+    if staged:
+        headers.update({"Host":"staging.echo.invalid","Origin":"https://staging.echo.invalid",
+                        "X-Forwarded-Proto":"https","X-Forwarded-For":"192.0.2.18"})
     if rev is not None:headers["If-Match"]=str(rev)
     req = urllib.request.Request(url+route, None if value is None else json.dumps(value).encode(), headers, method=method)
     try:
@@ -28,6 +35,11 @@ request("me",key="a"*64,status=401)
 token=request("guest",{},"POST")["token"]
 second=request("guest",{},"POST")["token"]
 me = request("me")
+if not legacy:
+    for actor in (token,second):
+        prefs=request("privacy",key=actor)
+        assert not prefs["social"] and not prefs["rankings"]
+        request("privacy",{**prefs,"social":True,"rankings":True},"PUT",key=actor)
 request("save", {"Best":[],"Gear":[]}, "PUT",status=400)
 profile = {"Best":[0]*30,"Gear":[0]*6,"Unlocked":2,"LegacyRuns":[],"LegacyRoutes":[],"LegacyMillis":[]}
 request("save",profile,"PUT",status=428)
@@ -45,7 +57,11 @@ for n in range(1,11):
     request("race",{**submission,"kind":"daily","day":-1},status=400)
     other=request(f"board?kind=campaign&level={n}&mode=1&friend="+me["id"],key=second)
     assert len(other)==1 and other[0]["points"]==score["points"]
-    assert request("ghost/"+me["id"]+f"?level={n}&mode=1",key=second)["tape"]==tape
+    if legacy:
+        assert request("ghost/"+me["id"]+f"?level={n}&mode=1",key=second)["tape"]==tape
+    else:
+        request("ghost/"+me["id"]+f"?level={n}&mode=1",key=second,status=403)
+        assert request("ghost/"+me["id"]+f"?level={n}&mode=1")["tape"]==tape
     alternate=request("race",{**submission,"tape":guides[n-1]})
     fastest=request(f"board?kind=campaign&level={n}&mode=1&friend="+me["id"]+"&sort=time")
     assert fastest[0]["ms"]==min(score["ms"],alternate["ms"])
@@ -93,7 +109,7 @@ ghost="ghost/"+me["id"]+"?level=1&mode=1&invite=true"
 assert request(ghost,key=second)["tape"]
 request(ghost,status=404)
 request("friend",social("remove",other),"POST",status=204)
-request(ghost,key=second,status=404)
+request(ghost,key=second,status=404 if legacy else 403)
 assert not request(board,key=second)["rows"]
 for kind in ["device","recovery"]:
     code=request("code",{"code":kind},"POST")["code"]

@@ -10,7 +10,7 @@ Shader "Runner/Stage"
    #pragma fragment frag
    #include "UnityCG.cginc"
    sampler2D _MainTex,_Sky;
-   float4 _Eye;
+   float4 _Eye, _Grade;
    float _Summit;
    float _Heat, _Moment, _Unlocked;
    float4 _Gate, _Framing;
@@ -20,6 +20,8 @@ Shader "Runner/Stage"
    fixed4 frag(V v):SV_Target{
     float2 p=float2(v.uv.x,1-v.uv.y)*float2(1672,941);
     float art=step(.5,_District)*(1-step(1.5,_District)+step(2.5,_District));
+    half3 c=0;
+    if(p.y> -27.){
     // The two hand-painted maps have collision-aligned platforms. Extend their
     // perimeter with dark architectural ribs. Free scenery can fill the lens.
     float2 outside=max(abs(v.uv-.5)-.5,0.)*float2(1672,941);
@@ -35,7 +37,7 @@ Shader "Runner/Stage"
     }
     float2 landscape=(v.uv-_Framing.xy)*_Framing.z*.985+.5;
     float2 sampleUV=lerp(painted,landscape,art);
-    half3 c=tex2D(_MainTex,sampleUV+float2(_Shift*(.6+.4*v.uv.y),0)*art*_Motion).rgb;
+    c=tex2D(_MainTex,sampleUV+float2(_Shift*(.6+.4*v.uv.y),0)*art*_Motion).rgb;
     if(border>0. && art<.5){
       half3 trim=lerp(half3(.077,.235,.33),half3(.34,.17,.058),_Heat);
       if(outside.x>0.){
@@ -83,6 +85,7 @@ Shader "Runner/Stage"
     c+=_Heat*heat*float3(.3,1,.18)*(flicker+.035);
     c+=_Heat*float3(.11,.048,.006)*(.6+.4*sin(_Moment*3))*saturate(1-length(p-float2(1055,198))/274);
     }
+    }
     if(p.y<72.){
       // Keep the original painted decks in world space and crossfade above
       // their horizon. Parallax only moves the distant skyline.
@@ -96,6 +99,13 @@ Shader "Runner/Stage"
       sky+=half3(.21,.63,.95)*saturate(1.-lane*107.)*smoothstep(.907,.998,flyer)*_Motion;
       c=lerp(c,sky,1.-smoothstep(-27.,72.,p.y));
     }
+    // The sky warms towards extraction. The grade affects scenery only,
+    // leaving gameplay colors and the safe/danger states independent.
+    half rise=saturate((72.-p.y)/max(260.,-_Summit));
+    half3 grade=_Grade.rgb;
+    half horizon=saturate(1.-abs(v.uv.x-.56)*1.55);
+    c*=lerp(half3(.70,.70,.76)+grade*.30,half3(.76,.76,.82)+grade*.30,rise);
+    c+=grade*(horizon*horizon)*(.021+rise*.080);
     // End caps stay at the physical walls, with any extra bleed under a cutout.
     float edge=max(-p.x,p.x-1672.);
     if(edge>-3.){

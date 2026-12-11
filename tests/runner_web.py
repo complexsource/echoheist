@@ -110,15 +110,19 @@ with sync_playwright() as p:
         capture("roof-01");walk(742)
         expect("s.page===4");page.wait_for_timeout(1300);capture("extraction")
         assert state()["count"]==8 and state()["lives"]>0
+        tap(1190,134,4);capture("score-receipt")
+        tap(1241,137,4)
         tap(770,640,2,750);expect("s.level===2");capture("unlocked")
-        tap(1596,49,3);tap(1139,743,0);tap(223,845,7);capture("ranking")
+        tap(1596,49,3);tap(1139,743,0);tap(1045,90,14);tap(1015,292,7);capture("ranking")
         if "--hub" in sys.argv:
             tap(1450,98,0,1800)
             myself=page.request.get(url+'api/me',headers=crew_auth).json()
+            choices=page.request.get(url+'api/privacy',headers=crew_auth).json()
+            assert page.request.put(url+'api/privacy',headers=crew_auth,data={**choices,'rankings':True}).ok
             result=page.request.get(url+'api/board?level=1&mode=1&kind=campaign&friend='+myself['id'],headers=crew_auth).json()
             assert len(result)==1 and result[0]['points']>0,result
             assert page.request.get(url+'api/save',headers=crew_auth).json()['Unlocked']>=2
-            tap(799,844,15,900);tap(232,389,15,700)
+            tap(224,848,15,900);tap(232,389,15,700)
             # The second vault is now selected. Cycle to the first and race our verified run.
             for _ in range(9):tap(559,258,15,440)
             capture("hub")
@@ -164,7 +168,7 @@ with sync_playwright() as p:
     def layouts():
         page.goto(url, wait_until="domcontentloaded",timeout=90000)
         ready()
-        tap(525,840,5)
+        tap(1512,91,5)
         tap(330,355,5) # mirrored
         tap(1124,470,5) # larger
         tap(370,671,13)
@@ -172,7 +176,7 @@ with sync_playwright() as p:
         tap(690,377,13)
         capture("mirrored-layout")
         tap(1459,81,5);tap(1459,81,0)
-        tap(300,615,6);tap(840,832,2)
+        tap(300,615,2)
         page.wait_for_timeout(700)
         tap(144,797,wait=50,anchor="left-bottom");expect("s.flags&8")
         page.wait_for_timeout(975)
@@ -180,7 +184,7 @@ with sync_playwright() as p:
         tap(384,830,wait=40,anchor="left-bottom");expect("s.flags&2")
         capture("mirrored-play")
         tap(1598,63,3);tap(1120,734,0)
-        tap(1100,834,12);tap(1257,668,2)
+        tap(519,745,9);tap(827,834,12);tap(1257,668,2)
         expect("s.score===0")
         tap(1599,67,3);tap(1135,740,0)
         tap(333,615,2);expect("s.level===1")
@@ -211,7 +215,7 @@ with sync_playwright() as p:
         })()""")
         page.goto(url,wait_until="domcontentloaded",timeout=100000)
         ready()
-        tap(370,629,6);tap(815,825,2,850)
+        tap(370,629,2,850)
         page.keyboard.press("Space")
         page.wait_for_timeout(700)
         for mode in ["default","battery"]:
@@ -231,10 +235,105 @@ with sync_playwright() as p:
         page.keyboard.press('Space');page.wait_for_timeout(1200)
         assert page.evaluate("window.fxCount")==previous and not errors,errors
         print("PASS Web Audio started and mute suppressed further effects")
+    def resource_soak():
+        # Count actual WebGL allocations and matching deletes across level
+        # switches. WeakSet avoids retaining resources in the test itself.
+        page.add_init_script("""(()=>{
+            const proto=WebGL2RenderingContext.prototype,live={Survivors:0,Reused:0};
+            const tracked=new WeakSet(),reused=new WeakSet();
+            for(const kind of ['Buffer','Texture','Renderbuffer','Framebuffer','Program','VertexArray']){
+                const create=proto['create'+kind],drop=proto['delete'+kind],seen=new WeakSet();
+                live[kind]=0;
+                proto['create'+kind]=function(...args){
+                    const value=create.apply(this,args);
+                    if(value){
+                        seen.add(value);live[kind]++;
+                        if(kind==='Buffer'&&window.qaMeasure){tracked.add(value);live.Survivors++}
+                    }
+                    return value
+                };
+                proto['delete'+kind]=function(value){
+                    if(value&&seen.delete(value))live[kind]--;
+                    if(value&&tracked.delete(value))live.Survivors--;
+                    if(value&&reused.delete(value))live.Reused--;
+                    return drop.call(this,value)
+                };
+            }
+            // Unity pools transient buffers and retires them in batches. Track
+            // allocated bytes as well as handles, without querying GL mid-frame.
+            const bound=new Map(),sizes=new WeakMap(),bind=proto.bindBuffer,
+                store=proto.bufferData,release=proto.deleteBuffer;
+            live.BufferBytes=0;
+            // A buffer receiving fresh data in the next pass is in active use.
+            // Track it separately from handles left behind by a destroyed mesh.
+            const wrote=buffer=>{
+                if(window.qaNextPass&&tracked.has(buffer)&&!reused.has(buffer)){
+                    reused.add(buffer);live.Reused++;
+                }
+            };
+            const sub=proto.bufferSubData;
+            proto.bufferSubData=function(target){
+                wrote(bound.get(target));return sub.apply(this,arguments);
+            };
+            proto.bindBuffer=function(target,buffer){
+                bound.set(target,buffer);return bind.call(this,target,buffer);
+            };
+            proto.bufferData=function(target,data,usage,offset=0,length=0){
+                const buffer=bound.get(target);
+                if(buffer){
+                    wrote(buffer);
+                    const stride=data?.BYTES_PER_ELEMENT||1;
+                    const bytes=typeof data==='number'?data:length?length*stride:(data?.byteLength||0)-offset*stride;
+                    live.BufferBytes+=bytes-(sizes.get(buffer)||0);sizes.set(buffer,bytes);
+                }
+                return store.apply(this,arguments);
+            };
+            proto.deleteBuffer=function(buffer){
+                live.BufferBytes-=sizes.get(buffer)||0;sizes.delete(buffer);
+                for(const [key,value] of bound)if(buffer===value)bound.delete(key);
+                return release.call(this,buffer);
+            };
+            window.qaLive=live;
+        })()""")
+        page.goto(url,wait_until="domcontentloaded",timeout=90000);ready()
+        restarts=[];samples=[]
+        # Warm all ten backgrounds, track the next ten vaults' buffer handles,
+        # then allow a full third rotation for Unity's pooled buffers to expire.
+        for cycle in range(3):
+            page.evaluate("n=>{window.qaMeasure=n===1;window.qaNextPass=n===2}",cycle)
+            for i in (9,1,7,2,3,4,5,6,8,0):
+                tap(223,735,1);tap(1144,100,1)
+                tap(220+(i if i<5 else 9-i)*307,300 if i<5 else 480,1)
+                tap(1415,677,2,520)
+                expect(f"s.level==={i+1} && s.lives===-1 && s.count===0")
+                page.keyboard.press('Space');page.wait_for_timeout(440)
+                tap(1594,63,3)
+                start=monotonic()
+                tap(530,741,2,0)
+                expect(f"s.level==={i+1} && s.lives===-1 && s.count===0 && !(s.flags&8)")
+                restarts.append(round((monotonic()-start)*1000))
+                page.wait_for_timeout(410)
+                tap(1594,63,3);tap(1140,735,0,650)
+                sample=page.evaluate("()=>({...window.qaLive})")
+                assert sample['Buffer']>0 and sample['Texture']>0,sample
+                samples.append(sample)
+                print("cycle",cycle+1,"vault",i+1,"restart ms",restarts[-1],"live",sample,flush=True)
+        assert samples[19]["Survivors"]>0
+        for _ in range(18):
+            if sample["Survivors"]==sample["Reused"]:break
+            page.wait_for_timeout(5000)
+            sample=page.evaluate("()=>({...window.qaLive})")
+            print("idle",sample,flush=True)
+        assert not errors, errors
+        assert max(restarts)<1000,restarts
+        assert sample["Survivors"]==sample["Reused"],sample
+        for resource in ("Texture","Renderbuffer","Framebuffer","Program","VertexArray"):
+            assert sample[resource]<=samples[9][resource],(resource,sample)
+        print("PASS 30 vault entries and restarts, median/max ms",sorted(restarts)[15],max(restarts))
     def practice():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
-        tap(340,624,6);tap(840,829,2,580)
+        tap(340,624,2,580)
         walk(310)
         expect("s.count===1")
         tap(1590,60,3)
@@ -272,6 +371,72 @@ with sync_playwright() as p:
             assert restored[key]==saved[key],(saved,restored)
         assert not errors,errors
         print("PASS all ten practice vaults, unlimited lives, restart, thumb press/release and campaign restoration")
+    def upgrade():
+        # Serve both real exports at exactly the same origin and path so Unity
+        # uses the same saved profile and the installed worker sees the upgrade.
+        from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+        from threading import Thread
+        before=Path(sys.argv[sys.argv.index('--upgrade')+1]).resolve(strict=True)
+        after=Path(url).resolve(strict=True)
+        def loader(folder):
+            import re
+            html=(folder/'index.html').read_text(encoding='utf-8-sig')
+            shell=re.search(r'runner\.js\?v=([\d.]+)',html)[1]
+            if shell!='1.6.1':
+                ids=sorted(set(re.findall(r'Build/([a-f0-9]{32})\.',html)))
+                assert len(ids)==4
+                return '-'.join(ids+[shell])
+            return re.search(r'Build/([a-f0-9]{32})\.loader',html)[1]
+        old,new=loader(before),loader(after)
+        assert old!=new
+        class Web(SimpleHTTPRequestHandler):
+            def __init__(self,*args,**kwargs):
+                super().__init__(*args,directory=str(active),**kwargs)
+            def log_message(self,*args):pass
+        active=before
+        with ThreadingHTTPServer(('127.0.0.1',0),Web) as server:
+            thread=Thread(target=server.serve_forever,daemon=True)
+            thread.start()
+            try:
+                root='http://127.0.0.1:%d/'%server.server_port
+                def installed(ver):
+                    page.wait_for_function("""async v=>navigator.serviceWorker.controller?.scriptURL.endsWith(v)
+                        && (await caches.keys()).filter(k=>k.startsWith('echo-heist:')).join('').endsWith(v)
+                        && (await caches.keys()).filter(k=>k.startsWith('echo-heist:')).length===1""",
+                        arg=ver,timeout=95000)
+                page.goto(root,wait_until='domcontentloaded')
+                ready();installed(old)
+                if '-' not in old:  # 1.6.1 used the loader ID and mandatory training
+                    tap(350,625,6);tap(840,830,2,550)
+                else:
+                    tap(350,625,2,550)
+                walk(310);expect('s.count===1')
+                climb(427,601,'s')
+                tap(1595,55,3);saved=state()
+                assert saved['level']==1 and saved['y']==601 and saved['score']>0,saved
+                capture('pre-upgrade')
+                page.wait_for_timeout(950)
+                active=after
+                page.reload(wait_until='domcontentloaded',timeout=60000);ready();installed(new)
+                for offline_mode in [False,True]:
+                    if offline_mode:
+                        context.set_offline(True)
+                        page.reload(wait_until='domcontentloaded',timeout=60000);ready()
+                    tap(350,625,2)
+                    restored=state()
+                    for key in ['level','x','y','score','count','lives']:
+                        assert restored[key]==saved[key],(saved,restored)
+                    if not offline_mode:
+                        tap(1595,55,3);page.wait_for_timeout(950)
+                walk(670);expect('s.count===2')
+                capture('upgraded-offline')
+                assert not errors,errors
+                print('PASS previous Unity save, worker replacement, offline restart and next crystal on upgraded player')
+            finally:
+                context.set_offline(False)
+                server.shutdown()
+                thread.join()
+
     def offline():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
@@ -284,7 +449,7 @@ with sync_playwright() as p:
         assert sum('/Build/' in p for p in cached)==4,cached
         assert any('runner.css' in p for p in cached)
         assert sum(p.endswith('/icon.png') for p in cached)==2 and any(p.endswith('/maskable.png') for p in cached),cached
-        tap(350,625,6);tap(840,830,2,550)
+        tap(350,625,2,550)
         walk(310);expect('s.count===1')
         tap(1595,55,3);saved=state()
         page.wait_for_timeout(680)
@@ -303,7 +468,7 @@ with sync_playwright() as p:
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
         tap(212,734,1);tap(1315,817,1)
-        tap(1420,676,6);tap(866,823,2,520)
+        tap(1420,676,2,520)
         expect("s.lives===1")
         walk(310);climb(427,601,"s");climb(650,802,"s")
         move("d");expect("s.page===4",18000);move(None)
@@ -311,7 +476,7 @@ with sync_playwright() as p:
         tap(530,751,2)
         expect('s.lives===-1');tap(1200,849,2)
         tap(1599,57,3);tap(1150,743,0)
-        tap(525,850,5)
+        tap(1512,91,5)
         tap(1117,554,5);tap(252,465,5)
         tap(870,800,5);tap(1455,87,0)
         tap(337,628,2);tap(1598,60,3);tap(1126,745,0)
@@ -321,6 +486,47 @@ with sync_playwright() as p:
         capture("reduced")
         assert not errors,errors
         print("PASS one-life defeat, guide recovery, saved-run confirmation, reduced effects and settings")
+
+    def campaign_hub():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        tap(518,747,9,690);capture("today-goals")
+        tap(523,599,9,380);capture("today-swap")
+        tap(1405,840,2,540);capture("yesterday-practice")
+        assert state()["lives"]==-1
+        yesterday=state()["level"]
+        tap(1596,55,3);tap(1151,742,0);tap(521,740,9)
+        tap(1341,290,2,560)
+        assert state()["lives"]==-1 and state()["level"]==yesterday%10+1
+        tap(1596,55,3);tap(1151,742,0);tap(521,740,9)
+        tap(231,844,15);capture("offline-festival")
+        tap(1348,322,15,430);capture("visit-claimed")
+        tap(1225,818,12);capture("weekly-return")
+        tap(823,842,9,500);capture("today-return")
+        page.reload(wait_until="domcontentloaded",timeout=90000);ready()
+        tap(519,749,9,500);capture("today-reload")
+        tap(1450,95,0);tap(1055,81,14);capture("district-progress")
+        assert not errors,errors
+        print("PASS Today, free swap, yesterday and current practice isolation, visit claim, events, relay and campaign map")
+
+    def cache_route():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        tap(210,739,1);tap(1144,97,1);tap(210,305,1);tap(1420,674,2,720)
+        walk(310);climb(427,601,"s")
+        walk(846);expect("s.score>=600")
+        climb(650,802,"s")
+        walk(390);page.keyboard.press("e");walk(1190);walk(649)
+        climb(650,601,"w");climb(900,416,"w");walk(1484)
+        expect("s.count===8")
+        walk(905);climb(900,601,"s");climb(427,426,"w")
+        walk(493);capture("cache-route-entrance")
+        move("w");expect("s.y<=-33",6000);move(None)
+        capture("cache-route-roof");walk(742);expect("s.page===4")
+        page.wait_for_timeout(1220);tap(1191,125,4);capture("cache-route-receipt")
+        tap(1259,126,4);tap(1132,739,0)
+        assert not errors,errors
+        print("PASS hidden cache, all 8 crystals, alternate exit, roof, receipt and return home")
 
     def tour():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
@@ -345,12 +551,12 @@ with sync_playwright() as p:
         tap(1175,670,2);tap(620,862);tap(620,862);tap(620,862)
         tap(1250,850,2);capture("takeover")
         tap(1597,56,3);tap(1125,738,0)
-        tap(354,625,6) # guides have neither trained nor unlocked the campaign
+        tap(354,625,2);expect("s.level===1 && s.count===0") # guides leave campaign untouched
         assert not errors,errors
         print("PASS 10 Unity route guides with exact scores, changing playback speed and taking control without campaign rewards")
 
     def join_crew():
-        tap(800,840,15,600)
+        tap(224,848,15,600)
         tap(220,802,15)
         with page.expect_response(lambda r:r.url.endswith("/api/guest"),timeout=16000) as reply:
             tap(720,694,15,300)
@@ -359,6 +565,63 @@ with sync_playwright() as p:
         token=page.evaluate("localStorage[Object.keys(localStorage).find(k=>k.startsWith('echo.crew.')&&k.endsWith('.session'))]")
         page.wait_for_timeout(1900)
         return {"Authorization":"Bearer "+token}
+    def player_safety():
+        from urllib.parse import urlsplit
+        assert urlsplit(url).hostname=="127.0.0.1"
+        page.goto(url,wait_until="domcontentloaded",timeout=90000);ready()
+        auth=join_crew()
+        def api(method,path,data=None,actor=auth):
+            r=page.request.fetch(url+"api/"+path,method=method,data=data,headers=actor)
+            assert r.ok,(method,path,r.status)
+            return r.json() if r.status!=204 else None
+        def action(x,y,method,path):
+            with page.expect_response(lambda r:r.request.method==method and r.url.split("?")[0]==url+"api/"+path,timeout=10000) as response:
+                tap(x,y,15,420)
+            assert response.value.ok,(method,path,response.value.status)
+            page.wait_for_timeout(380)
+        try:
+            me=api("GET","me")
+            assert me["revision"]>=1 and not me["privacy"]["social"] and not me["privacy"]["rankings"]
+            action(1425,303,"GET","privacy")
+            action(1380,410,"PUT","privacy")
+            action(1380,559,"PUT","privacy")
+            prefs=api("GET","privacy")
+            assert prefs["rankings"] and prefs["social"]
+            capture("safety-sharing")
+            other=api("POST","guest",{},{}); peer={"Authorization":"Bearer "+other["token"]}
+            choices=api("GET","privacy",actor=peer)
+            api("PUT","privacy",{**choices,"social":True,"rankings":True},peer)
+            api("POST","friend",{"id":me["id"],"action":"request"},peer)
+            tap(1405,280,15)
+            action(220,498,"GET","friends")
+            action(1100,379,"POST","friend")
+            assert api("GET","friends")["rows"][0]["id"]==other["id"]
+            tap(700,377,15);tap(730,511,15)
+            capture("safety-report")
+            action(720,480,"POST","report")
+            tap(1240,510,15);action(1260,729,"POST","block")
+            assert not api("GET","friends")["rows"]
+            assert api("GET","blocks")["rows"]==[{"id":other["id"]}]
+            tap(220,805,15)
+            action(1425,303,"GET","privacy")
+            action(734,790,"GET","blocks")
+            tap(1340,390,15);action(1260,720,"POST","block")
+            assert not api("GET","blocks")["rows"] and not api("GET","friends")["rows"]
+            tap(1405,280,15)
+            link=api("POST","code",{"code":"device"})["code"]
+            token=api("POST","redeem",{"code":link},{})["token"]
+            tap(950,688,15);action(1220,700,"DELETE","sessions/others")
+            assert page.request.get(url+"api/me",headers={"Authorization":"Bearer "+token}).status==401
+            action(1425,303,"GET","privacy")
+            tap(1250,794,15);action(1250,726,"DELETE","privacy")
+            current=api("GET","me")
+            assert not current["privacy"]["social"] and not current["privacy"]["rankings"]
+            assert current["revision"]>=me["revision"] and api("GET","save")["Unlocked"]>=1
+            assert not errors,errors
+            print("PASS Unity privacy, invite, report, block, unblock, remote sign-out, withdrawal and retained save")
+        except Exception:
+            capture("safety-failure")
+            raise
     def crew():
         page.goto(url,wait_until="domcontentloaded",timeout=90000);ready()
         capture("crew-home")
@@ -373,6 +636,9 @@ with sync_playwright() as p:
             return r.json() if r.status!=204 else None
         me=call("me");assert me["revision"]>=1
         capture("crew-account")
+        tap(1425,303,15,680)
+        tap(1380,410,15,680);tap(1380,559,15,680);tap(1400,285,15,400)
+        assert call("privacy")["social"] and call("privacy")["rankings"]
         tap(524,320,15,650);assert call("me")["avatar"]==1
         page.remove_listener("dialog",dismiss)
         page.once("dialog",lambda d:d.accept("Nova 16"))
@@ -385,6 +651,8 @@ with sync_playwright() as p:
         tap(215,693,15);tap(694,412,15);capture("crew-outfits")
         other=post("guest",{})
         second={"Authorization":"Bearer "+other["token"]}
+        choice=call("privacy",second)
+        assert page.request.put(url+"api/privacy",headers=second,data={**choice,"social":True,"rankings":True}).ok
         post("friend",{"id":me["id"],"action":"request"},second)
         tape=Path("game/Assets/Runner/Resources/HeistRoutes.txt").read_text().splitlines()[0]
         post("race",dict(kind="campaign",level=1,mode=1,tape=tape,leg=-1),second)
@@ -394,10 +662,10 @@ with sync_playwright() as p:
         post("challenge",dict(id=me["id"],level=1,mode=1),second)
         tap(200,395,15,780);tap(1462,263,15,700);capture("crew-ranks")
         tap(198,604,15,750);capture("crew-races")
-        tap(1459,378,6,500);tap(800,828,2,1200);capture("crew-ghost")
+        tap(1459,378,2,1200);capture("crew-ghost")
         tap(1592,60,3);tap(1158,743,0,950)
         page.reload(wait_until="domcontentloaded",timeout=90000);ready()
-        tap(801,844,15,1400);tap(205,794,15,850);capture("crew-reload")
+        tap(224,848,15,1400);tap(205,794,15,850);capture("crew-reload")
         assert call("me")["name"]=="Nova 16"
         assert not errors,errors
         print("PASS guest, backup, profile, check-in, streak, avatar, friends, filters, verified invitation, ghost race and restart")
@@ -419,11 +687,11 @@ with sync_playwright() as p:
         page.wait_for_function("navigator.serviceWorker.controller!==null",timeout=90000)
         page.context.set_offline(True)
         page.reload(wait_until="domcontentloaded",timeout=60000);ready()
-        tap(800,840,15,1300)
+        tap(224,848,15,1300)
         tap(1320,320,15,700)
         capture("crew-offline")
         page.context.set_offline(False)
-        tap(1455,93,0,300);tap(800,840,15,1900)
+        tap(1455,93,0,300);tap(224,848,15,1900)
         wait_for_credit(first+10)
         assert page.request.get(url+"api/me",headers=auth).json()["total"]==1
         code=page.request.post(url+"api/code",data={"code":"device"},headers=auth).json()["code"]
@@ -431,7 +699,7 @@ with sync_playwright() as p:
         second.goto(url,wait_until="domcontentloaded",timeout=90000)
         second.wait_for_selector("#loading[hidden]",state="attached",timeout=120000)
         second.wait_for_timeout(1750)
-        for x,y in [(800,840),(205,806)]:
+        for x,y in [(224,848),(205,806)]:
             second.touchscreen.tap(*coords(x,y));second.wait_for_timeout(500)
         second.once("dialog",lambda d:d.accept(code))
         with second.expect_response(lambda r:r.url.endswith("/api/save") and r.request.method=="GET",timeout=25000) as restored:
@@ -442,17 +710,32 @@ with sync_playwright() as p:
         second.close()
         # Simulate an edit on a different device while the local player is offline.
         page.context.set_offline(True)
-        tap(1455,96,0,180);tap(534,847,5);tap(382,261,5);tap(1458,101,0,1950)
+        tap(1455,96,0,180);tap(1512,91,5);tap(382,261,5);tap(1458,101,0,1950)
         page.context.set_offline(False)
         save=remote();save["Credits"]+=55
         rev=page.request.get(url+"api/me",headers=auth).json()["revision"]
         assert page.request.put(url+"api/save",headers={**auth,"If-Match":str(rev)},data=save).status==204
-        tap(800,840,15,1700);tap(200,789,15,450);capture("crew-conflict")
+        tap(224,848,15,1700);tap(200,789,15,450);capture("crew-conflict")
         assert remote()["Credits"]==first+65
         with page.expect_response(lambda r:r.url.endswith("/api/save") and r.request.method=="GET",timeout=18000):
-            tap(1250,663,15);tap(1250,688,15,800)
+            tap(1250,663,15)
+            # Another device advances the save during the confirmation dialog.
+            # The game must reload the comparison, never apply a different copy.
+            save["Credits"]+=11
+            rev=page.request.get(url+"api/me",headers=auth).json()["revision"]
+            assert page.request.put(url+"api/save",headers={**auth,"If-Match":str(rev)},data=save).status==204
+            tap(1250,688,15,1300)
+        capture("crew-newer-revision")
+        assert remote()["Credits"]==first+76
+        # Reconfirming the device copy proves that the first choice never
+        # replaced it. Check the conditional write and its actual contents.
+        with page.expect_response(lambda r:r.url.endswith("/api/save") and r.request.method=="PUT",timeout=14000) as choice:
+            tap(740,663,15);tap(1250,688,15,900)
+        assert choice.value.status==204
+        assert int(choice.value.request.headers["if-match"].strip('"'))==rev+1
+        assert remote()["Credits"]==first+10
         assert not [e for e in errors if "Exception:" in e or "Shader error" in e],errors[:4]
-        print("PASS offline drop, reconnect, one-time account transfer, second browser restore, concurrent save choice")
+        print("PASS offline drop, reconnect, one-time account transfer, second browser restore, stale cloud rejection and explicit local save choice")
     def finale():
         import json,os
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
@@ -465,7 +748,7 @@ with sync_playwright() as p:
             version=page.request.get(url+"api/me",headers=auth).json()["revision"]
             response=page.request.put(url+"api/save",headers={**auth,"If-Match":str(version)},data=data)
             assert response.status==204,response.status
-            tap(801,841,15,1700)
+            tap(224,848,15,1700)
             tap(1455,95,0,600)
             capture(name+"-home")
             tap(350,618,14);capture(name)
@@ -485,7 +768,7 @@ with sync_playwright() as p:
     def devices():
         page.goto(url,wait_until="domcontentloaded",timeout=100000)
         ready()
-        tap(340,624,6);tap(840,829,2,580)
+        tap(340,624,2,580)
         # Explicit test insets, including asymmetric camera cutouts and a bottom gesture bar.
         for w,h,l,t,r,b in [(874,402,62,0,62,21),(932,430,59,0,59,21),(812,375,44,0,44,21),
                             (800,360,38,0,0,12),(960,432,0,0,42,18),(667,375,0,0,0,0),
@@ -547,8 +830,8 @@ with sync_playwright() as p:
         page.goto(url,wait_until="domcontentloaded",timeout=100000)
         ready()
         visits=[]
-        for x,y,dest in [(529,845,5),(330,684,13),(1458,97,5),(1452,99,0),(345,621,6),
-                         (840,828,2),(1597,54,3),(846,747,5),(1450,95,3),(735,626,2)]:
+        for x,y,dest in [(1512,91,5),(330,684,13),(1458,97,5),(1300,679,6),
+                         (840,828,5),(1452,99,0),(345,621,2),(1597,54,3),(846,747,5),(1450,95,3),(735,626,2)]:
             page.evaluate("()=>{window.rows=[];window.probe=true}")
             tap(x,y,dest,440)
             samples=page.evaluate("()=>{window.probe=false;return window.rows}")
@@ -607,7 +890,7 @@ with sync_playwright() as p:
             return im.crop((x-27,y-27,x+27,y+27))
         def delta(a,b):
             return round(sum(ImageStat.Stat(ImageChops.difference(a,b)).mean)/3,2)
-        tap(529,845,5);tap(330,684,13)
+        tap(1512,91,5);tap(330,684,13)
         low=[]
         for i in range(4):
             tap(250+i*378,257,13,160)
@@ -628,7 +911,7 @@ with sync_playwright() as p:
         tap(1458,97,5);tap(1452,99,0)
         assert len(meter()["cues"])==len(before["cues"]),meter()
         page.reload(wait_until="domcontentloaded",timeout=100000);ready()
-        tap(529,845,5);tap(330,684,13)
+        tap(1512,91,5);tap(330,684,13)
         for i in range(4):
             tap(250+i*378,257,13,230)
             d=delta(low[i],pixels(i))
@@ -642,7 +925,7 @@ with sync_playwright() as p:
             pulses=meter()["pulses"]
             assert len(pulses)>=2 and pulses[-1][0]>pulses[-2][0],pulses
         tap(1458,97,5);tap(1452,99,0)
-        tap(345,621,6);tap(840,828,2,1400)
+        tap(345,621,2,1400)
         capture("feedback-spawn")
         # Put a real floating stick directly over the idle runner. The old disk
         # must disappear, and the exposed hero must remain almost unchanged.
@@ -693,7 +976,7 @@ with sync_playwright() as p:
     def tune():
         page.goto(url,wait_until="domcontentloaded",timeout=100000)
         ready()
-        tap(529,845,5);tap(330,684,13)
+        tap(1512,91,5);tap(330,684,13)
         session=page.context.new_cdp_session(page)
         def send(kind,pt=None,edge=""):
             points=[] if not pt else [dict(zip(("x","y"),coords(*pt,edge)),id=11)]
@@ -712,7 +995,7 @@ with sync_playwright() as p:
         tap(690,385,13)
         capture("tuned")
         page.reload(wait_until="domcontentloaded",timeout=100000);ready()
-        tap(345,621,6);tap(840,828,2,600)
+        tap(345,621,2,600)
         tap(1275,447,wait=60,anchor="right-bottom");expect("s.flags&8")
         page.wait_for_timeout(930)
         tap(1540,595,wait=40,anchor="right-bottom");expect("s.flags&1")
@@ -720,7 +1003,7 @@ with sync_playwright() as p:
         send("touchEnd")
         tap(1260,756,wait=55,anchor="right-bottom");expect("s.flags&2")
         capture("tuned-play")
-        tap(1597,54,3);tap(1140,740,0);tap(529,845,5);tap(333,670,13)
+        tap(1597,54,3);tap(1140,740,0);tap(1512,91,5);tap(333,670,13)
         tap(840,853,13);tap(1458,97,5);tap(1452,99,0);tap(344,627,2,1300)
         x=state()["x"]
         send("touchStart",(508,650),"left-bottom")
@@ -738,13 +1021,28 @@ with sync_playwright() as p:
     def two_thumbs():
         page.goto(url,wait_until="domcontentloaded",timeout=100000)
         ready()
-        tap(340,624,6);tap(840,829,2,700)
+        tap(340,624,2,700)
         walk(427)
-        session=page.context.new_cdp_session(page)
+        session=page.context.new_cdp_session(page) if engine!="webkit" else None
         def point(x,y,i=1):
             return dict(zip(("x","y"),coords(x,y,"left-bottom" if i==1 else "right-bottom")),id=i)
         def send(kind,*args):
-            session.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":list(args)})
+            if session:
+                session.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":list(args)})
+                return
+            # Playwright's WebKit has single taps only. Deliver the complete set
+            # of synthetic touch contacts to the Unity canvas, never to game state.
+            page.evaluate("""([kind,points])=>{
+                const canvas=document.querySelector('canvas'),prev=window.testContacts||[];
+                const current=points.map(({x,y,id})=>({identifier:id,target:canvas,
+                    screenX:x,screenY:y,pageX:x,pageY:y,clientX:x,clientY:y,
+                    radiusX:2,radiusY:2,force:1,rotationAngle:0}));
+                const changed=kind==='touchEnd'?prev:kind==='touchStart'?
+                    current.filter(t=>!prev.some(p=>p.identifier===t.identifier)):current;
+                const event=new Event(kind.toLowerCase(),{bubbles:true,cancelable:true});
+                Object.assign(event,{touches:current,targetTouches:current,changedTouches:changed});
+                canvas.dispatchEvent(event);window.testContacts=current;
+            }""",[kind,list(args)])
         home=point(168,773);up=point(168,643);down=point(168,900);left=point(38,773);jump=point(1528,797,2)
         send('touchStart',home);page.wait_for_timeout(70);send('touchMove',down)
         expect('(s.flags&4) && s.y>465',2200)
@@ -772,10 +1070,55 @@ with sync_playwright() as p:
         print('Moved off the ladder',state())
         assert state()['y']==601 and state()['lives']==3 and not errors,(state(),errors)
         print("PASS two-thumb climb, jump with up held, no instant re-grab, landing and deliberate mid-ladder side exit")
+    def recovery_test():
+        page.goto(url,wait_until="domcontentloaded",timeout=100000)
+        ready()
+        capture("first-home")
+        tap(350,625,2,1350)
+        walk(309)
+        page.keyboard.press("e")
+        expect("(s.flags&1)!==0")
+        page.wait_for_timeout(320)
+        capture("first-split")
+        tap(1597,54,3)
+        tap(444,136,3)
+        capture("hint")
+        tap(451,685,3)
+        capture("hint-map")
+        tap(1280,760,2)
+        climb(427,601,"s")
+        climb(650,802,"s")
+        # Wait in the ground patrol's lane. A real collision, never a test-only kill command.
+        move("d")
+        expect("s.page===4 && s.lives===0",55000)
+        move(None)
+        before=state()
+        capture("out-of-lives")
+        tap(813,744,2,680)
+        expect("s.lives===-1")
+        tap(1597,54,3);tap(1120,755,0)
+        tap(355,619,4)
+        assert state()["count"]==before["count"],state()
+        tap(770,618,2,750)
+        expect("s.lives===1")
+        assert state()["score"]==before["score"] and state()["count"]==before["count"]
+        tap(1597,54,3)
+        page.reload(wait_until="domcontentloaded",timeout=90000)
+        ready()
+        tap(355,619,2,750)
+        expect("s.lives===1")
+        capture("continued-reload")
+        move("d")
+        expect("s.page===4 && s.lives===0",35000)
+        move(None)
+        tap(770,621,2,800)
+        assert state()["lives"]==3 and state()["count"]==0, state()
+        assert not errors,errors
+        print("PASS first split input, pause hint, route map, practice, continued checkpoint after reload and no second continue")
     def ascent():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
-        tap(340,624,6);tap(840,829,2,1450);capture("standard-lens")
+        tap(340,624,2,1450);capture("standard-lens")
         tap(1597,54,3);tap(1200,130,3);capture("pause-map")
         tap(1280,760,2);tap(1597,54,3);tap(840,746,5)
         tap(297,879,5);tap(730,883,5);capture("wide-settings")
@@ -785,6 +1128,10 @@ with sync_playwright() as p:
         assert abs(state()["y"]-601)<4 and not errors
         print("PASS camera settings, pause map, descent and resume")
     try:
+        if "--recovery" in sys.argv:
+            recovery_test();sys.exit(0)
+        if "--player-safety" in sys.argv:
+            player_safety();sys.exit(0)
         if "--crew-sync" in sys.argv:
             crew_sync();sys.exit(0)
         if "--crew" in sys.argv:
@@ -801,18 +1148,26 @@ with sync_playwright() as p:
             feedback_test();sys.exit(0)
         if "--tune" in sys.argv:
             tune();sys.exit(0)
+        if "--upgrade" in sys.argv:
+            upgrade();sys.exit(0)
         if "--offline" in sys.argv:
             offline()
             sys.exit(0)
         if "--presentation" in sys.argv:
             presentation()
             sys.exit(0)
+        if "--engagement" in sys.argv:
+            campaign_hub();sys.exit(0)
+        if "--cache-route" in sys.argv:
+            cache_route();sys.exit(0)
         if "--tour" in sys.argv:
             tour()
             sys.exit(0)
         if "--finale" in sys.argv:
             finale()
             sys.exit(0)
+        if "--soak" in sys.argv:
+            resource_soak();sys.exit(0)
         if "--bench" in sys.argv:
             performance()
             sys.exit(0)
@@ -833,19 +1188,19 @@ with sync_playwright() as p:
         capture("home")
         tap(280,739,1);capture("levels")
         tap(1227,341,1)
-        tap(1468,88,0);tap(520,845,5);capture("settings")
+        tap(1468,88,0);tap(1512,91,5);capture("settings")
         tap(500,552,5);tap(500,552,5)
         tap(350,678,13);capture("controls")
         tap(950,272,13);tap(710,281,13)
         tap(1467,96,5);tap(1467,96,0)
-        tap(1392,838,11);capture("locker")
+        tap(535,852,11);capture("locker")
         tap(232,390,11);tap(1330,359,11);capture("armor")
-        tap(1460,93,0);tap(1090,849,12);capture("relay")
+        tap(1460,93,0);tap(519,745,9);tap(827,834,12);capture("relay")
         tap(1460,93,0)
-        tap(217,845,7);tap(780,840,8);capture("medals")
+        tap(1045,90,14);tap(1015,292,7);tap(780,840,8);capture("medals")
         tap(808,825,8);tap(1282,825,8);capture("challenges")
-        tap(1450,100,0);tap(338,623,6);capture("training")
-        tap(845,827,2,650);capture("start")
+        tap(1450,100,0);tap(1512,91,5);tap(1300,679,6);capture("training")
+        tap(845,827,5);tap(1467,96,0);tap(338,623,2,650);capture("start")
         assert state()["lives"]==3 and state()["x"]==498
         if "--route" in sys.argv or "--hub" in sys.argv:
             first_clear()

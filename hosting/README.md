@@ -2,11 +2,39 @@
 
 The hosted game, API and operator dashboard share one Express process and one MariaDB database. The existing Unity project still supplies the Android, iOS and browser players. The server runs the game's C# verifier through WebAssembly. The older .NET and SQLite service can still run separately.
 
+## Hosted 1.0.0 guest release
+
+Keep account and social tests isolated until the documented release gates pass. Public hosts serve the offline campaign and deny account creation, sign-in, cloud play, sharing and events. An established session can still read and withdraw its sharing decisions, revoke other sessions or delete its account. Existing recovery codes can withdraw sharing at `/delete-account/withdraw` and delete at `/delete-account/`. Both forms require a same-origin confirmation. An expired code or lost session needs a verified support route before launch. Keep test account traffic on loopback or the isolated test harness. Do not enable `ECHO_ISOLATED_TEST` on any deployed host.
+
+Public access stays restricted regardless of a claimed age or country, provider configuration or a dashboard edit. There is no production admission provider in this candidate. Market choices and the adult-only online threshold are a request for review. They cannot activate stores, advertising or payments. The 13+ intended audience for guest play is separate from this threshold.
+
+Authenticated synthetic clients read `GET /api/privacy` and submit both booleans, returned revision and notice via `PUT /api/privacy`. Rankings and friend sharing start off. Both players must agree to sharing before a friend link or challenge. Withdrawing removes invitations and relationships. `DELETE /api/privacy` withdraws both without removing progress. The server keeps a per-account version history until deletion. This does not constitute age verification, legal consent to process a minor's data, advertising consent, or a guardian service. In the Unity client, open Crew, Account, Privacy. The two switches are separate. Tap a player's name to report or block them. Opening Blocked Players lists four identifiers at a time. Unblocking never restores a relationship. Accessibility and real-device review remain open.
+
+`DELETE /api/sessions/others` retains the calling session and cancels pending device links. This does not rotate a separate recovery code. Two saves based on one revision cannot both replace it. The player can compare stars, credits and clears before explicitly choosing which copy to keep. A downloaded profile preserves the local controls, settings and current checkpoint.
+
+### Isolated player tests
+
+Use Docker Desktop and a Python environment with Playwright, Chrome and WebKit. Run these commands from the repository root one at a time. These commands build the committed hosting tree. Replace `--repo` with `--package <zip>` to test a matching prebuilt archive. The runner creates and discards its own Node and MariaDB containers and binds only to loopback. Leave ports 18772 and 18773 free.
+
+```powershell
+$env:ECHO_PLAYER_ENGINES = 'chrome webkit'
+python -B hosting/tests/linux.py --repo --player-only
+python -B hosting/tests/linux.py --repo --upgrade-db --contention-only
+```
+
+The first test drives Unity through private defaults, reporting, blocking, withdrawal, ghost racing and two save devices. The second creates a legacy player table with a different collation from the server, repeats initialization, races simultaneous updates and checks eight local clients. Its timing is a regression check on a local service. Measure the launch region and network separately.
+
+## Staff access
+
+Prefer named operators. Set `ECHO_OPERATORS` privately as a JSON array with one object per person. Supply `id` (3–32 lowercase letters, digits, hyphen or underscore), `digest` (uppercase SHA-256 hex of an independent high-entropy key of at least 32 characters), `totpHex` (20 random bytes in hex) and `roles` (list). Enroll the corresponding raw seed through a private authenticator workflow. Use SHA-1 TOTP with 6 digits and a 30-second step. Never paste operator configuration into chat or Git. Apply changes by restarting the service. A changed credential, role list or removed account invalidates the previous session. Sessions expire after four hours and TOTP steps cannot be reused.
+
+All staff can view aggregate overview and rankings. Support can read the player directory. Moderator can also review reports, change ranking visibility and read its activity log. Publisher can edit launch requests. Security can do both. Use the smallest role set. Operator IDs, reasons and timestamps are recorded. Historical visibility decisions without an operator are labelled Legacy. A privileged database user can still edit the database. Independent audit storage, dual approvals, operational training and a recovery drill remain release gates.
+
 ## On this Windows PC
 
 Start Docker Desktop and double-click **Start Dashboard.cmd**. Open [the game](http://127.0.0.1:18770/) or [the dashboard](http://127.0.0.1:18770/admin/). The local access key is in `%LOCALAPPDATA%\EchoHeist\local-dashboard-key.txt`. Keep this file private. Sign out when finished. The figures come from the separate development database and include test players. The listener is restricted to this PC.
 
-The browser's Crew page supports guest accounts, recovery and device codes, one-time daily check-ins, cloud saves, optional linked identities, friends, ghost challenges and verified rankings. Only use the same origin when comparing sessions. Local browser storage, the old SQLite database, and the new MariaDB database are separate. A previously installed game does not automatically switch its server or upload its progress.
+The local test environment provides APIs for guest accounts, recovery and device codes, one-time daily check-ins, cloud saves, optional linked identities, friends, ghost challenges and verified rankings. Only use the same origin when comparing sessions. Local browser storage, the old SQLite database, and the new MariaDB database are separate. A previously installed game does not automatically switch its server or upload its progress.
 
 The admin view shows check-ins indirectly through last activity, recent record-setting players, a level breakdown, active challenges, friendships and the current daily and weekly choices. A record is a personal best in a category. It does not count every play attempt. Activity timestamps update at most every five minutes. A moderator can hide or restore rankings and ghosts by player ID. Each change requires a reason and creates an audit entry. Hiding a player preserves their saves and account. Avoid personal information in the reason.
 
@@ -25,7 +53,7 @@ The repository is [complexsource/echoheist](https://github.com/complexsource/ech
 
 Set `ECHO_ORIGIN=https://echoheist.cxsource.tech` in the private hosting environment. Enable provider sign-in only after registering the callback URLs with the providers and validating credentials. The API accepts the game origin for player requests, including authorized saves with conditional writes. Admin access stays same-origin. Staging and local servers do not gain these public hosts.
 
-Hostinger uses the game address as the primary domain and the API as a parked domain. The earlier hostname and its www variant have been retired. Keep the existing database and native account storage keys. See [deployment and save continuity](../docs/DEPLOYMENT-MIGRATION.md).
+Hostinger uses the game address as the primary domain and the API as a parked domain. The earlier hostname and its www variant have been retired. Keep the existing database and native account storage keys. On startup, new player references inherit the restored player ID collation. The dashboard separates verified records for the active rules from records saved under earlier rules. No scores are converted or removed by the upgrade. See [deployment and save continuity](../docs/DEPLOYMENT-MIGRATION.md).
 
 Use `python -B hosting/tests/origins.py` for read-only checks of the game, API and allowed origins. To roll back a deployment, select the previous successful revision in Hostinger and keep DNS, certificates and the existing database in place. Use a revision that supports the current game and API addresses.
 
@@ -60,7 +88,7 @@ See Hostinger's [Node.js app setup](https://www.hostinger.com/support/how-to-dep
 1. Use a dedicated Node.js website on the existing plan for `echoheist.cxsource.tech`. Preserve the root domain and its files. Use a separate empty MySQL database and its own database user. Check the full prefixed names in hPanel. Keep database access local to the hosting account.
 2. Prepare a private environment file outside the repository using the variables below. Generate a **new** production admin key once with `node hosting/keygen.mjs "<private env file>" production`. The script saves the raw key only in `%LOCALAPPDATA%\EchoHeist\production-dashboard-key.txt` and adds its SHA-256 digest to the private environment file. Use a password manager for the raw key. Do not send keys through chat. Do not reuse the local database password or local admin key.
 3. Use the GitHub configuration above. If deploying a prebuilt ZIP for recovery, use the root of that archive, entry `server.js`, start command `npm start` and no build step. Import the private environment file into the **environment variables** panel. Keep that file outside the uploaded site and ZIP. Hostinger supplies PORT. Confirm the correct hostname, HTTPS and HTTP-to-HTTPS redirect before sign-in.
-4. Verify `/health` reports Echo Heist 1.6.0 with rules 6. Check the game's loading screen at `/`, a guest backup on Crew, a replay submission, and authenticated access at `/admin/`. Unauthenticated `/admin/data/overview` must return 401. Verify static paths cannot serve credentials. Confirm the platform supplies the client IP via a trusted reverse proxy before opening public registration.
+4. Verify `/health` reports Echo Heist 1.0.0 with rules 7. Check the guest campaign, restricted account screen, privacy forms and protected staff sign-in. Run cloud saves and replay submissions only in the disposable integration environment. Unauthenticated `/admin/data/overview` must return 401. Verify static paths cannot serve credentials. Confirm the platform supplies the client IP via a trusted reverse proxy before opening public registration.
 5. Back up the database before updates. Test restoration on a separate database. Roll back code via the previous deployment if needed. A code rollback does not restore data. Use the hosting panel's database export and backup tools for that.
 
 | Variable | Value |
@@ -70,11 +98,11 @@ See Hostinger's [Node.js app setup](https://www.hostinger.com/support/how-to-dep
 | DB_HOST | 127.0.0.1 for a local hosting database, or the hostname provided by hPanel |
 | DB_PORT | 3306 unless hPanel specifies another port |
 | DB_NAME, DB_USER, DB_PASSWORD | Dedicated database details from hPanel |
-| ADMIN_KEY_HASH | Generated by keygen.mjs. Missing or malformed values disable the dashboard. |
+| ADMIN_KEY_HASH | Legacy fallback when ECHO_OPERATORS is absent. Analyst-only on public origins. Without either credential the dashboard is disabled. |
 | PROXY_HOPS | Defaults to 1. Match the verified proxy chain. |
 | DB_TLS | Set to 1 for a remote TLS database with a trusted certificate. |
 
-Apple and Google sign-in are off until the appropriate client ID and secret are configured. Use GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET with `https://apiechoheist.cxsource.tech/callback/Google`, or APPLE_CLIENT_ID and APPLE_CLIENT_SECRET with `https://apiechoheist.cxsource.tech/callback/Apple`. Register exact HTTPS redirect URLs at the provider. Rotate Apple's signed client secret before expiry. Test real account linking and recovery before enabling these providers for players. No third-party secrets are needed for guest play.
+Apple and Google sign-in stay locked on public hosts. Test credentials in isolation only. Use GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET with `https://apiechoheist.cxsource.tech/callback/Google`, or APPLE_CLIENT_ID and APPLE_CLIENT_SECRET with `https://apiechoheist.cxsource.tech/callback/Apple`. Register exact HTTPS redirect URLs at the provider. Rotate Apple's signed client secret before expiry. Test real account linking and recovery before enabling these providers for players. No third-party secrets are needed for guest play.
 
 ## Native builds
 

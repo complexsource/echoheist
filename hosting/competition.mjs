@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import {notice,sharingRoutes,requireSocial} from './sharing.mjs';
+import {canInteract,safetyRoutes} from './safety.mjs';
 import { check, now, query, today, transaction } from './db.mjs';
 
 const validId=id=>typeof id==='string' && /^[0-9A-F]{16}$/.test(id);
@@ -16,6 +18,9 @@ export async function board(rules,params,id) {
   const args=[weekly?'relay':kind,period,mode,Number(fast&&!weekly&&kind!=='relay'),rules.Version()];
   if(!weekly){terms.push('s.level=?');args.push(level);}
   if(friend){terms.push('s.id=?');args.push(friend);}
+  terms.push('EXISTS(SELECT 1 FROM player_sharing c WHERE c.id=s.id AND c.notice=? AND c.rankings=1)');
+  args.push(notice);
+  if(id){terms.push('NOT EXISTS(SELECT 1 FROM player_blocks x WHERE (x.owner=? AND x.blocked=s.id) OR (x.owner=s.id AND x.blocked=?))');args.push(id,id);}
   if(crew==='true'){
     terms.push('(s.id=? OR EXISTS(SELECT 1 FROM friends WHERE confirmed=1 AND ((a=? AND b=s.id) OR (b=? AND a=s.id))))');
     args.push(id,id,id);
@@ -28,12 +33,15 @@ export async function board(rules,params,id) {
 
 export function competition(rules) {
   const api=Router(),version=rules.Version();
+  api.use(sharingRoutes());
+  api.use(safetyRoutes());
   api.post('/friend',async(req,res)=>{
     const id=req.player,other=String(req.body?.id||'').toUpperCase(),action=req.body?.action;
     check(id!==other&&validId(other));
     await transaction(async q=>{
       const players=await q('SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE',[id,other]);
       check(players.length===2);
+      if(action!=='remove'){await canInteract(q,id,other);await requireSocial(q,id,other);}
       if(action==='remove'){
         await q('DELETE FROM friends WHERE '+friends,pair(id,other));
         await q('DELETE FROM challenges WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)',pair(id,other));
@@ -52,13 +60,18 @@ export function competition(rules) {
     const id=req.player;
     const rows=await query(`SELECT p.id,p.name,p.avatar,IF(f.confirmed=1,'friend',IF(f.a=?,'sent','invite')) status
       FROM friends f JOIN players p ON p.id=IF(f.a=?,f.b,f.a)
-      WHERE f.a=? OR f.b=? ORDER BY f.confirmed,f.b=? DESC,p.name`,Array(5).fill(id));
+      WHERE (f.a=? OR f.b=?) AND
+        (SELECT COUNT(*) FROM player_sharing WHERE id IN (f.a,f.b) AND social=1 AND notice=?)=2
+        ORDER BY f.confirmed,f.b=? DESC,p.name`,[id,id,id,id,notice,id]);
     res.json({rows});
   });
   api.post('/challenge',async(req,res)=>{
     const {id:other,level,mode}=req.body||{},id=req.player;
     check(validId(other)&&integer(level,1,10)&&integer(mode,0,2));
     await transaction(async q=>{
+      check((await q('SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE',[id,other])).length===2,404);
+      await canInteract(q,id,other);
+      await requireSocial(q,id,other);
       check((await q('SELECT a FROM friends WHERE confirmed=1 AND '+friends+' FOR UPDATE',pair(id,other))).length,403);
       const [s]=await q(`SELECT points,ms,tape FROM scores s JOIN players p ON p.id=s.id WHERE s.id=? AND level=? AND mode=?
         AND kind='campaign' AND version=? AND fast=0 AND p.hidden=0`,[id,level,mode,version]);
@@ -71,16 +84,18 @@ export function competition(rules) {
   });
   api.get('/challenges',async(req,res)=>{
     const rows=await query(`SELECT sender id,p.name,p.avatar,level,mode,points,ms FROM challenges JOIN players p ON p.id=sender
-      WHERE recipient=? AND expires>? AND version=? AND p.hidden=0 ORDER BY expires DESC LIMIT 50`,[req.player,now(),version]);
+      WHERE recipient=? AND expires>? AND version=? AND p.hidden=0 AND
+      (SELECT COUNT(*) FROM player_sharing WHERE id IN (sender,recipient) AND social=1 AND notice=?)=2
+      ORDER BY expires DESC LIMIT 50`,[req.player,now(),version,notice]);
     res.json({rows});
   });
   api.post('/race',async(req,res)=>{
     const {level,mode,kind,day,leg,tape,version:v=version}=req.body||{};
     const date=today(),week=rules.Week(date),relay=kind==='relay',daily=kind==='daily';
     check(v===version&&integer(level,1,10)&&integer(mode,0,2)&&(daily||relay||kind==='campaign'));
-    if(relay||daily)check(day===date&&mode===1);
-    if(daily)check(level===rules.Daily(date));
-    if(relay)check(integer(leg,0,2)&&level===rules.Weekly(week,leg));
+    if(daily)check(day===date && mode===1 && level===rules.Daily(date));
+    if(relay)check(mode===1 && integer(day,Math.max(0,date-6),date) && rules.Week(day)===week &&
+      integer(leg,0,2) && level===rules.Weekly(week,leg));
     check(typeof tape==='string'&&tape.length>0&&tape.length<=86400);
     const result=rules.Verify(level,mode,kind,date,tape);
     check(result);
@@ -117,6 +132,9 @@ export function competition(rules) {
   api.get('/ghost/:id',async(req,res)=>{
     const id=req.params.id,level=Number(req.query.level),mode=Number(req.query.mode);
     check(validId(id)&&integer(level,1,10)&&integer(mode,0,2));
+    await canInteract(query,req.player,id);
+    if(req.player!==id)await requireSocial(query,req.player,id);
+    if(req.player!==id)check((await query('SELECT 1 FROM friends WHERE confirmed=1 AND '+friends,pair(req.player,id))).length,403);
     const [run]=req.query.invite==='true'?
       await query(`SELECT tape FROM challenges JOIN players p ON p.id=sender WHERE sender=? AND recipient=? AND level=?
         AND mode=? AND expires>? AND version=? AND p.hidden=0`,[id,req.player,level,mode,now(),version]):

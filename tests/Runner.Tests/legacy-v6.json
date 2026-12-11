@@ -1,0 +1,76 @@
+{
+  "base": "cfdcc0c",
+  "rules": 6,
+  "runs": {
+    "1": {
+      "gems": 8,
+      "points": 3309,
+      "hits": 2,
+      "seconds": 14.42,
+      "sha256": "1c19da6c1620a539ae25cbfaf3951f2b0449127b444f4025b0958140b30444d5"
+    },
+    "2": {
+      "gems": 10,
+      "points": 3308,
+      "hits": 2,
+      "seconds": 19.52,
+      "sha256": "39bf4a5936ab347399fdf5ce268436a4a010bdcd33106b1843c18a9ce4223ace"
+    },
+    "3": {
+      "gems": 12,
+      "points": 4787,
+      "hits": 2,
+      "seconds": 28.5,
+      "sha256": "a8665b6fc1aaf0cc066f32469685c315001953777ed50df569891e663b2f5762"
+    },
+    "4": {
+      "gems": 12,
+      "points": 4615,
+      "hits": 1,
+      "seconds": 48.02,
+      "sha256": "a93d01c842903afe470cc318f089a3e4b531dba6bf2f65d8eb4e7476283e2713"
+    },
+    "5": {
+      "gems": 14,
+      "points": 4668,
+      "hits": 1,
+      "seconds": 32.27,
+      "sha256": "0121fa05c0d27b514a76c81d6e780e80c9ab24717ae9f430e0435243f5e2a2a2"
+    },
+    "6": {
+      "gems": 14,
+      "points": 4465,
+      "hits": 2,
+      "seconds": 28.97,
+      "sha256": "3cd1feb39cb291f6980e84a6eacba46ecb0a1546f22693278784d14507fb3799"
+    },
+    "7": {
+      "gems": 16,
+      "points": 5896,
+      "hits": 2,
+      "seconds": 34.4,
+      "sha256": "e3478fcefd9cd7e330d0d7213b31d6ec160a7ca622685d099291db344fae5bed"
+    },
+    "8": {
+      "gems": 16,
+      "points": 5550,
+      "hits": 2,
+      "seconds": 37.62,
+      "sha256": "241efa1c4385bca0998fce65eced82936cacd0f2e08812efca6e63890cff3d7a"
+    },
+    "9": {
+      "gems": 18,
+      "points": 5777,
+      "hits": 2,
+      "seconds": 46.45,
+      "sha256": "ee5c3a0b70c1399d03cedc6a39e48d3df7e168aaa7ec0a76212d6c97ecbb8b5d"
+    },
+    "10": {
+      "gems": 20,
+      "points": 7337,
+      "hits": 1,
+      "seconds": 48.12,
+      "sha256": "bf11403eec105bd756395a60805fc4fac13812ebdc1d80651a032d4f2cf77aeb"
+    }
+  }
+}
