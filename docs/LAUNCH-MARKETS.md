@@ -23,7 +23,9 @@ Review date 11 December 2026. Proposed audience 13 and over. Proposed distributi
 
 ### Echo Heist sandbox setup
 
-Open the CXSOURCE product in Compliance Studio and confirm which integration the account provides. Kai's self-service onboarding and a CDK product have different setup paths. For a CDK-enabled product, select **Test Mode**, review the online age-assurance rules under **Engine & Overrides**, and use **Push to Test** for sandbox changes. Guest play stays separate. [Kai](https://k-id.com/products/kai) · [Age assurance at entry](https://docs.k-id.com/get-started/quickstart-guides/age-assurance-at-entry)
+For Kai, open the [dedicated Kai portal](https://portal.k-id.com/kai) and choose **Continue to Kai** with the CXSOURCE account. On 12 December 2026 the generic developer portal opened the neimo research dashboard. The dedicated portal recognized the same account and presented Kai’s first-use agreement. The publisher must review that agreement before the team can confirm what the project offers in Test Mode. [Kai terms](https://k-id.com/kai/terms-of-service) · [Kai privacy notice](https://k-id.com/kai/privacy-policy)
+
+For a CDK-enabled Compliance Studio product, select **Test Mode**, review the online age-assurance rules under **Engine & Overrides**, and use **Push to Test** for sandbox changes. Guest play stays separate. [Age assurance at entry](https://docs.k-id.com/get-started/quickstart-guides/age-assurance-at-entry)
 
 For a product with Game API access, use its Test Mode key from **Developer Settings** in the private local environment variable `ECHO_KID_TEST_API_KEY`. Run `node tools/kid_sandbox.mjs` with Node 24. This reads the configured rules for India, California, the UK, Ontario and Australia. California and Ontario are sample jurisdictions. A result confirms test access and describes rules for those jurisdictions only. No player session is created. The credential belongs outside Git, the Unity player and production hosting. [k-ID test environments](https://docs.k-id.com/concepts/testing)
 
