@@ -73,15 +73,15 @@ namespace ShadowRunner
             else Show(Page.Contracts);
         }
         string deadlineLabel;
-        int refreshAt=-1,deadlineMode;
+        int countdownRefresh=-1,deadlineMode;
         string Remaining(bool week){
             int stamp=FloorToInt(Time.unscaledTime);
-            if(deadlineLabel==null || stamp!=refreshAt || deadlineMode!=(week?1:0)){
+            if(deadlineLabel==null || stamp!=countdownRefresh || deadlineMode!=(week?1:0)){
                 var utc=System.DateTime.UtcNow;
                 int days=week?7-(((int)utc.DayOfWeek+6)%7):1;
                 var t=utc.Date.AddDays(days)-utc;
                 deadlineLabel=(t.Days>0?t.Days+"d ":"")+t.Hours.ToString("00")+"h "+t.Minutes.ToString("00")+"m";
-                deadlineMode=week?1:0;refreshAt=stamp;
+                deadlineMode=week?1:0;countdownRefresh=stamp;
             }
             return deadlineLabel;
         }
@@ -106,7 +106,7 @@ namespace ShadowRunner
                 Panel(x,555,488,87,met?RGB(0x123d40):Slate,18);
                 Mark(met?11:20,x+39,599,19,met?Mint:Ice);
                 Text(x+73,562,swap?320:394,73,HeistProfile.GoalNames[profile.GoalAt(today,i)],30,met?Mint:White);
-                if(swap && Button(x+402,567,71,59,"",false,26,19)){
+                if(swap && Button(x+398,561,80,70,"",false,26,19)){
                     if(profile.SwapGoal(today,i))SavePrefs();
                     return;
                 }

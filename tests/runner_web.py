@@ -110,6 +110,8 @@ with sync_playwright() as p:
         capture("roof-01");walk(742)
         expect("s.page===4");page.wait_for_timeout(1300);capture("extraction")
         assert state()["count"]==8 and state()["lives"]>0
+        tap(1190,134,4);capture("score-receipt")
+        tap(1241,137,4)
         tap(770,640,2,750);expect("s.level===2");capture("unlocked")
         tap(1596,49,3);tap(1139,743,0);tap(1045,90,14);tap(1015,292,7);capture("ranking")
         if "--hub" in sys.argv:
@@ -323,6 +325,47 @@ with sync_playwright() as p:
         capture("reduced")
         assert not errors,errors
         print("PASS one-life defeat, guide recovery, saved-run confirmation, reduced effects and settings")
+
+    def campaign_hub():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        tap(518,747,9,690);capture("today-goals")
+        tap(523,599,9,380);capture("today-swap")
+        tap(1405,840,2,540);capture("yesterday-practice")
+        assert state()["lives"]==-1
+        yesterday=state()["level"]
+        tap(1596,55,3);tap(1151,742,0);tap(521,740,9)
+        tap(1341,290,2,560)
+        assert state()["lives"]==-1 and state()["level"]==yesterday%10+1
+        tap(1596,55,3);tap(1151,742,0);tap(521,740,9)
+        tap(231,844,15);capture("offline-festival")
+        tap(1348,322,15,430);capture("visit-claimed")
+        tap(1225,818,12);capture("weekly-return")
+        tap(823,842,9,500);capture("today-return")
+        page.reload(wait_until="domcontentloaded",timeout=90000);ready()
+        tap(519,749,9,500);capture("today-reload")
+        tap(1450,95,0);tap(1055,81,14);capture("district-progress")
+        assert not errors,errors
+        print("PASS Today, free swap, yesterday and current practice isolation, visit claim, events, relay and campaign map")
+
+    def cache_route():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        tap(210,739,1);tap(1144,97,1);tap(210,305,1);tap(1420,674,2,720)
+        walk(310);climb(427,601,"s")
+        walk(846);expect("s.score>=600")
+        climb(650,802,"s")
+        walk(390);page.keyboard.press("e");walk(1190);walk(649)
+        climb(650,601,"w");climb(900,416,"w");walk(1484)
+        expect("s.count===8")
+        walk(905);climb(900,601,"s");climb(427,426,"w")
+        walk(493);capture("cache-route-entrance")
+        move("w");expect("s.y<=-33",6000);move(None)
+        capture("cache-route-roof");walk(742);expect("s.page===4")
+        page.wait_for_timeout(1220);tap(1191,125,4);capture("cache-route-receipt")
+        tap(1259,126,4);tap(1132,739,0)
+        assert not errors,errors
+        print("PASS hidden cache, all 8 crystals, alternate exit, roof, receipt and return home")
 
     def tour():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
@@ -856,6 +899,10 @@ with sync_playwright() as p:
         if "--presentation" in sys.argv:
             presentation()
             sys.exit(0)
+        if "--engagement" in sys.argv:
+            campaign_hub();sys.exit(0)
+        if "--cache-route" in sys.argv:
+            cache_route();sys.exit(0)
         if "--tour" in sys.argv:
             tour()
             sys.exit(0)

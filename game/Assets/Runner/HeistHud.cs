@@ -75,7 +75,8 @@ namespace ShadowRunner
             float pad=symbol<0?0:Min(61,h*.59f);
             if(symbol>=0){
                 float tw=Min(w-pad-15,LabelWidth(title,size));
-                Mark(symbol,x+w*.5f-tw*.5f-pad*.5f,y+h*.5f,pad*.402f,hot?Ink:Ice);
+                Mark(symbol,title.Length==0?x+w*.5f:x+w*.5f-tw*.5f-pad*.5f,y+h*.5f,
+                    title.Length==0?Min(w,h)*.32f:pad*.402f,hot?Ink:Ice);
             }
             Mid(x+pad,y-2,w-pad,h,title,size,hot?Ink:White);
             return Hit(hitbox.x,hitbox.y,w,h,quiet);
