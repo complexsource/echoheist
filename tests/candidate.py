@@ -51,10 +51,18 @@ def inspect_deployment(web, package, html, assets):
                         lambda m: b'C:/Users/' + b'_' * len(m[1]) + b'/', wasm)
         public = "Build/" + hashlib.md5(masked).hexdigest() + ".wasm.unityweb"
         require(gzip.decompress(z.read("web/" + public)) == masked, "Wrong player binary")
-        require(z.read("web/index.html").decode("utf-8") == html.replace(original, public), "Wrong player shell")
+        shell_names = ("offline.js", "game.webmanifest", "runner.css", "runner.js")
+        shell = [(web / name).read_text(encoding="utf8").encode() for name in shell_names]
+        source = html.replace(original, public)
+        template = re.sub(r'(runner\.(?:js|css)\?v=)[\w.-]+', r'\1', source)
+        digest = hashlib.sha256(b'\0'.join([template.encode(), *shell])).digest()
+        revision = str(int.from_bytes(digest[:8], 'big'))
+        expected, count = re.subn(r'(runner\.(?:js|css)\?v=)[\w.-]+',lambda m:m[1]+revision,source)
+        require(count==2 and z.read("web/index.html").decode("utf-8")==expected, "Wrong player shell or cache revision")
         for item in (assets - {original}) | {"runner.css", "runner.js", "icon.png", "maskable.png",
                                             "game.webmanifest", "offline.js"}:
-            require(z.read("web/" + item) == (web / item).read_bytes(), f"Wrong player asset: {item}")
+            exported = shell[shell_names.index(item)] if item in shell_names else (web / item).read_bytes()
+            require(z.read("web/" + item) == exported, f"Wrong player asset: {item}")
     return {**summary(package), "player": index["player"], "rules": index["rules"]}
 
 

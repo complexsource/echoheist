@@ -18,6 +18,8 @@ def exercise(req, root, mail_container=None,google=False):
             if not 0 <= size <= 110000:
                 return self.send_error(413)
             headers = {k: self.headers[k] for k in ('Authorization','Content-Type','If-Match') if k in self.headers}
+            if google:
+                headers['X-Forwarded-For']='192.0.2.41' if engine=='chrome' else '192.0.2.42'
             status, data, meta = req(self.command, self.path, self.rfile.read(size) if size else None, headers)
             if google and self.path.startswith('/signin/Google?') and status==302:
                 # Only Google's consent UI is simulated. The hosted callback still verifies
@@ -34,7 +36,10 @@ def exercise(req, root, mail_container=None,google=False):
                     self.send_header(key, meta[key])
             self.send_header('Content-Length', str(len(data)))
             self.end_headers()
-            self.wfile.write(data)
+            try:
+                self.wfile.write(data)
+            except (ConnectionAbortedError,ConnectionResetError,BrokenPipeError):
+                pass  # Closing a test browser can cancel an in-flight Unity asset.
 
         do_GET = do_POST = do_PUT = do_DELETE = serve
 

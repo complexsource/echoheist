@@ -21,8 +21,8 @@ with sync_playwright() as p:
         first.on("response",lambda r:print("First visit",r.status,r.url.split("?")[0]) if r.status>=400 else None)
         first.goto(url,wait_until="domcontentloaded",timeout=90000)
         first.wait_for_selector("#loading[hidden]",state="attached",timeout=150000)
-        first.wait_for_function("window.echoPlayer?.status?.page===0",timeout=30000)
-        print("First visit reached the home screen")
+        first.wait_for_function("[0,17].includes(window.echoPlayer?.status?.page)",timeout=30000)
+        print("First visit reached an interactive game screen")
         first.close()
     errors=[]
     def console(m):
@@ -713,7 +713,7 @@ with sync_playwright() as p:
         def signin(profile):
             with page.expect_response(lambda r:r.url.endswith('/api/google/start')) as started:
                 tap(1230,854,18)
-            assert started.value.ok
+            assert started.value.ok,started.value.status
             page.evaluate('window.open=()=>null')
             tap(556,600,18)
             with profile.expect_page() as opened:
@@ -881,9 +881,17 @@ with sync_playwright() as p:
         second.goto(url,wait_until="domcontentloaded",timeout=90000)
         second.wait_for_selector("#loading[hidden]",state="attached",timeout=120000)
         second.wait_for_timeout(1750)
+        if second.evaluate('window.echoPlayer.status.page')==17:
+            for x,y in [(1200,550),(836,686)]:
+                second.touchscreen.tap(*coords(x,y));second.wait_for_timeout(500)
+        existing=second.request.post(url+'api/guest',data={}).json()
+        second.evaluate("t=>localStorage.setItem('echo.crew.1.'+location.origin+'.session',t)",existing['token'])
+        second.reload(wait_until='domcontentloaded')
+        second.wait_for_function("window.echoPlayer?.status?.page===0",timeout=60000)
+        second.wait_for_timeout(1600)
         for x,y in [(224,848),(205,806)]:
             second.touchscreen.tap(*coords(x,y));second.wait_for_timeout(500)
-        second.touchscreen.tap(*coords(1244,695))
+        second.touchscreen.tap(*coords(1360,435))
         second.locator("#crew-value").fill(code)
         with second.expect_response(lambda r:r.url.endswith("/api/save") and r.request.method=="GET",timeout=25000) as restored:
             second.get_by_role("button",name="Continue").tap()
