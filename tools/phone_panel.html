@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Echo Heist · Phone preview</title>
+<style>
+@font-face{font-family:Brand;src:url(/display.ttf)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at 22% 10%,#193954,transparent 58%),#050e20;color:#f5f9ff;font:16px/1.5 "Segoe UI",sans-serif}
+main{margin:28px;max-width:870px;width:calc(100% - 56px)}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{margin-bottom:18px;color:#83edea;font:18px Brand;letter-spacing:.12em}header strong{font:italic 32px Brand;letter-spacing:.01em;color:white}em{color:#ffc44d}
+article{border:1px solid #30465d;border-radius:24px;background:#0c1a30;box-shadow:0 24px 80px #01071980;overflow:hidden;display:grid;grid-template-columns:1fr min(40%,346px)}
+section{padding:38px 8%}aside{background:#e9f3fc;display:grid;place-items:center;align-content:center;text-align:center;color:#10243b;padding:24px}
+img{max-width:100%;width:285px;image-rendering:pixelated;border-radius:12px}h1{font:clamp(38px,5vw,56px)/1 Brand;margin:20px 0 15px}p,footer{color:#a9bed5}footer{font-size:14px;margin-top:18px}
+p{margin:8px 0 26px}a{display:inline-block;text-decoration:none;font:20px Brand;letter-spacing:.03em;color:#081829;background:#ffc34d;border-radius:10px;padding:12px 22px}
+a:hover{background:#ffdb86}a:active{transform:translateY(2px)}small{display:block;margin-top:14px;color:#465d73;font-weight:600}
+#hint{margin:18px 0 0}#status{color:#57e6d6;display:inline-block;background:#112d40;border:1px solid #215766;font:16px Brand;padding:6px 11px;border-radius:7px}
+#status[data-state="error"]{color:#ff967c}#status[data-state="busy"]{color:#ffcb67}
+@media(max-width:650px){article{grid-template-columns:1fr}aside{grid-row:1}img{width:220px}section{padding:20px 24px}header{font-size:14px}}
+</style></head><body>
+<main><header><strong>ECHO <em>HEIST</em></strong> WINDOWS &nbsp; / &nbsp; UNITY PREVIEW</header>
+<article><section><span id="status" role="status">CONNECTING</span>
+<h1>Play on your phone</h1>
+<p>Connect to this PC’s Wi-Fi. Scan the code with your phone’s camera, open Safari or Chrome and turn sideways.</p>
+<div class="row"><a href="/play/?key=TOKEN" target="_blank" rel="noopener">PLAY ON THIS PC ↗</a><span id="players"></span></div>
+<p id="hint">Keep the preview terminal open. Changes reload automatically after Unity finishes building.</p>
+</section><aside><img src="/qr.png" alt="Scan to open the Unity player"><small>IPHONE &nbsp; / &nbsp; ANDROID</small></aside></article>
+<footer><span>Local network only &nbsp; · &nbsp; ADDRESS</span><span>Stop with Ctrl+C or Stop Echo Heist.cmd</span></footer></main>
+<script>
+async function statusCheck(){
+  const tag=document.querySelector('#status');
+  try{
+    const info=await (await fetch('/status',{cache:'no-store'})).json();
+    if(info.session && info.session!=='SESSION_ID'){location.reload();return}
+    tag.dataset.state=info.state;tag.textContent=info.title;
+    document.querySelector('#players').textContent=info.phones+' LAN device'+(info.phones===1?'':'s');
+    document.querySelector('#hint').textContent=info.hint;
+  }catch{tag.dataset.state='error';tag.textContent='PREVIEW STOPPED'}
+}
+statusCheck();setInterval(statusCheck,2000)
+</script></body></html>
