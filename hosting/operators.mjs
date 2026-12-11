@@ -9,7 +9,8 @@ export function staff(origin){
     if(!/^[A-F0-9]{64}$/.test(fingerprint))return [];
     const isolated=['127.0.0.1','localhost'].includes(origin.hostname) ||
       origin.origin==='https://staging.echo.invalid' && process.env.ECHO_ISOLATED_TEST==='1';
-    return [{id:'bootstrap',digest:fingerprint,roles:isolated?roleNames:['analyst'],fingerprint}];
+    // A missing or cleared live configuration must not silently downgrade MFA.
+    return isolated?[{id:'bootstrap',digest:fingerprint,roles:roleNames,fingerprint}]:[];
   }
   const users=JSON.parse(raw);
   if(!Array.isArray(users)||!users.length||users.length>40)throw Error('Invalid operator list');

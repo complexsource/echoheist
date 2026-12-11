@@ -90,7 +90,7 @@ namespace EchoHeist
                 using(var sha=System.Security.Cryptography.SHA256.Create())
                     proofLink=origin+"/access?device="+Hex(sha.ComputeHash(Encoding.UTF8.GetBytes(proofSecret)));
             }
-            Application.OpenURL(proofLink);
+            OpenGamePage(proofLink);
         }
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern string EchoServer();
@@ -136,6 +136,9 @@ namespace EchoHeist
         }
         void ClubTick(){
             CheckEntry();
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if(entryAction!=null)return;
+#endif
             if(!OnlineAllowed)return;
             if(!Joined || busy || Time.unscaledTime<nextSync || page!=Page.Home && page!=Page.Club)return;
             if(refresh || Time.unscaledTime>refreshAt){if(safety==SafetyView.Closed && confirm=="")Sync();return;}

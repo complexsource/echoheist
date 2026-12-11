@@ -27,3 +27,13 @@ button{border:0;border-radius:10px;background:#ffc34c;color:#071329;font:26px Di
 @keyframes glow{from{opacity:.4;transform:rotate(45deg) translateY(7%)}to{opacity:1;transform:rotate(45deg) translateY(-7%)}}
 @media(prefers-reduced-motion:reduce){.seal,.seal i,.seal i:last-child{animation:none}}
 .audio-notice{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);background:#071329ed;color:#fff;border-radius:.6em;padding:.48em 1em;pointer-events:none;font:clamp(14px,2.4vw,24px) Display;white-space:nowrap}
+#crew-entry{width:min(420px,92vw);max-height:90dvh;overflow:auto;border:1px solid #41728a;border-radius:19px;background:#0b1c35;color:#f2f8ff;padding:clamp(16px,4vh,30px);box-shadow:0 16px 60px #0008;font:18px Body,system-ui}
+#crew-entry::backdrop{background:#020915be}
+#crew-entry small{display:block;letter-spacing:.12em;font:18px Display,sans-serif;color:#6ff2dc}
+#crew-entry label{display:block;margin:.65em 0 .4em}
+#crew-entry input{width:100%;padding:12px;border:1px solid #587793;border-radius:10px;background:#061228;color:white;font:18px Body,system-ui;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;touch-action:manipulation}
+#crew-entry div{display:flex;gap:12px}
+#crew-entry button{flex:1;min-height:46px;font-size:22px;padding:.45em .7em}
+#crew-entry button[type=button]{background:#203959;color:#eaf4ff}
+#crew-entry :focus-visible{outline:2px solid #6ff2dc;outline-offset:2px}
+#crew-entry a{display:block;color:#6ff2dc;overflow-wrap:anywhere;padding:12px 0}

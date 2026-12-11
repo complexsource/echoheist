@@ -640,9 +640,10 @@ with sync_playwright() as p:
         tap(1380,410,15,680);tap(1380,559,15,680);tap(1400,285,15,400)
         assert call("privacy")["social"] and call("privacy")["rankings"]
         tap(524,320,15,650);assert call("me")["avatar"]==1
-        page.remove_listener("dialog",dismiss)
-        page.once("dialog",lambda d:d.accept("Nova 16"))
-        tap(1200,295,15,850);page.on("dialog",dismiss)
+        tap(1200,295,15,450)
+        page.locator("#crew-value").fill("Nova 16")
+        page.get_by_role("button",name="Continue").tap()
+        page.wait_for_timeout(850)
         assert call("me")["name"]=="Nova 16"
         tap(214,291,15)
         tap(1320,320,15,1650);capture("crew-season")
@@ -701,9 +702,10 @@ with sync_playwright() as p:
         second.wait_for_timeout(1750)
         for x,y in [(224,848),(205,806)]:
             second.touchscreen.tap(*coords(x,y));second.wait_for_timeout(500)
-        second.once("dialog",lambda d:d.accept(code))
+        second.touchscreen.tap(*coords(1244,695))
+        second.locator("#crew-value").fill(code)
         with second.expect_response(lambda r:r.url.endswith("/api/save") and r.request.method=="GET",timeout=25000) as restored:
-            second.touchscreen.tap(*coords(1244,695))
+            second.get_by_role("button",name="Continue").tap()
         assert restored.value.json()["Credits"]==first+10
         second.wait_for_timeout(1050)
         second.screenshot(path=out/"crew-linked.png",scale="css")

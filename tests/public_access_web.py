@@ -65,8 +65,12 @@ def test(engine, browser, pack):
         };
     }""")
     page.on("pageerror",lambda exc:issues.append(str(exc)))
-    page.on("console",lambda m:issues.append(m.text[:180]) if m.type=="error" and "403" not in m.text else None)
-    page.on("dialog",lambda d:d.accept("A"*20) if d.type=="prompt" else d.dismiss())
+    def console(m):
+        if m.type=="error" and "403" not in m.text:
+            issues.append(m.text[:180])
+            print("Console",m.text[:230],m.location,flush=True)
+    page.on("console",console)
+    page.on("dialog",lambda d:(issues.append(d.type),d.dismiss()))
     page.goto(ORIGIN+"/",wait_until="domcontentloaded")
     try:
         page.wait_for_selector("#loading[hidden]",state="attached",timeout=45000)
@@ -92,13 +96,35 @@ def test(engine, browser, pack):
     tap(752,560)
     for _ in range(25):
         if challenge:break
+        if page.locator("#crew-entry a").count():
+            await_link=page.locator("#crew-entry a")
+            await_link.tap()
         page.wait_for_timeout(200)
     assert len(challenge)==1 and len(challenge[0])==64,(calls,issues)
     for child in context.pages:
         if child!=page:child.close()
     page.bring_to_front()
     page.wait_for_timeout(700)
+    # Exercise the direct-link fallback when the browser blocks scripted tabs.
+    page.evaluate("window.open=()=>null")
+    tap(752,560)
+    link=page.locator("#crew-entry a")
+    assert urlsplit(link.get_attribute("href")).hostname=="crew.example.invalid"
+    assert parse_qs(urlsplit(link.get_attribute("href")).query)["device"]==challenge
+    page.get_by_role("button",name="Back to game").tap()
+    page.wait_for_timeout(420)
     tap(1231,569)
+    field=page.locator("#crew-value")
+    field.fill("B"*20)
+    page.get_by_role("button",name="Cancel").tap()
+    page.wait_for_timeout(400)
+    assert calls==["/api/access/status"]*2,calls
+    tap(1231,569)
+    assert field.input_value()==""
+    field.fill("A"*20)
+    page.screenshot(path=ROOT/f"Builds/Release100/verification-{engine}.png",scale="css")
+    page.get_by_role("button",name="Continue").tap()
+    page.wait_for_timeout(950)
     assert calls==["/api/access/status"]*2+["/api/access/activate"],calls
     submitted=page.evaluate("window.activation")
     assert submitted["code"]=="A"*20

@@ -13,9 +13,12 @@ namespace EchoHeist {
         const string AlertKey="echo.daily.reminder";
         bool reminders;
         string entryAction;
+#if !UNITY_WEBGL || UNITY_EDITOR
         TouchScreenKeyboard keyboard;
+#endif
 #if UNITY_WEBGL && !UNITY_EDITOR
-        [DllImport("__Internal")] static extern string EchoAsk(string label);
+        [DllImport("__Internal")] static extern void EchoAsk(string action,string label);
+        [DllImport("__Internal")] static extern string EchoReadEntry();
         [DllImport("__Internal")] static extern void EchoShare(string text);
         [DllImport("__Internal")] static extern string EchoAccess(string key,string value,int write);
 #elif UNITY_IOS && !UNITY_EDITOR
@@ -70,7 +73,10 @@ namespace EchoHeist {
         void Ask(string action,string caption){
             if(busy)return;
 #if UNITY_WEBGL && !UNITY_EDITOR
-            Entered(action,EchoAsk(caption)??"");
+            if(entryAction!=null)return;
+            entryAction=action;
+            WebGLInput.captureAllKeyboardInput=false;
+            EchoAsk(action,caption);
 #else
             entryAction=action;
             keyboard=TouchScreenKeyboard.Open("",action=="email"?TouchScreenKeyboardType.EmailAddress:TouchScreenKeyboardType.ASCIICapable,false,false,
@@ -78,9 +84,18 @@ namespace EchoHeist {
 #endif
         }
         void CheckEntry(){
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if(entryAction==null)return;
+            string answer=EchoReadEntry();
+            if(answer==null)return;
+            WebGLInput.captureAllKeyboardInput=true;
+            string action=entryAction;entryAction=null;
+            if(page==Page.Club)Entered(action,answer);
+#else
             if(keyboard==null || keyboard.status==TouchScreenKeyboard.Status.Visible)return;
             if(keyboard.status==TouchScreenKeyboard.Status.Done && page==Page.Club)Entered(entryAction,keyboard.text);
             keyboard=null;
+#endif
         }
         void ShareGame(bool invite){
             string value=invite&&Ready?"Join my Echo Heist crew with ID "+me.id:
@@ -101,9 +116,14 @@ namespace EchoHeist {
             GUIUtility.systemCopyBuffer=value;banner="Copied to clipboard";
 #endif
         }
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")] static extern void OpenGamePage(string url);
+#else
+        static void OpenGamePage(string url)=>Application.OpenURL(url);
+#endif
         void RateGame(){
             string url=Application.platform==RuntimePlatform.IPhonePlayer?config.storeIOS:config.storeAndroid;
-            if(!string.IsNullOrEmpty(url)&&url.StartsWith("https://"))Application.OpenURL(url);
+            if(!string.IsNullOrEmpty(url)&&url.StartsWith("https://"))OpenGamePage(url);
             else banner="Ratings open when the game is listed in stores.";
         }
         void ReportMedals(){

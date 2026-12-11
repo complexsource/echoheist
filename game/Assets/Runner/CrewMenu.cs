@@ -83,7 +83,7 @@ namespace EchoHeist
                 bool enter=verify && proofSecret!="";
                 if(Button(1002,529,460,78,enter?"ENTER CODE":"PRIVACY & HELP",false,30)){
                     if(enter)Ask("admit","Private verification code");
-                    else Application.OpenURL(config.publicGame.TrimEnd('/')+"/privacy");
+                    else OpenGamePage(config.publicGame.TrimEnd('/')+"/privacy");
                 }
                 if(enter)Mid(477,611,1062,52,"Return with your private code within three minutes.",27,Mint);
             }
@@ -259,7 +259,7 @@ namespace EchoHeist
             }
             if(signIn){
                 if(signInLink!=""){
-                    if(Button(609,411,787,86,"OPEN SECURE SIGN-IN",true,32))Application.OpenURL(signInLink);
+                    if(Button(609,411,787,86,"OPEN SECURE SIGN-IN",true,32))OpenGamePage(signInLink);
                 }else Mid(452,406,1114,70,"RETURN WITH YOUR ONE-TIME CODE",40,Mint);
                 if(Button(477,521,510,84,"LINK ACCOUNT"))Ask("link","Provider code");
                 if(Button(1004,521,531,84,"RESTORE ACCOUNT"))Ask("restore","Provider code");

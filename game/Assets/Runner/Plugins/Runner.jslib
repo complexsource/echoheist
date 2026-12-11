@@ -20,7 +20,7 @@ mergeInto(LibraryManager.library, {
   },
   EchoServer__deps: ['$echoAlloc'],
   EchoAccess__deps: ['$echoAlloc'],
-  EchoAsk__deps: ['$echoAlloc'],
+  EchoReadEntry__deps: ['$echoAlloc'],
   EchoServer: function(){
     var url=window.echoHub?location.origin:"";
     return echoAlloc(url);
@@ -30,10 +30,19 @@ mergeInto(LibraryManager.library, {
     if(write)localStorage.setItem(key,UTF8ToString(v));
     return echoAlloc(localStorage.getItem(key)||"");
   },
-  EchoAsk: function(caption){return echoAlloc(window.prompt(UTF8ToString(caption),"")||"");},
+  OpenGamePage: function(url){
+    window.echoPlayer.openPage(UTF8ToString(url));
+  },
+  EchoAsk: function(action,caption){
+    window.echoPlayer.ask(UTF8ToString(action),UTF8ToString(caption));
+  },
+  EchoReadEntry: function(){
+    var value=window.echoPlayer.readEntry();
+    return value===null?0:echoAlloc(value);
+  },
   EchoShare: function(message){
     var value=UTF8ToString(message);
-    var fallback=function(){ window.prompt("Copy to share",value); };
+    var fallback=function(){ window.echoPlayer.ask("share","Copy to share",value); };
     if(navigator.share)navigator.share({text:value}).catch(function(e){if(e.name!=="AbortError")fallback();});
     else fallback();
   },

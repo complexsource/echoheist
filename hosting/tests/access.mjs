@@ -41,6 +41,14 @@ globalThis.fetch=async (url,options)=>{
  return Response.json({id_token});
 };
 const {query,hash,now}=await import('./db.mjs');
+const {staff}=await import('./operators.mjs');
+const operators=process.env.ECHO_OPERATORS;
+delete process.env.ECHO_OPERATORS;
+assert.deepEqual(staff(new URL('https://echoheist.cxsource.tech')),[]);
+process.env.ECHO_OPERATORS='[]';
+assert.throws(()=>staff(new URL('https://echoheist.cxsource.tech')));
+process.env.ECHO_OPERATORS=operators;
+console.log('PASS no public key-only fallback with missing or malformed operator settings');
 const {changePolicy,policy}=await import('./launch.mjs');
 const set=async (other={})=>changePolicy({revision:(await policy()).revision,reason:'Controlled adult eligibility test',
  settings:{accounts:true,social:false,events:false,countries:['IN','US'],minimumAge:18,...other}},'safety');

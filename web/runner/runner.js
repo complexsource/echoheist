@@ -188,5 +188,72 @@ window.echoPlayer=(()=>{
     };
     document.head.appendChild(script);
   }
-  return {boot,feedback,bank,mix,status:{}};
+  // A synchronous prompt can re-enter the Unity player loop in mobile WebKit.
+  // Return the completed value once, on the next normal Unity update.
+  let answer=null;
+  function readEntry(){const result=answer;answer=null;return result;}
+  function ask(action,caption,text=''){
+    if(document.getElementById('crew-entry'))return;
+    answer=null;
+    const box=document.createElement('dialog'),share=action==='share';
+    box.id='crew-entry';
+    box.setAttribute('aria-labelledby','crew-caption');
+    box.innerHTML='<form><small>ECHO HEIST / CREW</small><label id="crew-caption" for="crew-value"></label>'+
+      '<input id="crew-value" autofocus spellcheck="false" autocapitalize="off" autocorrect="off">'+
+      '<div><button type="button">Cancel</button><button type="submit">Continue</button></div></form>';
+    box.querySelector('label').textContent=caption;
+    const input=box.querySelector('input'),cancel=box.querySelector('[type=button]');
+    input.type=action==='email'?'email':share||action==='name'||action==='friend'?'text':'password';
+    input.autocomplete=input.type==='password'?'one-time-code':action==='email'?'email':'off';
+    input.maxLength=action==='email'?254:action==='name'?16:40;
+    input.required=!share;
+    input.value=text;
+    if(share){
+      input.readOnly=true;
+      cancel.hidden=true;
+      box.querySelector('[type=submit]').textContent='Done';
+    }
+    function finish(value){
+      input.value='';
+      box.close();box.remove();
+      if(!share)answer=value;
+      canvas.focus({preventScroll:true});
+    }
+    cancel.onclick=()=>finish('');
+    box.oncancel=e=>{e.preventDefault();finish('');};
+    box.querySelector('form').onsubmit=e=>{e.preventDefault();finish(input.value.trim());};
+    for(const type of ['keydown','keyup','pointerdown','pointerup','touchstart','touchend'])
+      box.addEventListener(type,e=>e.stopPropagation());
+    document.body.appendChild(box);
+    box.showModal();
+    if(share)input.select();
+  }
+  function openPage(value){
+    const target=new URL(value,location.href);
+    if(target.protocol!=='https:' && target.origin!==location.origin)return;
+    // WebKit can synchronously deliver a new Unity frame during window.open.
+    // Let the current frame finish before changing tabs.
+    setTimeout(()=>{
+      const tab=window.open('about:blank','_blank');
+      if(tab){
+        tab.opener=null;
+        tab.location.replace(target.href);
+        return;
+      }
+      // A real link also works when the browser requires another user gesture.
+      if(document.getElementById('crew-entry'))return;
+      const box=document.createElement('dialog');
+      box.id='crew-entry';
+      box.innerHTML='<small>ECHO HEIST / CREW</small><label>Open in a new tab</label>'+
+        '<a target="_blank" rel="noopener noreferrer">Continue</a><div><button type="button">Back to game</button></div>';
+      const link=box.querySelector('a');
+      link.href=target.href;
+      link.textContent='Continue to '+target.hostname;
+      box.onclose=()=>{box.remove();canvas.focus({preventScroll:true});};
+      box.querySelector('button').onclick=()=>box.close();
+      link.onclick=()=>setTimeout(()=>box.close(),0);
+      document.body.appendChild(box);box.showModal();
+    },0);
+  }
+  return {boot,feedback,bank,mix,ask,readEntry,openPage,status:{}};
 })();
