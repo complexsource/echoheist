@@ -45,8 +45,11 @@ export function endpoints(configured) {
         }
       }
       if(from && from!==requestOrigin && !req.path.startsWith('/callback/'))return res.sendStatus(403);
-      if(hosted && !apiHost && req.method==='GET' && /^\/signin\/(Google|Apple)$/.test(req.path))
-        return res.redirect(302,api.origin+req.path);
+      if(hosted && !apiHost && req.method==='GET' && /^\/signin\/(Google|Apple)$/.test(req.path)){
+        const target=new URL(req.path,api);
+        if(typeof req.query.start==='string'&&/^[A-F0-9]{64}$/.test(req.query.start))target.searchParams.set('start',req.query.start);
+        return res.redirect(302,target.href);
+      }
     }
     next();
   }

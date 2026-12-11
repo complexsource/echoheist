@@ -71,8 +71,9 @@ button{background:#ffc859;border:none;color:#091328;font-weight:750;cursor:point
 label{display:block;margin:1em 0}form,nav{padding:clamp(16px,3vw,25px);margin:26px 0 15px;border:1px solid #385770;background:#0a2037;border-radius:19px}nav{display:flex;flex-wrap:wrap;gap:10px 19px}code{color:#ffc859;font-size:1.35rem}
 </style><main><header><span>ECHO <strong>HEIST</strong></span><small>CXSOURCE</small></header><h1>${title}</h1>`;
 }
-export function screen(res,heading,body){
-  res.set({'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
+export function screen(res,heading,body,verification=false){
+  const destination=verification&&config?' '+issuer:'';
+  res.set({'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'"+destination+"; base-uri 'none'",
     'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'}).type('html').send(documentHead(heading)+body+'</main></html>');
 }
 export function accessRoutes(backend,policy,limit){
@@ -82,7 +83,7 @@ export function accessRoutes(backend,policy,limit){
   r.get('/api/access/status',limit(30),async(req,res)=>{
     const p=await status();
     const g=await admission(req,p),rule=g&&p.rules[g.country];
-    res.json({accountAccess:p.accountAccess,active:!!g,minimumAge:p.minimumAge,countries:p.countries,
+    res.json({accountAccess:p.accountAccess,active:!!g,minimumAge:rule?.minimumAge??p.minimumAge,countries:p.countries,
       socialAccess:!!rule?.social,eventAccess:!!rule?.events});
   });
   r.get('/access',limit(20),async(req,res)=>{
@@ -93,7 +94,7 @@ export function accessRoutes(backend,policy,limit){
       '<p>Our age service returns an age threshold, country and private reference. Echo Heist does not ask for a birth date or ID image. Friends and rankings start off.</p>'+
       '<form method="post" action="/access/begin"><input type="hidden" name="device" value="'+device+'">'+
       '<label>Country or region <select name="country" required><option value="">Choose</option>'+p.countries.map(c=>'<option value="'+c+'">'+c+' · '+p.rules[c].minimumAge+'+</option>').join('')+'</select></label>'+
-      '<label><input type="checkbox" required name="accept" value="yes"> I have read the <a target="_blank" href="/privacy">privacy notice</a> and accept the <a target="_blank" href="/terms">terms</a>.</label><button>Continue to age check</button></form><p>Close this window to stay offline.</p>');
+      '<label><input type="checkbox" required name="accept" value="yes"> I have read the <a target="_blank" href="/privacy">privacy notice</a> and accept the <a target="_blank" href="/terms">terms</a>.</label><button>Continue to age check</button></form><p>Close this window to stay offline.</p>',true);
   });
   r.post('/access/begin',limit(8),form,async(req,res)=>{
     const p=await status(),{device,country,accept}=req.body||{};
@@ -161,7 +162,9 @@ export function accessRoutes(backend,policy,limit){
       }
       const session=await login(q,id);
       await bindSession(q,session.token,{...g,authority:hash(issuer),expires:now()+30*86400});
-      return session;
+      const rule=p.rules[g.country];
+      return {...session,active:true,accountAccess:true,minimumAge:rule.minimumAge,
+        socialAccess:rule.social,eventAccess:rule.events};
     });
     res.json(result);
   });

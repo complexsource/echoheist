@@ -24,6 +24,8 @@ export function admin(rules,origin,limit) {
     }
     next();
   });
+  // Reveal only which inputs the sign-in screen requires, never an operator identifier.
+  api.get('/data/login',(_req,res)=>res.json({mfaRequired:operators.every(o=>!!o.totpHex)}));
   api.post('/data/login',limit(8),async(req,res)=>{
     const {fingerprint,id,totpHex}=await verifyOperator(operators,req.body?.key,req.body?.code,now());
     const token=key(),method=!totpHex?'key':req.body.code.length===20?'recovery':'authenticator';

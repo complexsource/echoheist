@@ -50,7 +50,8 @@ const decide=async (fields,status)=>call('/api/access/decision',status,{assertio
 async function enroll(){
  address++;
  const verifier=bytes(32),device=hash(verifier);
- await call('/access?device='+device);
+ const accessPage=await call('/access?device='+device);
+ assert(accessPage.h['content-security-policy'].includes("form-action 'self' "+issuer+";"));
  await call('/access/begin',403,'device='+device+'&country=US&accept=yes',form);
  const start=await call('/access/begin',303,'device='+device+'&country=IN&accept=yes',form);
  const cookie=start.h['set-cookie'][0].split(';')[0];
@@ -62,10 +63,12 @@ async function enroll(){
  const code=html.raw.match(/<code>([0-9A-F]{20})<\/code>/)[1];
  assert(!(await call('/access/return',200,null,{Cookie:cookie})).raw.includes(code));
  await call('/api/access/activate',403,{code,verifier:bytes(32)});
- const {token}= (await call('/api/access/activate',200,{code,verifier})).json();
+ const {token,...access}= (await call('/api/access/activate',200,{code,verifier})).json();
  await call('/api/access/activate',403,{code,verifier});
  const auth={Authorization:'Bearer '+token};
- assert((await call('/api/access/status',200,null,auth)).json().active);
+ const status=(await call('/api/access/status',200,null,auth)).json();
+ assert(status.active);
+ for(const field of ['active','accountAccess','socialAccess','eventAccess','minimumAge'])assert.equal(access[field],status[field]);
  return auth;
 }
 for(const page of ['/privacy','/terms','/cookies','/community','/support','/delete-account/'])assert((await call(page)).raw.includes('Echo Heist'));
@@ -75,6 +78,7 @@ await call('/api/guest',403,{age:99,country:'IN'});
 await call('/api/me',403);
 const first=await enroll();
 await call('/api/me',200,null,first);
+await call('/api/guest/',403,{},first);
 await call('/api/board?level=1&mode=1&kind=campaign',403,null,first);
 await call('/api/checkin',403,{},first);
 await set({social:true,events:true,overrides:{IN:{minimumAge:21,social:false,events:true}}});
@@ -92,6 +96,7 @@ for(const name of ['Google','Apple']){
  const params=new URL(redirect.h.location).searchParams;
  assert.equal(params.get('redirect_uri'),origin+'/callback/'+name);
  assert(params.get('state')&&params.get('nonce'));
+ assert.equal(params.get('scope'),name==='Google'?'openid':null);
  if(name==='Google')assert.equal(params.get('code_challenge_method'),'S256');
  await call(start,403);
  const cookie=redirect.h['set-cookie'][0].split(';')[0];

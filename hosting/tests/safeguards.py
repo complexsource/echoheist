@@ -129,6 +129,8 @@ def exercise(req, headers, account, auth, docker, app, key):
     assert public("GET","/signin/Google")[0] == 403
     assert public("GET",page)[0] == 200
     login="/admin/data/login"
+    assert json.loads(public("GET",login)[1])=={"mfaRequired":True}
+    assert json.loads(req("GET",login)[1])=={"mfaRequired":False}
     hdr={"X-Echo-Admin":"1"}
     creds={"key":admin_secret}
     assert public("POST",login,creds,hdr)[0]==401

@@ -54,7 +54,7 @@ export function releaseGuard(origin) {
     if(req.method==='GET' && path==='/api/privacy')return next();
     const current=await policy(),p=sandbox?current:effective(current);
     if(!sandbox){
-      if(!p.accountAccess||path==='/api/guest')return res.status(403).json({error:'private_play'});
+      if(!p.accountAccess||/^\/api\/guest\/?$/i.test(path))return res.status(403).json({error:'private_play'});
       // Browser OAuth navigations carry single-use, device-bound start and state tickets.
       if(req.method==='GET'&&/^\/(signin|callback)\/(Google|Apple)$/.test(path))return next();
       req.grant=await admission(req,p);
@@ -84,7 +84,7 @@ export function privacy(origin,limit){
     '<form method="post" action="/delete-account/"><label>Recovery code<input type="password" autocomplete="off" required name="code" maxlength="32" minlength="32" pattern="[a-fA-F0-9]{32}"></label>'+
     '<label><input type="checkbox" required name="confirm" value="yes"> I understand that I cannot undo this.</label><button>Delete online account</button></form></main></html>'));
   router.get('/withdraw',(req,res)=>res.type('html').send(head+
-    '<h1>Stop sharing</h1><p>Remove friend links and invitations, stop sharing replays and hide your scores from rankings. This keeps your cloud save, scores and block list. People may already have copies of previously shared information.</p>'+
+    '<h2>Stop sharing</h2><p>Remove friend links and invitations, stop sharing replays and hide your scores from rankings. This keeps your cloud save, scores and block list. People may already have copies of previously shared information.</p>'+
     '<form method="post" action="/delete-account/withdraw"><label>Recovery code<input type="password" autocomplete="off" required name="code" maxlength="32" minlength="32" pattern="[a-fA-F0-9]{32}"></label>'+
     '<label><input type="checkbox" required name="confirm" value="yes"> Remove my friend links and stop sharing.</label><button>Stop sharing</button></form></main></html>'));
   router.post('/withdraw',limit(5),urlencoded({extended:false,limit:1024,parameterLimit:2}),async(req,res)=>{
@@ -96,7 +96,7 @@ export function privacy(origin,limit){
       check(p);
       await setSharing(q,p.id,null);
     });
-    res.type('html').send(head+'<h1>Sharing stopped</h1><p>Your progress remains on your account.</p></main></html>');
+    res.type('html').send(head+'<h2>Sharing stopped</h2><p>Your progress remains on your account.</p></main></html>');
   });
   router.post('/',limit(5),urlencoded({extended:false,limit:1024,parameterLimit:2} ),async(req,res)=>{
     check(req.headers.origin===origin.origin,403);
@@ -104,8 +104,8 @@ export function privacy(origin,limit){
     check(confirm==='yes' && typeof code==='string' && /^[0-9a-f]{32}$/i.test(code));
     const removed=await query('DELETE FROM players WHERE recovery=? AND recoveryUntil>=?',[hash(code.toUpperCase()),now()]);
     res.status(removed.affectedRows?200:400).type('html').send(head+(removed.affectedRows?
-      '<h1>Account deleted</h1><p>Your online progress and active sessions have been removed.</p>':
-      '<h1>Code unavailable</h1><p>The recovery code is invalid, has expired or has already been used.</p><a href="/delete-account/">Try again</a>')+'</main></html>');
+      '<h2>Account deleted</h2><p>Your online progress and active sessions have been removed.</p>':
+      '<h2>Code unavailable</h2><p>The recovery code is invalid, has expired or has already been used.</p><a href="/delete-account/">Try again</a>')+'</main></html>');
   });
   return router;
 }

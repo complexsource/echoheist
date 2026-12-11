@@ -19,7 +19,7 @@ def check(path, status=200, method='GET'):
         connection.close()
 
 if __name__ == '__main__':
-    from origins import verify, live
+    from origins import verify, live, API
     verify(live)
     headers, data = check('/health')
     assert json.loads(data) == {'game': 'Echo Heist', 'version': '1.0.0', 'rules': 7}
@@ -37,6 +37,19 @@ if __name__ == '__main__':
     for page in ['/delete-account/','/delete-account/withdraw']:
         headers,body=check(page)
         assert b'<form' in body and 'no-store' in headers.get('Cache-Control','')
+    for page in ['/privacy','/terms','/cookies','/community','/support']:
+        headers,body=check(page)
+        assert b'CXSOURCE' in body and b'echoheist@cxsource.tech' in body and 'no-store' in headers.get('Cache-Control','')
+    print('PASS player policies, support, account deletion and withdrawal')
+    status,body,headers=live(API,'GET','/api/access/status',{'Origin':'https://'+HOST})
+    assert status==200 and 'no-store' in headers.get('Cache-Control','')
+    settings=json.loads(body)
+    assert all(settings[k] is False for k in ('accountAccess','active','socialAccess','eventAccess')),settings
+    assert not settings['countries']
+    print('PASS private guest rollout, public accounts, sharing and events paused')
+    headers,body=check('/admin/data/login')
+    assert json.loads(body)=={'mfaRequired':True} and 'no-store' in headers.get('Cache-Control','')
+    print('PASS live administrator sign-in requires MFA')
     headers,_=check('/api/me',403)
     assert 'no-store' in headers.get('Cache-Control','')
     for path in ['/admin/data/overview', '/admin/data/players']:

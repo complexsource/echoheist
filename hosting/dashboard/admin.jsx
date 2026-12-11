@@ -28,13 +28,17 @@ async function request(path,body){
 function Brand(){return <div className="brand"><img src="/icon.png" alt=""/><div>Echo Heist<small>Operations</small></div></div>}
 function Access({onLogin}){
  const [error,fail]=useState(''),[wait,set]=useState(false),[backup,useBackup]=useState(false);
+ const [mfa,requireCode]=useState(null);
+ useEffect(()=>{request('login').then(r=>requireCode(r.mfaRequired)).catch(()=>{});},[]);
  return <main className="entry"><form className="panel" onSubmit={async e=>{
    e.preventDefault();set(true);
-   try{await request('login',{key:e.target.elements.secret.value.trim(),code:e.target.elements.code.value.trim()});onLogin()}catch(err){fail(err.message)}finally{set(false)}
+   try{await request('login',{key:e.target.elements.secret.value.trim(),code:e.target.elements.code?.value.trim()||''});onLogin()}catch(err){fail(err.message)}finally{set(false)}
  }}>
   <Brand/><h1>Admin sign in</h1><label>Access key<input required autoFocus type="password" name="secret" autoComplete="current-password"/></label>
-  <label>{backup?'Single-use recovery code':'Authenticator code'}<input key={String(backup)} name="code" required={backup} type={backup?'password':'text'} inputMode={backup?'text':'numeric'} pattern={backup?'[A-Fa-f0-9]{20}':'[0-9]{6}'} maxLength={backup?20:6} autoComplete="one-time-code" placeholder={backup?'20 characters':'6 digits for MFA accounts'}/></label>
-  <button type="button" onClick={()=>{useBackup(!backup);fail('')}}>{backup?'Use authenticator':'Use a recovery code'}</button>
+  {mfa===false?<p>Key-only access. Authenticator setup is inactive.</p>:<>
+  {mfa===true&&<p>{backup?'A recovery code can be used only once. It closes your other sessions.':'MFA required. Use your new access key and a fresh code from your authenticator.'}</p>}
+  <label>{backup?'Single-use recovery code':'Authenticator code'}<input key={String(backup)} name="code" required={backup||mfa===true} type={backup?'password':'text'} inputMode={backup?'text':'numeric'} pattern={backup?'[A-Fa-f0-9]{20}':'[0-9]{6}'} maxLength={backup?20:6} autoComplete="one-time-code" placeholder={backup?'20 characters':'6 digits'}/></label>
+  <button type="button" onClick={()=>{useBackup(!backup);fail('')}}>{backup?'Use authenticator':'Use a recovery code'}</button></>}
   {error&&<p role="alert">{error}</p>}<button className="primary" disabled={wait}>{wait?'Checking…':'Open dashboard'}</button>
   <a href="/">Go to the game <Icon name="launch"/></a>
  </form></main>

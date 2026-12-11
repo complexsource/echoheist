@@ -42,8 +42,9 @@ export function providers(origin) {
       const rotated=await query('UPDATE sign_in_codes SET digest=?,expires=? WHERE digest=? AND provider=? AND subject IS NULL AND expires>?',
         [hash(state),now()+300,hash(start),name,now()]);
       check(rotated.affectedRows===1,403);
-      const params=new URLSearchParams({client_id:id,redirect_uri:redirect,response_type:'code',scope:'openid',state,nonce,response_mode:'query'});
+      const params=new URLSearchParams({client_id:id,redirect_uri:redirect,response_type:'code',state,nonce,response_mode:'query'});
       if(name==='Google'){
+        params.set('scope','openid');
         params.set('code_challenge_method','S256');
         params.set('code_challenge',Buffer.from(hash(verifier),'hex').toString('base64url'));
       }

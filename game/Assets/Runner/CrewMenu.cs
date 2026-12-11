@@ -297,7 +297,8 @@ namespace EchoHeist
             if(action=="admit" && proofSecret!=""){
                 bool returning=Joined;
                 Call("access/activate","POST",JsonUtility.ToJson(new Form{code=value.ToUpperInvariant(),verifier=proofSecret}),(s,r)=>{
-                    proofSecret=proofLink="";admission.active=true;InitDevice();
+                    admission=JsonUtility.FromJson<Admission>(s);
+                    proofSecret=proofLink="";InitDevice();
                     if(!returning){Grant(s,true);return;}
                     // Re-verifying this device must preserve unsent scores and the local save revision.
                     token=JsonUtility.FromJson<Reply>(s).token;WriteAccess(AccountKey+"session",token);
