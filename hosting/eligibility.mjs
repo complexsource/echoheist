@@ -9,6 +9,14 @@ import {check,hash,key,login,now,query,transaction} from './db.mjs';
 // Additional two-letter territories must be reviewed separately before activation.
 const extras=(process.env.ECHO_EXTRA_MARKETS||'').split(',').filter(s=>/^[A-Z]{2}$/.test(s));
 export const markets=[...new Set(['IN','US','GB','CA','AU',...extras])];
+// Publisher rollout is separate from verified-adult access. These sessions can only back up solo progress.
+export const googleSavesOpen=()=>process.env.ECHO_GOOGLE_PRIVATE_SAVES==='1' && !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET;
+export async function googleSaveSession(req){
+  const token=req.get('authorization')?.match(/^Bearer ([A-F0-9]{64})$/)?.[1];
+  if(!token)return false;
+  const rows=await query('SELECT 1 FROM google_save_sessions g JOIN sessions s ON s.hash=g.session_hash WHERE s.hash=? AND s.expires>?',[hash(token),now()]);
+  return rows.length>0;
+}
 const hex=(v,n=64)=>typeof v==='string'&&v.length===n&&/^[A-F0-9]+$/.test(v);
 const notice=1,issuer=process.env.ECHO_AGE_ISSUER;
 function settings(){
@@ -96,6 +104,10 @@ export function accessRoutes(backend,policy,limit){
   const form=urlencoded({extended:false,limit:1024,parameterLimit:5});
   const unavailable=res=>screen(res,'Play as a guest','<p>Online access is unavailable. Your campaign and rewards stay on this device. Return to the game to keep playing.</p>');
   r.get('/api/access/status',limit(30),async(req,res)=>{
+    if(await googleSaveSession(req)){
+      const active=googleSavesOpen();
+      return res.json({accountAccess:active,active,minimumAge:13,countries:[],socialAccess:false,eventAccess:false});
+    }
     const p=await status();
     const g=await admission(req,p),rule=g&&p.rules[g.country];
     res.json({accountAccess:p.accountAccess,active:!!g,minimumAge:rule?.minimumAge??p.minimumAge,countries:p.countries,

@@ -17,8 +17,8 @@ namespace EchoHeist
         void ChangeTab(int index){
             ClearSafety();section=index;secret=confirm="";banner="";signIn=false;offset=0;rows=Array.Empty<Row>();wardrobe=profile.Style;
             signInLink="";
-            if(OnlineAllowed && index>=1 && index<=3)ListRows();
-            if(index==5 && !OnlineAllowed)CheckAccess();
+            if(Joined && CanShare && index>=1 && index<=3)ListRows();
+            if(index==5 && Joined && !OnlineAllowed)CheckAccess();
         }
         void Portrait(float x,float y,int index,int size){
             int i=Clamp(index,0,5);
@@ -39,6 +39,8 @@ namespace EchoHeist
             if(safety!=SafetyView.Closed && Ready)SafetyPanel();
             else if(section==0)Events();
             else if(section==4)Outfits();
+            else if(!Joined)ConnectPanel();
+            else if(privateGoogle && section!=5)PrivateOnlinePanel();
             else if(!OnlineAllowed || !CanShare && section!=5)PrivacyPanel();
             else if(section==5)AccountPanel();
             else if(!Ready)ConnectPanel();
@@ -49,6 +51,49 @@ namespace EchoHeist
                 Mid(477,539,1062,58,"Invites and replay races require both players to opt in.",33,Grey);
                 if(Button(657,679,689,94,"PRIVACY & SAFETY",true,34))OpenPrivacy();
             }else Table();
+        }
+        void PrivateOnlinePanel(){
+            Panel(438,222,1142,666,Slate,26);
+            Mid(462,391,1095,92,"ONLINE COMPETITION IS PAUSED",43,White);
+            Mid(467,501,1080,70,"Play solo and keep your saves backed up with Google.",32,Grey);
+            if(Button(710,661,593,91,"MY RECORDS",true,34)){aim=profile.Mode;Show(Page.Records);}
+        }
+        void BeginGoogle(){
+            Show(Page.Google);
+            if(origin==""){googleMessage="This edition is offline. Guest progress stays on this device.";return;}
+            if(googleVerifier!="")return;
+            googleMessage="Connecting to the sign-in service…";
+            Call("google/start","POST","{\"eligible\":true}",(s,r)=>{
+                var reply=JsonUtility.FromJson<Reply>(s);
+                googleVerifier=reply.verifier;googleStart=reply.code;googleMessage="";
+                WriteAccess(AccountKey+"pending-google",DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds()+"."+googleStart+"."+googleVerifier);
+            },status=>googleMessage=status==403||status==503?"Google sign-in is currently unavailable. Your solo progress is safe.":"Could not connect. Check your connection and try again.");
+        }
+        void FinishGoogle(string code){
+            if(string.IsNullOrWhiteSpace(code)||googleVerifier=="")return;
+            Call("google/finish","POST",JsonUtility.ToJson(new Form{code=code.Trim().ToUpperInvariant(),verifier=googleVerifier}),(s,r)=>{
+                var reply=JsonUtility.FromJson<Reply>(s);
+                if(string.IsNullOrEmpty(reply.token))return;
+                googleVerifier=googleStart=googleMessage="";
+                WriteAccess(AccountKey+"pending-google","");
+                privateGoogle=true;PlayerPrefs.SetInt(AccountKey+"google-private",1);
+                admission=new Admission{active=true,accountAccess=true};
+                if(page==Page.Google){Show(Page.Club);section=5;}
+                Grant(s,reply.created);banner="Signed in with Google.";
+                PlayerPrefs.DeleteKey(GuestProgress);PlayerPrefs.Save();
+            },status=>googleMessage=status==429?"Please wait a minute before trying again.":"Check the code or start a new sign-in. Your device save is safe.");
+        }
+        void GoogleScreen(){
+            if(Header("GOOGLE SIGN-IN","Back up this device or restore a previous Echo Heist save.",Page.Home))return;
+            Panel(221,256,1230,541,Slate,26);
+            bool pending=!string.IsNullOrEmpty(googleVerifier);
+            Mid(268,319,1136,84,pending?"CONTINUE WITH GOOGLE":"YOUR GAME PROFILE",51,White);
+            Mid(263,425,1146,75,googleMessage!=""?googleMessage:pending?"Sign in in your browser, then enter the code here.":"Your campaign stays available offline.",32,Grey);
+            if(!busy && pending){
+                if(Button(339,558,480,92,"OPEN GOOGLE",true,35))OpenGamePage(origin+"/signin/Google?start="+googleStart);
+                if(Button(849,558,480,92,"ENTER CODE",false,35))Ask("google","Code from Google sign-in");
+                if(Button(569,686,535,70,"START AGAIN",false,29)){googleVerifier=googleStart="";BeginGoogle();}
+            }else if(!busy && origin!="" && Button(571,558,530,92,"TRY AGAIN",true,34))BeginGoogle();
         }
         void PrivacyPanel(){
             Panel(438,222,1142,666,Slate,26);
@@ -96,7 +141,7 @@ namespace EchoHeist
         }
         void Events(){
             int day=Ready?me.day:Today,week=HeistProfile.WeekOf(day),season=week/4%3;
-            int stamp=profile.LoginChain,streak=Ready?me.streak:stamp;
+            int stamp=profile.LoginChain,streak=Ready && CanEnterEvents?me.streak:stamp;
             Panel(438,222,1142,208,Slate,26);
             Mark(5,515,324,42,Gold);
             Text(592,246,591,72,"DAILY DROP",50,White);
@@ -111,15 +156,15 @@ namespace EchoHeist
             var color=RGB(HeistProfile.Tints[4+season]);
             Text(478,469,690,71,HeistProfile.Festivals[season],51,color);
             Mid(1195,483,342,53,"WEEK "+(week%4+1)+"  /  4",29,Grey);
-            bool local=!CanEnterEvents, same=week==profile.LocalWeek;
-            int progress=Ready?me.seasonWins:local && profile.LocalSeason==week/4?HeistProfile.Bits(profile.LocalDistricts):0;
+            bool local=!CanEnterEvents || !Ready, same=week==profile.LocalWeek;
+            int progress=!local?me.seasonWins:profile.LocalSeason==week/4?HeistProfile.Bits(profile.LocalDistricts):0;
             Text(478,541,1028,53,profile.OwnStyle(4+season)?HeistProfile.Looks[4+season]+" unlocked. Equip it in Outfits.":
                 "Clear 6 different vaults this season for the "+HeistProfile.Looks[4+season]+" outfit.",32,White,false,true);
             for(int i=0;i<6;i++)Box(480+i*177,609,164,11,i<progress?color:Line,5);
             Text(478,643,1080,46,"WEEKLY MISSIONS    /    40 CR EACH    /    DISTINCT VAULTS",27,Ice);
-            MissionStat(480,"Escape vaults",Ready?me.wins:local && same?HeistProfile.Bits(profile.LocalWins):0,3);
-            MissionStat(820,"Clean escape",Ready?me.clean:local && same?HeistProfile.Bits(profile.LocalClean):0,1);
-            MissionStat(1160,"Use an Echo",Ready?me.echo:local && same?HeistProfile.Bits(profile.LocalEchoes):0,2);
+            MissionStat(480,"Escape vaults",!local?me.wins:same?HeistProfile.Bits(profile.LocalWins):0,3);
+            MissionStat(820,"Clean escape",!local?me.clean:same?HeistProfile.Bits(profile.LocalClean):0,1);
+            MissionStat(1160,"Use an Echo",!local?me.echo:same?HeistProfile.Bits(profile.LocalEchoes):0,2);
             if(Button(478,778,505,78,"OPEN DAILY HEIST",true,32)){
                 Show(Page.Daily);
             }
@@ -164,10 +209,10 @@ namespace EchoHeist
                 if(Button(494,656,512,90,reminders?"REMINDERS ON":"DAILY REMINDER",reminders,32))ToggleAlerts();
                 if(Button(1026,656,492,90,"RATE GAME",false,32))RateGame();
             }else{
-                if(Button(494,656,512,90,Joined?"RETRY":"CREATE GUEST",true,35) && !busy){
-                    if(Joined)Sync();else Call("guest","POST","{}",(s,r)=>Grant(s,true));
+                if(Button(494,656,512,90,Joined?"RETRY":"SIGN IN WITH GOOGLE",true,30) && !busy){
+                    if(Joined)Sync();else BeginGoogle();
                 }
-                if(Button(1026,656,492,90,"USE A CODE",false,35)&&!busy)Ask("recover","Device or recovery code");
+                if(Button(1026,656,492,90,"PLAY OFFLINE",false,35))Show(Page.Home);
             }
             if(Button(630,777,750,74,"SHARE ECHO HEIST",false,32))ShareGame(false);
         }
@@ -240,10 +285,12 @@ namespace EchoHeist
                 if(Button(716,737,582,91,"DONE",true))secret="";return;
             }
             Portrait(530,316,me.avatar,54);
-            if(Hit(465,250,130,130)&&!busy)EditName(me.name,(me.avatar+1)%6);
+            if(!privateGoogle && Hit(465,250,130,130)&&!busy)EditName(me.name,(me.avatar+1)%6);
             Text(619,251,478,72,me.name,45,White);Text(621,323,475,51,me.id,28,Ice);
-            if(Button(1090,266,203,83,"RENAME",false,29)&&!busy)Ask("name","Name (3-16 letters or digits)");
-            if(Button(1306,266,228,83,"PRIVACY",true,29))OpenPrivacy();
+            if(!privateGoogle && Button(1090,266,203,83,"RENAME",false,29)&&!busy)Ask("name","Name (3-16 letters or digits)");
+            if(Button(1306,266,228,83,"PRIVACY",true,29)){
+                if(privateGoogle)OpenGamePage(config.publicGame.TrimEnd('/')+"/privacy");else OpenPrivacy();
+            }
             if(clash){
                 Mid(457,378,1103,71,"CHOOSE YOUR SAVE",43,Gold);
                 Mid(480,461,511,54,"THIS DEVICE",30,Ice);
@@ -255,6 +302,14 @@ namespace EchoHeist
                 if(shownRev!=0 && Button(1008,624,523,91,cloudPreview==null?"RETRY":"USE CLOUD") && !busy){
                     if(cloudPreview==null)Conflict();else confirm="load";
                 }
+                return;
+            }
+            if(privateGoogle){
+                Mid(458,427,1105,75,"GOOGLE ACCOUNT",46,White);
+                Mid(460,509,1100,66,dirty?"Changes on this device are waiting to sync.":"Your progress is backed up.",32,Grey);
+                if(Button(479,660,338,89,"SYNC NOW",true,32)&&!busy){if(dirty)Upload();else Sync();}
+                if(Button(834,660,338,89,"SIGN OUT",false,30)&&!busy)Call("google/session","DELETE",null,(s,r)=>{Leave();Show(Page.Home);});
+                if(Button(1189,660,338,89,"DELETE ACCOUNT",false,29)&&!busy)confirm="delete";
                 return;
             }
             if(signIn){

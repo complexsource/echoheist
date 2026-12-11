@@ -26,7 +26,7 @@ namespace EchoHeist
             public string id,name,status;
             public int avatar,points,ms,mode,level;
         }
-        [Serializable] sealed class Reply {public string token,id,code,tape;public Row[] rows;public bool more;}
+        [Serializable] sealed class Reply {public string token,id,code,tape,verifier;public Row[] rows;public bool more,created;}
         [Serializable] sealed class Form {
             public string name,id,action,code,verifier,email;
             public int avatar,level,mode;
@@ -38,6 +38,9 @@ namespace EchoHeist
         }
         [Serializable] sealed class Mail {public List<RunPacket> items=new List<RunPacket>();}
         const string LinkKey="echo.crew.1.";
+        const string GuestProgress="echo.device.guest-edits.1";
+        string googleVerifier="",googleStart="",googleMessage="";
+        bool privateGoogle;
         LinkConfig config=new LinkConfig();
         string origin="",token="",banner="",secret="",confirm="";
         int revision,changes,shownRev;
@@ -66,8 +69,8 @@ namespace EchoHeist
         Admission admission;
         string proofSecret="",proofLink="",signInLink="";
         bool OnlineAllowed=>IsLocal || admission!=null && admission.active && Joined;
-        bool CanShare=>IsLocal || OnlineAllowed && admission.socialAccess;
-        bool CanEnterEvents=>IsLocal || OnlineAllowed && admission.eventAccess;
+        bool CanShare=>!privateGoogle && (IsLocal || OnlineAllowed && admission.socialAccess);
+        bool CanEnterEvents=>!privateGoogle && (IsLocal || OnlineAllowed && admission.eventAccess);
         void CheckAccess(){
             if(IsLocal || origin=="" || busy)return;
             Call("access/status","GET",null,(s,r)=>{
@@ -115,12 +118,18 @@ namespace EchoHeist
             // The origin is fixed at startup. Avoid allocating a URI per frame.
             IsLocal=origin!="" && addr.IsLoopback;
             token=origin==""?"":ReadAccess(AccountKey+"session");
+            privateGoogle=Joined && PlayerPrefs.GetInt(AccountKey+"google-private")==1;
+            if(origin!="" && !Joined){
+                var pending=(ReadAccess(AccountKey+"pending-google")??"").Split('.');
+                if(pending.Length==3 && long.TryParse(pending[0],out var expires) && expires>DateTimeOffset.UtcNow.ToUnixTimeSeconds() &&
+                    pending[1].Length==64 && pending[2].Length==64){googleStart=pending[1];googleVerifier=pending[2];}
+            }
             revision=PlayerPrefs.GetInt(AccountKey+"revision");
             dirty=Joined && PlayerPrefs.GetInt(AccountKey+"dirty")!=0;
             try{JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(AccountKey+"mail","{}"),mail);}catch(ArgumentException){}
             if(mail.items==null)mail=new Mail();
             lastStyles=profile.Styles;nextSync=Time.unscaledTime+2;refresh=Joined;
-            if(OnlineAllowed)InitDevice();else if(Joined)CheckAccess();
+            if(OnlineAllowed && Joined)InitDevice();else if(Joined)CheckAccess();
         }
         void DirtyClub(){
             if(!Joined)return;
@@ -129,7 +138,7 @@ namespace EchoHeist
         }
         void SaveMail(){PlayerPrefs.SetString(AccountKey+"mail",JsonUtility.ToJson(mail));PlayerPrefs.Save();}
         void ReportRace(string data){
-            if(!OnlineAllowed || !Joined || data.Length==0 || !CanEnterEvents && (game.Daily || game.Weekly))return;
+            if(privateGoogle || !OnlineAllowed || !Joined || data.Length==0 || !CanEnterEvents && (game.Daily || game.Weekly))return;
             var f=new RunPacket{level=game.Level,mode=game.Mode,kind=game.Daily?"daily":game.Weekly?"relay":"campaign",day=game.Day,leg=game.Leg,tape=data};
             while(mail.items.Count>0 && (mail.items.Count>=16 || JsonUtility.ToJson(mail).Length+data.Length>260000))mail.items.RemoveAt(0);
             mail.items.Add(f);SaveMail();nextSync=0;
@@ -166,10 +175,10 @@ namespace EchoHeist
                     return;
                 }
                 int eventWeek=profile.EventWeek;
-                if(profile.EventRewards(me.week,me.wins,me.clean,me.echo,me.seasonWins)>0 || profile.Styles!=lastStyles || eventWeek!=profile.EventWeek){
+                if(CanEnterEvents && (profile.EventRewards(me.week,me.wins,me.clean,me.echo,me.seasonWins)>0 || profile.Styles!=lastStyles || eventWeek!=profile.EventWeek)){
                     lastStyles=profile.Styles;SavePrefs();
                 }
-                if(page==Page.Club && section>=1 && section<=3)ListRows();
+                if(CanShare && page==Page.Club && section>=1 && section<=3)ListRows();
             });
         }
         int lastStyles;
@@ -230,20 +239,22 @@ namespace EchoHeist
                 // Never submit a previous account's queued recordings as a new guest.
                 mail=new Mail();SaveMail();
                 me=null;connected=false;clash=false;
-                dirty=fresh||profile.Clears>0||profile.CheckDay>=0||profile.Credits>0;
+                dirty=fresh||PlayerPrefs.GetInt(GuestProgress)!=0||HasSave||profile.Clears>0||profile.CheckDay>=0||profile.Credits>0||profile.Trained||profile.Total>0||profile.Medals!=0;
                 PlayerPrefs.SetInt(AccountKey+"dirty",dirty?1:0);
             }
             PlayerPrefs.Save();banner=fresh?"Guest profile created":"Account linked";Sync();
         }
         void Leave(){
             ClearSafety();cloudPreview=null;
-            WriteAccess(AccountKey+"session","");token="";me=null;
+            WriteAccess(AccountKey+"session","");token="";me=null;privateGoogle=false;
+            PlayerPrefs.DeleteKey(AccountKey+"google-private");
             connected=dirty=clash=refresh=false;secret=confirm="";rows=Array.Empty<Row>();
             mail=new Mail();SaveMail();banner="Account removed. Local progress is safe.";section=0;
         }
         void Call(string path,string method,string body,Action<string,int> done,Action<long> fail=null){
             if(busy||string.IsNullOrEmpty(origin))return;
-            if(!OnlineAllowed && path!="access/status" && path!="access/activate" && !(Joined && (path=="account" || path=="privacy" || path=="sessions/others") && method=="DELETE"))return;
+            if(!CanPlay)return;
+            if(!OnlineAllowed && path!="google/start" && path!="google/finish" && path!="access/status" && path!="access/activate" && !(Joined && (path=="account" || path=="privacy" || path=="sessions/others") && method=="DELETE"))return;
             busy=true;StartCoroutine(Request(path,method,body,done,fail));
         }
         IEnumerator Request(string path,string method,string body,Action<string,int> done,Action<long> fail){

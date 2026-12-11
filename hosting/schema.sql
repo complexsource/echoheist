@@ -67,6 +67,13 @@ CREATE TABLE IF NOT EXISTS sign_in_codes (
 CREATE TABLE IF NOT EXISTS login_codes (
  hash CHAR(64) PRIMARY KEY, provider VARCHAR(10), sub CHAR(64), expires BIGINT NOT NULL, INDEX expired(expires)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS google_signin_attempts (
+ digest CHAR(64) PRIMARY KEY, device CHAR(64) NOT NULL, subject CHAR(64), expires BIGINT NOT NULL,
+ INDEX expired(expires)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS google_save_sessions (
+ session_hash CHAR(64) PRIMARY KEY, FOREIGN KEY(session_hash) REFERENCES sessions(hash) ON DELETE CASCADE
+) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS launch_policy (
  id TINYINT PRIMARY KEY, revision INT UNSIGNED NOT NULL, settings TEXT NOT NULL

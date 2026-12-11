@@ -16,7 +16,11 @@ namespace EchoHeist
         RunnerArt art;
         RunnerGame game;
         HeistProfile profile;
-        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club, Sound }
+        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club, Sound, Age, Google }
+        const string AgeKey="echo.device.age-band.1";
+        enum AgeBand { Unknown, Under13, Teen, Adult }
+        AgeBand ageBand,selectedAge;
+        bool CanPlay=>ageBand==AgeBand.Teen || ageBand==AgeBand.Adult;
         Page page, back;
         const string Preferences="echo.profile.1", Run="echo.run.1", Slot="echo.level.1";
         const float Width=1672, Height=941;
@@ -104,7 +108,6 @@ namespace EchoHeist
             catch(ArgumentException){ profile=new HeistProfile(); }
             if(!profile.Valid) profile=new HeistProfile();
             profile.InitTouch();
-            if(profile.Season<6){profile.NewSeason();SavePrefs();}
 #if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
             Screen.fullScreen=true;
             Screen.autorotateToPortrait=Screen.autorotateToPortraitUpsideDown=false;
@@ -119,10 +122,20 @@ namespace EchoHeist
             QualitySettings.vSyncCount=0;QualitySettings.antiAliasing=2;
             art=new RunnerArt(cam,this); cover=Decode(Cover);
             Input.multiTouchEnabled=true;
-            InitSounds(); Fit(); Show(Page.Home);InitClub();
+            ageBand=(AgeBand)PlayerPrefs.GetInt(AgeKey);
+            if(!Enum.IsDefined(typeof(AgeBand),ageBand))ageBand=AgeBand.Unknown;
+            InitSounds(); Fit(); Show(Page.Home);
+            if(CanPlay)InitEligiblePlayer();
 #if UNITY_ANDROID || UNITY_IOS
             if(!profile.Reduced && !profile.Trained && profile.Total==0 && !HasSave){hero=Decode(Resources.Load<TextAsset>("HeistHero"));bootTime=Time.unscaledTime+1.32f;}
 #endif
+        }
+        void InitEligiblePlayer(){
+            if(profile.Season<6){
+                profile.NewSeason();
+                PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile));PlayerPrefs.Save();
+            }
+            InitClub();
         }
         // All camera coordinates are presentation-only. Keep touch layout, simulation,
         // replay samples and the full-screen menus in their own spaces.
@@ -204,6 +217,7 @@ namespace EchoHeist
         }
         void Show(Page target)
         {
+            if(!CanPlay)target=Page.Age;
             mapVisible=hintVisible=receiptVisible=false;
             if(target==Page.Home || target==Page.Levels)guestTape=null;
             if(target==Page.Collection || target==Page.Home){
@@ -222,7 +236,7 @@ namespace EchoHeist
             if(target==Page.Levels){browsingPractice=false;focusVault=profile.Pursuit-1;}
             if(target==Page.Medals)badgePage=0;
         }
-        void SavePrefs(){ PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile));DirtyClub(); PlayerPrefs.Save(); }
+        void SavePrefs(){ PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile));if(CanPlay && !Joined)PlayerPrefs.SetInt(GuestProgress,1);DirtyClub(); PlayerPrefs.Save(); }
         void Store()
         {
             if(game==null || !Campaign || game.Won || game.Failed && !game.CanContinue)return;
@@ -329,7 +343,7 @@ namespace EchoHeist
                 }
                 int before=profile.Contracts;
                 profile.Record(game);goalPrize=profile.RecordGoals(game,Today);
-                if(!OnlineAllowed)weekPrize=profile.RecordLocalEvent(game,Today);
+                if(!CanEnterEvents || !Joined)weekPrize=profile.RecordLocalEvent(game,Today);
                 if(!game.Continued)ReportMedals();
                 newMission=before!=profile.Contracts;
             }
@@ -387,7 +401,7 @@ namespace EchoHeist
         }
         void Update()
         {
-            Fit();click=false;ClubTick();
+            Fit();click=false;if(CanPlay)ClubTick();
             int touches=Input.touchCount;
             for(int i=0;i<touches;i++){
                 var t=Input.GetTouch(i);

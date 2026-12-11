@@ -6,7 +6,7 @@
 
 On 12 December 2026 the owner confirmed receipt of the hosted Gmail delivery test. In isolated staging, the Unity player linked an email address, recovered the same player and cloud save in a fresh browser profile, and retained the session after a reload. Chrome and WebKit used phone layouts and a synthetic mailbox. Backend tests rejected expired, replaced and reused codes. Production player sign-in still requires a reviewed market and a verified adult decision.
 
-The k-ID Test Mode endpoint was reachable. Checking the project's age rules requires access to its k-ID workspace and a test credential. No player data was submitted to k-ID. A successful rules check alone does not verify a player's age or country.
+The publisher selected an on-device 13+ declaration for Build 21. The earlier Kai sandbox evaluation is closed for this player flow.
 
 ## Build 20 and the hosted access rollout
 

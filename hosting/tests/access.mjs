@@ -56,7 +56,7 @@ globalThis.fetch=async (url,options)=>{
  if(google)assert.equal(Buffer.from(hash(body.get('code_verifier')),'hex').toString('base64url'),params.get('code_challenge'));
  const nonce=body.get('code')==='mismatch'?bytes(32):params.get('nonce');
  const id_token=await new SignJWT({nonce}).setProtectedHeader({alg:'RS256',kid:'test'})
-  .setSubject('qa-'+name).setIssuer(google?'https://accounts.google.com':'https://appleid.apple.com')
+  .setSubject(exchange.subject||'qa-'+name).setIssuer(google?'https://accounts.google.com':'https://appleid.apple.com')
   .setAudience(params.get('client_id')).setIssuedAt().setExpirationTime('90s').sign(oauth.privateKey);
  return Response.json({id_token});
 };
@@ -254,4 +254,36 @@ assert.equal((await call('/api/privacy',200,null,second)).json().social,false);
 await call('/api/account',204,null,second,'DELETE');
 await call('/api/account',204,null,first,'DELETE');
 console.log('PASS signed eligibility, region and age refusal, device binding, replay rejection, policy and sharing withdrawal, deletion');
+address=92;
+await call('/api/google/start',503,{eligible:true});
+process.env.ECHO_GOOGLE_PRIVATE_SAVES='1';
+await call('/api/google/start',403,{eligible:false});
+async function googleSaveLogin(){
+ const start=(await call('/api/google/start',200,{eligible:true})).json();
+ const redirect=await call('/signin/Google?start='+start.code,302);
+ const params=new URL(redirect.h.location).searchParams;
+ assert.equal(params.get('scope'),'openid');
+ exchange={name:'Google',params,subject:'personal-save-test'};
+ const reply=await call('/callback/Google?code=test&state='+params.get('state'),200,null,{Cookie:redirect.h['set-cookie'][0].split(';')[0]});
+ const code=reply.raw.match(/>([A-F0-9]{16})<\/strong>/)[1];
+ await call('/api/google/finish',400,{code,verifier:bytes(32)});
+ const session=(await call('/api/google/finish',200,{code,verifier:start.verifier})).json();
+ await call('/api/google/finish',400,{code,verifier:start.verifier});
+ return session;
+}
+const privateFirst=await googleSaveLogin(),privateAuth={Authorization:'Bearer '+privateFirst.token};
+assert.equal(privateFirst.created,true);
+assert.equal((await call('/api/access/status',200,null,privateAuth)).json().socialAccess,false);
+await call('/api/save',204,savedProfile,{...privateAuth,'If-Match':'0'},'PUT');
+address=93;
+const privateReturn=await googleSaveLogin(),privateBack={Authorization:'Bearer '+privateReturn.token};
+assert.equal(privateReturn.created,false);assert.equal(privateReturn.id,privateFirst.id);
+assert.deepEqual((await call('/api/save',200,null,privateBack)).json(),savedProfile);
+await call('/api/save',409,savedProfile,{...privateBack,'If-Match':'0'},'PUT');
+for(const endpoint of ['/api/board','/api/friends','/api/challenges'])await call(endpoint,403,null,privateBack);
+await call('/api/guest',403,{},privateBack);
+delete process.env.ECHO_GOOGLE_PRIVATE_SAVES;
+await call('/api/save',403,null,privateBack);
+await call('/api/account',204,null,privateBack,'DELETE');
+console.log('PASS opt-in Google sign-in, single-use device-bound code, private save, existing account restore, conflict and social isolation');
 process.exit(0);

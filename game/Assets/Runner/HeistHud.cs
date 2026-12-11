@@ -99,7 +99,7 @@ namespace EchoHeist
                 float ease=t*t*(3-2*t);
                 GUI.matrix*=Matrix4x4.Translate(new Vector3(0,22*ease,0));
             }
-            if(hero && Time.unscaledTime<bootTime && page==Page.Home){
+            if(hero && Time.unscaledTime<bootTime && (page==Page.Home || page==Page.Age)){
                 float t=Clamp01(1-(bootTime-Time.unscaledTime)/1.32f);
                 float k=SmoothStep(0,1,t*3);
                 Box(view.x,view.y-30,view.width,view.height+60,RGB(0x060c20));
@@ -113,6 +113,8 @@ namespace EchoHeist
                 GUI.matrix=matrix;return;
             }
             switch(page){
+                case Page.Age: AgeScreen();break;
+                case Page.Google: GoogleScreen();break;
                 case Page.Home: Home();break;
                 case Page.Finale: Career();break;
                 case Page.Club: Club();break;
@@ -136,6 +138,26 @@ namespace EchoHeist
             }
             GUI.matrix=matrix;click=false;
         }
+        void AgeScreen()
+        {
+            Panel(228,162,1216,620,Slate,28);
+            Mid(284,202,1104,64,"ECHO HEIST",39,Mint);
+            if(ageBand==AgeBand.Under13){
+                Mid(290,348,1092,92,"UNABLE TO START",64,White);
+                Mid(300,470,1072,76,"This game is for players aged 13 and older.",37,Grey);
+                return;
+            }
+            Mid(290,295,1092,92,"HOW OLD ARE YOU?",65,White);
+            Mid(290,402,1092,58,"Choose your age group. Your answer stays on this device.",32,Grey);
+            if(Button(305,507,335,86,"UNDER 13",selectedAge==AgeBand.Under13))selectedAge=AgeBand.Under13;
+            if(Button(669,507,335,86,"13–17",selectedAge==AgeBand.Teen))selectedAge=AgeBand.Teen;
+            if(Button(1033,507,335,86,"18 OR OLDER",selectedAge==AgeBand.Adult))selectedAge=AgeBand.Adult;
+            if(selectedAge!=AgeBand.Unknown && Button(591,644,490,85,"CONTINUE",true)){
+                ageBand=selectedAge;
+                PlayerPrefs.SetInt(AgeKey,(int)ageBand);PlayerPrefs.Save();
+                if(CanPlay){Show(Page.Home);InitEligiblePlayer();}
+            }
+        }
         void Home()
         {
             GUI.DrawTexture(new Rect(view.x,view.y,978-view.x,view.height),veil,ScaleMode.StretchToFill,true,0,Dim(White,.83f),0,0);
@@ -158,15 +180,19 @@ namespace EchoHeist
             Box(105,480,552,73,Dim(Ink,.83f),18);
             Mark(13,144,517,23,Gold);
             Text(181,488,468,53,finished?profile.Perfect?"ALL 50 OBJECTIVES COMPLETE":"CAMPAIGN CLEAR    /    "+profile.Progress+" OF 50":$"{n:00}    /    {Vault.Names[n-1].ToUpperInvariant()}",36,White);
-            if(Button(107,578,549,101,finished?"MASTERY":resume?"RESUME HEIST":profile.Total>0?"PLAY NEXT":"START HEIST",true,48,3)){
+            if(Button(107,578,549,101,finished?"MASTERY":resume?"RESUME HEIST":profile.Total>0?"PLAY NEXT":Joined?"START HEIST":"PLAY AS GUEST",true,48,3)){
                 if(finished)Show(Page.Finale);else Select(n,resume);
             }
             if(Button(107,704,263,88,"VAULTS",false,37,4))Show(Page.Levels);
-            if(Button(391,704,265,88,"TODAY",false,37,5))Show(Page.Daily);
+            if(Button(391,704,265,88,"DAILY HEIST",false,34,5))Show(Page.Daily);
             if(Button(107,813,263,86,"CREW",false,36,18))OpenClub();
             if(Button(391,813,265,86,"LOCKER",false,36,8))Show(Page.Collection);
             if(profile.Total>0 && (profile.LastPaid<Today || profile.GoalRewardDay<Today)){Dot(645,711,14,Ink);Dot(645,711,9,Gold);}
-            if(Button(857,49,344,83,profile.Title, false,profile.Title.Length>15?25:32,18))Show(Page.Finale);
+            if(Button(857,49,344,83,profile.Title,false,profile.Title.Length>15?25:32,18))Show(Page.Finale);
+            Mid(987,742,585,59,Joined?"PLAYER PROFILE":"Guest progress stays on this device",29,White);
+            if(Button(1040,813,480,86,Joined?"MY ACCOUNT":"SIGN IN WITH GOOGLE",false,32,17)){
+                if(Joined)OpenClub(5);else BeginGoogle();
+            }
             if(Button(1217,49,214,83,profile.Total+" / 30",false,34,13))Show(Page.Medals);
             Panel(1448,49,135,83,Dim(Ink,.93f),22);Mark(7,1516,90,29,Ice);
             if(Hit(1448,49,135,83)){back=Page.Home;Show(Page.Settings);}

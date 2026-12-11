@@ -47,15 +47,16 @@ app.get('/health',async(req,res)=>{
   await query('SELECT 1');
   res.json({game:'Echo Heist',version:'1.0.0',rules:rules.Version()});
 });
-app.use(['/api/email','/api/auth/start'],limit(8));
+app.use(['/api/email','/api/auth/start','/api/google/start','/api/google/finish'],limit(8));
 app.use(['/api/guest','/api/provider','/api/redeem','/signin','/callback'],limit(25));
 app.use('/api',limit(360),express.json({limit:110000,inflate:false}));
 app.use('/api/race',limit(90));
 app.use('/delete-account',privacy(origin,limit));
 app.use(notices(origin));
 app.use(accessRoutes(backend,policy,limit));
-app.use(['/api','/signin','/callback'],releaseGuard(origin));
 const identity=providers(backend);
+app.use(identity.entry);
+app.use(['/api','/signin','/callback'],releaseGuard(origin));
 app.use('/api',accounts(rules,identity.enabled));
 app.use(identity.routes);
 app.use('/api',competition(rules));

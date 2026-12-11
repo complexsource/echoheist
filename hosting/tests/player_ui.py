@@ -4,9 +4,10 @@ import subprocess
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 
-def exercise(req, root, mail_container=None):
+def exercise(req, root, mail_container=None,google=False):
     class Bridge(BaseHTTPRequestHandler):
         def serve(self):
             if self.headers.get('Host') != authority or self.headers.get('Origin', local) != local:
@@ -18,6 +19,15 @@ def exercise(req, root, mail_container=None):
                 return self.send_error(413)
             headers = {k: self.headers[k] for k in ('Authorization','Content-Type','If-Match') if k in self.headers}
             status, data, meta = req(self.command, self.path, self.rfile.read(size) if size else None, headers)
+            if google and self.path.startswith('/signin/Google?') and status==302:
+                # Only Google's consent UI is simulated. The hosted callback still verifies
+                # the signed fixture ID token, nonce, state, browser cookie and device code.
+                consent=urlsplit(meta['Location'])
+                assert consent.hostname=='accounts.google.com'
+                params=parse_qs(consent.query)
+                assert params['redirect_uri']==['https://staging.echo.invalid/callback/Google']
+                callback=urlencode({'state':params['state'][0],'code':engine+'.'+params['nonce'][0]})
+                status,data,meta=req('GET','/callback/Google?'+callback,headers={'Cookie':meta['Set-Cookie'].split(';')[0]})
             self.send_response(status)
             for key in ('Content-Type','Content-Encoding','Cache-Control','ETag','Location'):
                 if key in meta:
@@ -38,9 +48,9 @@ def exercise(req, root, mail_container=None):
         try:
             for engine in os.environ.get('ECHO_PLAYER_ENGINES','chrome').split():
                 assert engine in ('chrome', 'webkit')
-                modes=['crew-email'] if mail_container else os.environ.get('ECHO_PLAYER_SCENARIOS','player-safety crew crew-sync').split()
+                modes=['guest-google'] if google else ['crew-email'] if mail_container else os.environ.get('ECHO_PLAYER_SCENARIOS','player-safety crew crew-sync').split()
                 for mode in modes:
-                    assert mode in ('player-safety','crew','crew-sync') or mode=='crew-email' and mail_container
+                    assert mode in ('player-safety','crew','crew-sync') or mode=='crew-email' and mail_container or mode=='guest-google' and google
                     subprocess.run([sys.executable,'-B','-u','tests/runner_web.py',local+'/',engine,'--'+mode],
                                    cwd=root, check=True, timeout=360,env={**os.environ,'ECHO_UI_MAIL_CONTAINER':mail_container or ''})
         finally:

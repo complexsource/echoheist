@@ -1,4 +1,4 @@
-import {bindSession} from './eligibility.mjs';
+import {bindSession,googleSaveSession,googleSavesOpen} from './eligibility.mjs';
 import {mailSettings,sendCode} from './email.mjs';
 import { Router } from 'express';
 import { createRemoteJWKSet,jwtVerify } from 'jose';
@@ -12,7 +12,46 @@ const providersByName={
 };
 
 export function providers(origin) {
-  const routes=Router(),enabled=new Set();
+  const routes=Router(),entry=Router(),enabled=new Set();
+  entry.delete('/api/google/session',async(req,res)=>{
+    check(await googleSaveSession(req),401);
+    await query('DELETE FROM sessions WHERE hash=?',[hash(req.get('authorization').slice(7))]);
+    res.sendStatus(204);
+  });
+  entry.post('/api/google/start',async(req,res)=>{
+    check(enabled.has('Google') && googleSavesOpen(),503);
+    check(req.body?.eligible===true,403);
+    const code=key(),verifier=key();
+    await query('INSERT INTO google_signin_attempts(digest,device,expires) VALUES(?,?,?)',[hash(code),hash(verifier),now()+300]);
+    res.json({code,verifier});
+  });
+  entry.post('/api/google/finish',async(req,res)=>{
+    check(enabled.has('Google') && googleSavesOpen(),503);
+    const {code,verifier}=req.body||{};
+    check(typeof code==='string' && /^[A-F0-9]{16}$/.test(code) && typeof verifier==='string' && /^[A-F0-9]{64}$/.test(verifier));
+    const redeem=()=>transaction(async q=>{
+      const digest=hash(code);
+      const [attempt]=await q('SELECT subject FROM google_signin_attempts WHERE digest=? AND device=? AND expires>? FOR UPDATE',[digest,hash(verifier),now()]);
+      check(attempt?.subject);
+      const [linked]=await q("SELECT id FROM providers WHERE provider='Google' AND sub=? FOR UPDATE",[attempt.subject]);
+      const id=linked?.id||key(8);
+      if(!linked){
+        await q('INSERT INTO players(id,name,created,lastSeen) VALUES(?,?,?,?)',[id,'Runner '+id.slice(0,4),now(),now()]);
+        await q("INSERT INTO providers(provider,sub,id) VALUES('Google',?,?)",[attempt.subject,id]);
+      }
+      const session=await login(q,id);
+      await q('INSERT INTO google_save_sessions(session_hash) VALUES(?)',[hash(session.token)]);
+      await q('DELETE FROM google_signin_attempts WHERE digest=?',[digest]);
+      return {...session,created:!linked};
+    });
+    // Two devices can finish the same Google identity's first sign-in concurrently.
+    let result;
+    try{result=await redeem();}catch(e){
+      if(e.code!=='ER_LOCK_DEADLOCK' && e.code!=='ER_DUP_ENTRY')throw e;
+      result=await redeem();
+    }
+    res.json(result);
+  });
   const mail=mailSettings();
   if(mail){
     enabled.add('Email');
@@ -35,11 +74,13 @@ export function providers(origin) {
     const keys=createRemoteJWKSet(new URL(cfg.keys));
     const redirect=origin.origin+'/callback/'+name,cookie='__Host-Echo'+name;
     const options={httpOnly:true,secure:true,sameSite:'lax',path:'/'};
-    routes.get('/signin/'+name,async(req,res)=>{
+    const authorize=async(req,res,privateSave)=>{
       const start=req.query.start;
       check(typeof start==='string'&&/^[A-F0-9]{64}$/.test(start),403);
       const state=key(),verifier=key(),nonce=key();
-      const rotated=await query('UPDATE sign_in_codes SET digest=?,expires=? WHERE digest=? AND provider=? AND subject IS NULL AND expires>?',
+      const rotated=privateSave
+        ?await query('UPDATE google_signin_attempts SET digest=?,expires=? WHERE digest=? AND subject IS NULL AND expires>?',[hash(state),now()+300,hash(start),now()])
+        :await query('UPDATE sign_in_codes SET digest=?,expires=? WHERE digest=? AND provider=? AND subject IS NULL AND expires>?',
         [hash(state),now()+300,hash(start),name,now()]);
       check(rotated.affectedRows===1,403);
       const params=new URLSearchParams({client_id:id,redirect_uri:redirect,response_type:'code',state,nonce,response_mode:'query'});
@@ -48,12 +89,14 @@ export function providers(origin) {
         params.set('code_challenge_method','S256');
         params.set('code_challenge',Buffer.from(hash(verifier),'hex').toString('base64url'));
       }
-      res.cookie(cookie,[state,verifier,nonce].join('.'),{...options,maxAge:300000});
+      res.cookie(privateSave?cookie+'Save':cookie,[state,verifier,nonce].join('.'),{...options,maxAge:300000});
       res.redirect(cfg.authorize+'?'+params);
-    });
-    routes.get('/callback/'+name,async(req,res)=>{
-      const value=(req.get('cookie')||'').split(/;\s*/).find(v=>v.startsWith(cookie+'='))?.slice(cookie.length+1);
-      res.clearCookie(cookie,options);
+    };
+    const readCookie=(req,label)=>(req.get('cookie')||'').split(/;\s*/).find(v=>v.startsWith(label+'='))?.slice(label.length+1);
+    const callback=async(req,res,privateSave)=>{
+      const label=privateSave?cookie+'Save':cookie;
+      const value=readCookie(req,label);
+      res.clearCookie(label,options);
       check(value&&/^[0-9A-F]{64}(\.[0-9A-F]{64}){2}$/.test(value));
       const [state,verifier,nonce]=value.split('.');
       check(req.query.state===state&&typeof req.query.code==='string'&&req.query.code.length<=4096);
@@ -69,12 +112,31 @@ export function providers(origin) {
         subject=hash(payload.sub);
       }catch{return res.status(401).send('Sign-in failed. Return to Echo Heist and try again.')}
       const code=key(8);
-      const result=await query('UPDATE sign_in_codes SET digest=?,subject=?,expires=? WHERE digest=? AND provider=? AND subject IS NULL AND expires>?',
+      const result=privateSave
+        ?await query('UPDATE google_signin_attempts SET digest=?,subject=?,expires=? WHERE digest=? AND subject IS NULL AND expires>?',[hash(code),subject,now()+180,hash(state),now()])
+        :await query('UPDATE sign_in_codes SET digest=?,subject=?,expires=? WHERE digest=? AND provider=? AND subject IS NULL AND expires>?',
         [hash(code),subject,now()+180,hash(state),name,now()]);
       check(result.affectedRows===1,403);
       res.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'").type('html')
         .send('<meta name="viewport" content="width=device-width, initial-scale=1"><title>Echo Heist</title><body style="background:#071224;color:white;font:20px system-ui;padding:8%"><h1>Echo Heist</h1><p>Enter this code in your game within three minutes.</p><strong style="color:#67ffe0">'+code+'</strong><p>Keep this code private. If you did not request it, close this page.</p>');
-    });
+    };
+    routes.get('/signin/'+name,(req,res)=>authorize(req,res,false));
+    routes.get('/callback/'+name,(req,res)=>callback(req,res,false));
+    if(name==='Google'){
+      entry.get('/signin/Google',async(req,res,next)=>{
+        const start=req.query.start;
+        if(!googleSavesOpen() || typeof start!=='string' || !/^[A-F0-9]{64}$/.test(start))return next();
+        const pending=await query('SELECT 1 FROM google_signin_attempts WHERE digest=? AND expires>?',[hash(start),now()]);
+        if(!pending.length)return next();
+        return authorize(req,res,true);
+      });
+      entry.get('/callback/Google',(req,res,next)=>{
+        const value=readCookie(req,cookie+'Save');
+        if(!value || value.split('.')[0]!==req.query.state)return next();
+        check(googleSavesOpen(),503);
+        return callback(req,res,true);
+      });
+    }
   }
   routes.post('/api/provider',async(req,res)=>{
     const code=req.body?.code;
@@ -102,5 +164,5 @@ export function providers(origin) {
     });
     res.json(result);
   });
-  return {routes,enabled};
+  return {routes,entry,enabled};
 }

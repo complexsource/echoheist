@@ -21,17 +21,11 @@ Review date 11 December 2026. Proposed audience 13 and over. Proposed distributi
 
 ## Age assurance recommendation
 
-### Echo Heist sandbox setup
+### First launch and private saves
 
-For Kai, open the [dedicated Kai portal](https://portal.k-id.com/kai) and choose **Continue to Kai** with the CXSOURCE account. On 12 December 2026 the generic developer portal opened the neimo research dashboard. The dedicated portal recognized the same account and presented Kai’s first-use agreement. The publisher must review that agreement before the team can confirm what the project offers in Test Mode. [Kai terms](https://k-id.com/kai/terms-of-service) · [Kai privacy notice](https://k-id.com/kai/privacy-policy)
+Build 21 stores one self-declared age group on this installation. Under-13 players stop before guest play, sign-in or access to the server. Players aged 13 and older can use the whole solo game. Local game data and the age answer survive a restart. Clearing the app's storage also clears that answer.
 
-For a CDK-enabled Compliance Studio product, select **Test Mode**, review the online age-assurance rules under **Engine & Overrides**, and use **Push to Test** for sandbox changes. Guest play stays separate. [Age assurance at entry](https://docs.k-id.com/get-started/quickstart-guides/age-assurance-at-entry)
-
-For a product with Game API access, use its Test Mode key from **Developer Settings** in the private local environment variable `ECHO_KID_TEST_API_KEY`. Run `node tools/kid_sandbox.mjs` with Node 24. This reads the configured rules for India, California, the UK, Ontario and Australia. California and Ontario are sample jurisdictions. A result confirms test access and describes rules for those jurisdictions only. No player session is created. The credential belongs outside Git, the Unity player and production hosting. [k-ID test environments](https://docs.k-id.com/concepts/testing)
-
-The subsequent sandbox trial needs a provider-confirmed adult, an under-threshold outcome, a cancelled or expired challenge and a revocation. Bind each outcome to the initiating device and request on the server. Only mint an Echo Heist eligibility assertion after verifying the applicable age threshold and an independently established market. A jurisdiction supplied to k-ID, an age-gate pass, a mailbox login or a browser callback alone cannot establish both. Verify the available evidence and revocation mechanism for the account's actual product before connecting live keys.
-
-Evaluate [k-ID Kai](https://k-id.com/products/kai) first for a limited pilot across the web, Android and iOS. On 11 December 2026 the published offer covered 10,000 monthly active users free, then USD 0.02 each. Confirm billing scope, market coverage and the agreement before procurement. Kai describes age signals, parental consent and parent linking. Confirm what the vendor collects and retains, how results can be appealed, which checks are independently verified, its processors, data locations, deletion timelines, revocation delivery and accessible alternatives. Do not integrate raw identification documents into Echo Heist.
+The optional Google backup uses the account identity and a device-bound sign-in code. It is independent of the local age answer and supplies no verified age or country for social features. The publisher can release private saves in a reviewed deployment separately from public competition. [Hosting configuration](../hosting/README.md#enabling-a-reviewed-online-market)
 
 Use [Apple Declared Age Range](https://developer.apple.com/support/age-assurance/) and [Google Play Age Signals](https://developer.android.com/google/play/age-signals/overview) where available and required. They do not cover the entire browser audience. The [signed verification interface](../hosting/README.md#enabling-a-reviewed-online-market) is vendor independent. A production adapter, country approvals and real provider validation remain open. A parental consent workflow for minors has not been approved or enabled. Retain guest play whenever evidence is unavailable.
 

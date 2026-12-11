@@ -71,7 +71,11 @@ try:
     email_ui='--email-player' in sys.argv
     if email_ui:
         docker('cp',str(root/'hosting/tests/player_mail_fixture.mjs'),app+':/app/player-mail-fixture.mjs')
-    node_start='node --import ./player-mail-fixture.mjs server.js' if email_ui else 'node server.js'
+    google_ui='--google-player' in sys.argv
+    if google_ui:
+        docker('cp',str(root/'hosting/tests/player_google_fixture.mjs'),app+':/app/player-google-fixture.mjs')
+    node_start=('node --import ./player-google-fixture.mjs server.js' if google_ui else
+                'node --import ./player-mail-fixture.mjs server.js' if email_ui else 'node server.js')
     docker('exec','-d',app,'sh','-c',node_start+' >/tmp/start.log 2>&1')
     for i in range(80):
         try:
@@ -82,6 +86,10 @@ try:
     if '--contention-only' in sys.argv:
         from concurrent_players import exercise
         exercise(req)
+        sys.exit(0)
+    if google_ui:
+        from player_ui import exercise
+        exercise(req,root,google=True)
         sys.exit(0)
     if '--player-only' in sys.argv or email_ui:
         from player_ui import exercise

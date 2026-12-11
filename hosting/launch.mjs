@@ -4,7 +4,7 @@ import {check, now, hash, query, transaction} from './db.mjs';
 
 // Distribution and legal approval live outside the dashboard. Operators can
 // narrow the allowed set, but cannot override a missing approval or proof.
-import {effective,markets,admission,socialAudience,documentHead} from './eligibility.mjs';
+import {effective,markets,admission,socialAudience,documentHead,googleSaveSession,googleSavesOpen} from './eligibility.mjs';
 export {effective,markets};
 const base={countries:[],minimumAge:18,accounts:false,social:false,events:false,overrides:{}};
 const defaults={...base,revision:0};
@@ -52,6 +52,11 @@ export function releaseGuard(origin) {
     const path=req.originalUrl.split('?')[0];
     if(req.method==='DELETE' && ['/api/account','/api/privacy','/api/sessions/others'].includes(path))return next();
     if(req.method==='GET' && path==='/api/privacy')return next();
+    if(await googleSaveSession(req)){
+      const allowed=req.method==='GET' && (path==='/api/me'||path==='/api/save') || req.method==='PUT' && path==='/api/save';
+      if(googleSavesOpen() && allowed)return next();
+      return res.status(403).json({error:'private_account'});
+    }
     const current=await policy(),p=sandbox?current:effective(current);
     if(!sandbox){
       if(!p.accountAccess||/^\/api\/guest\/?$/i.test(path))return res.status(403).json({error:'private_play'});

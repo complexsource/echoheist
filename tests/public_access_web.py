@@ -83,6 +83,17 @@ def test(engine, browser, pack):
         k=min(w/1672,h/941)
         page.touchscreen.tap(w/2+(x-836)*k,h/2+(y-470.5)*k)
         page.wait_for_timeout(630)
+    page.wait_for_function("window.echoPlayer.status.page===17")
+    tap(1200,550);tap(836,686)
+    page.wait_for_function("window.echoPlayer.status.page===0")
+    assert not calls,calls
+    # A previously enrolled account keeps its reviewed access and privacy route after upgrading.
+    page.evaluate("localStorage.setItem('echo.crew.1.'+location.origin+'.session','C'.repeat(64))")
+    page.reload(wait_until='domcontentloaded')
+    page.wait_for_function("window.echoPlayer?.status?.page===0",timeout=60000)
+    page.wait_for_timeout(1600)
+    assert calls==["/api/access/status"],calls
+    calls.clear()
     tap(270,851)
     page.screenshot(path=ROOT/f"Builds/Release100/start-crew-{engine}.png")
     page.wait_for_function("window.echoPlayer.status.page===15")

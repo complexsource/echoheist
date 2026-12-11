@@ -44,6 +44,8 @@ with sync_playwright() as p:
         page.wait_for_selector("#loading[hidden]",state="attached",timeout=150000)
         # A slow first frame can consume the short menu reporting window.
         page.wait_for_timeout(1450)
+        if state().get("page")==17:
+            tap(1200,550,17);tap(836,686,0)
     def capture(name):
         page.screenshot(path=out/(name+".png"),scale="css")
         print(name,state(),flush=True)
@@ -572,13 +574,16 @@ with sync_playwright() as p:
         print("PASS 10 Unity route guides with exact scores, changing playback speed and taking control without campaign rewards")
 
     def join_crew():
+        # Existing-account regression fixture. Public guest play never provisions a server account.
+        from urllib.parse import urlsplit
+        assert urlsplit(url).hostname=="127.0.0.1"
+        reply=page.request.post(url+"api/guest",data={})
+        assert reply.ok
+        token=reply.json()["token"]
+        page.evaluate("t=>localStorage.setItem('echo.crew.1.'+location.origin+'.session',t)",token)
+        page.reload(wait_until='domcontentloaded');ready()
         tap(224,848,15,600)
         tap(220,802,15)
-        with page.expect_response(lambda r:r.url.endswith("/api/guest"),timeout=16000) as reply:
-            tap(720,694,15,300)
-        assert reply.value.status==200
-        page.wait_for_function("Object.keys(localStorage).some(k=>k.startsWith('echo.crew.') && k.endsWith('.session') && localStorage[k].length===64)")
-        token=page.evaluate("localStorage[Object.keys(localStorage).find(k=>k.startsWith('echo.crew.')&&k.endsWith('.session'))]")
         page.wait_for_timeout(1900)
         return {"Authorization":"Bearer "+token}
     def player_safety():
@@ -686,6 +691,92 @@ with sync_playwright() as p:
         assert call("me")["name"]=="Nova 16"
         assert not errors,errors
         print("PASS guest, backup, profile, check-in, streak, avatar, friends, filters, verified invitation, ghost race and restart")
+    def guest_google():
+        global page
+        from urllib.parse import urlsplit
+        assert urlsplit(url).hostname=='127.0.0.1'
+        account_calls=[]
+        def boot(profile):
+            global page
+            page=profile.new_page()
+            page.on("request",lambda r:account_calls.append(r.url) if '/api/' in r.url else None)
+            page.goto(url,wait_until='domcontentloaded')
+            page.wait_for_selector('#loading[hidden]',state='attached',timeout=150000)
+            expect('s.page===17',30000)
+            page.wait_for_timeout(1500)
+        def fresh():
+            return browser.new_context(**{**phone,'viewport':{'width':844,'height':390},'device_scale_factor':2})
+        def age(x,dest):
+            tap(x,550,17);tap(836,686,dest)
+        def drop():
+            tap(224,848,15);tap(1320,320,15);tap(1450,96,0)
+        def signin(profile):
+            with page.expect_response(lambda r:r.url.endswith('/api/google/start')) as started:
+                tap(1230,854,18)
+            assert started.value.ok
+            page.evaluate('window.open=()=>null')
+            tap(556,600,18)
+            with profile.expect_page() as opened:
+                page.locator('#crew-entry a').tap()
+            tab=opened.value
+            code=tab.locator('strong').inner_text()
+            assert len(code)==16
+            tab.close();page.bring_to_front()
+            page.wait_for_timeout(350)
+            tap(1100,600,18)
+            field=page.locator('#crew-value');field.fill(code)
+            with page.expect_response(lambda r:r.url.endswith('/api/google/finish')) as result:
+                page.get_by_role('button',name='Continue').tap()
+            assert result.value.ok
+            expect('s.page===15')
+            return result.value.json()
+        minor=fresh();boot(minor);age(460,17)
+        page.keyboard.press('Escape');tap(1230,854,17)
+        page.reload(wait_until='domcontentloaded');expect('s.page===17',60000)
+        page.wait_for_timeout(750);tap(1200,550,17);tap(836,686,17)
+        assert not account_calls
+        minor.close()
+        teen=fresh();boot(teen);age(836,0)
+        page.reload(wait_until='domcontentloaded');expect('s.page===0',60000)
+        page.wait_for_timeout(650)
+        # Open the campaign and return home with a checkpoint, then earn a real solo reward.
+        tap(370,624);assert state()['page'] in (2,6,10)
+        page.keyboard.press('Escape');page.wait_for_timeout(450)
+        if state()['page']==3:tap(1139,743,0)
+        if state()['page']!=0:
+            page.keyboard.press('Escape');expect('s.page===0')
+        drop()
+        assert not account_calls
+        with page.expect_response(lambda r:r.url.endswith('/api/save') and r.request.method=='PUT',timeout=22000) as backup:
+            first=signin(teen)
+        assert first['created'] and backup.value.ok
+        auth={'Authorization':'Bearer '+first['token']}
+        saved=page.request.get(url+'api/save',headers=auth).json()
+        assert saved['Credits']>0 and not any('ageband' in k.lower() for k in saved)
+        teen.close()
+        adult=fresh();boot(adult);age(1200,0)
+        with page.expect_response(lambda r:r.url.endswith('/api/save') and r.request.method=='GET') as restored:
+            again=signin(adult)
+        assert again['id']==first['id'] and not again['created'] and restored.value.json()==saved
+        page.reload(wait_until='domcontentloaded');expect('s.page===0',60000)
+        page.wait_for_timeout(2200)
+        tap(1230,854,15)
+        adult.close()
+        differing=fresh();boot(differing);age(836,0);drop()
+        # Give the cloud a distinct progress value. The device must explicitly choose.
+        cloud={**saved,'Credits':saved['Credits']+37}
+        server=page.request.get(url+'api/save',headers=auth)
+        assert page.request.put(url+'api/save',headers={**auth,'If-Match':server.headers['etag']},data=cloud).ok
+        with page.expect_response(lambda r:r.url.endswith('/api/save') and r.request.method=='GET') as preview:
+            signin(differing)
+        assert preview.value.json()==cloud
+        page.wait_for_timeout(950)
+        tap(720,664,15)
+        with page.expect_response(lambda r:r.url.endswith('/api/save') and r.request.method=='PUT') as keep:
+            tap(1210,690,15)
+        assert keep.value.ok and page.request.get(url+'api/save',headers=auth).json()['Credits']==saved['Credits']
+        differing.close()
+        print('PASS',engine,'under-13 block, teen/adult entry, restart, offline guest campaign and rewards, Google link, new-device restore and explicit save conflict')
     def crew_email():
         global page
         import os,re,subprocess
@@ -1220,6 +1311,8 @@ with sync_playwright() as p:
         assert abs(state()["y"]-601)<4 and not errors
         print("PASS camera settings, pause map, descent and resume")
     try:
+        if "--guest-google" in sys.argv:
+            guest_google();sys.exit(0)
         if "--recovery" in sys.argv:
             recovery_test();sys.exit(0)
         if "--player-safety" in sys.argv:

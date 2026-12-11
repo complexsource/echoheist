@@ -90,10 +90,14 @@ namespace EchoHeist {
             if(answer==null)return;
             WebGLInput.captureAllKeyboardInput=true;
             string action=entryAction;entryAction=null;
-            if(page==Page.Club)Entered(action,answer);
+            if(page==Page.Google && action=="google")FinishGoogle(answer);
+            else if(page==Page.Club)Entered(action,answer);
 #else
             if(keyboard==null || keyboard.status==TouchScreenKeyboard.Status.Visible)return;
-            if(keyboard.status==TouchScreenKeyboard.Status.Done && page==Page.Club)Entered(entryAction,keyboard.text);
+            if(keyboard.status==TouchScreenKeyboard.Status.Done){
+                if(page==Page.Google && entryAction=="google")FinishGoogle(keyboard.text);
+                else if(page==Page.Club)Entered(entryAction,keyboard.text);
+            }
             keyboard=null;
 #endif
         }

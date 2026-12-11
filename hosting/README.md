@@ -14,6 +14,10 @@ Authenticated synthetic clients read `GET /api/privacy` and submit both booleans
 
 ### Enabling a reviewed online market
 
+**Guest play and Google backup.** Build 21 asks for the local age group before starting the game, including on an upgraded installation. Players aged 13 and older can play the complete solo campaign offline. The group is stored separately from player profiles and cloud saves. No Kai SDK, key or provider call is involved.
+
+For a deployment approved for private sign-in and storage across the audience it serves, use the configured Google web OAuth client and set `ECHO_GOOGLE_PRIVATE_SAVES=1`. Leave it unset on a deployment awaiting that review. Keep the existing `/callback/Google` redirect registration. The player gets a single-use code after signing in, enters it on the initiating device, and selects which save to keep if both have progress. Private Google sessions allow account access and solo save backup. They grant no public rankings, invitations or sharing privileges. A player's age-group declaration is never an adult or country verification.
+
 The live default is guest play. Admin MFA grants staff access only. It grants no player eligibility. Leave the following variables absent on production until [market review](../docs/LAUNCH-MARKETS.md), provider contracts, retention rules, deletion and recovery drills, and a named security operator have been approved.
 
 * Configure the verifier adapter with a bare HTTPS origin in `ECHO_AGE_ISSUER` and base64-encoded public PEM in `ECHO_AGE_PUBLIC_KEY_B64`. The RSA key must be at least 2048 bits. The signer keeps its private key outside Echo Heist. Set `ECHO_ELIGIBILITY_RELEASE` to `adults-v1` only for an approved rollout.
