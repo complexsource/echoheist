@@ -15,6 +15,17 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 SCOPE = "https://www.googleapis.com/auth/gmail.send"
 
 
+class SenderFlow(InstalledAppFlow):
+    """Let the administrator open the library's consent URL in their approved browser."""
+    show_link = None
+
+    def authorization_url(self, **kwargs):
+        url, state = super().authorization_url(**kwargs)
+        if self.show_link:
+            self.show_link(url)
+        return url, state
+
+
 def sender_flow(download):
     # Never take a consent or token destination from an untrusted JSON file.
     client = download["installed"]
@@ -23,14 +34,16 @@ def sender_flow(download):
     config = dict(client_id=client["client_id"], client_secret=client["client_secret"],
                   auth_uri="https://accounts.google.com/o/oauth2/v2/auth",
                   token_uri="https://oauth2.googleapis.com/token", redirect_uris=["http://localhost"])
-    return InstalledAppFlow.from_client_config({"installed": config}, scopes=[SCOPE],
-                                               autogenerate_code_verifier=True)
+    return SenderFlow.from_client_config({"installed": config}, scopes=[SCOPE],
+                                         autogenerate_code_verifier=True)
 
 
-def authorize(flow, first_setup):
+def authorize(flow, first_setup, show_link=None):
+    flow.show_link = show_link
     credentials = flow.run_local_server(
         host="127.0.0.1", port=0, timeout_seconds=240, authorization_prompt_message=None,
         success_message="Return to Echo Heist setup to see whether Google approved this request.",
+        open_browser=show_link is None, login_hint="echoheist@cxsource.tech",
         access_type="offline", prompt="consent")
     if set(credentials.granted_scopes or []) != {SCOPE} or not credentials.refresh_token:
         raise ValueError("A dedicated offline send-only grant is required.")
@@ -58,19 +71,35 @@ def main():
     status = ttk.Label(panel, text="Keep your existing email secret when reconnecting.", padding=(0, 10))
     status.pack(anchor="w")
     result = Queue()
+    link_box = ttk.Frame(panel)
+    link_value = tk.StringVar()
+    link_entry = ttk.Entry(link_box, textvariable=link_value, state="readonly", width=70, exportselection=False)
+    link_entry.pack(fill="x")
 
     def worker(flow, initial):
         try:
-            result.put(authorize(flow, initial))
+            values = authorize(flow, initial, lambda link: result.put(("link", link)))
+            result.put(("done", values))
         except Exception:
-            result.put(None)  # Never print OAuth responses or file contents.
+            result.put(("done", None))  # Never print OAuth responses or file contents.
 
     def poll():
         try:
-            values = result.get_nowait()
+            stage, values = result.get_nowait()
         except Empty:
             window.after(200, poll)
             return
+        if stage == "link":
+            link_value.set(values)
+            link_box.pack(fill="x")
+            link_entry.focus_set()
+            link_entry.selection_range(0, "end")
+            status.configure(text="Copy this private Google link into your approved browser on this PC.\n"
+                                  "Complete consent within four minutes. Do not share the link.")
+            window.after(200, poll)
+            return
+        link_value.set("")
+        link_box.pack_forget()
         if not values:
             status.configure(text="Consent failed, expired or returned unexpected access. Check with your administrator.")
             start.configure(state="normal")
@@ -112,11 +141,11 @@ def main():
             return
         first.configure(state="disabled")
         start.configure(state="disabled")
-        status.configure(text="Complete the request in your approved browser within four minutes.")
+        status.configure(text="Preparing the Google consent link on this PC…")
         Thread(target=worker, args=(flow, fresh.get()), daemon=True).start()
         window.after(200, poll)
 
-    start = ttk.Button(panel, text="Select client file and open Google consent", command=begin)
+    start = ttk.Button(panel, text="Select sender client file", command=begin)
     start.pack(anchor="w")
     window.mainloop()
 
