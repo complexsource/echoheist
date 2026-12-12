@@ -12,6 +12,8 @@ The Build 22 candidate was prepared for private testing on the publisher's instr
 
 Chrome and WebKit phone layouts passed fresh Google sign-in, guest registration and upgrade, returning sign-in, autofill, progress restoration and explicit conflict resolution using signed test identities and MariaDB. The backend checks invalid and leap-day birth dates, case-insensitive username collisions, missing Google claims, encryption and profile deletion. All ten historical replay streams matched. The isolated Hostinger package passed the campaign, admin MFA, account and data-safety suites.
 
+Offline upgrades passed from four released players, including Build 21, in both browsers. Each test resumed a checkpoint and collected another crystal with the network disconnected. Android 15 ran the test-signed ARM64 APK through age entry, guest onboarding, a second launch and the first campaign tutorial. The iPhone build disables the notification package's automatic first-launch prompt; reminders use the existing settings action.
+
 ## Build 21 first launch and Google saves
 
 The Unity player asks for an age group on the first launch of an installation or browser profile. A confirmed answer under 13 blocks entry. The other two age groups can play all ten vaults as a guest and earn rewards offline. The device keeps the answer separately from campaign data. Clearing device storage removes it. No birth date or age-provider integration is required.
