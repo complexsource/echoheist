@@ -26,7 +26,9 @@ export async function verifiedRewards(q,id,level,cleanRun,echoUsed){
   await award('first-clear',rules.first_clear);
   if(cleanRun)await award('clean-clear',rules.clean_clear);
   const timestamp=now(),day=Math.floor(timestamp/86400);
-  const briefs=await q(`SELECT c.id,r.payload FROM content_channels c JOIN content_revisions r ON r.channel=c.id AND r.revision=c.live WHERE JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.kind'))='mission'`);
+  // Hold the published revision until its first qualifying receipt commits. Concurrent
+  // players can share this read while a publisher changing the rules must wait.
+  const briefs=await q(`SELECT c.id,r.payload FROM content_channels c JOIN content_revisions r ON r.channel=c.id AND r.revision=c.live WHERE JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.kind'))='mission' LOCK IN SHARE MODE`);
   for(const row of briefs){
     const m=JSON.parse(row.payload);
     if(timestamp<m.start||timestamp>=m.end||level!==m.level||m.goal==='clean'&&!cleanRun||m.goal==='echo'&&!echoUsed)continue;

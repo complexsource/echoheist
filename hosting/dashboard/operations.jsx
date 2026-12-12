@@ -25,7 +25,7 @@ export function AnalyticsFilters({filters,change,vaults}){
  return <section className="panel report-controls"><form onSubmit={e=>{e.preventDefault();change({...filters,from:e.target.start.value,to:e.target.end.value,build:e.target.build.value})}}>
  <label>From (UTC)<input key={filters.from} name="start" type="date" defaultValue={filters.from} max={filters.to||new Date().toISOString().slice(0,10)}/></label>
  <label>Through (UTC)<input key={filters.to} name="end" type="date" defaultValue={filters.to} min={filters.from} max={new Date().toISOString().slice(0,10)}/></label>
- {inputs.map(([k,title,opts])=><label key={k}>{title}<select value={filters[k]} onChange={e=>field(k,e.target.value)}><option value="">All</option>{opts.map(([v,name])=><option key={v} value={v}>{name}</option>)}</select></label>)}
+ {inputs.map(([k,title,opts])=><label key={k}>{title}<select aria-label={title} value={filters[k]} onChange={e=>field(k,e.target.value)}><option value="">All</option>{opts.map(([v,name])=><option key={v} value={v}>{name}</option>)}</select></label>)}
  <label>Build<input name="build" type="number" min="1" max="999999" key={filters.build} defaultValue={filters.build} placeholder="All"/></label><button>Apply dates and build</button>
  </form><div className="quick-actions">{[7,30,90].map(n=><button key={n} onClick={()=>{const d=Math.floor(Date.now()/86400000);change({...filters,from:dateLabel(d-n+1),to:dateLabel(d)})}}>{n} days</button>)}<button onClick={save}>Save this view</button>{saved&&<button onClick={()=>change({...emptyFilters,...saved})}>Load saved view</button>}</div>{feedback&&<small role="status">{feedback}</small>}</section>;
 }
