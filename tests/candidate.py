@@ -85,6 +85,9 @@ def inspect(root, build, sdk, deployment=None, internal_set=False):
         results["deployment"] = inspect_deployment(web, deployment, html, assets)
     xcode = root / "EchoHeist/iOS/Xcode"
     info = plistlib.loads((xcode / "Info.plist").read_bytes())
+    if build >= 22:
+        require(info.get("UnityNotificationRequestAuthorizationOnAppLaunch") is False,
+                "Notification permission interrupts first launch")
     project = xcode / "Unity-iPhone.xcodeproj/project.pbxproj"
     require(info["CFBundleShortVersionString"] == product and str(info["CFBundleVersion"]) == str(build), "Wrong iOS version")
     require(ID in project.read_text() and "Security.framework" in project.read_text(), "Unexpected iOS target")
@@ -127,6 +130,9 @@ def inspect(root, build, sdk, deployment=None, internal_set=False):
             require(len(paths)==1 and z.testzip() is None, "Bad iOS payload")
             prefix = paths[0][:-len("Info.plist")]
             info = plistlib.loads(z.read(paths[0]))
+            if build >= 22:
+                require(info.get("UnityNotificationRequestAuthorizationOnAppLaunch") is False,
+                        "iPhone binary requests notification permission on launch")
             require(info["CFBundleIdentifier"] == ID and info["CFBundleShortVersionString"] == product and
                     info["CFBundleVersion"] == str(build), "Wrong iOS app identity")
             for binary in (info["CFBundleExecutable"], "Frameworks/UnityFramework.framework/UnityFramework"):

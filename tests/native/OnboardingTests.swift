@@ -22,6 +22,10 @@ final class OnboardingTests: XCTestCase {
             }
             Thread.sleep(forTimeInterval: 1)
         } while Date() < deadline
+        let failure = XCTAttachment(screenshot: game.screenshot())
+        failure.name = label
+        failure.lifetime = .keepAlways
+        add(failure)
         XCTFail("Missing \(label). Final text: \(seen)")
     }
 
