@@ -89,7 +89,9 @@ jobs:
   simulator:
     if: inputs.native_qa && inputs.qa_target != 'android'
     runs-on: macos-15-intel
-    timeout-minutes: 55
+    timeout-minutes: 65
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     permissions:
       contents: write
     steps:
@@ -107,15 +109,18 @@ jobs:
         with:
           path: ${{ runner.temp }}/echo-qa-app
           key: iphone-simulator-intel-xcode26.3-${{ inputs.export_sha256 }}
-      - name: Play first launch on an iPhone simulator
-        env:
-          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-        run: bash tests/native/iphone.sh
+      - name: Compile the simulator app
+        if: steps.simulator-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 35
+        run: bash tests/native/iphone.sh build
       - uses: actions/cache/save@v4
-        if: ${{ !cancelled() && env.SIMULATOR_APP_READY == 'true' && steps.simulator-cache.outputs.cache-hit != 'true' }}
+        if: steps.simulator-cache.outputs.cache-hit != 'true'
         with:
           path: ${{ runner.temp }}/echo-qa-app
           key: iphone-simulator-intel-xcode26.3-${{ inputs.export_sha256 }}
+      - name: Play first launch on an iPhone simulator
+        timeout-minutes: 25
+        run: bash tests/native/iphone.sh play
       - uses: actions/upload-artifact@v4
         if: always()
         with:
