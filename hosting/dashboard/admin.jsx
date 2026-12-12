@@ -235,7 +235,7 @@ function App(){
  {d&&page==='service-health'&&<Health data={d} Table={Table}/>}
  {d&&page==='economy'&&<Economy data={d} request={request} reload={reload} expire={expire}/>}
  {d&&page==='content'&&<ContentDesk key={(content||'new')+'-'+(d.rows.find(x=>x.id===content)?.revision||0)+'-'+(d.rows.find(x=>x.id===content)?.live||0)} data={d} selected={content} select={selectContent} request={request} reload={reload} expire={expire} vaults={vaults}/>}
- {d&&page==='analytics'&&<Analytics report={d} vaults={vaults} Table={Table}/>}
+ {d&&page==='analytics'&&<Analytics report={d} vaults={vaults} Table={Table} request={request} level={filters.level}/>}
  {d&&page==='reports'&&<Reports data={d} reload={reload} expire={expire}/>}
  {d&&page==='launch'&&<Launch data={d} services={data.summary.services} key={d.current.revision} reload={reload} expire={expire}/>}
  {d&&page==='players'&&<section className="panel list"><Table titles={['Player','Last active','Save revision','Records','Rankings','Manage']}>{d.rows.map(p=><tr key={p.id}><td><button className="player-link" onClick={()=>inspect(p.id)}><Name p={p}/></button></td><td>{stamp(p.lastSeen)}</td><td>{p.rev||'—'}</td><td>{p.records}</td><td>{p.hidden?'Hidden':'Visible'}</td><td>{canModerate?<button onClick={()=>select(p)}>{p.hidden?'Restore':'Hide'}</button>:'View only'}</td></tr>)}</Table>

@@ -1,5 +1,6 @@
 import {SupportAccess} from './health.jsx';
 import {SupportCoins} from './economy.jsx';
+import {VaultDiagram} from './layout.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 
 export const emptyFilters={from:'',to:'',platform:'',level:'',mode:'',build:''};
@@ -28,7 +29,22 @@ export function AnalyticsFilters({filters,change,vaults}){
  <label>Build<input name="build" type="number" min="1" max="999999" key={filters.build} defaultValue={filters.build} placeholder="All"/></label><button>Apply dates and build</button>
  </form><div className="quick-actions">{[7,30,90].map(n=><button key={n} onClick={()=>{const d=Math.floor(Date.now()/86400000);change({...filters,from:dateLabel(d-n+1),to:dateLabel(d)})}}>{n} days</button>)}<button onClick={save}>Save this view</button>{saved&&<button onClick={()=>change({...emptyFilters,...saved})}>Load saved view</button>}</div>{feedback&&<small role="status">{feedback}</small>}</section>;
 }
-export function Analytics({report:r,vaults,Table}){
+function ActivityMap({level,zones,request}){
+ const [map,setMap]=useState(null),[deck,setDeck]=useState(0),[metric,setMetric]=useState('hits'),[error,setError]=useState('');
+ useEffect(()=>{let active=true;setMap(null);setDeck(0);setError('');
+  request('layout',{level,layout:{edits:[]}}).then(r=>{if(active)setMap(r.map)}).catch(e=>{if(active)setError(e.message)});
+  return ()=>{active=false};
+ },[level,request]);
+ const measures={hits:'Hits',visits:'Checkpoints',links:'Echo links',exits:'Exits'};
+ const counts=new Map(zones.filter(z=>Number(z.level)===level).map(z=>[Number(z.zone),Number(z[metric])]));
+ const peak=Math.max(1,...Array.from(counts,([i,n])=>i>=0?n:0));
+ const label=i=>(i<0?'Airborne':'Deck '+(i+1))+' · '+(counts.get(i)||0)+' '+measures[metric].toLowerCase();
+ const color=i=>{const n=counts.get(i)||0;return n===0?'#698094':n/peak>.66?'#ffae61':n/peak>.33?'#f3d987':'#85e9dc'};
+ return <><p>Recorded deck numbers on the campaign layout. Warmer colors show more activity.</p><div className="desk-form"><label>Map measure<select value={metric} onChange={e=>setMetric(e.target.value)}>{Object.entries(measures).map(([k,t])=><option key={k} value={k}>{t}</option>)}</select></label>
+ {map&&<label>Inspect a deck<select value={deck} onChange={e=>setDeck(Number(e.target.value))}><option value={-1}>Airborne</option>{map.decks.map((_,i)=><option key={i} value={i}>Deck {i+1}</option>)}</select></label>}</div>
+ {error?<p role="alert">{error}</p>:map?<><VaultDiagram map={map} activity={{selected:deck,label,color}}/><p aria-live="polite">{label(deck)}</p></>:<p role="status">Loading vault map…</p>}</>;
+}
+export function Analytics({report:r,vaults,Table,request,level}){
  const [openDay,pick]=useState('');
  const current=k=>Number(r.totals.find(t=>t.kind===k)?.hits||0);
  const first=Date.parse(r.from)/86400000,last=Date.parse(r.to)/86400000;
@@ -45,7 +61,7 @@ export function Analytics({report:r,vaults,Table}){
  <section className="panel"><h2>Onboarding</h2><p>Distinct players or devices sharing each step during this period.</p>{['welcome','choose_guest','choose_google','registered'].map(k=><div className="kv" key={k}>{names[k]}<b>{r.totals.find(t=>t.kind===k)?.people||0}</b></div>)}</section>
  <section className="panel"><h2>Run outcomes</h2>{['run_start','checkpoint','echo_link','hit','clear','fail','leave'].map(k=><div className="kv" key={k}>{names[k]}<b>{current(k)}</b></div>)}</section></div>
  <section className="panel"><h2>Frame timing</h2><p>Foreground play only. A late frame took over 1.5 times its target interval.</p><Table titles={['Platform','Build','Target','Measured FPS','Late frames','Samples']}>{r.performance.map(s=><tr key={s.platform+'-'+s.build+'-'+s.target}><td>{s.platform}</td><td>{s.build}</td><td>{s.target} fps</td><td>{s.fps}</td><td>{s.late}%</td><td>{s.samples}</td></tr>)}</Table></section>
- <section className="panel"><h2>Vault and deck activity</h2><Table titles={['Vault','Deck','Hits','Exits','Checkpoints','Echo links']}>{r.zones.map(z=><tr key={z.level+'-'+z.zone}><td>{vaults[z.level-1]}</td><td>{z.zone<0?'Airborne':z.zone+1}</td><td>{z.hits}</td><td>{z.exits}</td><td>{z.visits}</td><td>{z.links}</td></tr>)}</Table></section></div>;
+ <section className="panel"><h2>Vault and deck activity</h2>{level?<ActivityMap level={Number(level)} zones={r.zones} request={request}/>:<p>Select a vault above to inspect its deck map.</p>}<Table titles={['Vault','Deck','Hits','Exits','Checkpoints','Echo links']}>{r.zones.map(z=><tr key={z.level+'-'+z.zone}><td>{vaults[z.level-1]}</td><td>{z.zone<0?'Airborne':z.zone+1}</td><td>{z.hits}</td><td>{z.exits}</td><td>{z.visits}</td><td>{z.links}</td></tr>)}</Table></section></div>;
 }
 export function PlayerHistory({id,allowCoins,request,close,expire,Table,stamp}){
  const ref=useRef(null),[data,show]=useState(null),[error,fail]=useState('');

@@ -680,5 +680,12 @@ if(args.Length==0){
     int earned=g.Score;
     g.Tick(0,0,false,false,true,false);
     Check(g.LessonSolved && !g.Linked && !g.LessonReady && g.Score==earned,"Optional exercise never affects rankings");
+    g=new RunnerGame(1){Ground=RunnerGame.LessonFloor,X=RunnerGame.LessonA,Playing=true,Invincible=10000,AutoJump=false};
+    g.Y=g.Deck[g.Ground].Y;
+    for(int frame=0;frame<360;frame++){
+        float direction=g.Clock>.65f && g.X>RunnerGame.LessonB+10?-1:0;
+        HeistRules.Apply(g,HeistRules.Pack(direction,0,g.LessonReady && g.Replays==0?4:0,false));
+    }
+    Check(g.LessonSolved && g.Replays==1 && !g.Failed,"Demonstrated crossing casts exactly one echo and completes the lesson");
     Console.WriteLine("PASS ten final-loss landings, continued clear, practice, mode isolation and circular Echo guidance");
 }

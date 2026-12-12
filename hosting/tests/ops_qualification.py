@@ -37,6 +37,10 @@ def exercise(req,admin,account,auth,docker,app,tape):
     post('/admin/data/lock-sessions',action,admin,204)
     assert req('GET','/api/me',headers={'Authorization':'Bearer '+actor['token']})[0]==401
     assert len(get('/admin/data/player?id='+pid,admin)['support'])==1
+    audit=get('/admin/data/audit?area=all',admin)
+    assert 'economy' in audit['available'] and any(x['area']=='Accounts' and x['subject']==pid for x in audit['rows'])
+    for area in audit['available']:
+        get('/admin/data/audit?area='+area,admin)
     sql(f"""await query('DELETE FROM players WHERE id=?',['{pid}'])""")
     def read(i):
         began=time.perf_counter()

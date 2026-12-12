@@ -410,7 +410,8 @@ namespace EchoHeist
             if(start)
             {
                 pressedAt=Time.unscaledTime;pressedPlace=p;
-                if(page!=Page.Play || guide || p.y<108-extraY && p.x>1535+extraX){tap=p;click=true;return;}
+                bool drillButton=echoDrill && (new Rect(528,212,296,64).Contains(p) || new Rect(848,212,292,64).Contains(p));
+                if(page!=Page.Play || guide || drillButton || p.y<108-extraY && p.x>1535+extraX){tap=p;click=true;return;}
                 int hit=ControlHit(p,1);
                 if(hit>0){
                     int index=hit-1;pressed[index]=Time.unscaledTime;pending|=1<<index;

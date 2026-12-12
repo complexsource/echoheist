@@ -195,7 +195,7 @@ export function admin(rules,origin,limit) {
         moderation:"SELECT m.atTime at_time,'Moderation' area,COALESCE(a.operator_id,'Legacy') actor,COALESCE(m.player,'Removed') subject,IF(m.hidden=1,'Hidden','Restored') action,m.reason detail FROM moderation m LEFT JOIN moderation_actors a ON m.seq=a.seq",
         content:"SELECT changed at_time,'Content' area,editor actor,channel subject,action,reason detail FROM content_actions",
         tournaments:"SELECT at_time,'Tournaments' area,actor,event_id subject,action,reason detail FROM tournament_history",
-        economy:"SELECT at_time,'Rewards' area,actor,subject,'Configuration' action,detail FROM reward_audit UNION ALL SELECT at_time,'Rewards',actor,player,source,reason FROM coin_ledger WHERE source IN ('support-credit','reversal')",
+        economy:["SELECT at_time,'Rewards' area,actor,subject,'Configuration' action,detail FROM reward_audit","SELECT at_time,'Rewards' area,actor,player subject,source action,reason detail FROM coin_ledger WHERE source IN ('support-credit','reversal')"],
         support:"SELECT occurred at_time,'Accounts' area,actor,COALESCE(player,'Removed') subject,'Sign-out' action,reason detail FROM support_actions",
         policy:"SELECT changed_at at_time,'Launch' area,operator_id actor,CAST(revision AS CHAR) subject,'Policy update' action,reason detail FROM launch_history",
         access:"SELECT occurred at_time,'Admin' area,operator_id actor,operator_id subject,action,'' detail FROM admin_activity"
@@ -204,7 +204,8 @@ export function admin(rules,origin,limit) {
       const selected=req.query.area==='all'?available:[req.query.area];
       check(selected.every(k=>available.includes(k)),403);
       // Convert independent legacy database collations at the union boundary.
-      const sql=selected.map(k=>'SELECT at_time,'+['area','actor','subject','action','detail'].map(col=>'CONVERT('+col+' USING utf8mb4) COLLATE utf8mb4_bin '+col).join(',')+' FROM ('+sources[k]+') q').join(' UNION ALL ');
+      const columns=['area','actor','subject','action','detail'].map(col=>'CONVERT('+col+' USING utf8mb4) COLLATE utf8mb4_bin '+col).join(',');
+      const sql=selected.flatMap(k=>sources[k]).map(source=>'SELECT at_time,'+columns+' FROM ('+source+') q').join(' UNION ALL ');
       const rows=await query('SELECT * FROM ('+sql+') u ORDER BY at_time DESC,area,actor,subject LIMIT 100');
       return res.json({rows,available});
     }

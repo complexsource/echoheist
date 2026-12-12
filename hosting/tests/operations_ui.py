@@ -63,6 +63,10 @@ def exercise_ui(req, origin, key):
             expect(button("Load saved view")).to_be_visible()
             with page.expect_download():
                 button("Export daily CSV").click()
+            page.get_by_label('Vault',exact=True).select_option('2')
+            page.get_by_label('Map measure').select_option('links')
+            page.get_by_label('Inspect a deck').select_option('-1')
+            expect(page.get_by_text('Airborne ·',exact=False).last).to_be_visible()
             button("Content studio").click()
             page.get_by_label("Content type",exact=True).select_option("practice")
             page.get_by_label("Customize this layout").check()

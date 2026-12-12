@@ -1,10 +1,10 @@
 import React,{useEffect,useState} from 'react';
 
-export function VaultDiagram({map,run,frame=0}){
+export function VaultDiagram({map,run,frame=0,activity}){
  const top=Math.min(...map.decks.map(d=>d.y))-60,bottom=Math.max(...map.decks.map(d=>d.y))+60;
  const dot=run?.positions?.[frame];
  return <svg className="vault-plan" viewBox={'-20 '+top+' 1712 '+(bottom-top)} role="img" aria-label="Vault platforms, ladders, hazards, crystals and replay path">
- {map.decks.map((d,i)=><line key={'d'+i} x1={d.left} x2={d.right} y1={d.y} y2={d.y} stroke="#91b6d6" strokeWidth="12"/>)}
+ {map.decks.map((d,i)=><line key={'d'+i} x1={d.left} x2={d.right} y1={d.y} y2={d.y} stroke={activity?activity.color(i):'#91b6d6'} strokeWidth={activity?.selected===i?23:12}><title>{activity?activity.label(i):'Deck '+(i+1)}</title></line>)}
  {map.ladders.map((l,i)=><line key={'l'+i} x1={l.x} x2={l.x} y1={map.decks[l.top].y} y2={map.decks[l.bottom].y} stroke="#efb953" strokeWidth="10" strokeDasharray="7 3"/>)}
  {map.crystals.map((g,i)=><circle key={'g'+i} cx={g.x} cy={map.decks[g.deck].y-18} r="12" fill="#ffd568"/>)}
  {map.hazards.map((g,i)=><circle key={'h'+i} cx={g.x} cy={map.decks[g.deck].y-14} r="14" fill="#f07479"/>)}
