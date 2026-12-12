@@ -2,13 +2,19 @@
 set -euo pipefail
 sdk=${ANDROID_SDK_ROOT:-$ANDROID_HOME}
 export PATH="$sdk/platform-tools:$sdk/emulator:$sdk/cmdline-tools/latest/bin:$PATH"
+export ANDROID_USER_HOME="$RUNNER_TEMP/echo-android"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
 image='system-images;android-30;google_apis;x86_64'
-mkdir -p native-evidence
+mkdir -p native-evidence "$ANDROID_AVD_HOME"
 sudo chmod 666 /dev/kvm
 sudo apt-get update -qq
 sudo apt-get install -y tesseract-ocr libxkbcommon-x11-0 libxcb-cursor0 libnss3 libpulse0 libgl1
 sdkmanager "$image" 'emulator' </dev/null
-echo no | avdmanager create avd -n echo-qa -k "$image" -d pixel_4
+avd="$ANDROID_AVD_HOME/echo-qa.avd"
+echo no | avdmanager create avd -n echo-qa -k "$image" -d pixel_4 -p "$avd"
+test -s "$avd/config.ini"
+printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-30\n' "$avd" >"$ANDROID_AVD_HOME/echo-qa.ini"
+emulator -list-avds | grep -Fx echo-qa
 adb start-server
 emulator -accel-check
 emulator -avd echo-qa -no-window -gpu swiftshader -feature -Vulkan -memory 2048 -partition-size 2048 -no-snapshot -no-audio -no-boot-anim >native-evidence/emulator.log 2>&1 &
