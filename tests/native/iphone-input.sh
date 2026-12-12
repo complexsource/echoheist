@@ -15,7 +15,8 @@ xcrun --sdk macosx swiftc tests/native/ScreenText.swift -o "$tools_dir/screen-te
 observe(){
   local name=$1 terms=$2 screenshot="native-evidence/$1.png"
   for attempt in {1..18}; do
-    xcrun simctl io "$device" screenshot "$screenshot" 2>/dev/null
+    xcrun simctl io "$device" screenshot "$tools_dir/capture.png" 2>/dev/null
+    mv "$tools_dir/capture.png" "$screenshot"
     if point=$("$tools_dir/screen-text" "$screenshot" "$terms"); then echo "Observed $name ($point)";return;fi
     sleep 1
   done
@@ -30,8 +31,10 @@ tap_text(){
 tap_game(){
   # The target is a landscape-left iPhone 17 Pro. Coordinates are the centre
   # of the same Unity buttons used in the Android and XCTest smoke tests.
-  local landscape_x=$((437 + ($1 - 836) * 402 / 941))
-  local landscape_y=$((201 + ($2 - 470) * 402 / 941))
+  # Unity fits menus inside the safe area, above the 21-point home indicator.
+  local safe_height=$((402 - 21))
+  local landscape_x=$((437 + ($1 - 836) * safe_height / 941))
+  local landscape_y=$(($2 * safe_height / 941))
   input tap "$((402-landscape_y))" "$landscape_x" --duration 0.15
 }
 pkg=com.complexsource.echoheist
