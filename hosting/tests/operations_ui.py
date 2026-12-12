@@ -23,6 +23,8 @@ def exercise_ui(req, origin, key):
                 url = urlsplit(request.url)
                 forwarded = {k.title():v for k,v in request.all_headers().items()
                              if k in ("cookie","origin","x-echo-admin","content-type")}
+                # Browser journeys run as independent devices behind the isolated proxy.
+                forwarded['X-Forwarded-For']='192.0.2.31' if engine=='chrome' else '192.0.2.32'
                 # During interception WebKit can omit the Cookie header. Forward
                 # only same-origin secure cookies accepted by this isolated browser.
                 if "Cookie" not in forwarded:

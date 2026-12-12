@@ -204,10 +204,11 @@ function App(){
   fail('');
   const handle=setTimeout(async()=>{
    try{
-    const summary=await request('overview');
+    const cached=page!=='overview' && data?.tick===tick && Date.now()-data.fetched<30000;
+    const summary=cached?data.summary:await request('overview');
     if(!live)return;
     const result=page==='overview'?summary:await request(page==='board'&&kind==='daily'?route.replace(/level=\d+/,'level='+summary.daily):route);
-    if(live){sign(true);put({summary,result,route})}
+    if(live){sign(true);put({summary,result,route,tick,fetched:cached?data.fetched:Date.now()})}
    }catch(err){if(!live)return;if(err.status===401){sign(false);put(null)}else fail(err.message)}
   },page==='players'?180:0);
   return ()=>{live=false;clearTimeout(handle)};
