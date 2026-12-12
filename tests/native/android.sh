@@ -28,6 +28,7 @@ done
 adb shell wm size 1080x1920
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb install "$RUNNER_TEMP/EchoHeist.apk"
@@ -40,6 +41,11 @@ screen(){
   for i in {1..36}; do
     adb exec-out screencap -p >"native-evidence/$label.png"
     tesseract "native-evidence/$label.png" stdout --psm 11 2>/dev/null >"native-evidence/$label.txt"
+    if grep -qi 'Viewing full screen' "native-evidence/$label.txt"; then
+      adb shell input tap 1483 520
+      sleep 1
+      continue
+    fi
     if grep -Ei "$pattern" "native-evidence/$label.txt"; then return 0; fi
     sleep 2
   done
