@@ -2,6 +2,14 @@
 
 1.0.0 is the public release line following internal 1.6.0 builds. Preserve the application ID, storage keys and competitive rules independently of the marketing label. Advance platform build counters beyond Android 12 and iOS 11. Do not use a lexicographic version comparison to decide whether a save can load.
 
+## Build 21 first launch and Google saves
+
+The Unity player asks for an age group on the first launch of an installation or browser profile. A confirmed answer under 13 blocks entry. The other two age groups can play all ten vaults as a guest and earn rewards offline. The device keeps the answer separately from campaign data. Clearing device storage removes it. No birth date or age-provider integration is required.
+
+Google sign-in can attach a guest's earned progress to a private cloud save. A returning player can restore the backup. Two independently changed saves require an explicit choice before either copy is replaced. Control preferences and the current level checkpoint stay local. Google sign-in sends only the eligibility pass to the game server and grants no public competition or sharing permissions by itself. The publisher controls the private-save rollout separately from the regional social rollout.
+
+An isolated Linux deployment with MariaDB and a signed Google test identity passed the complete sign-in, restore and conflict paths in Chrome and WebKit at phone sizes. Both engines passed repeat launches, the under-13 block and offline solo rewards. Saved runs from three prior releases resumed offline at the same checkpoint in both engines. The campaign and historical replay gate, email recovery, social safety and reconnect tests passed. The Android ARM64 APK is test-signed. Physical phone play and live Google consent are separate checks.
+
 ## Email sign-in and age verification follow-up
 
 On 12 December 2026 the owner confirmed receipt of the hosted Gmail delivery test. In isolated staging, the Unity player linked an email address, recovered the same player and cloud save in a fresh browser profile, and retained the session after a reload. Chrome and WebKit used phone layouts and a synthetic mailbox. Backend tests rejected expired, replaced and reused codes. Production player sign-in still requires a reviewed market and a verified adult decision.
