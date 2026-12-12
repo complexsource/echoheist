@@ -27,6 +27,7 @@ def exercise(req, root, mail_container=None,google=False):
                 consent=urlsplit(meta['Location'])
                 assert consent.hostname=='accounts.google.com'
                 params=parse_qs(consent.query)
+                assert set(params['scope'][0].split())=={'openid','email','profile'}
                 assert params['redirect_uri']==['https://staging.echo.invalid/callback/Google']
                 callback=urlencode({'state':params['state'][0],'code':engine+'.'+params['nonce'][0]})
                 status,data,meta=req('GET','/callback/Google?'+callback,headers={'Cookie':meta['Set-Cookie'].split(';')[0]})

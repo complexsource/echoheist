@@ -17,7 +17,7 @@ namespace EchoHeist {
         TouchScreenKeyboard keyboard;
 #endif
 #if UNITY_WEBGL && !UNITY_EDITOR
-        [DllImport("__Internal")] static extern void EchoAsk(string action,string label);
+        [DllImport("__Internal")] static extern void EchoAsk(string action,string label,string initial);
         [DllImport("__Internal")] static extern string EchoReadEntry();
         [DllImport("__Internal")] static extern void EchoShare(string text);
         [DllImport("__Internal")] static extern string EchoAccess(string key,string value,int write);
@@ -70,17 +70,19 @@ namespace EchoHeist {
             finally{asking=false;}
         }
 #endif
-        void Ask(string action,string caption){
+        void Ask(string action,string caption,string initial=""){
             if(busy)return;
 #if UNITY_WEBGL && !UNITY_EDITOR
             if(entryAction!=null)return;
             entryAction=action;
             WebGLInput.captureAllKeyboardInput=false;
-            EchoAsk(action,caption);
+            EchoAsk(action,caption,initial);
 #else
             entryAction=action;
-            keyboard=TouchScreenKeyboard.Open("",action=="email"?TouchScreenKeyboardType.EmailAddress:TouchScreenKeyboardType.ASCIICapable,false,false,
-                action!="name" && action!="friend" && action!="email",false,caption,action=="email"?254:40);
+            bool mailField=action=="email" || action=="profileEmail";
+            var kind=action=="age"?TouchScreenKeyboardType.NumberPad:mailField?TouchScreenKeyboardType.EmailAddress:action=="fullName"?TouchScreenKeyboardType.Default:TouchScreenKeyboardType.ASCIICapable;
+            keyboard=TouchScreenKeyboard.Open(initial,kind,false,false,
+                page!=Page.Age && page!=Page.Registration && action!="name" && action!="friend" && !mailField,false,caption,mailField?254:action=="fullName"?80:40);
 #endif
         }
         void CheckEntry(){
@@ -91,14 +93,14 @@ namespace EchoHeist {
             WebGLInput.captureAllKeyboardInput=true;
             string action=entryAction;entryAction=null;
             if(page==Page.Google && action=="google")FinishGoogle(answer);
-            else if(page==Page.Club)Entered(action,answer);
+            else if(page==Page.Club)Entered(action,answer);else FormAnswer(action,answer);
 #else
             if(keyboard==null || keyboard.status==TouchScreenKeyboard.Status.Visible)return;
             if(keyboard.status==TouchScreenKeyboard.Status.Done){
                 if(page==Page.Google && entryAction=="google")FinishGoogle(keyboard.text);
-                else if(page==Page.Club)Entered(entryAction,keyboard.text);
+                else if(page==Page.Club)Entered(entryAction,keyboard.text);else FormAnswer(entryAction,keyboard.text);
             }
-            keyboard=null;
+            keyboard=null;entryAction=null;
 #endif
         }
         void ShareGame(bool invite){

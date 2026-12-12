@@ -33,8 +33,8 @@ mergeInto(LibraryManager.library, {
   OpenGamePage: function(url){
     window.echoPlayer.openPage(UTF8ToString(url));
   },
-  EchoAsk: function(action,caption){
-    window.echoPlayer.ask(UTF8ToString(action),UTF8ToString(caption));
+  EchoAsk: function(action,caption,initial){
+    window.echoPlayer.ask(UTF8ToString(action),UTF8ToString(caption),UTF8ToString(initial));
   },
   EchoReadEntry: function(){
     var value=window.echoPlayer.readEntry();

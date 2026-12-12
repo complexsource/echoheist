@@ -106,7 +106,9 @@ export function accessRoutes(backend,policy,limit){
   r.get('/api/access/status',limit(30),async(req,res)=>{
     if(await googleSaveSession(req)){
       const active=googleSavesOpen();
-      return res.json({accountAccess:active,active,minimumAge:13,countries:[],socialAccess:false,eventAccess:false});
+      const p=await status();
+      const [profile]=await query('SELECT 1 FROM sessions s JOIN player_registration r ON r.player_id=s.id WHERE s.hash=?',[hash(req.get('authorization').slice(7))]);
+      return res.json({accountAccess:active,active,competitionReview:!!profile && p.accountAccess,minimumAge:13,countries:[],socialAccess:false,eventAccess:false});
     }
     const p=await status();
     const g=await admission(req,p),rule=g&&p.rules[g.country];
@@ -182,6 +184,8 @@ export function accessRoutes(backend,policy,limit){
       if(bearer){
         const [s]=await q('SELECT id FROM sessions WHERE hash=? AND expires>? FOR UPDATE',[hash(bearer),now()]);
         check(s,401);id=s.id;
+        const [privateSave]=await q('SELECT 1 FROM google_save_sessions WHERE session_hash=?',[hash(bearer)]);
+        if(privateSave)check((await q('SELECT 1 FROM player_registration WHERE player_id=?',[id])).length,403);
         await q('DELETE FROM sessions WHERE hash=?',[hash(bearer)]);
       }else{
         id=key(8);

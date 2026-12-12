@@ -71,6 +71,18 @@ CREATE TABLE IF NOT EXISTS google_signin_attempts (
  digest CHAR(64) PRIMARY KEY, device CHAR(64) NOT NULL, subject CHAR(64), expires BIGINT NOT NULL,
  INDEX expired(expires)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS player_registration (
+ username VARCHAR(20) CHARACTER SET ascii COLLATE ascii_general_ci PRIMARY KEY,
+ details TEXT NOT NULL, guest_digest CHAR(64) UNIQUE, player_id CHAR(16) UNIQUE,
+ FOREIGN KEY(player_id) REFERENCES players(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS google_profile_defaults (
+ player_id CHAR(16) PRIMARY KEY,details TEXT NOT NULL,
+ FOREIGN KEY(player_id) REFERENCES players(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS google_pending_defaults (
+ digest CHAR(64) PRIMARY KEY,details TEXT NOT NULL,expires BIGINT NOT NULL,INDEX expired(expires)
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS google_save_sessions (
  session_hash CHAR(64) PRIMARY KEY, FOREIGN KEY(session_hash) REFERENCES sessions(hash) ON DELETE CASCADE
 ) ENGINE=InnoDB;

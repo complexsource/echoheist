@@ -99,21 +99,21 @@ namespace EchoHeist
                 float ease=t*t*(3-2*t);
                 GUI.matrix*=Matrix4x4.Translate(new Vector3(0,22*ease,0));
             }
-            if(hero && Time.unscaledTime<bootTime && (page==Page.Home || page==Page.Age)){
-                float t=Clamp01(1-(bootTime-Time.unscaledTime)/1.32f);
-                float k=SmoothStep(0,1,t*3);
-                Box(view.x,view.y-30,view.width,view.height+60,RGB(0x060c20));
-                var color=GUI.color;
-                float w=305+44*k;
-                GUI.color=Dim(Lilac,.44f*Sin(t*PI));GUI.DrawTexture(new Rect(836-w/2-168*t,142,w,w),hero);
-                GUI.color=Dim(White,k);GUI.DrawTexture(new Rect(836-w/2,142,w,w),hero);
-                GUI.color=color;
-                Mid(296,495,1080,166,"ECHO HEIST",125,Dim(White,SmoothStep(0,1,t*3-.55f)));
-                Box(636,716,400*t,6,Mint,3);
+            if(hero && Time.unscaledTime<bootTime && !Active){
+                float t=1-(bootTime-Time.unscaledTime)/1.32f;
+                GUI.DrawTexture(view,cover,ScaleMode.ScaleAndCrop);
+                Box(view.x,view.y,view.width,view.height,Dim(Ink,.74f));
+                int pose=(int)(Max(0,t)*24)%12;
+                GUI.DrawTextureWithTexCoords(new Rect(627,151,418,349),hero,new Rect(pose/12f,0,1/12f,1));
+                Box(467,493,738,3,Mint,1);
+                Mid(296,515,1080,146,"ECHO HEIST",116,White);
+                Mid(409,680,854,54,"Opening the vault",32,Mint);
                 GUI.matrix=matrix;return;
             }
             switch(page){
                 case Page.Age: AgeScreen();break;
+                case Page.Welcome: Welcome();break;
+                case Page.Registration: RegistrationScreen();break;
                 case Page.Google: GoogleScreen();break;
                 case Page.Home: Home();break;
                 case Page.Finale: Career();break;
@@ -137,26 +137,6 @@ namespace EchoHeist
                 Box(0,0,Screen.width,Screen.height,Dim(Ink,fade*fade*.66f));
             }
             GUI.matrix=matrix;click=false;
-        }
-        void AgeScreen()
-        {
-            Panel(228,162,1216,620,Slate,28);
-            Mid(284,202,1104,64,"ECHO HEIST",39,Mint);
-            if(ageBand==AgeBand.Under13){
-                Mid(290,348,1092,92,"UNABLE TO START",64,White);
-                Mid(300,470,1072,76,"This game is for players aged 13 and older.",37,Grey);
-                return;
-            }
-            Mid(290,295,1092,92,"HOW OLD ARE YOU?",65,White);
-            Mid(290,402,1092,58,"Choose your age group. Your answer stays on this device.",32,Grey);
-            if(Button(305,507,335,86,"UNDER 13",selectedAge==AgeBand.Under13))selectedAge=AgeBand.Under13;
-            if(Button(669,507,335,86,"13–17",selectedAge==AgeBand.Teen))selectedAge=AgeBand.Teen;
-            if(Button(1033,507,335,86,"18 OR OLDER",selectedAge==AgeBand.Adult))selectedAge=AgeBand.Adult;
-            if(selectedAge!=AgeBand.Unknown && Button(591,644,490,85,"CONTINUE",true)){
-                ageBand=selectedAge;
-                PlayerPrefs.SetInt(AgeKey,(int)ageBand);PlayerPrefs.Save();
-                if(CanPlay){Show(Page.Home);InitEligiblePlayer();}
-            }
         }
         void Home()
         {
@@ -190,7 +170,7 @@ namespace EchoHeist
             if(profile.Total>0 && (profile.LastPaid<Today || profile.GoalRewardDay<Today)){Dot(645,711,14,Ink);Dot(645,711,9,Gold);}
             if(Button(857,49,344,83,profile.Title,false,profile.Title.Length>15?25:32,18))Show(Page.Finale);
             Mid(987,742,585,59,Joined?"PLAYER PROFILE":"Guest progress stays on this device",29,White);
-            if(Button(1040,813,480,86,Joined?"MY ACCOUNT":"SIGN IN WITH GOOGLE",false,32,17)){
+            if(Joined?Button(1040,813,480,86,"MY ACCOUNT",false,32,17):GoogleButton(1040,813,480,86)){
                 if(Joined)OpenClub(5);else BeginGoogle();
             }
             if(Button(1217,49,214,83,profile.Total+" / 30",false,34,13))Show(Page.Medals);

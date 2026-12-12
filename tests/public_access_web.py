@@ -31,6 +31,7 @@ def test(engine, browser, pack):
             return route.fulfill(status=200, body="<h1>Local QA</h1>", content_type="text/html")
         if u.path.startswith("/api/"):
             calls.append(u.path)
+            if u.path == "/api/registration/status":return route.fulfill(json={"open":False,"google":False})
             if u.path == "/api/access/status":
                 return route.fulfill(json={"accountAccess":allowed, "active":False, "minimumAge":18,
                                            "socialAccess":False, "eventAccess":False})
@@ -84,7 +85,10 @@ def test(engine, browser, pack):
         page.touchscreen.tap(w/2+(x-836)*k,h/2+(y-470.5)*k)
         page.wait_for_timeout(630)
     page.wait_for_function("window.echoPlayer.status.page===17")
-    tap(1200,550);tap(836,686)
+    tap(800,494);page.locator('#crew-value').fill('28');page.get_by_role('button',name='Continue').tap();page.wait_for_timeout(500)
+    tap(836,686);tap(556,648);tap(550,761)
+    assert calls==['/api/registration/status']
+    calls.clear()
     page.wait_for_function("window.echoPlayer.status.page===0")
     assert not calls,calls
     # A previously enrolled account keeps its reviewed access and privacy route after upgrading.

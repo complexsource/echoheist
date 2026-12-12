@@ -63,7 +63,7 @@ namespace EchoHeist
         // can attest the audience and market. Loopback is for isolated integration tests.
         bool IsLocal {get;set;}
         [Serializable] sealed class Admission {
-            public bool accountAccess,active,socialAccess,eventAccess;
+            public bool accountAccess,active,socialAccess,eventAccess,competitionReview;
             public int minimumAge;
         }
         Admission admission;
@@ -144,7 +144,7 @@ namespace EchoHeist
             mail.items.Add(f);SaveMail();nextSync=0;
         }
         void ClubTick(){
-            CheckEntry();
+
 #if UNITY_WEBGL && !UNITY_EDITOR
             if(entryAction!=null)return;
 #endif
@@ -254,7 +254,7 @@ namespace EchoHeist
         void Call(string path,string method,string body,Action<string,int> done,Action<long> fail=null){
             if(busy||string.IsNullOrEmpty(origin))return;
             if(!CanPlay)return;
-            if(!OnlineAllowed && path!="google/start" && path!="google/finish" && path!="access/status" && path!="access/activate" && !(Joined && (path=="account" || path=="privacy" || path=="sessions/others") && method=="DELETE"))return;
+            if(!OnlineAllowed && !path.StartsWith("registration/",StringComparison.Ordinal) && path!="google/start" && path!="google/finish" && path!="access/status" && path!="access/activate" && !(Joined && (path=="account" || path=="privacy" || path=="sessions/others") && method=="DELETE"))return;
             busy=true;StartCoroutine(Request(path,method,body,done,fail));
         }
         IEnumerator Request(string path,string method,string body,Action<string,int> done,Action<long> fail){

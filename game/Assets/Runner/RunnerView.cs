@@ -16,10 +16,10 @@ namespace EchoHeist
         RunnerArt art;
         RunnerGame game;
         HeistProfile profile;
-        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club, Sound, Age, Google }
+        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club, Sound, Age, Google, Welcome, Registration }
         const string AgeKey="echo.device.age-band.1";
         enum AgeBand { Unknown, Under13, Teen, Adult }
-        AgeBand ageBand,selectedAge;
+        AgeBand ageBand;
         bool CanPlay=>ageBand==AgeBand.Teen || ageBand==AgeBand.Adult;
         Page page, back;
         const string Preferences="echo.profile.1", Run="echo.run.1", Slot="echo.level.1";
@@ -124,10 +124,12 @@ namespace EchoHeist
             Input.multiTouchEnabled=true;
             ageBand=(AgeBand)PlayerPrefs.GetInt(AgeKey);
             if(!Enum.IsDefined(typeof(AgeBand),ageBand))ageBand=AgeBand.Unknown;
-            InitSounds(); Fit(); Show(Page.Home);
+            InitSounds(); Fit();
             if(CanPlay)InitEligiblePlayer();
+            Show(Page.Home);
+            if(CanPlay && Joined && PlayerPrefs.GetInt(AccountKey+"finish-profile")==1)OpenRegistration();
 #if UNITY_ANDROID || UNITY_IOS
-            if(!profile.Reduced && !profile.Trained && profile.Total==0 && !HasSave){hero=Decode(Resources.Load<TextAsset>("HeistHero"));bootTime=Time.unscaledTime+1.32f;}
+            if(!profile.Reduced){hero=Decode(Resources.Load<TextAsset>("HeistSprint"));bootTime=Time.unscaledTime+1.32f;}
 #endif
         }
         void InitEligiblePlayer(){
@@ -218,6 +220,7 @@ namespace EchoHeist
         void Show(Page target)
         {
             if(!CanPlay)target=Page.Age;
+            else if(target==Page.Home && NeedChoice)target=Page.Welcome;
             mapVisible=hintVisible=receiptVisible=false;
             if(target==Page.Home || target==Page.Levels)guestTape=null;
             if(target==Page.Collection || target==Page.Home){
@@ -316,7 +319,7 @@ namespace EchoHeist
             RefreshMix();
         }
         void OnApplicationQuit(){EndLayoutEdit();if(page==Page.Play)Store();}
-        void OnDestroy(){foreach(var diagram in diagrams)if(diagram)Destroy(diagram);if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(atlas)Destroy(atlas);if(glaze)Destroy(glaze);if(veil)Destroy(veil);if(star)Destroy(star);art?.Dispose();if(hero)Destroy(hero);if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
+        void OnDestroy(){foreach(var diagram in diagrams)if(diagram)Destroy(diagram);if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(atlas)Destroy(atlas);if(glaze)Destroy(glaze);if(veil)Destroy(veil);if(star)Destroy(star);art?.Dispose();if(googleButton)Destroy(googleButton);if(hero)Destroy(hero);if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
         void Finish()
         {
             goalPrize=weekPrize=0;
@@ -401,7 +404,9 @@ namespace EchoHeist
         }
         void Update()
         {
-            Fit();click=false;if(CanPlay)ClubTick();
+            Fit();click=false;CheckEntry();
+            if(entryAction!=null)return;
+            if(CanPlay){FetchRegistration();ClubTick();}
             int touches=Input.touchCount;
             for(int i=0;i<touches;i++){
                 var t=Input.GetTouch(i);

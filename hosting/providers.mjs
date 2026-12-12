@@ -1,6 +1,7 @@
 import {bindSession,googleSaveSession,googleSavesOpen} from './eligibility.mjs';
 import {mailSettings,sendCode} from './email.mjs';
 import { Router } from 'express';
+import {registrationOpen,encodeClaims,readClaims,captureClaims} from './registration.mjs';
 import { createRemoteJWKSet,jwtVerify } from 'jose';
 import { check, hash, key, login, now, query, transaction } from './db.mjs';
 
@@ -40,6 +41,12 @@ export function providers(origin) {
         await q("INSERT INTO providers(provider,sub,id) VALUES('Google',?,?)",[attempt.subject,id]);
       }
       const session=await login(q,id);
+      if(registrationOpen()){
+        const [defaults]=await q('SELECT details FROM google_pending_defaults WHERE digest=?',[digest]);
+        const [complete]=await q('SELECT username FROM player_registration WHERE player_id=?',[id]);
+        if(defaults && !complete)await captureClaims(q,id,readClaims(defaults.details));
+        await q('DELETE FROM google_pending_defaults WHERE digest=?',[digest]);
+      }
       await q('INSERT INTO google_save_sessions(session_hash) VALUES(?)',[hash(session.token)]);
       await q('DELETE FROM google_signin_attempts WHERE digest=?',[digest]);
       return {...session,created:!linked};
@@ -85,7 +92,7 @@ export function providers(origin) {
       check(rotated.affectedRows===1,403);
       const params=new URLSearchParams({client_id:id,redirect_uri:redirect,response_type:'code',state,nonce,response_mode:'query'});
       if(name==='Google'){
-        params.set('scope','openid');
+        params.set('scope',privateSave && registrationOpen()?'openid email profile':'openid');
         params.set('code_challenge_method','S256');
         params.set('code_challenge',Buffer.from(hash(verifier),'hex').toString('base64url'));
       }
@@ -102,7 +109,7 @@ export function providers(origin) {
       check(req.query.state===state&&typeof req.query.code==='string'&&req.query.code.length<=4096);
       const body=new URLSearchParams({code:req.query.code,client_id:id,client_secret:secret,redirect_uri:redirect,grant_type:'authorization_code'});
       if(name==='Google')body.set('code_verifier',verifier);
-      let subject;
+      let subject,claims;
       try {
         const response=await fetch(cfg.token,{method:'POST',body,redirect:'error',signal:AbortSignal.timeout(8000)});
         if(!response.ok)throw Error();
@@ -110,10 +117,15 @@ export function providers(origin) {
         const {payload}=await jwtVerify(id_token,keys,{issuer:cfg.issuer,audience:id,algorithms:['RS256'],requiredClaims:['exp','iat','sub','nonce']});
         if(payload.nonce!==nonce||!payload.sub||(payload.azp&&payload.azp!==id))throw Error();
         subject=hash(payload.sub);
+        if(privateSave)claims=encodeClaims(payload);
       }catch{return res.status(401).send('Sign-in failed. Return to Echo Heist and try again.')}
       const code=key(8);
       const result=privateSave
-        ?await query('UPDATE google_signin_attempts SET digest=?,subject=?,expires=? WHERE digest=? AND subject IS NULL AND expires>?',[hash(code),subject,now()+180,hash(state),now()])
+        ?await transaction(async q=>{
+          const row=await q('UPDATE google_signin_attempts SET digest=?,subject=?,expires=? WHERE digest=? AND subject IS NULL AND expires>?',[hash(code),subject,now()+180,hash(state),now()]);
+          if(row.affectedRows && claims)await q('INSERT INTO google_pending_defaults(digest,details,expires) VALUES(?,?,?)',[hash(code),claims,now()+180]);
+          return row;
+        })
         :await query('UPDATE sign_in_codes SET digest=?,subject=?,expires=? WHERE digest=? AND provider=? AND subject IS NULL AND expires>?',
         [hash(code),subject,now()+180,hash(state),name,now()]);
       check(result.affectedRows===1,403);

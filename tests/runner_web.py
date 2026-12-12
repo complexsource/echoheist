@@ -21,7 +21,7 @@ with sync_playwright() as p:
         first.on("response",lambda r:print("First visit",r.status,r.url.split("?")[0]) if r.status>=400 else None)
         first.goto(url,wait_until="domcontentloaded",timeout=90000)
         first.wait_for_selector("#loading[hidden]",state="attached",timeout=150000)
-        first.wait_for_function("[0,17].includes(window.echoPlayer?.status?.page)",timeout=30000)
+        first.wait_for_function("[0,17,19].includes(window.echoPlayer?.status?.page)",timeout=30000)
         print("First visit reached an interactive game screen")
         first.close()
     errors=[]
@@ -45,7 +45,23 @@ with sync_playwright() as p:
         # A slow first frame can consume the short menu reporting window.
         page.wait_for_timeout(1450)
         if state().get("page")==17:
-            tap(1200,550,17);tap(836,686,0)
+            if page.evaluate("typeof drawCourier==='function'"):
+                type_field(800,494,"25");tap(836,686,19)
+            else:
+                tap(1200,550,17);tap(836,686,0)
+        if state().get("page")==19:choose_offline()
+    def type_field(x,y,value):
+        tap(x,y)
+        field=page.locator("#crew-value")
+        field.fill(value)
+        page.get_by_role("button",name="Continue").tap()
+        page.wait_for_timeout(420)
+    def choose_offline():
+        tap(556,648,20)
+        for _ in range(30):
+            page.wait_for_timeout(260);tap(550,761)
+            if state()["page"]==0:return
+        raise AssertionError("Offline campaign was inaccessible")
     def capture(name):
         page.screenshot(path=out/(name+".png"),scale="css")
         print(name,state(),flush=True)
@@ -706,11 +722,11 @@ with sync_playwright() as p:
             page.wait_for_timeout(1500)
         def fresh():
             return browser.new_context(**{**phone,'viewport':{'width':844,'height':390},'device_scale_factor':2})
-        def age(x,dest):
-            tap(x,550,17);tap(836,686,dest)
+        def age(years,dest):
+            type_field(800,494,str(years));tap(836,686,dest)
         def drop():
             tap(224,848,15);tap(1320,320,15);tap(1450,96,0)
-        def signin(profile):
+        def signin(profile,first=False):
             with page.expect_response(lambda r:r.url.endswith('/api/google/start')) as started:
                 tap(1230,854,18)
             assert started.value.ok,started.value.status
@@ -728,15 +744,27 @@ with sync_playwright() as p:
             with page.expect_response(lambda r:r.url.endswith('/api/google/finish')) as result:
                 page.get_by_role('button',name='Continue').tap()
             assert result.value.ok
-            expect('s.page===15')
+            if first:
+                expect('s.page===20');page.wait_for_timeout(1000)
+                tap(730,653,15)
+            else:expect('s.page===15')
             return result.value.json()
-        minor=fresh();boot(minor);age(460,17)
+        minor=fresh();boot(minor);age(12,17)
         page.keyboard.press('Escape');tap(1230,854,17)
         page.reload(wait_until='domcontentloaded');expect('s.page===17',60000)
         page.wait_for_timeout(750);tap(1200,550,17);tap(836,686,17)
         assert not account_calls
         minor.close()
-        teen=fresh();boot(teen);age(836,0)
+        teen=fresh();boot(teen)
+        tap(836,686,17)
+        age(16,19);tap(556,648,20);page.wait_for_timeout(850)
+        type_field(536,310,'Test Runner');type_field(1110,313,'Runner_'+engine)
+        dob=(datetime.date.today().replace(day=1)-datetime.timedelta(days=1)).replace(day=1)
+        dob=dob.replace(year=dob.year-16).isoformat()
+        type_field(533,454,dob)
+        with page.expect_response(lambda r:r.url.endswith('/api/registration/complete')) as registration:
+            tap(739,655,0)
+        assert registration.value.ok
         page.reload(wait_until='domcontentloaded');expect('s.page===0',60000)
         page.wait_for_timeout(650)
         # Open the campaign and return home with a checkpoint, then earn a real solo reward.
@@ -746,15 +774,17 @@ with sync_playwright() as p:
         if state()['page']!=0:
             page.keyboard.press('Escape');expect('s.page===0')
         drop()
-        assert not account_calls
+        assert all('/api/registration/' in url for url in account_calls),account_calls
         with page.expect_response(lambda r:r.url.endswith('/api/save') and r.request.method=='PUT',timeout=22000) as backup:
-            first=signin(teen)
+            first=signin(teen,first=True)
         assert first['created'] and backup.value.ok
+        stored=page.request.post(url+'api/registration/lookup',data={},headers={'Authorization':'Bearer '+first['token']}).json()
+        assert stored['complete'] and stored['username']=='Runner_'+engine and stored['dob']==dob and stored['email']==engine+'@example.invalid' and stored['emailVerified']
         auth={'Authorization':'Bearer '+first['token']}
         saved=page.request.get(url+'api/save',headers=auth).json()
         assert saved['Credits']>0 and not any('ageband' in k.lower() for k in saved)
         teen.close()
-        adult=fresh();boot(adult);age(1200,0)
+        adult=fresh();boot(adult);age(26,19);choose_offline()
         with page.expect_response(lambda r:r.url.endswith('/api/save') and r.request.method=='GET') as restored:
             again=signin(adult)
         assert again['id']==first['id'] and not again['created'] and restored.value.json()==saved
@@ -762,7 +792,7 @@ with sync_playwright() as p:
         page.wait_for_timeout(2200)
         tap(1230,854,15)
         adult.close()
-        differing=fresh();boot(differing);age(836,0);drop()
+        differing=fresh();boot(differing);age(16,19);choose_offline();drop()
         # Give the cloud a distinct progress value. The device must explicitly choose.
         cloud={**saved,'Credits':saved['Credits']+37}
         server=page.request.get(url+'api/save',headers=auth)
@@ -882,8 +912,10 @@ with sync_playwright() as p:
         second.wait_for_selector("#loading[hidden]",state="attached",timeout=120000)
         second.wait_for_timeout(1750)
         if second.evaluate('window.echoPlayer.status.page')==17:
-            for x,y in [(1200,550),(836,686)]:
-                second.touchscreen.tap(*coords(x,y));second.wait_for_timeout(500)
+            second.touchscreen.tap(*coords(800,494));second.locator('#crew-value').fill('26')
+            second.get_by_role('button',name='Continue').tap();second.wait_for_timeout(450)
+            for x,y in [(836,686),(556,648),(550,761)]:
+                second.touchscreen.tap(*coords(x,y));second.wait_for_timeout(1000)
         existing=second.request.post(url+'api/guest',data={}).json()
         second.evaluate("t=>localStorage.setItem('echo.crew.1.'+location.origin+'.session',t)",existing['token'])
         second.reload(wait_until='domcontentloaded')

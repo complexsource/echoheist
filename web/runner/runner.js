@@ -1,7 +1,56 @@
 'use strict';
+// Small articulated courier used while Unity decompresses. The native splash uses
+// twelve poses from this same drawing; neither loader depends on game textures.
+function drawCourier(c,phase){
+  const tau=Math.PI*2, swing=Math.sin(phase*tau);
+  c.save();c.clearRect(0,0,192,160);
+  function pigment(x,y,x2,y2,a,b){const g=c.createLinearGradient(x,y,x2,y2);g.addColorStop(0,a);g.addColorStop(1,b);return g;}
+  function oval(x,y,a,b,fill,angle=0){
+    c.fillStyle=fill;c.beginPath();c.ellipse(x,y,a,b,angle,0,tau);c.fill();
+  }
+  function link(x,y,dx,dy,r,color){c.strokeStyle=color;c.lineWidth=r;c.lineCap='round';c.beginPath();c.moveTo(x,y);c.lineTo(dx,dy);c.stroke();}
+  oval(92,145,40-Math.abs(swing)*7,4,'rgba(53,223,222,.18)');
+  c.translate(0,-4*Math.abs(swing));
+  function limb(p,front){
+    const t=p*tau,s=Math.sin(t),k=Math.max(0,Math.cos(t)),x=91+s*16,y=115-k*5;
+    const ankleX=89+s*30-k*20,ankleY=137-19*k;
+    link(94,94,x,y,11,front?'#829bb3':'#35445f');
+    oval(x,y,7,7,front?'#d2e0e7':'#52637d');
+    link(x,y,ankleX,ankleY,9,front?'#758ca9':'#43516b');
+    oval(ankleX+4,ankleY,12,6,front?'#58eee4':'#286778',-.12);
+    const ex=98-s*19,ey=89+5*Math.cos(t);
+    link(98,77,ex,ey,8,front?'#d3e6f2':'#475e78');
+    link(ex,ey,ex+10,ey-10,7,front?'#95acbf':'#556e87');
+    oval(ex+11,ey-11,5.5,6,front?'#f0ba63':'#997f5c');
+  }
+  limb(phase+.5,false);
+  oval(95,87,14,21,pigment(80,68,107,101,'#e5f9ff','#556281'),.30);
+  oval(95,94,13,5,'#1b304c',.18);
+  c.fillStyle=pigment(45,65,91,75,'#ff6b35','#ffcf62');c.beginPath();c.moveTo(101,70);
+  c.bezierCurveTo(76,80,61,55+swing*4,37,68+swing*7);
+  c.bezierCurveTo(57,67+swing*5,74,88,99,77);c.fill();
+  limb(phase,true);
+  c.fillStyle=pigment(76,13,97,50,'#fff5da','#7c79a4');c.beginPath();c.moveTo(96,50);
+  c.quadraticCurveTo(84,24,61,19);c.quadraticCurveTo(83,17,105,36);c.fill();
+  oval(104,52,28,24,pigment(94,30,116,76,'#fff5dd','#939bb1'),.19);
+  oval(114,54,19,18,'#15213b',.1);oval(118,54,5,9,'#3bf8e8',.27);
+  oval(86,55,8,9,'#243753');oval(86,55,5.8,6.8,'#44f8ee');oval(86,55,3.6,4.6,'#42617e');
+  link(101,32,115,36,2,'#fffbe9');c.restore();
+}
 window.echoPlayer=(()=>{
   const el=id=>document.getElementById(id);
   const frame=el('frame'), canvas=el('game');
+  const courier=el('loading-runner');
+  if(courier){
+    const pen=courier.getContext('2d'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let last=-100;
+    function animate(t){
+      if(el('loading').hidden)return;
+      if(!document.hidden && t-last>=40){drawCourier(pen,reduced ? .13 : t/640);last=t;}
+      if(!reduced)requestAnimationFrame(animate);
+    }
+    animate(0);
+  }
   let instance,audio,master,limiter,raw,bed,pending,enabled=false,airId=32,airGain=0;
   const effects=[], voices=new Set();
   const lengths=[0,7,11,16,21,14,8,25,32,24,12];
@@ -174,7 +223,8 @@ window.echoPlayer=(()=>{
       try{
         instance=await createUnityInstance(canvas,config,n=>{
           document.querySelector('progress').value=n;
-          el('message').textContent=(n>.88?'Opening the vault':'Loading Echo Heist')+'   /   '+Math.round(n*100)+'%';
+          const stage=n>.88?'Opening the vault':n>.35?'Preparing the rooftop':'Loading the city';
+          if(el('message').textContent!==stage)el('message').textContent=stage;
         });
         el('loading').hidden=true;canvas.focus({preventScroll:true});fit();cachePlayer();
         if(silent){
@@ -198,14 +248,16 @@ window.echoPlayer=(()=>{
     const box=document.createElement('dialog'),share=action==='share';
     box.id='crew-entry';
     box.setAttribute('aria-labelledby','crew-caption');
-    box.innerHTML='<form><small>ECHO HEIST / CREW</small><label id="crew-caption" for="crew-value"></label>'+
+    box.innerHTML='<form><small>ECHO HEIST</small><label id="crew-caption" for="crew-value"></label>'+
       '<input id="crew-value" autofocus spellcheck="false" autocapitalize="off" autocorrect="off">'+
       '<div><button type="button">Cancel</button><button type="submit">Continue</button></div></form>';
     box.querySelector('label').textContent=caption;
     const input=box.querySelector('input'),cancel=box.querySelector('[type=button]');
-    input.type=action==='email'?'email':share||action==='name'||action==='friend'?'text':'password';
+    const formField=['age','fullName','username','dob','profileEmail'].includes(action);
+    input.type=action==='email'||action==='profileEmail'?'email':action==='dob'?'date':formField||share||action==='name'||action==='friend'?'text':'password';
+    if(action==='age')input.inputMode='numeric';
     input.autocomplete=input.type==='password'?'one-time-code':action==='email'?'email':'off';
-    input.maxLength=action==='email'?254:action==='name'?16:40;
+    input.maxLength=input.type==='email'?254:action==='fullName'?80:action==='username'?20:action==='age'?3:action==='name'?16:40;
     input.required=!share;
     input.value=text;
     if(share){
