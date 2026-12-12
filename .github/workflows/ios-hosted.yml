@@ -118,6 +118,9 @@ jobs:
         with:
           path: ${{ runner.temp }}/echo-qa-app
           key: iphone-simulator-intel-xcode26.3-${{ inputs.export_sha256 }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
       - name: Play first launch on an iPhone simulator
         timeout-minutes: 25
         run: bash tests/native/iphone.sh play

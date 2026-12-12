@@ -3,11 +3,14 @@ set -euo pipefail
 device=$1
 tools_dir="$RUNNER_TEMP/echo-input"
 mkdir -p "$tools_dir" native-evidence
-curl -fsSL --retry 3 --max-time 100 https://github.com/cameroncooke/AXe/releases/download/v2.2.0/AXe-macOS-v2.2.0-universal.tar.gz -o "$tools_dir/cli.tgz"
-printf '%s  %s\n' '456772eeec29cc3a4bcdf7f8fa46dfea39aa5e21350feea027e7e7c2f1c76922' "$tools_dir/cli.tgz" | shasum -a 256 --check
+curl -fsSL --retry 3 --max-time 100 https://github.com/facebook/idb/releases/download/v1.1.8/idb-companion.universal.tar.gz -o "$tools_dir/cli.tgz"
+printf '%s  %s\n' '3b72cc6a9a5b1a22a188205a84090d3a294347a846180efd755cf1a3c848e3e7' "$tools_dir/cli.tgz" | shasum -a 256 --check
 tar -xzf "$tools_dir/cli.tgz" -C "$tools_dir"
-axe=$(find "$tools_dir" -type f -name axe -print -quit)
-test -x "$axe"
+companion="$tools_dir/idb-companion.universal/bin/idb_companion"
+test -x "$companion"
+python3 -m venv "$tools_dir/python"
+"$tools_dir/python/bin/pip" -q install 'fb-idb==1.1.7' 'protobuf==3.20.3'
+input(){ "$tools_dir/python/bin/idb" --companion-path "$companion" ui "$@" --udid "$device"; }
 xcrun --sdk macosx swiftc tests/native/ScreenText.swift -o "$tools_dir/screen-text"
 observe(){
   local name=$1 terms=$2 screenshot="native-evidence/$1.png"
@@ -21,15 +24,16 @@ observe(){
 tap_text(){
   observe "$1" "$2"
   read -r x y <<<"$point"
-  "$axe" tap -x "$x" -y "$y" --udid "$device"
+  input tap "$x" "$y" --duration 0.15
   sleep 1
 }
 pkg=com.complexsource.echoheist
 xcrun simctl launch "$device" "$pkg"
 tap_text age 'enter your age'
 observe input 'cancel'
-"$axe" type 26 --udid "$device"
+input text 26
 tap_text entered 'done'
+observe filled '26'
 tap_text submit 'continue'
 tap_text welcome 'play as a guest'
 tap_text guest 'play offline'
