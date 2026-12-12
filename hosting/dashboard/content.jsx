@@ -1,0 +1,41 @@
+import React,{useState} from 'react';
+
+const seconds=()=>Math.floor(Date.now()/1000);
+const toInput=t=>new Date(t*1000).toISOString().slice(0,16);
+const fromInput=s=>Math.floor(Date.parse(s+'Z')/1000);
+const blank=()=>({kind:'news',level:0,platform:'all',minBuild:24,start:seconds(),end:seconds()+7*86400,copy:{en:{title:'',body:''}}});
+export default function ContentDesk({data,selected,select,request,reload,expire,vaults}){
+ const row=data.rows.find(r=>r.id===selected);
+ const [doc,set]=useState(()=>row?.payload||blank()),[id,key]=useState(selected),[reason,note]=useState(''),[lang,language]=useState('en');
+ const [extra,newLang]=useState(''),[error,fail]=useState(''),[busy,wait]=useState(false),[target,version]=useState(row?.revision||0);
+ const copy=doc.copy[lang]||{title:'',body:''},write=(k,v)=>set({...doc,[k]:v});
+ const edit=(k,v)=>write('copy',{...doc.copy,[lang]:{...copy,[k]:v}});
+ async function send(action){
+   if(busy)return;wait(true);fail('');
+   try{const r=await request('content',{id,action,reason,live:row?.live??null,revision:row?.revision||0,target,payload:doc});select(r.id);reload()}
+   catch(e){if(e.status===401)expire();else fail(e.status===409?'The item changed or its schedule overlaps another release. Refresh to review the latest version.':e.status===422?'Check the dates, vault, title and message in each language.':e.message)}
+   finally{wait(false)}
+ }
+ return <div className="content-desk"><section className="panel content-index"><div className="row"><h2>Content library</h2><button onClick={()=>select('')}>New item</button></div>
+ {data.rows.length?data.rows.map(r=><button className="library-item" key={r.id} aria-pressed={selected===r.id} onClick={()=>select(r.id)}><b>{r.payload.copy.en.title}</b><small>{r.id} · {r.live?'Published v'+r.live:'Draft'} · Edited v{r.revision}</small></button>):<p>No content has been created yet.</p>}</section>
+ <section className="panel"><h2>{selected?'Edit content':'Create content'}</h2><form className="desk-form" onSubmit={e=>{e.preventDefault();send('draft')}}>
+ <label>Content ID<input value={id} disabled={!!selected} required pattern="[a-z][a-z0-9\-]{2,39}" maxLength="40" onChange={e=>key(e.target.value)} placeholder="neon-junction-practice"/></label>
+ <label>Type<select value={doc.kind} onChange={e=>set({...doc,kind:e.target.value,level:e.target.value==='news'?0:doc.level||1})}><option value="news">Inbox announcement</option><option value="hint">Vault hint</option><option value="practice">Featured practice</option></select></label>
+ {doc.kind!=='news'&&<label>Vault<select value={doc.level} onChange={e=>write('level',+e.target.value)}>{vaults.map((v,i)=><option key={v} value={i+1}>{v}</option>)}</select></label>}
+ <label>Platform<select value={doc.platform} onChange={e=>write('platform',e.target.value)}>{['all','ios','android','web','desktop'].map(v=><option key={v}>{v}</option>)}</select></label>
+ <label>Minimum build<input type="number" value={doc.minBuild} min="24" max="999999" required onChange={e=>write('minBuild',+e.target.value)}/></label>
+ {[['start','Starts (UTC)'],['end','Ends (UTC)']].map(([k,label])=><label key={k}>{label}<input type="datetime-local" value={Number.isFinite(doc[k])?toInput(doc[k]):''} required onChange={e=>write(k,fromInput(e.target.value))}/></label>)}
+ <label>Language<select value={lang} onChange={e=>language(e.target.value)}>{Object.keys(doc.copy).map(l=><option key={l}>{l}</option>)}</select></label>
+ <div><label>Add translation<input value={extra} onChange={e=>newLang(e.target.value)} placeholder="e.g. fr-CA" maxLength="6"/></label><button type="button" disabled={!/^[a-z]{2,3}(-[A-Z]{2})?$/.test(extra)||!!doc.copy[extra]||Object.keys(doc.copy).length>=12} onClick={()=>{write('copy',{...doc.copy,[extra]:{title:'',body:''}});language(extra);newLang('')}}>Add language</button></div>
+ <label className="wide">Title<input value={copy.title} onChange={e=>edit('title',e.target.value)} minLength="2" maxLength="52" required/></label>
+ <label className="wide">Message<textarea value={copy.body} onChange={e=>edit('body',e.target.value)} minLength="3" maxLength="220" required rows="3"/></label>
+ <div className="content-preview wide"><small>Mobile preview · {lang}</small><h3>{copy.title}</h3><p>{copy.body}</p>{doc.kind==='practice'&&<b>Practice {vaults[doc.level-1]}</b>}</div>
+ <label className="wide">Change reason<input value={reason} required minLength="3" maxLength="140" onChange={e=>note(e.target.value)}/></label>
+ <button className="primary" disabled={busy}>Save draft</button></form>
+ {row&&<div className="publish-actions"><label>Saved revision<select value={target} onChange={e=>version(+e.target.value)}>{data.history.map(h=><option key={h.revision} value={h.revision}>v{h.revision} · {h.payload.copy.en.title}</option>)}</select></label>
+ <p>Publishing serves the selected revision during its schedule. Pick an earlier saved revision to roll back.</p>
+ <div className="quick-actions"><button disabled={busy||reason.trim().length<3||row.live===target} onClick={()=>send('publish')}>Publish revision</button>
+ <button disabled={busy||reason.trim().length<3||row.live===null} onClick={()=>send('withdraw')}>Withdraw item</button></div></div>}
+ {error&&<p role="alert">{error}</p>}</section>
+ <section className="panel wide"><h2>Publishing history</h2>{data.changes.length?data.changes.map((c,i)=><div className="kv" key={i}><span>{c.channel} · v{c.revision} · {c.action}<small>{c.reason}</small></span><span>{c.editor}<small>{new Date(c.changed*1000).toISOString().slice(0,16).replace('T',' ')} UTC</small></span></div>):<p>No publishing activity yet.</p>}</section></div>;
+}

@@ -1,6 +1,6 @@
 # Echo Heist operations platform
 
-Development branch `codex/game-operations-platform` starts at stable commit `02677f5`. The public service, production credentials and player data are outside the development environment. AI is excluded.
+Development branch `codex/game-operations-platform` starts at stable commit `02677f5`. The public service, production credentials and player data are outside the development environment. AI, purchases, subscriptions, refunds and external push delivery are excluded. Coin rewards and the in-game inbox remain in scope.
 
 ## Acceptance checklist
 
@@ -19,9 +19,9 @@ Only mark a row verified after a reproducible check of the implemented path. Exi
 | 24 | Achievement and reward catalog, credit sources/sinks, grants, reversals, reconciliation | Open |
 | 25–26 | Per-version rankings, replay review, tournament entry, finalization, appeals and cancellation | Open |
 | 27, 32 | Moderation, least privilege, privacy, audit, migration and backup recovery | Open |
-| 28 | Localized inbox and consent-based push with preview, quiet hours and delivery limits | Open |
-| 30–31 | Cosmetic store, receipt verification, restoration/refunds, market/audience restrictions and optional solo assistance | Open |
+| 28 | Localized in-game inbox with scheduling, mobile preview, read state and expiry | Open |
+| 30–31 | Virtual-coin cosmetics, market/audience restrictions and optional solo assistance | Open |
 | 33 | Languages, content fallbacks, phone preview and regional availability | Open |
 | 35 | Staged qualification, automation, workload isolation, reporting and operational documentation | Open |
 
-External release gates include physical phone input and performance measurements, authenticated store sandbox purchases/refunds and approved production notification and commerce credentials. Integration tests use disposable environments.
+External release gates include physical phone input and performance measurements. Integration tests use disposable environments.

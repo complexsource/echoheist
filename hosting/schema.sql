@@ -5,6 +5,22 @@ CREATE TABLE IF NOT EXISTS players (
  created BIGINT, lastSeen BIGINT, hidden TINYINT NOT NULL DEFAULT 0,
  INDEX activity(lastSeen), INDEX creation(created), INDEX by_name(name)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS content_lock (
+ id TINYINT PRIMARY KEY
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS content_channels (
+ id VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, revision INT NOT NULL DEFAULT 0, live INT,
+ changed BIGINT NOT NULL, INDEX(changed)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS content_revisions (
+ channel VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, revision INT NOT NULL, payload TEXT NOT NULL,
+ editor VARCHAR(48) NOT NULL, created BIGINT NOT NULL, PRIMARY KEY(channel,revision),
+ FOREIGN KEY(channel) REFERENCES content_channels(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS content_actions (
+ seq BIGINT AUTO_INCREMENT PRIMARY KEY, channel VARCHAR(40) NOT NULL, revision INT, action VARCHAR(12) NOT NULL,
+ editor VARCHAR(48) NOT NULL, reason VARCHAR(140) NOT NULL, changed BIGINT NOT NULL, INDEX(channel,seq)
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS erased_measurements (
  digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, expires BIGINT NOT NULL, INDEX(expires)
 ) ENGINE=InnoDB;

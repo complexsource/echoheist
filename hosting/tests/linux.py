@@ -126,6 +126,8 @@ try:
     auth={'Authorization':'Bearer '+account['token']}
     from gameplay_measurement import exercise as measure
     measure(req,{'Cookie':h['Set-Cookie'].split(';')[0]},account,auth)
+    from content_studio import exercise as publish
+    publish(req,{'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'})
     start=time.perf_counter()
     for level in range(1,11):
         tape=(tapes/f'{level}.tape').read_text()

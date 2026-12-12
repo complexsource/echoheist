@@ -1,10 +1,12 @@
 import React,{useState,useEffect,useRef} from 'react';
+import ContentDesk from './content.jsx';
 import {Analytics,AnalyticsFilters,emptyFilters,Services,PlayerHistory} from './operations.jsx';
 import {createRoot} from 'react-dom/client';
 
 const vaults=['Skyline Relay','Neon Junction','Central Station','Molten Vault','Frozen Circuit','Gearworks','Shadow District','Reactor Depths','Sky Fortress','Chrono Core'];
-const links={overview:'Overview',analytics:'Gameplay analytics',players:'Players',board:'Rankings',reports:'Reports',launch:'Launch policy',audit:'Activity log'};
+const links={overview:'Overview',analytics:'Gameplay analytics',content:'Content studio',players:'Players',board:'Rankings',reports:'Reports',launch:'Launch policy',audit:'Activity log'};
 const paths={
+ content:'M3 5h7l2 2h9v13H3z M7 12h10 M7 16h7',
  analytics:'M3 3v17h18 M6 15l4-6 4 3 6-8',
  launch:'M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M10 16v4',
  reports:'M12 3 3 7v6q1 5 9 9 8-4 9-9V7zM12 8v5M12 17h.1',
@@ -113,7 +115,7 @@ function Moderation({p,close,done,expire}){
  <div className="row"><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={busy}>{action}</button></div></form></dialog>
 }
 const markets={IN:'India',US:'United States',GB:'United Kingdom',CA:'Canada',AU:'Australia'};
-const allowed={analytics:['analyst','publisher','security'],players:['support','moderator','security'],reports:['moderator','security'],audit:['moderator','security'],launch:['publisher','security']};
+const allowed={content:['publisher','security'],analytics:['analyst','publisher','security'],players:['support','moderator','security'],reports:['moderator','security'],audit:['moderator','security'],launch:['publisher','security']};
 function Launch({data,reload,expire}){
  const {revision,...start}=data.current;
  const [plan,update]=useState(start),[reason,why]=useState(''),[error,fail]=useState(''),[saving,set]=useState(false);
@@ -180,10 +182,11 @@ function App(){
  const [page,nav]=useState('overview'),[auth,sign]=useState(null),[data,put]=useState(null),[failure,fail]=useState('');
  const [tick,refresh]=useState(0),[term,search]=useState(''),[offset,move]=useState(0),[player,select]=useState(null);
  const [kind,category]=useState('campaign'),[level,stage]=useState(1),[mode,difficulty]=useState(1),[sort,order]=useState('points');
+ const [content,selectContent]=useState('');
  const [filters,setFilters]=useState(emptyFilters),[profile,inspect]=useState(null);
  const reload=()=>refresh(i=>i+1);
  useEffect(()=>{if(page!=='analytics'||!auth)return;const t=setInterval(()=>{if(!document.hidden)refresh(i=>i+1)},60000);return ()=>clearInterval(t)},[page,auth]);
- const route=page==='analytics'?'analytics?'+new URLSearchParams(Object.entries(filters).filter(([,v])=>v!=='')):page==='players'?'players?'+new URLSearchParams({q:term,offset}):page==='board'?'board?'+new URLSearchParams({kind,level:kind==='daily'?data?.summary?.daily||1:level,mode:kind==='campaign'?mode:1,sort}):page;
+ const route=page==='content'?'content'+(content?'?id='+encodeURIComponent(content):''):page==='analytics'?'analytics?'+new URLSearchParams(Object.entries(filters).filter(([,v])=>v!=='')):page==='players'?'players?'+new URLSearchParams({q:term,offset}):page==='board'?'board?'+new URLSearchParams({kind,level:kind==='daily'?data?.summary?.daily||1:level,mode:kind==='campaign'?mode:1,sort}):page;
  useEffect(()=>{
   if(auth===false)return;
   let live=true;
@@ -216,6 +219,7 @@ function App(){
  <select aria-label="Sort" value={sort} onChange={e=>order(e.target.value)}><option value="points">Best score</option><option value="time">Fastest time</option></select></div>}
  {!d&&!failure&&<p role="status">Loading…</p>}
  {d&&page==='overview'&&<Summary data={d}/>}
+ {d&&page==='content'&&<ContentDesk key={(content||'new')+'-'+(d.rows.find(x=>x.id===content)?.revision||0)+'-'+(d.rows.find(x=>x.id===content)?.live||0)} data={d} selected={content} select={selectContent} request={request} reload={reload} expire={expire} vaults={vaults}/>}
  {d&&page==='analytics'&&<Analytics report={d} vaults={vaults} Table={Table}/>}
  {d&&page==='reports'&&<Reports data={d} reload={reload} expire={expire}/>}
  {d&&page==='launch'&&<Launch data={d} key={d.current.revision} reload={reload} expire={expire}/>}

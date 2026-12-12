@@ -16,7 +16,7 @@ namespace EchoHeist
         RunnerArt art;
         RunnerGame game;
         HeistProfile profile;
-        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club, Sound, Age, Google, Welcome, Registration, DataSettings }
+        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club, Sound, Age, Google, Welcome, Registration, DataSettings, Inbox }
         const string AgeKey="echo.device.age-band.1";
         enum AgeBand { Unknown, Under13, Teen, Adult }
         AgeBand ageBand;
@@ -148,7 +148,7 @@ namespace EchoHeist
                 PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile));PlayerPrefs.Save();
             }
             InitClub();
-            LoadMeasurement();
+            LoadMeasurement();InitDispatches();
         }
         // All camera coordinates are presentation-only. Keep touch layout, simulation,
         // replay samples and the full-screen menus in their own spaces.
@@ -242,6 +242,7 @@ namespace EchoHeist
             if((target==Page.Home || target==Page.Levels) && sampleRun!=null && game!=null)EndMeasurement("leave");
             var previous=page;
             page=target;RefreshMix();
+            if(CanPlay && (page==Page.Home || page==Page.Inbox))RefreshDispatches();
             if(previous!=target && target!=Page.Result && target!=Page.Pause)NavigateSound();
             changed=Time.unscaledTime; click=down=false;pending=0;stickId=jumpId=-1;
             EndLayoutEdit();axis=rawStick=knobVector=Vector2.zero;stick=default;queued=default;elapsed=0;

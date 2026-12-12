@@ -61,7 +61,11 @@ namespace EchoHeist
                 game.Ascending?"The map marks the relay and the final gate.":
                 !game.Synced || game.OnLink && !game.Linked?"Cross from one pad to the other, then cast within 3.6 seconds.":
                 game.Failed?HintsAfterLoss[game.DeathCause]:Vault.Hints[game.Level-1];
-            Mid(313,369,1046,87,clue,32,White);
+            var dispatch=VaultDispatch(game.Level);
+            if(dispatch!=null && !game.CanCastLink && !game.Failed && !game.Ascending){
+                bool wrap=body.wordWrap;body.wordWrap=true;
+                Text(313,352,1046,145,dispatch.body,29,White,true,true);body.wordWrap=wrap;
+            }else Mid(313,369,1046,87,clue,32,White);
             Mid(285,534,1102,62,"Practice and guides never replace a saved campaign.",31,Grey);
             if(Button(285,638,365,104,"SHOW MAP",true,34,4)){hintVisible=false;mapVisible=true;return;}
             if(Button(667,638,356,104,"PRACTICE HERE",false,32,19)){RecoverRun(true);return;}
