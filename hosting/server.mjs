@@ -5,7 +5,7 @@ import { rateLimit } from 'express-rate-limit';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { query,init,cleanup,required,check,pool } from './db.mjs';
+import { query,init,cleanup,required,check,pool,reportPool } from './db.mjs';
 import { accounts } from './accounts.mjs';
 import { competition } from './competition.mjs';
 import { admin } from './admin.mjs';
@@ -92,4 +92,4 @@ const server=app.listen(Number(process.env.PORT||3000),local?'127.0.0.1':'0.0.0.
 const sweep=()=>cleanup().catch(e=>console.error('Cleanup failed',e.code));
 sweep();
 setInterval(sweep,3600000).unref();
-for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{clearInterval(healthTimer);try{await flushHealth()}finally{await pool.end();process.exit(0);}}));
+for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{clearInterval(healthTimer);try{await flushHealth()}finally{await Promise.all([pool.end(),reportPool.end()]);process.exit(0);}}));

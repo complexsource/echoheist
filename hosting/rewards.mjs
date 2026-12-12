@@ -15,7 +15,7 @@ export async function credit(q,id,reference,amount,source,reason,actor){
     [id,reference,amount,source,reason,actor,now()]);
   return true;
 }
-export async function verifiedRewards(q,id,level,cleanRun){
+export async function verifiedRewards(q,id,level,cleanRun,echoUsed){
   const [rules]=await q('SELECT first_clear,clean_clear FROM reward_rules WHERE id=1');
   async function award(kind,amount){
     const reference=kind+'-'+level;
@@ -25,6 +25,16 @@ export async function verifiedRewards(q,id,level,cleanRun){
   }
   await award('first-clear',rules.first_clear);
   if(cleanRun)await award('clean-clear',rules.clean_clear);
+  const timestamp=now(),day=Math.floor(timestamp/86400);
+  const briefs=await q(`SELECT c.id,r.payload FROM content_channels c JOIN content_revisions r ON r.channel=c.id AND r.revision=c.live WHERE JSON_UNQUOTE(JSON_EXTRACT(r.payload,'$.kind'))='mission'`);
+  for(const row of briefs){
+    const m=JSON.parse(row.payload);
+    if(timestamp<m.start||timestamp>=m.end||level!==m.level||m.goal==='clean'&&!cleanRun||m.goal==='echo'&&!echoUsed)continue;
+    const progress=await q('INSERT IGNORE INTO mission_days(channel,player,play_day) VALUES(?,?,?)',[row.id,id,day]);
+    if(!progress.affectedRows)continue;
+    const [total]=await q('SELECT COUNT(*) n FROM mission_days WHERE channel=? AND player=?',[row.id,id]);
+    if(total.n===m.days)await credit(q,id,'mission-'+row.id,m.coins,'mission',row.id,'game');
+  }
 }
 async function wallet(q,id){
   const rows=await q(`SELECT r.sku,r.title,r.price,r.active,(t.player IS NOT NULL) owned,COALESCE(t.equipped,0) equipped
@@ -57,7 +67,8 @@ export async function economyDesk(){
   const items=await query('SELECT sku,title,price,active,revision FROM field_rewards ORDER BY sku');
   const flow=await query('SELECT source,COUNT(*) entries,SUM(amount) coins FROM coin_ledger WHERE at_time>=? GROUP BY source ORDER BY source',[now()-30*86400]);
   const log=await query('SELECT actor,subject,detail,at_time FROM reward_audit ORDER BY seq DESC LIMIT 40');
-  return {rules,items,flow,log};
+  const missions=await query('SELECT channel,COUNT(DISTINCT player) players,COUNT(*) qualifying_days FROM mission_days GROUP BY channel ORDER BY players DESC');
+  return {rules,items,flow,log,missions};
 }
 export async function configureEconomy(body,actor){
   const {action,revision,reason}=body||{};check(integer(revision,0,10000000)&&clean(reason,3,140));

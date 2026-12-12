@@ -1,5 +1,5 @@
 import {Router} from 'express';
-import {check,hash,now,query,transaction} from './db.mjs';
+import {check,hash,now,query,readReport,transaction} from './db.mjs';
 import {registrationOpen,permitsMeasurement} from './registration.mjs';
 import {googleSavesOpen,effective} from './eligibility.mjs';
 import {policy} from './launch.mjs';
@@ -78,7 +78,8 @@ export function measurementRoutes(limit){
   return api;
 }
 
-export async function gameplayReport(args){
+export async function gameplayReport(args){return readReport(q=>gameplaySnapshot(args,q));}
+async function gameplaySnapshot(args,query){
   const range=dateRange(args),terms=['occurred>=?','occurred<?'],values=[range.from,range.to];
   if(args.platform){check(platforms.has(args.platform));terms.push('platform=?');values.push(args.platform);}
   if(args.level){check(int(+args.level,1,10));terms.push('level=?');values.push(+args.level);}

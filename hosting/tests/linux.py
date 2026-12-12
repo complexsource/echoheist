@@ -178,6 +178,8 @@ try:
     tournament_test(req,{'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'},account,auth,docker,app,(tapes/'2.tape').read_text())
     from layout_release import exercise as field_test
     field_test(req,{'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'},account,auth,docker,app,(root/'game/Assets/Runner/Resources/HeistRoutes.txt').read_text().splitlines()[1])
+    from ops_qualification import exercise as qualify
+    qualify(req,{'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'},account,auth,docker,app,(tapes/'2.tape').read_text())
     # Restore only the ephemeral Linux test database into a separate schema.
     recovery='''set -eu
 export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"

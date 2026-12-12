@@ -22,6 +22,7 @@ export function Economy({data,request,reload,expire}){
  <label><input type="checkbox" name="active" defaultChecked={item?!!item.active:true}/>Available to redeem</label>
  <button disabled={busy||reason.trim().length<3}>Save callsign</button></form></section>
  <section className="panel"><h2>Coin movement</h2><small>Last 30 days</small>{data.flow.length?data.flow.map(f=><div className="kv" key={f.source}>{f.source} · {f.entries} entries<b>{f.coins} coins</b></div>):<p>No coins recorded in this period.</p>}</section>
+ <section className="panel"><h2>Challenge participation</h2>{data.missions.length?data.missions.map(m=><div className="kv" key={m.channel}>{m.channel}<b>{m.players} players · {m.qualifying_days} qualifying days</b></div>):<p>No recorded challenge days yet.</p>}</section>
  <section className="panel"><h2>Reward changes</h2>{data.log.length?data.log.map((r,i)=><div className="kv" key={i}><span>{r.subject} · {r.detail}</span><b>{r.actor}</b></div>):<p>No reward settings have changed.</p>}</section></div></>;
 }
 

@@ -10,7 +10,7 @@ function clean(v,min,max){
   return v.trim();
 }
 function payload(input,rules){
-  check(input && ['news','practice','hint'].includes(input.kind) && platforms.includes(input.platform),422);
+  check(input && ['news','practice','hint','mission'].includes(input.kind) && platforms.includes(input.platform),422);
   check(number(input.start,0,4102444800) && number(input.end,input.start+1,4102444800) && number(input.minBuild,24,999999),422);
   check(number(input.level,input.kind==='news'?0:1,input.kind==='news'?0:10),422);
   check(input.copy && typeof input.copy==='object' && Object.hasOwn(input.copy,'en') && Object.keys(input.copy).length<=12,422);
@@ -20,6 +20,12 @@ function payload(input,rules){
     copy[lang]={title:clean(v.title,2,52),body:clean(v.body,3,220)};
   }
   const result={kind:input.kind,level:input.level,start:input.start,end:input.end,minBuild:input.minBuild,platform:input.platform,copy};
+  if(input.kind==='mission'){
+    const {goal,days,coins}=input;
+    check(input.platform==='all'&&input.minBuild===24 && ['clear','clean','echo'].includes(goal)&&number(days,1,31)&&number(coins,1,1000),422);
+    check(Math.floor((input.end-1)/86400)-Math.floor(input.start/86400)+1>=days,422);
+    Object.assign(result,{goal,days,coins});
+  }
   if(input.layout){
     check(input.kind==='practice' && Array.isArray(input.layout.edits) && input.layout.edits.length<=32,422);
     const edits=input.layout.edits.map(e=>{
@@ -71,6 +77,12 @@ export async function editContent(body,operator,rules){
       check(number(target,1,revision) && target!==live,409);
       const [r]=await q('SELECT payload FROM content_revisions WHERE channel=? AND revision=?',[id,target]);check(r,404);
       const selected=JSON.parse(r.payload);check(selected.end>now(),422);
+      const [started]=await q('SELECT 1 FROM mission_days WHERE channel=? LIMIT 1',[id]);
+      if(started){
+        const prior=await q("SELECT v.payload FROM content_actions a JOIN content_revisions v ON v.channel=a.channel AND v.revision=a.revision WHERE a.channel=? AND a.action='publish' ORDER BY a.seq DESC LIMIT 1",[id]);
+        const frozen=JSON.parse(prior[0].payload);
+        check(['kind','level','start','end','goal','days','coins'].every(k=>selected[k]===frozen[k]),409);
+      }
       if(selected.layout)check(selected.rules===rules.Version() && rules.FieldReplay(selected.level,JSON.stringify(selected.layout),selected.proof,false),422);
       const others=await q('SELECT r.payload FROM content_channels c JOIN content_revisions r ON r.channel=c.id AND r.revision=c.live WHERE c.id<>?',[id]);
       check(!others.some(x=>conflicts(selected,JSON.parse(x.payload))),409);
@@ -91,7 +103,8 @@ export function contentRoutes(limit){
       const p=JSON.parse(row.payload);
       if(at<p.start||at>=p.end||build<p.minBuild||!['all',platform].includes(p.platform))continue;
       const copy=p.copy[locale]||p.copy[locale.split('-')[0]]||p.copy.en;
-      items.push({id:row.id,revision:row.revision,kind:p.kind,level:p.level,start:p.start,end:p.end,layout:p.layout,rules:p.rules,...copy});
+      const detail=p.kind==='mission' && copy===p.copy.en?{...copy,body:copy.body+' · '+p.days+' UTC day(s) · '+p.coins+' event coins'}:copy;
+      items.push({id:row.id,revision:row.revision,kind:p.kind,level:p.level,start:p.start,end:p.end,layout:p.layout,rules:p.rules,...detail});
     }
     res.json({at,items});
   });

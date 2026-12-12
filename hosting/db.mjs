@@ -13,14 +13,26 @@ export const today=()=>Math.floor((Date.now()-Date.UTC(2025,0,1))/86400000);
 export function check(condition,status=400) {
   if(!condition) throw Object.assign(Error('Request rejected'),{status});
 }
-export const pool=mysql.createPool({
+const dbOptions={
   host:required('DB_HOST'),port:Number(process.env.DB_PORT||3306),database:required('DB_NAME'),
   user:required('DB_USER'),password:required('DB_PASSWORD'),charset:'utf8mb4_bin',
   connectionLimit:4,queueLimit:48,connectTimeout:7000,decimalNumbers:true,
   ...(process.env.DB_TLS==='1'?{ssl:{rejectUnauthorized:true}}:{})
-});
+};
+export const pool=mysql.createPool(dbOptions);
+export const reportPool=mysql.createPool({...dbOptions,connectionLimit:1,queueLimit:3});
 const queryFor=client=>async(sql,params=[])=> (await client.execute(sql,params))[0];
 export const query=queryFor(pool);
+export async function readReport(fn){
+  let c;
+  try{c=await reportPool.getConnection();}
+  catch{throw Object.assign(Error('Report queue unavailable'),{status:503});}
+  try{
+    await c.query('SET TRANSACTION READ ONLY');
+    await c.query('START TRANSACTION WITH CONSISTENT SNAPSHOT');
+    const result=await fn(queryFor(c));await c.commit();return result;
+  }catch(e){await c.rollback();throw e;}finally{c.release();}
+}
 export async function transaction(fn) {
   const c=await pool.getConnection();
   try {

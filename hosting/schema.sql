@@ -37,6 +37,10 @@ CREATE TABLE IF NOT EXISTS coin_ledger (
  source VARCHAR(20) NOT NULL, reason VARCHAR(140) NOT NULL, actor VARCHAR(48) NOT NULL, at_time BIGINT NOT NULL,
  UNIQUE(player,reference), INDEX(player,seq), INDEX(at_time,source), FOREIGN KEY(player) REFERENCES players(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS mission_days (
+ channel VARCHAR(40) NOT NULL, player CHAR(16) NOT NULL, play_day INT NOT NULL, PRIMARY KEY(player,channel,play_day),
+ INDEX(channel,play_day), FOREIGN KEY(player) REFERENCES players(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS field_rewards (
  sku VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, title VARCHAR(32) NOT NULL, price INT NOT NULL, active TINYINT NOT NULL, revision INT NOT NULL
 ) ENGINE=InnoDB;

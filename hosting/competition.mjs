@@ -132,7 +132,7 @@ export function competition(rules) {
         improved=true;
       }
       if(kind==='campaign' && req.tournamentAccess)await tournamentScore(q,id,level,mode,version,points,ms,canonical);
-      if(kind==='campaign')await verifiedRewards(q,id,level,Number(clean)===1);
+      if(kind==='campaign')await verifiedRewards(q,id,level,Number(clean)===1,Number(echo)===1);
       if(improved)await q(`INSERT INTO wins(id,day,level,kind,clean,echo) VALUES(?,?,?,?,?,?)
         ON DUPLICATE KEY UPDATE clean=GREATEST(clean,VALUES(clean)),echo=GREATEST(echo,VALUES(echo))`,[id,date,level,kind,Number(clean),Number(echo)]);
       return improved;
