@@ -60,6 +60,7 @@ export async function admission(req,p){
 // Only players with a current social grant may appear to another player.
 // A pause, age change or expiration hides past displays without erasing progress.
 export function socialAudience(p){
+  if(!Object.values(p.rules).some(rule=>rule.social))return {sql:'0',args:[]};
   const stamp=now(),args=[stamp,stamp,p.revision,notice,hash(issuer)];
   const filters=[];
   for(const [country,rule] of Object.entries(p.rules)){

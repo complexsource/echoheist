@@ -173,6 +173,10 @@ namespace EchoHeist {
         void FormAnswer(string action,string value){
             if(string.IsNullOrEmpty(value))return;
             if(page==Page.Age && action=="age"){ageText=value.Trim();entryHint="";return;}
+            if(page==Page.Tournaments && action=="cup-appeal"){
+                if(value.Trim().Length<8 || value.Trim().Length>140){cupMessage="Enter a reason between 8 and 140 characters.";return;}
+                CupCommand("appeal",value.Trim());return;
+            }
             if(page!=Page.Registration)return;
             switch(action){
                 case "fullName":details.fullName=value.Trim();break;

@@ -16,7 +16,7 @@ namespace EchoHeist
         RunnerArt art;
         RunnerGame game;
         HeistProfile profile;
-        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club, Sound, Age, Google, Welcome, Registration, DataSettings, Inbox, WalletShop }
+        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club, Sound, Age, Google, Welcome, Registration, DataSettings, Inbox, WalletShop, Tournaments }
         const string AgeKey="echo.device.age-band.1";
         enum AgeBand { Unknown, Under13, Teen, Adult }
         AgeBand ageBand;
@@ -444,7 +444,7 @@ namespace EchoHeist
             if(Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.Escape)){
                 if(hintVisible || mapVisible || receiptVisible){hintVisible=mapVisible=receiptVisible=false;return;}
                 if(page==Page.Pause)Show(Page.Play);else if(page==Page.Play)Suspend();else if(page==Page.Settings || page==Page.Training)Show(back);
-                else if(page==Page.WalletShop)Show(Page.Inbox);else if(page==Page.DataSettings)Show(dataReturn);else if(page==Page.Controls || page==Page.Sound)Show(Page.Settings);else Show(Page.Home);
+                else if(page==Page.WalletShop || page==Page.Tournaments)Show(Page.Inbox);else if(page==Page.DataSettings)Show(dataReturn);else if(page==Page.Controls || page==Page.Sound)Show(Page.Settings);else Show(Page.Home);
             }
             if(page==Page.Collection){
                 if(!profile.Reduced && spin==0)turn+=Time.unscaledDeltaTime;

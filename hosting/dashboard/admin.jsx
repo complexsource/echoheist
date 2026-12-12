@@ -1,12 +1,14 @@
 import React,{useState,useEffect,useRef} from 'react';
+import Tournaments from './tournaments.jsx';
 import {Economy} from './economy.jsx';
 import ContentDesk from './content.jsx';
 import {Analytics,AnalyticsFilters,emptyFilters,Services,PlayerHistory} from './operations.jsx';
 import {createRoot} from 'react-dom/client';
 
 const vaults=['Skyline Relay','Neon Junction','Central Station','Molten Vault','Frozen Circuit','Gearworks','Shadow District','Reactor Depths','Sky Fortress','Chrono Core'];
-const links={overview:'Overview',analytics:'Gameplay analytics',content:'Content studio',economy:'Coins & rewards',players:'Players',board:'Rankings',reports:'Reports',launch:'Launch policy',audit:'Activity log'};
+const links={overview:'Overview',analytics:'Gameplay analytics',content:'Content studio',economy:'Coins & rewards',tournaments:'Tournaments',players:'Players',board:'Rankings',reports:'Reports',launch:'Launch policy',audit:'Activity log'};
 const paths={
+ tournaments:'M6 3h12v6a6 6 0 0 1-12 0z M11 15v5 M6 21h12',
  economy:'M12 2l8 6v8l-8 6-8-6V8z M8 12h8',
  content:'M3 5h7l2 2h9v13H3z M7 12h10 M7 16h7',
  analytics:'M3 3v17h18 M6 15l4-6 4 3 6-8',
@@ -117,7 +119,7 @@ function Moderation({p,close,done,expire}){
  <div className="row"><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={busy}>{action}</button></div></form></dialog>
 }
 const markets={IN:'India',US:'United States',GB:'United Kingdom',CA:'Canada',AU:'Australia'};
-const allowed={economy:['publisher','security'],content:['publisher','security'],analytics:['analyst','publisher','security'],players:['support','moderator','security'],reports:['moderator','security'],audit:['moderator','security'],launch:['publisher','security']};
+const allowed={tournaments:['moderator','publisher','security'],economy:['publisher','security'],content:['publisher','security'],analytics:['analyst','publisher','security'],players:['support','moderator','security'],reports:['moderator','security'],audit:['moderator','security'],launch:['publisher','security']};
 function Launch({data,reload,expire}){
  const {revision,...start}=data.current;
  const [plan,update]=useState(start),[reason,why]=useState(''),[error,fail]=useState(''),[saving,set]=useState(false);
@@ -184,11 +186,12 @@ function App(){
  const [page,nav]=useState('overview'),[auth,sign]=useState(null),[data,put]=useState(null),[failure,fail]=useState('');
  const [tick,refresh]=useState(0),[term,search]=useState(''),[offset,move]=useState(0),[player,select]=useState(null);
  const [kind,category]=useState('campaign'),[level,stage]=useState(1),[mode,difficulty]=useState(1),[sort,order]=useState('points');
+ const [tournament,selectTournament]=useState('');
  const [content,selectContent]=useState('');
  const [filters,setFilters]=useState(emptyFilters),[profile,inspect]=useState(null);
  const reload=()=>refresh(i=>i+1);
  useEffect(()=>{if(page!=='analytics'||!auth)return;const t=setInterval(()=>{if(!document.hidden)refresh(i=>i+1)},60000);return ()=>clearInterval(t)},[page,auth]);
- const route=page==='content'?'content'+(content?'?id='+encodeURIComponent(content):''):page==='analytics'?'analytics?'+new URLSearchParams(Object.entries(filters).filter(([,v])=>v!=='')):page==='players'?'players?'+new URLSearchParams({q:term,offset}):page==='board'?'board?'+new URLSearchParams({kind,level:kind==='daily'?data?.summary?.daily||1:level,mode:kind==='campaign'?mode:1,sort}):page;
+ const route=page==='tournaments'?'tournaments'+(tournament?'?id='+encodeURIComponent(tournament):''):page==='content'?'content'+(content?'?id='+encodeURIComponent(content):''):page==='analytics'?'analytics?'+new URLSearchParams(Object.entries(filters).filter(([,v])=>v!=='')):page==='players'?'players?'+new URLSearchParams({q:term,offset}):page==='board'?'board?'+new URLSearchParams({kind,level:kind==='daily'?data?.summary?.daily||1:level,mode:kind==='campaign'?mode:1,sort}):page;
  useEffect(()=>{
   if(auth===false)return;
   let live=true;
@@ -221,6 +224,7 @@ function App(){
  <select aria-label="Sort" value={sort} onChange={e=>order(e.target.value)}><option value="points">Best score</option><option value="time">Fastest time</option></select></div>}
  {!d&&!failure&&<p role="status">Loading…</p>}
  {d&&page==='overview'&&<Summary data={d}/>}
+ {d&&page==='tournaments'&&<Tournaments key={tournament+'-'+(d.events.find(e=>e.id===tournament)?.revision||0)} data={d} selected={tournament} select={selectTournament} request={request} reload={reload} expire={expire} roles={data.summary.operator.roles} vaults={vaults} Table={Table}/>}
  {d&&page==='economy'&&<Economy data={d} request={request} reload={reload} expire={expire}/>}
  {d&&page==='content'&&<ContentDesk key={(content||'new')+'-'+(d.rows.find(x=>x.id===content)?.revision||0)+'-'+(d.rows.find(x=>x.id===content)?.live||0)} data={d} selected={content} select={selectContent} request={request} reload={reload} expire={expire} vaults={vaults}/>}
  {d&&page==='analytics'&&<Analytics report={d} vaults={vaults} Table={Table}/>}

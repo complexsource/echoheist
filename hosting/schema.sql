@@ -5,17 +5,32 @@ CREATE TABLE IF NOT EXISTS players (
  created BIGINT, lastSeen BIGINT, hidden TINYINT NOT NULL DEFAULT 0,
  INDEX activity(lastSeen), INDEX creation(created), INDEX by_name(name)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS tournaments (
+ id VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, title VARCHAR(52) NOT NULL, starts BIGINT NOT NULL, ends BIGINT NOT NULL,
+ level TINYINT NOT NULL, mode TINYINT NOT NULL, version INT NOT NULL, coins INT NOT NULL, status VARCHAR(12) NOT NULL,
+ revision INT NOT NULL, INDEX(status,ends)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS tournament_entries (
+ event_id VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, player CHAR(16) NOT NULL, joined BIGINT NOT NULL,
+ points INT, ms INT, tape MEDIUMTEXT, place INT, excluded TINYINT DEFAULT 0, appeal VARCHAR(140), decision VARCHAR(140),
+ PRIMARY KEY(event_id,player), INDEX(player,event_id), FOREIGN KEY(player) REFERENCES players(id) ON DELETE CASCADE,
+ FOREIGN KEY(event_id) REFERENCES tournaments(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS tournament_history (
+ seq BIGINT AUTO_INCREMENT PRIMARY KEY, event_id VARCHAR(40) NOT NULL, action VARCHAR(20) NOT NULL, at_time BIGINT NOT NULL,
+ actor VARCHAR(48) NOT NULL, reason VARCHAR(140) NOT NULL, INDEX(event_id,seq)
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS coin_ledger (
  seq BIGINT AUTO_INCREMENT PRIMARY KEY, player CHAR(16) NOT NULL, reference VARCHAR(96) NOT NULL, amount INT NOT NULL,
  source VARCHAR(20) NOT NULL, reason VARCHAR(140) NOT NULL, actor VARCHAR(48) NOT NULL, at_time BIGINT NOT NULL,
  UNIQUE(player,reference), INDEX(player,seq), INDEX(at_time,source), FOREIGN KEY(player) REFERENCES players(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS field_rewards (
- sku VARCHAR(32) PRIMARY KEY, title VARCHAR(32) NOT NULL, price INT NOT NULL, active TINYINT NOT NULL, revision INT NOT NULL
+ sku VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, title VARCHAR(32) NOT NULL, price INT NOT NULL, active TINYINT NOT NULL, revision INT NOT NULL
 ) ENGINE=InnoDB;
 INSERT IGNORE INTO field_rewards VALUES ('junction-runner','Junction Runner',40,1,1),('vault-specialist','Vault Specialist',80,1,1);
 CREATE TABLE IF NOT EXISTS player_titles (
- player CHAR(16) NOT NULL, sku VARCHAR(32) NOT NULL, awarded BIGINT NOT NULL, equipped TINYINT NOT NULL DEFAULT 0,
+ player CHAR(16) NOT NULL, sku VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, awarded BIGINT NOT NULL, equipped TINYINT NOT NULL DEFAULT 0,
  PRIMARY KEY(player,sku), FOREIGN KEY(player) REFERENCES players(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS reward_rules (

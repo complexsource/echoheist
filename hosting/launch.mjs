@@ -68,10 +68,13 @@ export function releaseGuard(origin) {
       req.grant=await admission(req,p);
       if(!req.grant)return res.status(403).json({error:'verification_required'});
     }
+    req.tournamentAccess=sandbox && p.revision===0;
     if(!sandbox||p.revision>0){
       if(sandbox&&!p.accounts)return res.sendStatus(403);
       const rule=sandbox?current:p.rules[req.grant.country];
       const {social,events}=rule;
+      req.tournamentAccess=!!social && !!events;
+      if(req.tournamentAccess && !sandbox)req.tournamentAudience=socialAudience({...p,rules:Object.fromEntries(Object.entries(p.rules).filter(([,r])=>r.events))});
       if(!social && /^\/privacy\/?$/i.test(req.path) && (req.body?.social || req.body?.rankings))return res.sendStatus(403);
       if(/^\/(?:friends?|challenges?|ghost|board)(?:\/|$)/i.test(req.path)){
         if(!social)return res.sendStatus(403);

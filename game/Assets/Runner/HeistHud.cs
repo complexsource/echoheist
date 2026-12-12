@@ -124,6 +124,7 @@ namespace EchoHeist
                 case Page.DataSettings: GameplayDataSettings();break;
                 case Page.Inbox: InboxScreen();break;
                 case Page.WalletShop: WalletScreen();break;
+                case Page.Tournaments: TournamentScreen();break;
                 case Page.Collection: Collection();break;
                 case Page.Levels: Levels();break;
                 case Page.Play: PlayHud();break;

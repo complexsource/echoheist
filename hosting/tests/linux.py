@@ -158,6 +158,8 @@ try:
         print('PASS every alternate exit with identical points and milliseconds, stale rules rejected')
     from coins import exercise as coins
     coins(req,{'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'},account,auth)
+    from tournament_lifecycle import exercise as tournament_test
+    tournament_test(req,{'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'},account,auth,docker,app,(tapes/'2.tape').read_text())
     # Restore only the ephemeral Linux test database into a separate schema.
     recovery='''set -eu
 export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"

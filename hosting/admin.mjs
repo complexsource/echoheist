@@ -4,6 +4,8 @@ import {policy,changePolicy,effective,markets} from './launch.mjs';
 import {resolveReport} from './safety.mjs';
 import { check, now, today, hash, key, query, transaction } from './db.mjs';
 import { board } from './competition.mjs';
+import {tournamentDesk,tournamentAction} from './tournaments.mjs';
+import {socialAudience} from './eligibility.mjs';
 import {economyDesk,configureEconomy,adjustWallet,supportWallet} from './rewards.mjs';
 import {contentDesk,editContent} from './content.mjs';
 import {featureAvailability,gameplayReport,playerDetail} from './operations.mjs';
@@ -51,13 +53,22 @@ export function admin(rules,origin,limit) {
       '/players':['support','moderator','security'], '/visibility':['moderator','security'],
       '/reports':['moderator','security'], '/resolve':['moderator','security'], '/audit':['security','moderator'],
       '/launch':['publisher','security'], '/mail-test':['security'],
-      '/economy':['publisher','security'], '/adjust-wallet':['security'], '/content':['publisher','security'], '/analytics':['analyst','publisher','security'], '/player':['support','moderator','security']
+      '/tournaments':['publisher','security','moderator'], '/economy':['publisher','security'], '/adjust-wallet':['security'], '/content':['publisher','security'], '/analytics':['analyst','publisher','security'], '/player':['support','moderator','security']
     };
     const route=req.path.replace(/\/+$/,'').toLowerCase();
     if(!['/overview','/board','/logout','/revoke'].includes(route)){
       check(Object.hasOwn(access,route) && access[route].some(r=>operator.roles.includes(r)),403);
     }
     next();
+  });
+  api.get('/data/tournaments',async(req,res)=>res.json(await tournamentDesk(req.query.id,rules)));
+  api.post('/data/tournaments',async(req,res)=>{
+    const allowed=req.body?.action==='review'?['moderator','security']:['publisher','security'];
+    check(allowed.some(r=>req.operator.roles.includes(r)),403);
+    const isolated=origin.hostname==='localhost'||origin.hostname==='127.0.0.1'||(origin.origin==='https://staging.echo.invalid'&&process.env.ECHO_ISOLATED_TEST==='1');
+    const p=effective(await policy());
+    const audience=isolated?{sql:'1',args:[]}:socialAudience({...p,rules:Object.fromEntries(Object.entries(p.rules).filter(([,v])=>v.events))});
+    await tournamentAction(req.body,req.operator.id,rules,audience);res.sendStatus(204);
   });
   api.get('/data/economy',async(req,res)=>res.json(await economyDesk()));
   api.post('/data/economy',async(req,res)=>{await configureEconomy(req.body,req.operator.id);res.sendStatus(204)});
