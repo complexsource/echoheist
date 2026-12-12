@@ -5,12 +5,20 @@ export PATH="$sdk/platform-tools:$sdk/emulator:$sdk/cmdline-tools/latest/bin:$PA
 image='system-images;android-30;google_apis;x86_64'
 mkdir -p native-evidence
 sudo chmod 666 /dev/kvm
-command -v tesseract >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr; }
+sudo apt-get update -qq
+sudo apt-get install -y tesseract-ocr libxkbcommon-x11-0 libxcb-cursor0 libnss3 libpulse0 libgl1
 sdkmanager "$image" 'emulator' </dev/null
 echo no | avdmanager create avd -n echo-qa -k "$image" -d pixel_4
-emulator -avd echo-qa -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim >"$RUNNER_TEMP/emulator.log" 2>&1 &
+adb start-server
+emulator -accel-check
+emulator -avd echo-qa -no-window -gpu swiftshader -feature -Vulkan -memory 2048 -partition-size 2048 -no-snapshot -no-audio -no-boot-anim >native-evidence/emulator.log 2>&1 &
+emulator_pid=$!
 trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
-timeout 360 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" | grep -qx 1; do sleep 3; done'
+for i in {1..120}; do
+  if adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; then break; fi
+  if ! kill -0 "$emulator_pid" 2>/dev/null || ((i==120)); then tail -40 native-evidence/emulator.log;exit 1;fi
+  sleep 3
+done
 adb shell wm size 1080x1920
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1

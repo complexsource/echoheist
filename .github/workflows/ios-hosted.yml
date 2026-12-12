@@ -28,6 +28,11 @@ on:
         description: SHA-256 of the Android APK for native QA
         type: string
         required: false
+      qa_target:
+        description: Native QA platforms
+        type: choice
+        default: both
+        options: [both, android, iphone]
 
 permissions: {}
 
@@ -82,7 +87,7 @@ jobs:
             Builds/iOS/xcode-archive.log
 
   simulator:
-    if: inputs.native_qa
+    if: inputs.native_qa && inputs.qa_target != 'android'
     runs-on: macos-15-intel
     timeout-minutes: 55
     permissions:
@@ -109,8 +114,8 @@ jobs:
           retention-days: 3
 
   android:
-    if: inputs.native_qa
-    runs-on: ubuntu-latest
+    if: inputs.native_qa && inputs.qa_target != 'iphone'
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: write
