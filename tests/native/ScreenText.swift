@@ -1,0 +1,25 @@
+import Foundation
+import ImageIO
+import Vision
+
+// Match the rendered Unity screen outside the device. The selected iPhone Pro has a 3x display.
+let args = CommandLine.arguments
+guard args.count == 3, let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: args[1]) as CFURL, nil),
+      let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { exit(2) }
+let terms = args[2].lowercased().components(separatedBy: "|")
+let directions: [CGImagePropertyOrientation] = image.width > image.height ? [.up, .down] : [.left, .right]
+for direction in directions {
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    try VNImageRequestHandler(cgImage: image, orientation: direction).perform([request])
+    for observation in request.results ?? [] {
+        guard let text = observation.topCandidates(1).first?.string.lowercased(),
+              terms.contains(where: { text.contains($0) }) else { continue }
+        let box = observation.boundingBox
+        let x = box.midX * CGFloat(max(image.width, image.height)) / 3
+        let y = (1 - box.midY) * CGFloat(min(image.width, image.height)) / 3
+        print("\(Int(x.rounded())) \(Int(y.rounded()))")
+        exit(0)
+    }
+}
+exit(1)

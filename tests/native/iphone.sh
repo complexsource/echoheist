@@ -12,13 +12,16 @@ if [[ "$1" == build ]]; then
   test -n "$built"; mkdir -p "$(dirname "$app")";ditto "$built" "$app"
   exit 0
 fi
-[[ "$1" == play && -f "$app/Info.plist" ]]
+[[ ( "$1" == play || "$1" == accessibility ) && -f "$app/Info.plist" ]]
 xcrun simctl list devices available -j >native-evidence/devices.json
 runtime=$(xcrun --sdk iphonesimulator --show-sdk-version)
 device=$(python3 -c 'import json,sys; groups=json.load(open("native-evidence/devices.json"))["devices"]; phones=[d for d in groups["com.apple.CoreSimulator.SimRuntime.iOS-"+sys.argv[1].replace(".","-")] if d["name"].startswith("iPhone")];print(next((d for d in phones if d["name"]=="iPhone 17 Pro"),phones[0])["udid"])' "$runtime")
 dest="platform=iOS Simulator,id=$device"
 xcrun simctl bootstatus "$device" -b >native-evidence/boot.log
 xcrun simctl install "$device" "$app"
+if [[ "$1" == play ]]; then
+  exec bash tests/native/iphone-input.sh "$device"
+fi
 xcrun simctl launch "$device" com.complexsource.echoheist
 sleep 8
 xcrun simctl io "$device" screenshot native-evidence/first-launch.png
