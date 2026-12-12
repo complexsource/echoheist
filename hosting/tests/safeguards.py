@@ -114,7 +114,7 @@ def exercise(req, headers, account, auth, docker, app, key):
     subprocess.run(["docker","exec","-d","-e","PORT=3001","-e","ECHO_ISOLATED_TEST=0","-e","ECHO_OPERATORS",
                     app,"node","server.js"],env={**os.environ,"ECHO_OPERATORS":users},check=True)
     def public(method, path, body=None, headers=None):
-        return req(method, path, body, headers, port=18773)
+        return req(method, path, body, headers, port=int(os.environ.get('ECHO_TEST_PORT',18772))+1)
     for _ in range(50):
         try:
             if public("GET", "/health")[0] == 200:

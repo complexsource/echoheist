@@ -10,7 +10,8 @@ tapes=Path(os.environ.get("ECHO_TEST_TAPES","Builds"))
 token = ""
 staged=os.environ.get("ECHO_HUB_STAGING")=="1"
 legacy=os.environ.get("ECHO_LEGACY_HUB")=="1"
-if staged and (legacy or url!="http://127.0.0.1:18772/api/"):
+staging_port=int(os.environ.get('ECHO_TEST_PORT',18772))
+if staged and (legacy or not 1024<=staging_port<=65534 or url!=f"http://127.0.0.1:{staging_port}/api/"):
     raise ValueError("Only the isolated loopback adapter can use test proxy headers")
 
 def request(route, value=None, method=None, key=None, status=200,rev=None):

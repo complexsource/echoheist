@@ -754,7 +754,10 @@ with sync_playwright() as p:
         assert not account_calls
         minor.close()
         teen=fresh();boot(teen);tap(836,686,17);age(16,19)
-        tap(556,648,20);page.wait_for_timeout(750)
+        with page.expect_response(lambda r:r.url.endswith('/api/registration/status'),timeout=20000) as availability:
+            tap(556,648,20)
+        assert availability.value.ok and availability.value.json()['open'], 'Guest registration should be enabled in this isolated fixture'
+        page.wait_for_timeout(650)
         type_field(530,402,'Test Runner');type_field(1100,402,'Runner_'+engine)
         with page.expect_response(lambda r:r.url.endswith('/api/registration/guest')) as registered:
             tap(740,637,0)
@@ -1362,8 +1365,10 @@ with sync_playwright() as p:
             expect("s.level===1")
             page.wait_for_timeout(4800)
             tap(675,245,2);tap(991,245,0)
-            tap(1515,90,5);tap(1456,880,21);tap(831,676,21)
-            page.wait_for_timeout(2500)
+            tap(1515,90,5);tap(1456,880,21)
+            with page.expect_response(lambda r:r.url.endswith('/api/measurement') and r.request.method=='DELETE',timeout=75000) as deletion:
+                tap(831,676,21)
+            assert deletion.value.status==204, ('Measurement withdrawal',deletion.value.status)
             assert not errors, errors
             print("PASS Unity opt-in, published field inbox, variant practice, Echo drill and withdrawal",sys.argv[2])
             sys.exit(0)
