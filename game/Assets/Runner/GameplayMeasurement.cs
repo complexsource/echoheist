@@ -9,7 +9,7 @@ namespace EchoHeist {
     public sealed partial class RunnerView {
         [Serializable] sealed class PlayEvent {
             public string id,run,kind,platform,activity;
-            public int build,level,mode,zone;
+            public int build,level,mode,zone,frames,elapsedMs,lateFrames,target;
             public long at;
         }
         [Serializable] sealed class EventBatch {
@@ -23,7 +23,8 @@ namespace EchoHeist {
         string samplePlatform,sampleRun,pendingErasure;
         bool measuring,sendingSamples,sampleLink;
         int sampleHits,sampleRow;
-        float nextUpload;
+        float nextUpload,frameSeconds;
+        int sampleFrames,lateFrames,frameTarget;
         string SampleKey=>AccountKey+"measurement.";
         bool AdultSampling=>ageBand==AgeBand.Adult;
         void LoadMeasurement(){
@@ -74,12 +75,13 @@ namespace EchoHeist {
             WriteAccess(SampleKey+"stream",stream);sampled=new EventBatch{stream=stream};measuring=true;
             if(dataReturn==Page.Welcome)RecordMeasurement("welcome");
         }
-        void RecordMeasurement(string kind,bool play=false){
+        void RecordMeasurement(string kind,bool play=false,int frames=0,int ms=0,int late=0,int target=0){
             if(!measuring || play && string.IsNullOrEmpty(sampleRun))return;
             if(sampled.events.Count>=160)sampled.events.RemoveAt(0);
             var id=Guid.NewGuid().ToString("N");
             sampled.events.Add(new PlayEvent{id=id,run=play?sampleRun:id,kind=kind,platform=samplePlatform,
                 activity=!play?"campaign":practice?"practice":game.Weekly?"relay":game.Daily?"daily":"campaign",
+                frames=frames,elapsedMs=ms,lateFrames=late,target=target,
                 build=MeasurementBuild,level=play?game.Level:0,mode=play?game.Mode:0,
                 zone=play?Mathf.Clamp(game.Ground>=0?game.Ground:game.checkpoint,-1,64):-1,at=DateTimeOffset.UtcNow.ToUnixTimeSeconds()});
             SaveMeasurement();
@@ -87,6 +89,7 @@ namespace EchoHeist {
         void StartMeasurement(bool resume){
             if(!measuring)return;
             sampleLink=game.Linked;sampleRow=game.SavedRow;sampleHits=game.Hits;
+            sampleFrames=lateFrames=0;frameSeconds=0;frameTarget=profile.Saver?30:60;
             string previous=resume?PlayerPrefs.GetString(SampleKey+"run",""):"";
             sampleRun=previous.Length==32?previous:Guid.NewGuid().ToString("N");
             if(Campaign)PlayerPrefs.SetString(SampleKey+"run",sampleRun);
@@ -94,14 +97,25 @@ namespace EchoHeist {
         }
         void SampleMovement(){
             if(!measuring || string.IsNullOrEmpty(sampleRun))return;
+            int target=profile.Saver?30:60;
+            if(target!=frameTarget){sampleFrames=lateFrames=0;frameSeconds=0;frameTarget=target;}
+            float delta=Time.unscaledDeltaTime;
+            if(delta>0 && delta<2 && !lostFocus && !appPaused){
+                sampleFrames++;frameSeconds+=delta;if(delta>1.5f/target)lateFrames++;
+                if(frameSeconds>=20)FlushFrameSample();
+            }
             if(game.Linked && !sampleLink)RecordMeasurement("echo_link",true);
             if(game.SavedRow!=sampleRow)RecordMeasurement("checkpoint",true);
             if(game.Hits!=sampleHits)RecordMeasurement("hit",true);
             sampleLink=game.Linked;sampleRow=game.SavedRow;sampleHits=game.Hits;
         }
+        void FlushFrameSample(){
+            if(sampleFrames>0 && frameSeconds>=1)RecordMeasurement("performance",true,sampleFrames,Mathf.RoundToInt(frameSeconds*1000),lateFrames,frameTarget);
+            sampleFrames=lateFrames=0;frameSeconds=0;
+        }
         void EndMeasurement(string outcome){
             if(string.IsNullOrEmpty(sampleRun))return;
-            RecordMeasurement(outcome,true);sampleRun=null;
+            FlushFrameSample();RecordMeasurement(outcome,true);sampleRun=null;
             if(Campaign && outcome!="leave")PlayerPrefs.DeleteKey(SampleKey+"run");
         }
         void MeasurementTick(){

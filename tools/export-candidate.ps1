@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_-]{1,64}$')][string]$Candidate,
-    [ValidateSet('WebGL','Android','iOS','AndroidBundle')][string[]]$Platforms=@('WebGL','Android','iOS'),
+    [ValidateSet('WebGL','Android','iOS','AndroidBundle','iOSSimulator')][string[]]$Platforms=@('WebGL','Android','iOS'),
     [ValidateRange(13,2100000000)][int]$BuildNumber=13,
     [string]$UnityEditor=$env:UNITY_EDITOR
 )
@@ -24,6 +24,7 @@ try {
             'WebGL' { $method='RunnerWeb'; $file='EchoWeb/index.html' }
             'Android' { $method='EchoAndroid'; $file='EchoHeist/Android/EchoHeist.apk' }
             'AndroidBundle' { $method='EchoTestBundle'; $target='Android'; $file='EchoHeist/AndroidBundle/EchoHeist-test.aab' }
+            'iOSSimulator' { $method='EchoIosSimulator'; $target='iOS'; $file='EchoHeist/Simulator/Xcode/Unity-iPhone.xcodeproj/project.pbxproj' }
             'iOS' { $method='EchoIos'; $file='EchoHeist/iOS/Xcode/Unity-iPhone.xcodeproj/project.pbxproj' }
         }
         $log=Join-Path $dest "$platform.log"

@@ -4,7 +4,7 @@ import React,{useEffect,useRef,useState} from 'react';
 
 export const emptyFilters={from:'',to:'',platform:'',level:'',mode:'',build:''};
 const dateLabel=n=>new Date(n*86400000).toISOString().slice(0,10);
-const names={welcome:'Welcome viewed',choose_guest:'Guest selected',choose_google:'Google selected',registered:'Profile completed',run_start:'Run started',checkpoint:'Checkpoint reached',hit:'Player hit',echo_link:'Echo linked',clear:'Vault cleared',fail:'Run failed',leave:'Run left'};
+const names={welcome:'Welcome viewed',choose_guest:'Guest selected',choose_google:'Google selected',registered:'Profile completed',performance:'Frame timing',run_start:'Run started',checkpoint:'Checkpoint reached',hit:'Player hit',echo_link:'Echo linked',clear:'Vault cleared',fail:'Run failed',leave:'Run left'};
 const services={guest:'Guest registration',google:'Google sign-in',saves:'Profile saves',rankings:'Public rankings',events:'Online events',purchases:'Purchases',advertising:'Advertising'};
 export function Services({states}){
  return <section className="panel"><h2>Game availability</h2>{Object.entries(services).map(([key,title])=><div className="kv" key={key}>{title}<b className={states[key]?'enabled':''}>{states[key]?'Enabled':'Paused'}</b></div>)}</section>;
@@ -44,6 +44,7 @@ export function Analytics({report:r,vaults,Table}){
  {r.retention.map(h=><div className="kv" key={h.horizon}>Day {h.horizon}<b>{+h.eligible?Math.round(h.returned/h.eligible*100)+'% · '+h.returned+'/'+h.eligible:'No eligible cohort'}</b></div>)}</section>
  <section className="panel"><h2>Onboarding</h2><p>Distinct players or devices sharing each step during this period.</p>{['welcome','choose_guest','choose_google','registered'].map(k=><div className="kv" key={k}>{names[k]}<b>{r.totals.find(t=>t.kind===k)?.people||0}</b></div>)}</section>
  <section className="panel"><h2>Run outcomes</h2>{['run_start','checkpoint','echo_link','hit','clear','fail','leave'].map(k=><div className="kv" key={k}>{names[k]}<b>{current(k)}</b></div>)}</section></div>
+ <section className="panel"><h2>Frame timing</h2><p>Foreground play only. A late frame took over 1.5 times its target interval.</p><Table titles={['Platform','Build','Target','Measured FPS','Late frames','Samples']}>{r.performance.map(s=><tr key={s.platform+'-'+s.build+'-'+s.target}><td>{s.platform}</td><td>{s.build}</td><td>{s.target} fps</td><td>{s.fps}</td><td>{s.late}%</td><td>{s.samples}</td></tr>)}</Table></section>
  <section className="panel"><h2>Vault and deck activity</h2><Table titles={['Vault','Deck','Hits','Exits','Checkpoints','Echo links']}>{r.zones.map(z=><tr key={z.level+'-'+z.zone}><td>{vaults[z.level-1]}</td><td>{z.zone<0?'Airborne':z.zone+1}</td><td>{z.hits}</td><td>{z.exits}</td><td>{z.visits}</td><td>{z.links}</td></tr>)}</Table></section></div>;
 }
 export function PlayerHistory({id,allowCoins,request,close,expire,Table,stamp}){

@@ -82,6 +82,12 @@ CREATE TABLE IF NOT EXISTS gameplay_events (
  mode TINYINT NOT NULL, zone SMALLINT NOT NULL, occurred BIGINT NOT NULL, PRIMARY KEY(stream,event_id),
  INDEX by_time(occurred,kind), INDEX vault_time(level,occurred), FOREIGN KEY(stream) REFERENCES measurement_streams(digest) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS frame_samples (
+ stream CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, event_id CHAR(32) NOT NULL, occurred BIGINT NOT NULL,
+ platform VARCHAR(10) NOT NULL, build INT NOT NULL, level TINYINT NOT NULL, mode TINYINT NOT NULL, target TINYINT NOT NULL,
+ frames INT NOT NULL, elapsed_ms INT NOT NULL, late_frames INT NOT NULL, PRIMARY KEY(stream,event_id),
+ INDEX(occurred,platform), FOREIGN KEY(stream) REFERENCES measurement_streams(digest) ON DELETE CASCADE
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS sessions (
  hash CHAR(64) PRIMARY KEY,id CHAR(16) NOT NULL, expires BIGINT NOT NULL, INDEX expired(expires),
  FOREIGN KEY(id) REFERENCES players(id) ON DELETE CASCADE

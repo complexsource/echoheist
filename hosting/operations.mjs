@@ -4,7 +4,7 @@ import {registrationOpen,permitsMeasurement} from './registration.mjs';
 import {googleSavesOpen,effective} from './eligibility.mjs';
 import {policy} from './launch.mjs';
 
-const types=new Set(['welcome','choose_guest','choose_google','registered','run_start','checkpoint','hit','echo_link','clear','fail','leave']);
+const types=new Set(['welcome','choose_guest','choose_google','registered','performance','run_start','checkpoint','hit','echo_link','clear','fail','leave']);
 const platforms=new Set(['ios','android','web','desktop']);
 const activities=new Set(['campaign','daily','relay','practice']);
 const hex=(value,length)=>typeof value==='string' && value.length===length && /^[A-Fa-f0-9]+$/.test(value);
@@ -56,7 +56,8 @@ export function measurementRoutes(limit){
       check(e && hex(e.id,32) && types.has(e.kind) && platforms.has(e.platform) && activities.has(e.activity)
         && int(e.build,1,999999) && int(e.level,0,10) && int(e.mode,0,2) && int(e.zone,-1,64)
         && int(e.at,time-30*secondsPerDay,time+300) && hex(e.run,32)
-        && Object.keys(e).every(k=>['id','kind','platform','activity','build','level','mode','zone','at','run'].includes(k)),422);
+        && Object.keys(e).every(k=>['id','kind','platform','activity','build','level','mode','zone','at','run','frames','elapsedMs','lateFrames','target'].includes(k)),422);
+      if(e.kind==='performance')check(int(e.frames,1,10000)&&int(e.elapsedMs,1000,120000)&&int(e.lateFrames,0,e.frames)&&[30,60].includes(e.target),422);
     }
     await transaction(async q=>{
       await q('INSERT INTO measurement_streams(digest,player,last_seen) VALUES(?,?,?) ON DUPLICATE KEY UPDATE last_seen=VALUES(last_seen)',[digest,player,time]);
@@ -69,6 +70,8 @@ export function measurementRoutes(limit){
       const values=events.flatMap(e=>[digest,e.id,e.run,e.kind,e.platform,e.activity,e.build,e.level,e.mode,e.zone,e.at]);
       await q('INSERT INTO gameplay_events(stream,event_id,run_id,kind,platform,activity,build,level,mode,zone,occurred) VALUES '+
         events.map(()=>'(?,?,?,?,?,?,?,?,?,?,?)').join(',')+' ON DUPLICATE KEY UPDATE event_id=VALUES(event_id)',values);
+      const samples=events.filter(e=>e.kind==='performance');
+      if(samples.length)await q('INSERT INTO frame_samples(stream,event_id,occurred,platform,build,level,mode,target,frames,elapsed_ms,late_frames) VALUES '+samples.map(()=>'(?,?,?,?,?,?,?,?,?,?,?)').join(',')+' ON DUPLICATE KEY UPDATE event_id=VALUES(event_id)',samples.flatMap(e=>[digest,e.id,e.at,e.platform,e.build,e.level,e.mode,e.target,e.frames,e.elapsedMs,e.lateFrames]));
     });
     res.sendStatus(204);
   });
@@ -107,7 +110,8 @@ export async function gameplayReport(args){
   LEFT JOIN cohorts c ON c.first_day+horizons.n<FLOOR(?/86400)
   LEFT JOIN activity a ON a.person=c.person AND a.play_day=c.first_day+horizons.n
   GROUP BY horizons.n ORDER BY horizons.n`,[...values,now()]);
-  return {from:range.first,to:range.last,asOf:now(),totals,previous,retention,days,zones,builds:builds.map(b=>b.build)};
+  const performance=await query('SELECT platform,build,target,COUNT(*) samples,ROUND(1000*SUM(frames)/SUM(elapsed_ms),1) fps,ROUND(100*SUM(late_frames)/SUM(frames),1) late FROM frame_samples WHERE '+where+' GROUP BY platform,build,target ORDER BY platform,build,target',values);
+  return {from:range.first,to:range.last,asOf:now(),totals,previous,retention,performance,days,zones,builds:builds.map(b=>b.build)};
 }
 export async function playerDetail(id){
   check(hex(id,16));

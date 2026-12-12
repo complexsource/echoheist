@@ -60,3 +60,7 @@ main{padding:clamp(20px,3.3vw,54px);min-width:0}header,.row,.kv,.pager,.tools{di
 .vault-plan{display:block;width:100%;height:clamp(220px,32vh,420px);background:#0b1523;border-radius:10px;margin:10px 0}
 .layout-editor{min-width:0;display:grid;gap:12px;border:1px solid var(--border);border-radius:12px;padding:12px}
 .layout-editor legend{padding:0 6px}.layout-editor details label{margin-top:8px}
+.nav-section{display:grid;gap:3px}.nav-section>small{margin:10px 8px 3px;color:#96abc4;font-size:.72rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
+aside{overflow-y:auto}aside nav button{min-height:39px}
+@media(max-width:800px){aside{overflow:visible}.nav-section{display:contents}.nav-section>small{display:none}}
+@media(prefers-reduced-motion:no-preference){.report-body,.content-desk,.policy,.grid{animation:arrive .18s ease-out}@keyframes arrive{from{opacity:.6;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}}

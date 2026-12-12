@@ -64,7 +64,7 @@ def exercise_ui(req, origin, key):
             with page.expect_download():
                 button("Export daily CSV").click()
             button("Content studio").click()
-            page.get_by_label("Type",exact=True).select_option("practice")
+            page.get_by_label("Content type",exact=True).select_option("practice")
             page.get_by_label("Customize this layout").check()
             button("Verify route and preview").click()
             expect(page.get_by_label("Replay time",exact=False)).to_be_visible()

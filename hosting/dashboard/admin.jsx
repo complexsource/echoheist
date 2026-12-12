@@ -7,6 +7,7 @@ import {Analytics,AnalyticsFilters,emptyFilters,Services,PlayerHistory} from './
 import {createRoot} from 'react-dom/client';
 
 const vaults=['Skyline Relay','Neon Junction','Central Station','Molten Vault','Frozen Circuit','Gearworks','Shadow District','Reactor Depths','Sky Fortress','Chrono Core'];
+const sections=[['Monitor',['overview','analytics','service-health']],['Manage',['content','tournaments','economy','board']],['Player support',['players','reports']],['Administration',['launch','audit']]];
 const links={overview:'Overview',analytics:'Gameplay analytics',content:'Content studio',economy:'Coins & rewards',tournaments:'Tournaments','service-health':'Service health',players:'Players',board:'Rankings',reports:'Reports',launch:'Launch policy',audit:'Activity log'};
 const paths={
  'service-health':'M2 13h5l3-8 4 15 3-8h5',
@@ -32,7 +33,7 @@ const stamp=n=>n?new Date(n*1000).toLocaleString(undefined,{month:'short',day:'n
 const vault=i=>String(i).padStart(2,'0')+' · '+vaults[i-1];
 async function request(path,body){
  const r=await fetch('/admin/data/'+path,{cache:'no-store',...(body?{method:'POST',headers:{'X-Echo-Admin':'1','Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
- if(!r.ok)throw Object.assign(Error(r.status===429?'Too many requests. Wait a minute and retry.':r.status===401?'Check your access key and use a fresh code.':r.status===400?'Check your filters and select up to 90 days through today.':r.status===409?'This record changed. Refresh and retry.':'Unable to reach the service. Please retry.'),{status:r.status});
+ if(!r.ok)throw Object.assign(Error(r.status===429?'Too many requests. Wait a minute and retry.':r.status===401?'Check your access key and use a fresh code.':r.status===400&&path.startsWith('analytics')?'Check your filters and select up to 90 days through today.':r.status===409?'This record changed. Refresh and retry.':'Unable to reach the service. Please retry.'),{status:r.status});
  if(r.status!==204)return r.json();
 }
 function Brand(){return <div className="brand"><img src="/icon.png" alt=""/><div>Echo Heist<small>Operations</small></div></div>}
@@ -122,7 +123,7 @@ function Moderation({p,close,done,expire}){
 }
 const markets={IN:'India',US:'United States',GB:'United Kingdom',CA:'Canada',AU:'Australia'};
 const allowed={'service-health':['analyst','security','publisher'],tournaments:['moderator','publisher','security'],economy:['publisher','security'],content:['publisher','security'],analytics:['analyst','publisher','security'],players:['support','moderator','security'],reports:['moderator','security'],audit:['moderator','security'],launch:['publisher','security']};
-function Launch({data,reload,expire}){
+function Launch({data,services,reload,expire}){
  const {revision,...start}=data.current;
  const [plan,update]=useState(start),[reason,why]=useState(''),[error,fail]=useState(''),[saving,set]=useState(false);
  const setCountry=c=>{
@@ -139,8 +140,9 @@ function Launch({data,reload,expire}){
  return <div className="policy">
  <section className="panel"><small>Release safeguards · revision {revision}</small>
  <h2>{data.effective.accountAccess?'Verified adult access':'Private play'}</h2>
- <p>{data.effective.accountAccess?'Eligible markets: '+data.effective.countries.join(', ')+'. Only verified adults can connect.':'Offline campaign and device saves are available. Public sign-in requires an approved age service and release settings.'} Ads and purchases remain disabled.</p>
+ <p>{data.effective.accountAccess?'Eligible markets: '+data.effective.countries.join(', ')+'. Only verified adults can connect.':'Solo campaign is available. The Game availability panel shows guest registration and Google sign-in. This policy controls access to restricted competition and sharing.'} Ads and purchases remain disabled.</p>
  <p>Social features {data.effective.socialAccess?'on':'off'} · Online events {data.effective.eventAccess?'on':'off'}</p></section>
+ <Services states={services}/>
  <form className="panel" onSubmit={async e=>{
   e.preventDefault();if(saving)return;set(true);fail('');
   try{await request('launch',{settings:plan,revision,reason});why('');reload()}
@@ -213,7 +215,7 @@ function App(){
  if(auth===false)return <Access onLogin={()=>{sign(true);reload()}}/>;
  const d=data?.route===route?data.result:null;
  const canModerate=data?.summary.operator.roles.some(role=>['moderator','security'].includes(role));
- return <div className="app"><aside><Brand/><nav>{Object.entries(links).filter(([k])=>!allowed[k]||allowed[k].some(r=>data?.summary.operator?.roles.includes(r))).map(([key,text])=><button key={key} aria-current={page===key?'page':undefined} onClick={()=>nav(key)}><Icon name={key}/>{text}</button>)}</nav>
+ return <div className="app"><aside><Brand/><nav aria-label="Operations navigation">{sections.map(([group,keys])=>{const visible=keys.filter(k=>!allowed[k]||allowed[k].some(r=>data?.summary.operator?.roles.includes(r)));return visible.length>0&&<div className="nav-section" key={group}><small>{group}</small>{visible.map(key=><button key={key} aria-current={page===key?'page':undefined} onClick={()=>nav(key)}><Icon name={key}/>{links[key]}</button>)}</div>})}</nav>
   <a href="/" target="_blank" rel="noreferrer"><Icon name="open"/>Open game</a>
   <button onClick={async()=>{try{await request('logout',{});expire()}catch(e){if(e.status===401)expire();else fail(e.message)}}}><Icon name="out"/>Sign out</button></aside>
  <main><header><div><small>{data?.summary.region==='127.0.0.1'?'Local · Test data':data?.summary.region||'Echo Heist'}</small><h1>{links[page]}</h1></div><div className="row"><small>{data&&stamp(data.summary.date)}</small><button aria-label="Refresh" onClick={reload}><Icon name="refresh"/></button></div></header>
@@ -234,7 +236,7 @@ function App(){
  {d&&page==='content'&&<ContentDesk key={(content||'new')+'-'+(d.rows.find(x=>x.id===content)?.revision||0)+'-'+(d.rows.find(x=>x.id===content)?.live||0)} data={d} selected={content} select={selectContent} request={request} reload={reload} expire={expire} vaults={vaults}/>}
  {d&&page==='analytics'&&<Analytics report={d} vaults={vaults} Table={Table}/>}
  {d&&page==='reports'&&<Reports data={d} reload={reload} expire={expire}/>}
- {d&&page==='launch'&&<Launch data={d} key={d.current.revision} reload={reload} expire={expire}/>}
+ {d&&page==='launch'&&<Launch data={d} services={data.summary.services} key={d.current.revision} reload={reload} expire={expire}/>}
  {d&&page==='players'&&<section className="panel list"><Table titles={['Player','Last active','Save revision','Records','Rankings','Manage']}>{d.rows.map(p=><tr key={p.id}><td><button className="player-link" onClick={()=>inspect(p.id)}><Name p={p}/></button></td><td>{stamp(p.lastSeen)}</td><td>{p.rev||'—'}</td><td>{p.records}</td><td>{p.hidden?'Hidden':'Visible'}</td><td>{canModerate?<button onClick={()=>select(p)}>{p.hidden?'Restore':'Hide'}</button>:'View only'}</td></tr>)}</Table>
  <div className="pager"><button disabled={!offset} onClick={()=>move(offset-20)}>Previous</button><span>Page {offset/20+1}</span><button disabled={!d.more} onClick={()=>move(offset+20)}>Next</button></div></section>}
  {d&&page==='board'&&<section className="panel list"><Table titles={['Rank','Player','Score','Time']}>{d.rows.map((p,i)=><tr key={p.id}><td>#{i+1}</td><td><Name p={p}/></td><td>{fmt(p.points)}</td><td>{(p.ms/1000).toFixed(3)}s</td></tr>)}</Table></section>}

@@ -50,5 +50,11 @@ def exercise(req, admin, player, auth):
     assert 'email' not in json.loads(raw)['player']
     assert req('DELETE',endpoint,{'stream':stream})[0]==204
     assert send(entries,auth)==410 and not report()['totals']
+    stream=secrets.token_hex(32)
+    performance={**event('performance',at),'frames':600,'elapsedMs':20000,'lateFrames':6,'target':30}
+    assert send([performance],auth)==204 and send([performance],auth)==204
+    timing=report()['performance']
+    assert len(timing)==1 and float(timing[0]['fps'])==30 and float(timing[0]['late'])==1 and int(timing[0]['samples'])==1
+    assert req('DELETE',endpoint,{'stream':stream})[0]==204 and not report()['performance']
     assert not json.loads(req('GET',details,headers=admin)[1])['history']
     print('PASS gameplay opt-in, deduplication, linking, filters, cohorts, private timeline and erasure')
