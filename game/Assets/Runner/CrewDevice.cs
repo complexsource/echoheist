@@ -13,17 +13,16 @@ namespace EchoHeist {
         const string AlertKey="echo.daily.reminder";
         bool reminders;
         string entryAction;
-#if !UNITY_WEBGL || UNITY_EDITOR
+#if !(UNITY_WEBGL || UNITY_IOS) || UNITY_EDITOR
         TouchScreenKeyboard keyboard;
 #endif
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void EchoAsk(string action,string label,string initial);
         [DllImport("__Internal")] static extern string EchoReadEntry();
         [DllImport("__Internal")] static extern void EchoShare(string text);
         [DllImport("__Internal")] static extern string EchoAccess(string key,string value,int write);
-#elif UNITY_IOS && !UNITY_EDITOR
-        [DllImport("__Internal")] static extern void EchoShare(string text);
-        [DllImport("__Internal")] static extern string EchoAccess(string key,string value,int write);
+#endif
+#if UNITY_IOS && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void EchoGameCenter(string identifiers);
 #endif
         static string Access(string key,string value,int write){
@@ -72,10 +71,12 @@ namespace EchoHeist {
 #endif
         void Ask(string action,string caption,string initial=""){
             if(busy)return;
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
             if(entryAction!=null)return;
             entryAction=action;
+#if UNITY_WEBGL
             WebGLInput.captureAllKeyboardInput=false;
+#endif
             EchoAsk(action,caption,initial);
 #else
             entryAction=action;
@@ -86,11 +87,13 @@ namespace EchoHeist {
 #endif
         }
         void CheckEntry(){
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if (UNITY_WEBGL || UNITY_IOS) && !UNITY_EDITOR
             if(entryAction==null)return;
             string answer=EchoReadEntry();
             if(answer==null)return;
+#if UNITY_WEBGL
             WebGLInput.captureAllKeyboardInput=true;
+#endif
             string action=entryAction;entryAction=null;
             if(page==Page.Google && action=="google")FinishGoogle(answer);
             else if(page==Page.Club)Entered(action,answer);else FormAnswer(action,answer);

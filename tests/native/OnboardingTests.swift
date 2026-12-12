@@ -44,10 +44,13 @@ final class OnboardingTests: XCTestCase {
         game.launch()
         try waitForScreen("Age", ["how old", "age in years"])
         tap(800, 490)
-        XCTAssertTrue(game.keyboards.firstMatch.waitForExistence(timeout: 10))
-        game.typeText("26")
-        let finish = game.buttons.matching(NSPredicate(format: "label IN[c] %@", ["Done", "OK", "Return"])).firstMatch
-        if finish.exists { finish.tap() } else { game.typeText("\n") }
+        let prompt = game.alerts.firstMatch
+        let field = prompt.textFields["echo.profile.entry"]
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        field.tap()
+        field.typeText("26")
+        XCTAssertEqual(field.value as? String, "26")
+        prompt.buttons["Done"].tap()
         tap(836, 685)
         try waitForScreen("Choice", ["choose how", "as a guest"])
         tap(545, 650)
