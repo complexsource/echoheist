@@ -8,6 +8,7 @@
   "admin.mjs",
   "operations.mjs",
   "content.mjs",
+  "rewards.mjs",
   "providers.mjs",
   "registration.mjs",
   "schema.sql",

@@ -251,6 +251,7 @@ namespace EchoHeist
             if(string.IsNullOrEmpty(result.token))return;
             bool same=me!=null && me.id==result.id || PlayerPrefs.GetString(AccountKey+"player-id")==result.id;
             if(!same && PlayerPrefs.HasKey(AccountKey+"player-id"))StopMeasurement();
+            if(!same){wallet=null;activeCallsign=PlayerPrefs.GetString(AccountKey+"callsign."+result.id);}
             PlayerPrefs.SetString(AccountKey+"player-id",result.id);
             token=result.token;WriteAccess(AccountKey+"session",token);
             if(!same){
@@ -267,6 +268,7 @@ namespace EchoHeist
             if(syncNow)Sync();else refresh=true;
         }
         void Leave(){
+            wallet=null;activeCallsign="";
             StopMeasurement();
             ClearSafety();cloudPreview=null;
             WriteAccess(AccountKey+"session","");token="";me=null;privateGoogle=false;PlayerPrefs.DeleteKey(AccountKey+"registered-guest");PlayerPrefs.DeleteKey(AccountKey+"player-id");WriteAccess(AccountKey+"guest-profile","");
@@ -277,7 +279,7 @@ namespace EchoHeist
         void Call(string path,string method,string body,Action<string,int> done,Action<long> fail=null){
             if(busy||string.IsNullOrEmpty(origin))return;
             if(!CanPlay)return;
-            if(!OnlineAllowed && !path.StartsWith("registration/",StringComparison.Ordinal) && path!="google/start" && path!="google/finish" && path!="access/status" && path!="access/activate" && !(Joined && (path=="account" || path=="privacy" || path=="sessions/others") && method=="DELETE"))return;
+            if(!OnlineAllowed && !(Joined && path=="wallet") && !path.StartsWith("registration/",StringComparison.Ordinal) && path!="google/start" && path!="google/finish" && path!="access/status" && path!="access/activate" && !(Joined && (path=="account" || path=="privacy" || path=="sessions/others") && method=="DELETE"))return;
             busy=true;StartCoroutine(Request(path,method,body,done,fail));
         }
         IEnumerator Request(string path,string method,string body,Action<string,int> done,Action<long> fail){

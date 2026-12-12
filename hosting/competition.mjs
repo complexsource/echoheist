@@ -1,3 +1,4 @@
+import {verifiedRewards} from './rewards.mjs';
 import { Router } from 'express';
 import {notice,sharingRoutes,requireSocial} from './sharing.mjs';
 import {canInteract,safetyRoutes} from './safety.mjs';
@@ -129,6 +130,7 @@ export function competition(rules) {
           ON DUPLICATE KEY UPDATE points=VALUES(points),ms=VALUES(ms),tape=VALUES(tape)`,[...args,points,ms,canonical]);
         improved=true;
       }
+      if(kind==='campaign')await verifiedRewards(q,id,level,Number(clean)===1);
       if(improved)await q(`INSERT INTO wins(id,day,level,kind,clean,echo) VALUES(?,?,?,?,?,?)
         ON DUPLICATE KEY UPDATE clean=GREATEST(clean,VALUES(clean)),echo=GREATEST(echo,VALUES(echo))`,[id,date,level,kind,Number(clean),Number(echo)]);
       return improved;

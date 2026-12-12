@@ -16,7 +16,7 @@ namespace EchoHeist
         RunnerArt art;
         RunnerGame game;
         HeistProfile profile;
-        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club, Sound, Age, Google, Welcome, Registration, DataSettings, Inbox }
+        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club, Sound, Age, Google, Welcome, Registration, DataSettings, Inbox, WalletShop }
         const string AgeKey="echo.device.age-band.1";
         enum AgeBand { Unknown, Under13, Teen, Adult }
         AgeBand ageBand;
@@ -149,6 +149,7 @@ namespace EchoHeist
             }
             InitClub();
             LoadMeasurement();InitDispatches();
+            if(Joined)activeCallsign=PlayerPrefs.GetString(AccountKey+"callsign."+PlayerPrefs.GetString(AccountKey+"player-id"));
         }
         // All camera coordinates are presentation-only. Keep touch layout, simulation,
         // replay samples and the full-screen menus in their own spaces.
@@ -443,7 +444,7 @@ namespace EchoHeist
             if(Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.Escape)){
                 if(hintVisible || mapVisible || receiptVisible){hintVisible=mapVisible=receiptVisible=false;return;}
                 if(page==Page.Pause)Show(Page.Play);else if(page==Page.Play)Suspend();else if(page==Page.Settings || page==Page.Training)Show(back);
-                else if(page==Page.DataSettings)Show(dataReturn);else if(page==Page.Controls || page==Page.Sound)Show(Page.Settings);else Show(Page.Home);
+                else if(page==Page.WalletShop)Show(Page.Inbox);else if(page==Page.DataSettings)Show(dataReturn);else if(page==Page.Controls || page==Page.Sound)Show(Page.Settings);else Show(Page.Home);
             }
             if(page==Page.Collection){
                 if(!profile.Reduced && spin==0)turn+=Time.unscaledDeltaTime;

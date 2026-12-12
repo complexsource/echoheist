@@ -56,7 +56,8 @@ export function releaseGuard(origin) {
     const registeredGuest=await guestSaveSession(req);
     if(registeredGuest || await googleSaveSession(req)){
       const allowed=req.method==='GET' && (path==='/api/me'||path==='/api/save') || req.method==='PUT' && path==='/api/save';
-      if((registeredGuest?registrationOpen():googleSavesOpen()) && allowed)return next();
+      const personalWallet=path==='/api/wallet' && ['GET','POST'].includes(req.method);
+      if((registeredGuest?registrationOpen():googleSavesOpen()) && (allowed||personalWallet))return next();
       return res.status(403).json({error:'private_account'});
     }
     const current=await policy(),p=sandbox?current:effective(current);

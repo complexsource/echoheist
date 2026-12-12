@@ -123,6 +123,7 @@ namespace EchoHeist
                 case Page.Sound: SoundSettings();break;
                 case Page.DataSettings: GameplayDataSettings();break;
                 case Page.Inbox: InboxScreen();break;
+                case Page.WalletShop: WalletScreen();break;
                 case Page.Collection: Collection();break;
                 case Page.Levels: Levels();break;
                 case Page.Play: PlayHud();break;
@@ -170,7 +171,7 @@ namespace EchoHeist
             if(Button(107,813,263,86,"CREW",false,36,18))OpenClub();
             if(Button(391,813,265,86,"LOCKER",false,36,8))Show(Page.Collection);
             if(profile.Total>0 && (profile.LastPaid<Today || profile.GoalRewardDay<Today)){Dot(645,711,14,Ink);Dot(645,711,9,Gold);}
-            if(Button(857,49,344,83,profile.Title,false,profile.Title.Length>15?25:32,18))Show(Page.Finale);
+            if(Button(857,49,344,83,activeCallsign.Length>0?activeCallsign:profile.Title,false,activeCallsign.Length>15 || profile.Title.Length>15?25:32,18))Show(Page.Finale);
             if(Button(1040,647,480,76,"FIELD INBOX",false,30,5)){dispatchIndex=0;Show(Page.Inbox);}
             Mid(987,742,585,59,Joined?"PLAYER PROFILE":"Guest progress stays on this device",29,White);
             if(GooglePlayer?Button(1040,813,480,86,"MY ACCOUNT",false,32,17):GoogleButton(1040,813,480,86)){

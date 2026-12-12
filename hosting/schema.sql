@@ -5,6 +5,27 @@ CREATE TABLE IF NOT EXISTS players (
  created BIGINT, lastSeen BIGINT, hidden TINYINT NOT NULL DEFAULT 0,
  INDEX activity(lastSeen), INDEX creation(created), INDEX by_name(name)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS coin_ledger (
+ seq BIGINT AUTO_INCREMENT PRIMARY KEY, player CHAR(16) NOT NULL, reference VARCHAR(96) NOT NULL, amount INT NOT NULL,
+ source VARCHAR(20) NOT NULL, reason VARCHAR(140) NOT NULL, actor VARCHAR(48) NOT NULL, at_time BIGINT NOT NULL,
+ UNIQUE(player,reference), INDEX(player,seq), INDEX(at_time,source), FOREIGN KEY(player) REFERENCES players(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS field_rewards (
+ sku VARCHAR(32) PRIMARY KEY, title VARCHAR(32) NOT NULL, price INT NOT NULL, active TINYINT NOT NULL, revision INT NOT NULL
+) ENGINE=InnoDB;
+INSERT IGNORE INTO field_rewards VALUES ('junction-runner','Junction Runner',40,1,1),('vault-specialist','Vault Specialist',80,1,1);
+CREATE TABLE IF NOT EXISTS player_titles (
+ player CHAR(16) NOT NULL, sku VARCHAR(32) NOT NULL, awarded BIGINT NOT NULL, equipped TINYINT NOT NULL DEFAULT 0,
+ PRIMARY KEY(player,sku), FOREIGN KEY(player) REFERENCES players(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS reward_rules (
+ id TINYINT PRIMARY KEY, first_clear INT NOT NULL, clean_clear INT NOT NULL, revision INT NOT NULL
+) ENGINE=InnoDB;
+INSERT IGNORE INTO reward_rules VALUES (1,20,10,1);
+CREATE TABLE IF NOT EXISTS reward_audit (
+ seq BIGINT AUTO_INCREMENT PRIMARY KEY, at_time BIGINT NOT NULL, actor VARCHAR(48) NOT NULL, subject VARCHAR(48) NOT NULL,
+ detail VARCHAR(160) NOT NULL
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS content_lock (
  id TINYINT PRIMARY KEY
 ) ENGINE=InnoDB;

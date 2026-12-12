@@ -1,11 +1,13 @@
 import React,{useState,useEffect,useRef} from 'react';
+import {Economy} from './economy.jsx';
 import ContentDesk from './content.jsx';
 import {Analytics,AnalyticsFilters,emptyFilters,Services,PlayerHistory} from './operations.jsx';
 import {createRoot} from 'react-dom/client';
 
 const vaults=['Skyline Relay','Neon Junction','Central Station','Molten Vault','Frozen Circuit','Gearworks','Shadow District','Reactor Depths','Sky Fortress','Chrono Core'];
-const links={overview:'Overview',analytics:'Gameplay analytics',content:'Content studio',players:'Players',board:'Rankings',reports:'Reports',launch:'Launch policy',audit:'Activity log'};
+const links={overview:'Overview',analytics:'Gameplay analytics',content:'Content studio',economy:'Coins & rewards',players:'Players',board:'Rankings',reports:'Reports',launch:'Launch policy',audit:'Activity log'};
 const paths={
+ economy:'M12 2l8 6v8l-8 6-8-6V8z M8 12h8',
  content:'M3 5h7l2 2h9v13H3z M7 12h10 M7 16h7',
  analytics:'M3 3v17h18 M6 15l4-6 4 3 6-8',
  launch:'M4 6h16M4 12h16M4 18h16M8 4v4M15 10v4M10 16v4',
@@ -115,7 +117,7 @@ function Moderation({p,close,done,expire}){
  <div className="row"><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={busy}>{action}</button></div></form></dialog>
 }
 const markets={IN:'India',US:'United States',GB:'United Kingdom',CA:'Canada',AU:'Australia'};
-const allowed={content:['publisher','security'],analytics:['analyst','publisher','security'],players:['support','moderator','security'],reports:['moderator','security'],audit:['moderator','security'],launch:['publisher','security']};
+const allowed={economy:['publisher','security'],content:['publisher','security'],analytics:['analyst','publisher','security'],players:['support','moderator','security'],reports:['moderator','security'],audit:['moderator','security'],launch:['publisher','security']};
 function Launch({data,reload,expire}){
  const {revision,...start}=data.current;
  const [plan,update]=useState(start),[reason,why]=useState(''),[error,fail]=useState(''),[saving,set]=useState(false);
@@ -219,6 +221,7 @@ function App(){
  <select aria-label="Sort" value={sort} onChange={e=>order(e.target.value)}><option value="points">Best score</option><option value="time">Fastest time</option></select></div>}
  {!d&&!failure&&<p role="status">Loading…</p>}
  {d&&page==='overview'&&<Summary data={d}/>}
+ {d&&page==='economy'&&<Economy data={d} request={request} reload={reload} expire={expire}/>}
  {d&&page==='content'&&<ContentDesk key={(content||'new')+'-'+(d.rows.find(x=>x.id===content)?.revision||0)+'-'+(d.rows.find(x=>x.id===content)?.live||0)} data={d} selected={content} select={selectContent} request={request} reload={reload} expire={expire} vaults={vaults}/>}
  {d&&page==='analytics'&&<Analytics report={d} vaults={vaults} Table={Table}/>}
  {d&&page==='reports'&&<Reports data={d} reload={reload} expire={expire}/>}
@@ -227,7 +230,7 @@ function App(){
  <div className="pager"><button disabled={!offset} onClick={()=>move(offset-20)}>Previous</button><span>Page {offset/20+1}</span><button disabled={!d.more} onClick={()=>move(offset+20)}>Next</button></div></section>}
  {d&&page==='board'&&<section className="panel list"><Table titles={['Rank','Player','Score','Time']}>{d.rows.map((p,i)=><tr key={p.id}><td>#{i+1}</td><td><Name p={p}/></td><td>{fmt(p.points)}</td><td>{(p.ms/1000).toFixed(3)}s</td></tr>)}</Table></section>}
  {d&&page==='audit'&&<section className="panel list"><Table titles={['Date','Player','Operator','Action','Reason']}>{d.rows.map(p=><tr key={p.seq}><td>{stamp(p.atTime)}</td><td><Name p={p}/></td><td>{p.operator_id||'Legacy'}</td><td>{p.hidden?'Hidden':'Restored'}</td><td className="reason">{p.reason}</td></tr>)}</Table></section>}
- {profile&&<PlayerHistory id={profile} request={request} close={()=>inspect(null)} expire={expire} Table={Table} stamp={stamp}/>}
+ {profile&&<PlayerHistory id={profile} allowCoins={data.summary.operator.roles.includes('security')} request={request} close={()=>inspect(null)} expire={expire} Table={Table} stamp={stamp}/>}
  {player&&<Moderation p={player} close={()=>select(null)} done={()=>{select(null);reload()}} expire={expire}/>}
  </main></div>
 }

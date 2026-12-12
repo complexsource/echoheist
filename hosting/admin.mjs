@@ -4,6 +4,7 @@ import {policy,changePolicy,effective,markets} from './launch.mjs';
 import {resolveReport} from './safety.mjs';
 import { check, now, today, hash, key, query, transaction } from './db.mjs';
 import { board } from './competition.mjs';
+import {economyDesk,configureEconomy,adjustWallet,supportWallet} from './rewards.mjs';
 import {contentDesk,editContent} from './content.mjs';
 import {featureAvailability,gameplayReport,playerDetail} from './operations.mjs';
 import {mailTestStatus,testMailDelivery} from './email.mjs';
@@ -50,7 +51,7 @@ export function admin(rules,origin,limit) {
       '/players':['support','moderator','security'], '/visibility':['moderator','security'],
       '/reports':['moderator','security'], '/resolve':['moderator','security'], '/audit':['security','moderator'],
       '/launch':['publisher','security'], '/mail-test':['security'],
-      '/content':['publisher','security'], '/analytics':['analyst','publisher','security'], '/player':['support','moderator','security']
+      '/economy':['publisher','security'], '/adjust-wallet':['security'], '/content':['publisher','security'], '/analytics':['analyst','publisher','security'], '/player':['support','moderator','security']
     };
     const route=req.path.replace(/\/+$/,'').toLowerCase();
     if(!['/overview','/board','/logout','/revoke'].includes(route)){
@@ -58,10 +59,13 @@ export function admin(rules,origin,limit) {
     }
     next();
   });
+  api.get('/data/economy',async(req,res)=>res.json(await economyDesk()));
+  api.post('/data/economy',async(req,res)=>{await configureEconomy(req.body,req.operator.id);res.sendStatus(204)});
+  api.post('/data/adjust-wallet',async(req,res)=>res.json(await adjustWallet(req.body,req.operator.id)));
   api.get('/data/content',async(req,res)=>res.json(await contentDesk(req.query.id)));
   api.post('/data/content',async(req,res)=>res.json(await editContent(req.body,req.operator.id)));
   api.get('/data/analytics',async(req,res)=>res.json(await gameplayReport(req.query)));
-  api.get('/data/player',async(req,res)=>res.json(await playerDetail(req.query.id)));
+  api.get('/data/player',async(req,res)=>res.json({...await playerDetail(req.query.id),wallet:await supportWallet(req.query.id)}));
   api.get('/data/mail-test',async(req,res)=>{
     check(req.operator.totpHex,403);
     res.json(await mailTestStatus());
