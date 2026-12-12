@@ -4,7 +4,7 @@ sdk=${ANDROID_SDK_ROOT:-$ANDROID_HOME}
 export PATH="$sdk/platform-tools:$sdk/emulator:$sdk/cmdline-tools/latest/bin:$PATH"
 export ANDROID_USER_HOME="$RUNNER_TEMP/echo-android"
 export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
-image='system-images;android-30;google_apis;x86_64'
+image='system-images;android-35;google_apis;x86_64'
 mkdir -p native-evidence "$ANDROID_AVD_HOME"
 sudo chmod 666 /dev/kvm
 sudo apt-get update -qq
@@ -13,11 +13,11 @@ sdkmanager "$image" 'emulator' </dev/null
 avd="$ANDROID_AVD_HOME/echo-qa.avd"
 echo no | avdmanager create avd -n echo-qa -k "$image" -d pixel_4 -p "$avd"
 test -s "$avd/config.ini"
-printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-30\n' "$avd" >"$ANDROID_AVD_HOME/echo-qa.ini"
+printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$avd" >"$ANDROID_AVD_HOME/echo-qa.ini"
 emulator -list-avds | grep -Fx echo-qa
 adb start-server
 emulator -accel-check
-emulator -avd echo-qa -no-window -gpu swiftshader -feature -Vulkan -memory 2048 -partition-size 2048 -no-snapshot -no-audio -no-boot-anim >native-evidence/emulator.log 2>&1 &
+emulator -avd echo-qa -no-window -gpu swiftshader -memory 3072 -partition-size 2048 -no-snapshot -no-audio -no-boot-anim >native-evidence/emulator.log 2>&1 &
 emulator_pid=$!
 trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
 for i in {1..120}; do
@@ -32,7 +32,9 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb install "$RUNNER_TEMP/EchoHeist.apk"
 pkg=com.complexsource.echoheist
-launch(){ adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; }
+activity=$(adb shell cmd package resolve-activity --brief "$pkg" | tr -d '\r' | tail -1)
+[[ "$activity" == "$pkg/"* ]]
+launch(){ adb shell am start -W -n "$activity"; }
 screen(){
   local label=$1 pattern=$2
   for i in {1..36}; do
@@ -41,7 +43,11 @@ screen(){
     if grep -Ei "$pattern" "native-evidence/$label.txt"; then return 0; fi
     sleep 2
   done
-  cat "native-evidence/$label.txt";return 1
+  cat "native-evidence/$label.txt"
+  adb logcat -b crash -d -t 180 >native-evidence/crash.txt
+  adb logcat -d -s Unity AndroidRuntime ActivityTaskManager >native-evidence/player.txt
+  tail -25 native-evidence/crash.txt
+  return 1
 }
 tap(){ adb shell input tap "$((960+($1-836)*1080/941))" "$((540+($2-470)*1080/941))"; sleep 1; }
 launch;screen age 'HOW OLD|Age in years'
