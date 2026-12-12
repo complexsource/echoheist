@@ -102,6 +102,7 @@ def exercise_ui(req, origin, key):
                 expect(sharing).not_to_be_checked()
             button("Activity log").click()
             expect(page.get_by_role("heading",name="Activity log")).to_be_visible()
+            page.get_by_label("Activity type").select_option("moderation")
             expect(page.get_by_role("cell",name="Rate limit review",exact=True)).to_have_count(2)
             expect(page.get_by_role("cell",name="bootstrap",exact=True)).to_have_count(2)
             page.set_viewport_size({"width":320,"height":690})

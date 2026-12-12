@@ -7,6 +7,8 @@ if not __debug__: raise RuntimeError('Run this test without Python optimization'
 pkg.parent.mkdir(parents=True,exist_ok=True)
 tapes=Path(os.environ.get('ECHO_TEST_TAPES',root/'Builds/Link16'))
 expected=json.loads((root/'tests/Runner.Tests/legacy-v6.json').read_text())
+port=int(os.environ.get('ECHO_TEST_PORT',18772))
+if not 1024<=port<=65534:raise ValueError('Invalid loopback test port')
 repo='--repo' in sys.argv
 if '--package' in sys.argv:
     if repo:raise ValueError('Choose one deployment source')
@@ -19,7 +21,7 @@ if '--package' in sys.argv:
             assert artifact.read(f).replace(b'\r\n',b'\n')==(root/'hosting'/f).read_bytes().replace(b'\r\n',b'\n'), f
     print('Testing deployment',hashlib.sha256(pkg.read_bytes()).hexdigest(),flush=True)
 if repo:
-    pkg=pkg.with_name('Git-checkout.zip')
+    pkg=pkg.with_name(f'Git-checkout-{port}.zip')
     subprocess.run(['git','archive','--format=zip','--output',str(pkg),'HEAD:hosting'],cwd=root,check=True)
 origin='https://staging.echo.invalid'
 suffix=secrets.token_hex(4)
@@ -33,7 +35,7 @@ def docker(*args,check=True):
     p=subprocess.run(['docker',*args],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
     if check and p.returncode:raise RuntimeError('Docker '+args[0]+' failed. '+p.stdout[-400:].replace(pwd,'[redacted]'))
     return p.stdout.strip()
-def req(method,path,body=None,headers=None,port=18772):
+def req(method,path,body=None,headers=None,port=port):
     c=http.client.HTTPConnection('127.0.0.1',port,timeout=10)
     h={'Host':'staging.echo.invalid','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
     c.request(method,path,body if isinstance(body,bytes) else json.dumps(body) if body is not None else None,h)
@@ -44,7 +46,7 @@ def req(method,path,body=None,headers=None,port=18772):
 docker('network','create',net)
 try:
     docker('run','--rm','--network',net,'--name',db,'-e','MARIADB_ROOT_PASSWORD','-e','MARIADB_USER=echo','-e','MARIADB_DATABASE=echoheist','-e','MARIADB_PASSWORD','-d','mariadb:11.4')
-    docker('run','--rm','--network',net,'--name',app,'-p','127.0.0.1:18772:3000','-p','127.0.0.1:18773:3001','--cpus=1','--memory=1g',
+    docker('run','--rm','--network',net,'--name',app,'-p',f'127.0.0.1:{port}:3000','-p',f'127.0.0.1:{port+1}:3001','--cpus=1','--memory=1g',
       '-e','DB_HOST='+db,'-e','DB_NAME=echoheist','-e','DB_USER=echo','-e','DB_PASSWORD','-e','ADMIN_KEY_HASH',
       '-e','NODE_ENV=production','-e','ECHO_ISOLATED_TEST=1','-e','ECHO_ORIGIN='+origin,'-w','/app','-d','node:24-bookworm','sleep','900')
     docker('cp',str(pkg),app+':/tmp/echo.zip')
@@ -136,7 +138,7 @@ try:
     for path in ['/admin/','/admin/admin.js','/admin/admin.css','/icon.png','/hub.js','/offline.js','/game.webmanifest']:
         assert req('GET',path)[0]==200,path
     subprocess.run([sys.executable,'-B','tests/hub_test.py'],cwd=root,check=True,env={
-        **os.environ,'ECHO_TEST_URL':'http://127.0.0.1:18772/','ECHO_HUB_STAGING':'1',
+        **os.environ,'ECHO_TEST_URL':f'http://127.0.0.1:{port}/','ECHO_HUB_STAGING':'1',
         'ECHO_TEST_TAPES':str(tapes),'ECHO_LEGACY_HUB':'0'})
     account=json.loads(req('POST','/api/guest',{})[1])
     auth={'Authorization':'Bearer '+account['token']}

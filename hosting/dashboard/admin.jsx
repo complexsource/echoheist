@@ -189,6 +189,7 @@ function Reports({data,reload,expire}){
 function App(){
  const [page,nav]=useState('overview'),[auth,sign]=useState(null),[data,put]=useState(null),[failure,fail]=useState('');
  const [tick,refresh]=useState(0),[term,search]=useState(''),[offset,move]=useState(0),[player,select]=useState(null);
+ const [auditArea,setAuditArea]=useState('all');
  const [recordVersion,chooseVersion]=useState('');
  const [kind,category]=useState('campaign'),[level,stage]=useState(1),[mode,difficulty]=useState(1),[sort,order]=useState('points');
  const [tournament,selectTournament]=useState('');
@@ -196,7 +197,7 @@ function App(){
  const [filters,setFilters]=useState(emptyFilters),[profile,inspect]=useState(null);
  const reload=()=>refresh(i=>i+1);
  useEffect(()=>{if(!['analytics','service-health'].includes(page)||!auth)return;const t=setInterval(()=>{if(!document.hidden)refresh(i=>i+1)},60000);return ()=>clearInterval(t)},[page,auth]);
- const route=page==='tournaments'?'tournaments'+(tournament?'?id='+encodeURIComponent(tournament):''):page==='content'?'content'+(content?'?id='+encodeURIComponent(content):''):page==='analytics'?'analytics?'+new URLSearchParams(Object.entries(filters).filter(([,v])=>v!=='')):page==='players'?'players?'+new URLSearchParams({q:term,offset}):page==='board'?'board?'+new URLSearchParams({kind,version:recordVersion,level:kind==='daily'?data?.summary?.daily||1:level,mode:kind==='campaign'?mode:1,sort}):page;
+ const route=page==='audit'?'audit?area='+auditArea:page==='tournaments'?'tournaments'+(tournament?'?id='+encodeURIComponent(tournament):''):page==='content'?'content'+(content?'?id='+encodeURIComponent(content):''):page==='analytics'?'analytics?'+new URLSearchParams(Object.entries(filters).filter(([,v])=>v!=='')):page==='players'?'players?'+new URLSearchParams({q:term,offset}):page==='board'?'board?'+new URLSearchParams({kind,version:recordVersion,level:kind==='daily'?data?.summary?.daily||1:level,mode:kind==='campaign'?mode:1,sort}):page;
  useEffect(()=>{
   if(auth===false)return;
   let live=true;
@@ -240,7 +241,8 @@ function App(){
  {d&&page==='players'&&<section className="panel list"><Table titles={['Player','Last active','Save revision','Records','Rankings','Manage']}>{d.rows.map(p=><tr key={p.id}><td><button className="player-link" onClick={()=>inspect(p.id)}><Name p={p}/></button></td><td>{stamp(p.lastSeen)}</td><td>{p.rev||'—'}</td><td>{p.records}</td><td>{p.hidden?'Hidden':'Visible'}</td><td>{canModerate?<button onClick={()=>select(p)}>{p.hidden?'Restore':'Hide'}</button>:'View only'}</td></tr>)}</Table>
  <div className="pager"><button disabled={!offset} onClick={()=>move(offset-20)}>Previous</button><span>Page {offset/20+1}</span><button disabled={!d.more} onClick={()=>move(offset+20)}>Next</button></div></section>}
  {d&&page==='board'&&<section className="panel list"><Table titles={['Rank','Player','Score','Time']}>{d.rows.map((p,i)=><tr key={p.id}><td>#{i+1}</td><td><Name p={p}/></td><td>{fmt(p.points)}</td><td>{(p.ms/1000).toFixed(3)}s</td></tr>)}</Table></section>}
- {d&&page==='audit'&&<section className="panel list"><Table titles={['Date','Player','Operator','Action','Reason']}>{d.rows.map(p=><tr key={p.seq}><td>{stamp(p.atTime)}</td><td><Name p={p}/></td><td>{p.operator_id||'Legacy'}</td><td>{p.hidden?'Hidden':'Restored'}</td><td className="reason">{p.reason}</td></tr>)}</Table></section>}
+ {page==='audit'&&<label>Activity type<select aria-label="Activity type" value={auditArea} onChange={e=>setAuditArea(e.target.value)}><option value="all">All activity</option>{(d?.available||[auditArea]).filter(k=>k!=='all').map(k=><option key={k} value={k}>{k}</option>)}</select></label>}
+ {d&&page==='audit'&&<section className="panel list"><Table titles={['Date','Area','Subject','Operator','Action','Reason']}>{d.rows.map((p,i)=><tr key={i}><td>{stamp(p.at_time)}</td><td>{p.area}</td><td>{p.subject}</td><td>{p.actor}</td><td>{p.action}</td><td className="reason">{p.detail}</td></tr>)}</Table></section>}
  {profile&&<PlayerHistory id={profile} allowCoins={data.summary.operator.roles.includes('security')} request={request} close={()=>inspect(null)} expire={expire} Table={Table} stamp={stamp}/>}
  {player&&<Moderation p={player} close={()=>select(null)} done={()=>{select(null);reload()}} expire={expire}/>}
  </main></div>
