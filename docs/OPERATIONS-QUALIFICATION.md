@@ -27,6 +27,10 @@ Branch `codex/game-operations-platform` adds game operations to the existing Uni
 | Android package | ARM64 APK SHA-256 `0573afdf6a14cae4f36dcff4e586e076992169f10ddf94c9e889abfd97ce1fbc`. Android SDK `apksigner` verified its v2 signature and identified the Android Debug test certificate. |
 | Dependency checks | npm reported zero known vulnerabilities in the production dependency audit at the time of this run. |
 | Concurrent play | Eight clients submitted 128 reads against the packaged service. Median latency was 37.4 ms, p95 was 63.6 ms and the slowest was 76 ms. Simultaneous saves, sharing changes, account linking and daily check-in passed their consistency checks. |
+| Rendered campaign | The bundled Unity client played all ten route guides to completion in Chrome with the expected level scores. Changing guide speed and taking over preserved the player's campaign. The authenticated guest wallet returned real catalog items in both Chrome and WebKit. |
+| Desktop rendering sample | Chrome on an Intel GPU rendered at 1688 × 780. Median / p95 frame intervals were 16.7 / 17.2 ms in the default mode and 33.3 / 34.1 ms in battery mode. Both captures lasted about 5.3 seconds. Audio playback and mute also passed. |
+| Android native journey | The Android 15 emulator launched the APK, accepted age input, entered offline guest play, retained that choice on restart, opened the Field Inbox and settings and entered the campaign. The final test isolates virtual Ethernet as well as cellular and Wi-Fi. [Android run](https://github.com/complexsource/echoheist/actions/runs/49021837657) |
+| iOS device package | The hosted Mac compiled the unsigned device archive. Verified the ARM64 game and Unity framework, bundle ID, version, build number, Google return scheme and executable permissions. Unsigned IPA SHA-256 `f17de387e15b74b6fd11c8a64136d644397bd5a9a676b6c62188f207968d7634`. [Mac archive](https://github.com/complexsource/echoheist/actions/runs/49020533193) |
 
 ## Release boundaries
 

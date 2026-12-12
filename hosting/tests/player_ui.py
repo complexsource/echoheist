@@ -58,7 +58,7 @@ def exercise(req, root, mail_container=None,google=False):
                 assert engine in ('chrome', 'webkit')
                 modes=['guest-google'] if google else ['crew-email'] if mail_container else os.environ.get('ECHO_PLAYER_SCENARIOS','player-safety crew crew-sync').split()
                 for mode in modes:
-                    assert mode in ('player-safety','crew','crew-sync','field-inbox') or mode=='crew-email' and mail_container or mode=='guest-google' and google
+                    assert mode in ('player-safety','crew','crew-sync','field-inbox','tour','bench') or mode=='crew-email' and mail_container or mode=='guest-google' and google
                     subprocess.run([sys.executable,'-B','-u','tests/runner_web.py',local+'/',engine,'--'+mode],
                                    cwd=root, check=True, timeout=360,env={**os.environ,'ECHO_UI_MAIL_CONTAINER':mail_container or ''})
         finally:
