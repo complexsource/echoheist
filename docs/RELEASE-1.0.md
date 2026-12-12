@@ -10,7 +10,7 @@ Google opens the account chooser in the browser. A one-time return ticket and a 
 
 The rooftop loader stays visible while the game prepares and for five foreground seconds. Reduced motion uses a still courier. Full names, emails and birth dates are absent from public rankings. The full game username identifies a registered player on eligible shared screens.
 
-This build is a private release candidate. Public collection of registration details still requires publisher clearance. Synthetic identities are used for the automated OAuth exchange, with real signature, nonce, callback and database checks.
+CXSOURCE initially approved private testing, then authorized a public test of guest registration and Google sign-in for eligible players. Registration and private solo saves have separate switches from social features and competitions. The automated OAuth exchange used synthetic identities with real signature, nonce, callback and database checks.
 
 The final packaged game passed the complete registration journey in Chromium and WebKit at phone sizes. Both engines registered a guest, earned a reward, linked Google, retained the guest ID and reward, completed a new Google profile and restored a returning player. The loader checks covered five visible seconds, background and foreground changes, animation and reduced motion. The MariaDB suite checked invalid input, simultaneous username reservations, denied consent, conflicting Google accounts, replayed return tickets, guest recovery, account deletion and save conflicts. All ten campaign replay checks passed.
 
