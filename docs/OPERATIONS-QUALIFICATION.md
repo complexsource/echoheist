@@ -31,9 +31,13 @@ Branch `codex/game-operations-platform` adds game operations to the existing Uni
 | Desktop rendering sample | Chrome on an Intel GPU rendered at 1688 × 780. Median / p95 frame intervals were 16.7 / 17.2 ms in the default mode and 33.3 / 34.1 ms in battery mode. Both captures lasted about 5.3 seconds. Audio playback and mute also passed. |
 | Android native journey | The Android 15 emulator launched the APK, accepted age input, entered offline guest play, retained that choice on restart, opened the Field Inbox and settings and entered the campaign. The final test isolates virtual Ethernet as well as cellular and Wi-Fi. [Android run](https://github.com/complexsource/echoheist/actions/runs/49021837657) |
 | iOS device package | The hosted Mac compiled the unsigned device archive. Verified the ARM64 game and Unity framework, bundle ID, version, build number, Google return scheme and executable permissions. Unsigned IPA SHA-256 `f17de387e15b74b6fd11c8a64136d644397bd5a9a676b6c62188f207968d7634`. [Mac archive](https://github.com/complexsource/echoheist/actions/runs/49020533193) |
+| iOS native journey | The iPhone simulator passed native age entry, guest choice, restart, the Field Inbox, gameplay data settings and campaign entry. The Android result in this combined run was superseded by the successful isolated Android run above. [iPhone simulator job](https://github.com/complexsource/echoheist/actions/runs/49020680303/job/150781316196) |
+| Independent CI | A clean hosted Ubuntu runner generated its own reference inputs, deployed the Git checkout and passed the gameplay, database and dashboard qualification suite. [CI results](https://github.com/complexsource/echoheist/actions/runs/49023525033) |
 
 ## Release boundaries
 
 Public rankings and tournaments use the existing regional eligibility, privacy and sharing policy. No real player or live provider credential was used in the isolated tests. The production hosting environment, physical mobile performance and app-store signing require separate release validation. The requested scope excludes AI, paid purchases, subscriptions, customer refunds and external push notifications. The in-game wallet and Inbox have independent server APIs.
+
+Build 24 was not played on a physical phone during qualification. Windows reported Bluetooth entries for an iPhone. No USB Apple device or Android debugging target was available. The simulator and browser results do not measure physical haptics, temperature or battery drain.
 
 The [implementation checklist](OPERATIONS-PLATFORM.md) and [API and database reference](OPERATIONS-API.md) describe the acceptance criteria, operating limits and rollback procedure.
