@@ -106,7 +106,13 @@ export function providers(origin) {
       res.clearCookie(label,options);
       check(value&&/^[0-9A-F]{64}(\.[0-9A-F]{64}){2}$/.test(value));
       const [state,verifier,nonce]=value.split('.');
-      check(req.query.state===state&&typeof req.query.code==='string'&&req.query.code.length<=4096);
+      check(req.query.state===state);
+      if(req.query.error==='access_denied'){
+        if(privateSave)await query('DELETE FROM google_signin_attempts WHERE digest=? AND subject IS NULL',[hash(state)]);
+        else await query('DELETE FROM sign_in_codes WHERE digest=? AND provider=? AND subject IS NULL',[hash(state),name]);
+        return res.type('html').send('<meta name="viewport" content="width=device-width,initial-scale=1"><title>Echo Heist</title><main><h1>Sign-in cancelled</h1><p>Return to Echo Heist to play as a guest or start a new sign-in. Your progress is safe.</p></main>');
+      }
+      check(typeof req.query.code==='string'&&req.query.code.length<=4096);
       const body=new URLSearchParams({code:req.query.code,client_id:id,client_secret:secret,redirect_uri:redirect,grant_type:'authorization_code'});
       if(name==='Google')body.set('code_verifier',verifier);
       let subject,claims;

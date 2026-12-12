@@ -29,7 +29,8 @@ def exercise(req, root, mail_container=None,google=False):
                 params=parse_qs(consent.query)
                 assert set(params['scope'][0].split())=={'openid','email','profile'}
                 assert params['redirect_uri']==['https://staging.echo.invalid/callback/Google']
-                callback=urlencode({'state':params['state'][0],'code':engine+'.'+params['nonce'][0]})
+                fixture=engine+'-direct' if 'echo-qa-direct=1' in self.headers.get('cookie','').split('; ') else engine
+                callback=urlencode({'state':params['state'][0],'code':fixture+'.'+params['nonce'][0]})
                 status,data,meta=req('GET','/callback/Google?'+callback,headers={'Cookie':meta['Set-Cookie'].split(';')[0]})
             self.send_response(status)
             for key in ('Content-Type','Content-Encoding','Cache-Control','ETag','Location'):

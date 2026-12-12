@@ -64,7 +64,7 @@ with zipfile.ZipFile(dest.with_suffix('.zip.tmp'),'w',compression=zipfile.ZIP_DE
         if found:z.write(found[-1],'runtime/'+pattern)
     z.writestr('web/index.html',index)
     z.writestr('web/'+public_wasm,packet)
-    for name in sorted((assets-{wasm})|{'icon.png','Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf','barlow-OFL.txt','barlowcondensed-OFL.txt'}):
+    for name in sorted((assets-{wasm})|{'rooftops.webp','icon.png','Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf','barlow-OFL.txt','barlowcondensed-OFL.txt'}):
         z.write(web/name,'web/'+name)
     for name,data in shell.items():z.writestr('web/'+name,data)
     z.write(web/'maskable.png' if (web/'maskable.png').is_file() else root/'Builds/EchoHeist-1.6.0/Web/maskable.png','web/maskable.png')

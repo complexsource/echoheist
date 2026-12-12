@@ -13,7 +13,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
   const expected=files.map(file=>file.slice(6,38)).sort().join('-')+'-'+shell;
   if(files.length!==4||!shell||expected!==build)throw Error('Build changed during install');
   // Multiple links and the loading screen share an icon. Cache.addAll rejects duplicate URLs.
-  const assets=new Set(['icon.png','maskable.png','game.webmanifest','Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf',...files,
+  const assets=new Set(['rooftops.webp','icon.png','maskable.png','game.webmanifest','Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf',...files,
      ...(html.match(/(?:icon\.png|runner\.(?:css|js))\?v=[\d.]+/g)||[])]);
   if(html.includes("src='/hub.js'"))assets.add('hub.js');
   const cache=await caches.open(current);

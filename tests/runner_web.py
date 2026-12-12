@@ -726,9 +726,10 @@ with sync_playwright() as p:
             type_field(800,494,str(years));tap(836,686,dest)
         def drop():
             tap(224,848,15);tap(1320,320,15);tap(1450,96,0)
-        def signin(profile,first=False):
+        def signin(profile,first=False,direct=False):
             with page.expect_response(lambda r:r.url.endswith('/api/google/start')) as started:
-                tap(1230,854,18)
+                if direct:tap(1080,652,18)
+                else:tap(1230,854,18)
             assert started.value.ok,started.value.status
             page.evaluate('window.open=()=>null')
             tap(556,600,18)
@@ -746,6 +747,12 @@ with sync_playwright() as p:
             assert result.value.ok
             if first:
                 expect('s.page===20');page.wait_for_timeout(1000)
+                if direct:
+                    tap(532,311)
+                    assert page.locator('#crew-value').input_value()=='Test Courier'
+                    page.get_by_role('button',name='Cancel').tap();page.wait_for_timeout(350)
+                    type_field(1110,313,'Direct_'+engine)
+                    type_field(533,454,str(datetime.date.today().year-26)+'-01-01')
                 tap(730,653,15)
             else:expect('s.page===15')
             return result.value.json()
@@ -759,8 +766,7 @@ with sync_playwright() as p:
         tap(836,686,17)
         age(16,19);tap(556,648,20);page.wait_for_timeout(850)
         type_field(536,310,'Test Runner');type_field(1110,313,'Runner_'+engine)
-        dob=(datetime.date.today().replace(day=1)-datetime.timedelta(days=1)).replace(day=1)
-        dob=dob.replace(year=dob.year-16).isoformat()
+        dob=str(datetime.date.today().year-16)+'-01-01'
         type_field(533,454,dob)
         with page.expect_response(lambda r:r.url.endswith('/api/registration/complete')) as registration:
             tap(739,655,0)
@@ -790,6 +796,10 @@ with sync_playwright() as p:
         assert again['id']==first['id'] and not again['created'] and restored.value.json()==saved
         page.reload(wait_until='domcontentloaded');expect('s.page===0',60000)
         page.wait_for_timeout(2200)
+        tap(1512,91,5);tap(382,261,5)
+        with page.expect_response(lambda r:r.url.endswith('/api/save') and r.request.method=='PUT',timeout=20000) as persisted:
+            tap(1458,101,0)
+        assert persisted.value.ok and page.request.get(url+'api/save',headers=auth).json()['Credits']==saved['Credits']
         tap(1230,854,15)
         adult.close()
         differing=fresh();boot(differing);age(16,19);choose_offline();drop()
@@ -806,7 +816,13 @@ with sync_playwright() as p:
             tap(1210,690,15)
         assert keep.value.ok and page.request.get(url+'api/save',headers=auth).json()['Credits']==saved['Credits']
         differing.close()
-        print('PASS',engine,'under-13 block, teen/adult entry, restart, offline guest campaign and rewards, Google link, new-device restore and explicit save conflict')
+        direct=fresh();direct.add_cookies([{'name':'echo-qa-direct','value':'1','url':url}])
+        boot(direct);age(26,19)
+        result=signin(direct,first=True,direct=True)
+        restored=page.request.post(url+'api/registration/lookup',data={},headers={'Authorization':'Bearer '+result['token']}).json()
+        assert restored['complete'] and restored['username']=='Direct_'+engine and restored['email']==engine+'-direct@example.invalid'
+        direct.close()
+        print('PASS',engine,'manual age, guest registration and rewards, Google first registration with autofill, private guest upgrade, restored save and conflict choice')
     def crew_email():
         global page
         import os,re,subprocess

@@ -10,10 +10,10 @@ section{display:flex;flex-direction:column;justify-content:center;align-items:ce
 [hidden]{display:none!important}
 #loading{background:radial-gradient(ellipse at 56% 44%,#235570 0%,#162949 36%,#080f23 76%);isolation:isolate;overflow:hidden}
 #loading>*:not(.night-city){position:relative}
-.night-city{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(circle at 76% 30%,#ffd598 0 3%,#e99a9138 3.3%,transparent 15%)}
-.night-city::before,.night-city::after{content:"";position:absolute;left:-12%;right:-12%;bottom:0;height:69%;background:linear-gradient(155deg,#476585,#1c3252 72%);opacity:.5;clip-path:polygon(0 29%,5% 29%,5% 52%,10% 52%,10% 20%,14% 20%,14% 41%,21% 41%,21% 62%,26% 62%,26% 7%,28% 3%,30% 7%,30% 52%,39% 52%,39% 29%,42% 29%,42% 67%,48% 67%,48% 44%,56% 44%,56% 29%,62% 29%,62% 46%,68% 46%,68% 6%,72% 6%,72% 51%,80% 51%,80% 19%,84% 19%,84% 59%,91% 59%,91% 35%,100% 35%,100% 100%,0 100%)}
-.night-city::after{height:43%;transform:scaleX(-1);background:linear-gradient(#24384e,#071327);opacity:.9}
-.courier-stage{width:min(53vw,80vh);height:min(25vw,34vh);display:grid;place-items:end center;border-bottom:2px solid #72eee38a;background:radial-gradient(ellipse at 50% 100%,#55e2e219,transparent 67%)}
+.night-city{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:linear-gradient(0deg,#060c20 0%,#091626b8 27%,#0d213154 74%,#10203a80),url(rooftops.webp) center 46%/cover}
+.night-city::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 49% 51%,#09233b84,transparent 53%)}
+.courier-stage{width:min(53vw,80vh);height:min(25vw,34vh);display:grid;place-items:end center;background:radial-gradient(ellipse at 50% 100%,#55e2e219,transparent 67%)}
+.courier-stage::after{content:"";position:absolute;bottom:8%;width:88%;height:3px;border-radius:50%;background:linear-gradient(90deg,transparent,#72eee3,transparent)}
 #loading-runner{position:static;inset:auto;width:auto;height:100%;max-width:100%;object-fit:contain}
 #loading h1{font-size:min(12cqw,15cqh);margin:.13em 0 .18em}
 #loading p{margin:.7em 0;font-size:clamp(13px,2.3cqh,21px)}

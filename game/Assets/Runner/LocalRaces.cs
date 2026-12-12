@@ -228,7 +228,7 @@ namespace EchoHeist
                 banner="Cloud progress restored";refresh=true;
             });
         }
-        void Grant(string json,bool fresh){
+        void Grant(string json,bool fresh,bool syncNow=true){
             var result=JsonUtility.FromJson<Reply>(json);
             if(string.IsNullOrEmpty(result.token))return;
             bool same=me!=null&&me.id==result.id;
@@ -242,7 +242,8 @@ namespace EchoHeist
                 dirty=fresh||PlayerPrefs.GetInt(GuestProgress)!=0||HasSave||profile.Clears>0||profile.CheckDay>=0||profile.Credits>0||profile.Trained||profile.Total>0||profile.Medals!=0;
                 PlayerPrefs.SetInt(AccountKey+"dirty",dirty?1:0);
             }
-            PlayerPrefs.Save();banner=fresh?"Guest profile created":"Account linked";Sync();
+            PlayerPrefs.Save();banner=fresh?"Guest profile created":"Account linked";
+            if(syncNow)Sync();else refresh=true;
         }
         void Leave(){
             ClearSafety();cloudPreview=null;

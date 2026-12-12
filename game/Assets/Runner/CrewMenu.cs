@@ -70,6 +70,13 @@ namespace EchoHeist
             if(origin==""){googleMessage="This edition is offline. Guest progress stays on this device.";return;}
             if(googleVerifier!="")return;
             googleMessage="Connecting to the sign-in service…";
+            Call("registration/status","GET",null,(s,r)=>{
+                if(page!=Page.Google)return;
+                if(JsonUtility.FromJson<Registration>(s).google){StartGoogleTicket();return;}
+                googlePaused=true;googleMessage="Google sign-in is paused for this release. Your guest progress stays here.";
+            },status=>googleMessage="Could not reach the sign-in service. You can play offline.");
+        }
+        void StartGoogleTicket(){
             Call("google/start","POST","{\"eligible\":true}",(s,r)=>{
                 var reply=JsonUtility.FromJson<Reply>(s);
                 googleVerifier=reply.verifier;googleStart=reply.code;googleMessage="";
@@ -87,7 +94,7 @@ namespace EchoHeist
                 admission=new Admission{active=true,accountAccess=true};
                 if(page==Page.Google){Show(Page.Club);section=5;}
                 RememberChoice();PlayerPrefs.SetInt(AccountKey+"finish-profile",1);
-                Grant(s,reply.created);OpenRegistration();banner="Signed in with Google.";
+                Grant(s,reply.created,false);OpenRegistration();banner="Signed in with Google.";
                 PlayerPrefs.DeleteKey(GuestProgress);PlayerPrefs.Save();
             },status=>googleMessage=status==429?"Please wait a minute before trying again.":"Check the code or start a new sign-in. Your device save is safe.");
         }

@@ -14,7 +14,7 @@ globalThis.fetch=async(resource,options)=>{
   assert.equal(url,'https://oauth2.googleapis.com/token');
   assert.equal(options.body.get('client_id'),process.env.GOOGLE_CLIENT_ID);
   const [engine,nonce]=options.body.get('code').split('.');
-  assert.match(engine,/^(chrome|webkit)$/);assert.match(nonce,/^[A-F0-9]{64}$/);
+  assert.match(engine,/^(chrome|webkit)(-direct)?$/);assert.match(nonce,/^[A-F0-9]{64}$/);
   const id_token=await new SignJWT({nonce,name:'Test Courier',email:engine+'@example.invalid',email_verified:true}).setProtectedHeader({alg:'RS256',kid:'test'})
     .setIssuer('https://accounts.google.com').setAudience('player-ui.invalid').setSubject('test-'+engine)
     .setIssuedAt().setExpirationTime('2m').sign(pair.privateKey);

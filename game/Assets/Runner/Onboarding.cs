@@ -87,7 +87,7 @@ namespace EchoHeist {
         void CompleteEntry(bool transferred=true){
             if(Joined){if(transferred)WriteAccess(AccountKey+"guest-profile","");PlayerPrefs.DeleteKey(AccountKey+"finish-profile");}
             RememberChoice();details=new Registration();entryHint="";enteredAge=-1;
-            if(Joined){OpenClub(5);CheckAccess();}else Show(Page.Home);
+            if(Joined){OpenClub(5);if(IsLocal)Sync();else CheckAccess();}else Show(Page.Home);
         }
         void Register(){
             string name=(details.fullName??"").Trim(),handle=(details.username??"").Trim();

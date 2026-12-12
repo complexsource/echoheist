@@ -59,6 +59,8 @@ def inspect_deployment(web, package, html, assets):
         revision = str(int.from_bytes(digest[:8], 'big'))
         expected, count = re.subn(r'(runner\.(?:js|css)\?v=)[\w.-]+',lambda m:m[1]+revision,source)
         require(count==2 and z.read("web/index.html").decode("utf-8")==expected, "Wrong player shell or cache revision")
+        if (web / "rooftops.webp").is_file():
+            require(z.read("web/rooftops.webp")==(web / "rooftops.webp").read_bytes(),"Wrong loading artwork")
         for item in (assets - {original}) | {"runner.css", "runner.js", "icon.png", "maskable.png",
                                             "game.webmanifest", "offline.js"}:
             exported = shell[shell_names.index(item)] if item in shell_names else (web / item).read_bytes()

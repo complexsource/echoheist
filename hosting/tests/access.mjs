@@ -77,14 +77,16 @@ await import('./server.mjs');
 let address=10;
 function call(path,status=200,body=null,extra={},method=body?'POST':'GET'){
  return new Promise((resolve,reject)=>{
+  const content=body==null?null:typeof body==='string'?body:JSON.stringify(body);
   const req=http.request({hostname:'127.0.0.1',port:3002,path,method,headers:{
-   Host:host,Origin:origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.'+address,'Content-Type':'application/json',...extra}},res=>{
+   Host:host,Origin:origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.'+address,'Content-Type':'application/json',
+   ...(content===null?{}:{'Content-Length':Buffer.byteLength(content)}),...extra}},res=>{
    let raw='';res.on('data',chunk=>raw+=chunk);res.on('end',()=>{
     try{assert.equal(res.statusCode,status,path+' returned '+res.statusCode+' expected '+status);
      resolve({raw,h:res.headers,json:()=>JSON.parse(raw)});}catch(e){reject(e);}
    });
   });
-  req.on('error',reject);req.end(body?(typeof body==='string'?body:JSON.stringify(body)):undefined);
+  req.on('error',reject);req.end(content);
  });
 }
 const form={'Content-Type':'application/x-www-form-urlencoded'};
