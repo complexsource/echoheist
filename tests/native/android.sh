@@ -17,9 +17,24 @@ printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$avd" >"$ANDROID_
 emulator -list-avds | grep -Fx echo-qa
 adb start-server
 emulator -accel-check
-emulator -avd echo-qa -no-window -gpu swiftshader -memory 3072 -partition-size 2048 -no-snapshot -no-audio -no-boot-anim >native-evidence/emulator.log 2>&1 &
+# Virtual Ethernet can remain active after Android disables Wi-Fi and cellular.
+# Route the emulator through a loopback proxy that declines every connection.
+python3 -u - <<'PY' >"$RUNNER_TEMP/echo-offline-proxy.log" 2>&1 &
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+class Offline(BaseHTTPRequestHandler):
+    def decline(self):
+        self.send_error(503)
+    do_CONNECT = do_GET = do_POST = decline
+    def log_message(self, *args):
+        pass
+ThreadingHTTPServer(('127.0.0.1', 18191), Offline).serve_forever()
+PY
+proxy_pid=$!
+for _ in {1..20}; do curl -s -o /dev/null http://127.0.0.1:18191/ && break; sleep 0.2; done
+[[ $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18191/) == 503 ]]
+emulator -avd echo-qa -http-proxy http://127.0.0.1:18191 -no-window -gpu swiftshader -memory 3072 -partition-size 2048 -no-snapshot -no-audio -no-boot-anim >native-evidence/emulator.log 2>&1 &
 emulator_pid=$!
-trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
+trap 'adb emu kill >/dev/null 2>&1 || true; kill "$proxy_pid" 2>/dev/null || true' EXIT
 for i in {1..120}; do
   if adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; then break; fi
   if ! kill -0 "$emulator_pid" 2>/dev/null || ((i==120)); then tail -40 native-evidence/emulator.log;exit 1;fi
