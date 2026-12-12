@@ -20,11 +20,20 @@ on:
         description: SHA-256 of the Unity Xcode export
         required: true
         type: string
+      native_qa:
+        description: Run onboarding on an iPhone simulator and Android emulator
+        type: boolean
+        default: false
+      apk_sha256:
+        description: SHA-256 of the Android APK for native QA
+        type: string
+        required: false
 
 permissions: {}
 
 jobs:
   archive:
+    if: ${{ !inputs.native_qa }}
     runs-on: ${{ inputs.host == 'macos-15-intel' && 'macos-15-intel' || inputs.host == 'macos-15' && 'macos-15' || 'macos-26' }}
     env:
       PRODUCT: ${{ inputs.game == 'EchoHeist' && 'EchoHeist' || 'ReactorZero' }}
@@ -71,3 +80,55 @@ jobs:
           path: |
             ${{ runner.temp }}/${{ env.PRODUCT }}-xcarchive.tgz
             Builds/iOS/xcode-archive.log
+
+  simulator:
+    if: inputs.native_qa
+    runs-on: macos-15-intel
+    timeout-minutes: 55
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve simulator input
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          EXPECTED_SHA: ${{ inputs.export_sha256 }}
+        run: bash tests/native/input.sh EchoHeist-Simulator.tgz
+      - name: Play first launch on an iPhone simulator
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+        run: bash tests/native/iphone.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-onboarding-evidence
+          path: native-evidence/
+          retention-days: 3
+
+  android:
+    if: inputs.native_qa
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve Android test APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          EXPECTED_SHA: ${{ inputs.apk_sha256 }}
+        run: bash tests/native/input.sh EchoHeist.apk
+      - name: Play first launch on an Android emulator
+        run: bash tests/native/android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-onboarding-evidence
+          path: native-evidence/
+          retention-days: 3

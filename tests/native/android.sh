@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+sdk=${ANDROID_SDK_ROOT:-$ANDROID_HOME}
+export PATH="$sdk/platform-tools:$sdk/emulator:$sdk/cmdline-tools/latest/bin:$PATH"
+image='system-images;android-30;google_apis;x86_64'
+mkdir -p native-evidence
+sudo chmod 666 /dev/kvm
+command -v tesseract >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y tesseract-ocr; }
+sdkmanager "$image" 'emulator' </dev/null
+echo no | avdmanager create avd -n echo-qa -k "$image" -d pixel_4
+emulator -avd echo-qa -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim >"$RUNNER_TEMP/emulator.log" 2>&1 &
+trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
+timeout 360 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" | grep -qx 1; do sleep 3; done'
+adb shell wm size 1080x1920
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+adb install "$RUNNER_TEMP/EchoHeist.apk"
+pkg=com.complexsource.echoheist
+launch(){ adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null; }
+screen(){
+  local label=$1 pattern=$2
+  for i in {1..36}; do
+    adb exec-out screencap -p >"native-evidence/$label.png"
+    tesseract "native-evidence/$label.png" stdout --psm 11 2>/dev/null >"native-evidence/$label.txt"
+    if grep -Ei "$pattern" "native-evidence/$label.txt"; then return 0; fi
+    sleep 2
+  done
+  cat "native-evidence/$label.txt";return 1
+}
+tap(){ adb shell input tap "$((960+($1-836)*1080/941))" "$((540+($2-470)*1080/941))"; sleep 1; }
+launch;screen age 'HOW OLD|Age in years'
+tap 805 492
+adb shell input text 26
+adb shell input keyevent KEYCODE_ENTER
+sleep 1
+tap 836 685;screen welcome 'Choose how|AS A GUEST'
+tap 550 645;screen profile 'guest profile|PLAY OFFLINE'
+tap 540 763;screen home 'DAILY|LOCKER|Guest progress stays'
+adb shell am force-stop "$pkg"
+launch;screen returning 'DAILY|LOCKER|Guest progress stays'
+tap 370 625;screen campaign 'LIVES|TRAINING|MOVE|JUMP|SKIP|CRYSTAL|RESUME'
+echo 'PASS Android ARM64 APK, manual age entry, guest choice, repeat launch and campaign'

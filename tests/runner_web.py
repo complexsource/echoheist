@@ -791,16 +791,22 @@ with sync_playwright() as p:
         assert saved['Credits']>0 and not any('ageband' in k.lower() for k in saved)
         teen.close()
         adult=fresh();boot(adult);age(26,19);choose_offline()
+        restore_calls=[]
+        page.on('response',lambda response:restore_calls.append(response.url.split('/api/')[-1]) if '/api/' in response.url and response.ok else None)
         with page.expect_response(lambda r:r.url.endswith('/api/save') and r.request.method=='GET') as restored:
             again=signin(adult)
         assert again['id']==first['id'] and not again['created'] and restored.value.json()==saved
+        for _ in range(80):
+            if 'save' in restore_calls and 'me' in restore_calls[restore_calls.index('save')+1:]:break
+            page.wait_for_timeout(250)
+        else:raise AssertionError(('restored profile was not applied',restore_calls))
         page.reload(wait_until='domcontentloaded');expect('s.page===0',60000)
         page.wait_for_timeout(2200)
-        tap(1512,91,5);tap(382,261,5)
+        tap(1512,91,5);tap(382,361,5)
         with page.expect_response(lambda r:r.url.endswith('/api/save') and r.request.method=='PUT',timeout=20000) as persisted:
             tap(1458,101,0)
+            tap(1230,854,15,650);tap(640,700,15)
         assert persisted.value.ok and page.request.get(url+'api/save',headers=auth).json()['Credits']==saved['Credits']
-        tap(1230,854,15)
         adult.close()
         differing=fresh();boot(differing);age(16,19);choose_offline();drop()
         # Give the cloud a distinct progress value. The device must explicitly choose.

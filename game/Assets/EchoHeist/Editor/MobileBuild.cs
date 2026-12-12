@@ -239,6 +239,17 @@ namespace EchoHeist.Editor
         }
         [MenuItem("Echo Heist/Export iOS")]
         public static void EchoIos() => Heist(BuildTarget.iOS,"Builds/EchoHeist/iOS/Xcode");
+        public static void EchoIosSimulator(){
+            var sdk=PlayerSettings.iOS.sdkVersion;
+            var arch=PlayerSettings.iOS.simulatorSdkArchitecture;
+            try{
+                PlayerSettings.iOS.sdkVersion=iOSSdkVersion.SimulatorSDK;
+                PlayerSettings.iOS.simulatorSdkArchitecture=AppleMobileArchitectureSimulator.X86_64;
+                Heist(BuildTarget.iOS,"Builds/EchoHeist/Simulator/Xcode");
+            }finally{
+                PlayerSettings.iOS.sdkVersion=sdk;PlayerSettings.iOS.simulatorSdkArchitecture=arch;
+            }
+        }
         static void Heist(BuildTarget target,string path,bool signedBundle=false)
         {
             string folder=Environment.GetEnvironmentVariable("ECHO_CANDIDATE");
@@ -314,7 +325,8 @@ namespace EchoHeist.Editor
                     PlayerSettings.WebGL.initialMemorySize=64;
                     PlayerSettings.WebGL.maximumMemorySize=512;
                 }
-                Build(target,path,BuildOptions.None,HeistScene);
+                var simulator=target==BuildTarget.iOS && PlayerSettings.iOS.sdkVersion==iOSSdkVersion.SimulatorSDK;
+                Build(target,path,simulator?BuildOptions.Development:BuildOptions.None,HeistScene);
                 string root=Path.GetFullPath(Path.Combine(Application.dataPath,"../..",path));
                 if(target==BuildTarget.iOS){using(var art=new HeistBrand())art.Apple(root);}
 #if UNITY_IOS
