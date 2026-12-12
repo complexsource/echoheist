@@ -27,6 +27,13 @@ tap_text(){
   input tap "$x" "$y" --duration 0.15
   sleep 1
 }
+tap_game(){
+  # The target is a landscape-left iPhone 17 Pro. Coordinates are the centre
+  # of the same Unity buttons used in the Android and XCTest smoke tests.
+  local landscape_x=$((437 + ($1 - 836) * 402 / 941))
+  local landscape_y=$((201 + ($2 - 470) * 402 / 941))
+  input tap "$((402-landscape_y))" "$landscape_x" --duration 0.15
+}
 pkg=com.complexsource.echoheist
 xcrun simctl launch "$device" "$pkg"
 tap_text age 'enter your age'
@@ -35,14 +42,20 @@ input text 26
 # The hardware input hides the simulator's on-screen number pad and moves the
 # alert. Wait for the value in the relocated field before locating Done.
 observe typed '26'
-tap_text entered 'done'
-tap_text submit 'continue'
-tap_text welcome 'play as a guest'
-tap_text guest 'play offline'
+observe entered 'cancel'
+read -r x y <<<"$point"
+# UIKit puts Done directly across from Cancel in this two-button alert.
+input tap "$x" "$((874-y))" --duration 0.15
+observe submit 'continue'
+tap_game 836 688
+observe welcome 'choose how|connect your google'
+tap_game 550 652
+observe guest 'your guest profile|play offline'
+tap_game 540 766
 observe home 'daily heist|locker'
 xcrun simctl terminate "$device" "$pkg"
 xcrun simctl launch "$device" "$pkg"
 observe returning 'daily heist|locker'
-tap_text play 'play as guest|start heist|play next|resume heist'
+tap_game 370 625
 observe campaign 'crystal|lives|training|skip|left stick'
 echo 'PASS iPhone native input, age entry, guest choice, remembered profile and campaign'
