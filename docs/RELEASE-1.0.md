@@ -2,6 +2,16 @@
 
 1.0.0 is the public release line following internal 1.6.0 builds. Preserve the application ID, storage keys and competitive rules independently of the marketing label. Advance platform build counters beyond Android 12 and iOS 11. Do not use a lexicographic version comparison to decide whether a save can load.
 
+## Build 22 onboarding and private profiles
+
+The loading screen follows the courier across the rooftops. The browser uses a still pose when reduced motion is enabled. A new installation asks for a whole age in years. The device remembers the eligibility band. Under 13 blocks entry before the account service is contacted. Existing age decisions and campaign saves survive the update.
+
+Eligible players choose guest or Google. Offline guests can play the whole solo campaign. In a reviewed registration environment, guests can reserve a username and save their full name and birth date. Google supplies a verified email and name when available. The completion screen collects missing fields. The service stores private profile fields encrypted, owns the unique username constraint, and verifies the birth date before accepting a profile. A guest credential stays on its device. Linking retains earned progress. When both devices have independently changed a save, the player chooses the copy to keep. Signed-in players see My Account on the home screen.
+
+The Build 22 candidate was prepared for private testing on the publisher's instruction. Names, birth dates and Google email collection have no public rollout clearance. Game access from age 13 is a self-declaration. Online events, rankings and social features retain their separate eligibility and sharing controls. See [the hosting setup](../hosting/README.md) for the independent registration and Google settings.
+
+Chrome and WebKit phone layouts passed fresh Google sign-in, guest registration and upgrade, returning sign-in, autofill, progress restoration and explicit conflict resolution using signed test identities and MariaDB. The backend checks invalid and leap-day birth dates, case-insensitive username collisions, missing Google claims, encryption and profile deletion. All ten historical replay streams matched. The isolated Hostinger package passed the campaign, admin MFA, account and data-safety suites.
+
 ## Build 21 first launch and Google saves
 
 The Unity player asks for an age group on the first launch of an installation or browser profile. A confirmed answer under 13 blocks entry. The other two age groups can play all ten vaults as a guest and earn rewards offline. The device keeps the answer separately from campaign data. Clearing device storage removes it. No birth date or age-provider integration is required.

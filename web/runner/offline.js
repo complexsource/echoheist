@@ -31,7 +31,7 @@ self.addEventListener('fetch',event=>{
   const path=new URL(req.url).pathname.slice(new URL(scope).pathname.length);
   if(!path||path==='index.html'){
     event.respondWith(fetch(req,{cache:'no-cache'}).then(async res=>res.ok?res:(await caches.match(index))||res).catch(()=>caches.match(index)));
-  }else if(/^(Build\/[a-f0-9]{32}\.|runner\.|hub\.js|Barlow|icon\.png|maskable\.png|game\.webmanifest)/.test(path)){
+  }else if(/^(Build\/[a-f0-9]{32}\.|runner\.|hub\.js|Barlow|icon\.png|maskable\.png|rooftops\.webp|game\.webmanifest)/.test(path)){
     event.respondWith(caches.open(current).then(async c=>(await c.match(req))||fetch(req)));
   }
 });

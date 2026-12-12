@@ -37,7 +37,7 @@ index=index.replace(wasm,public_wasm)
 shell={name:(root/'web/runner'/name).read_text(encoding='utf8').encode()
        for name in ['offline.js','game.webmanifest','runner.css','runner.js']}
 template=re.sub(r'(runner\.(?:js|css)\?v=)[\w.-]+', r'\1',index)
-digest=hashlib.sha256(b'\0'.join([template.encode(),*shell.values()])).digest()
+digest=hashlib.sha256(b'\0'.join([template.encode(),*shell.values(),(web/'rooftops.webp').read_bytes()])).digest()
 revision=str(int.from_bytes(digest[:8],'big'))
 for name in ['runner.js','runner.css']:
     index,count=re.subn(re.escape(name)+r'\?v=[\w.-]+',name+'?v='+revision,index)

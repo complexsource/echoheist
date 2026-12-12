@@ -55,7 +55,11 @@ def inspect_deployment(web, package, html, assets):
         shell = [(web / name).read_text(encoding="utf8").encode() for name in shell_names]
         source = html.replace(original, public)
         template = re.sub(r'(runner\.(?:js|css)\?v=)[\w.-]+', r'\1', source)
-        digest = hashlib.sha256(b'\0'.join([template.encode(), *shell])).digest()
+        artwork = web / "rooftops.webp"
+        shell_inputs = [template.encode(), *shell]
+        if artwork.is_file():
+            shell_inputs.append(artwork.read_bytes())
+        digest = hashlib.sha256(b'\0'.join(shell_inputs)).digest()
         revision = str(int.from_bytes(digest[:8], 'big'))
         expected, count = re.subn(r'(runner\.(?:js|css)\?v=)[\w.-]+',lambda m:m[1]+revision,source)
         require(count==2 and z.read("web/index.html").decode("utf-8")==expected, "Wrong player shell or cache revision")
