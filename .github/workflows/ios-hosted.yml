@@ -123,7 +123,9 @@ jobs:
           python-version: '3.10'
       - name: Play first launch on an iPhone simulator
         timeout-minutes: 45
-        run: bash tests/native/iphone.sh play
+        run: |
+          printf '127.0.0.1 echoheist.cxsource.tech apiechoheist.cxsource.tech\n' | sudo tee -a /etc/hosts >/dev/null
+          bash tests/native/iphone.sh play
       - uses: actions/upload-artifact@v4
         if: always()
         with:

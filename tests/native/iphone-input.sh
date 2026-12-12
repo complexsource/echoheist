@@ -59,6 +59,17 @@ observe home 'daily heist|locker'
 xcrun simctl terminate "$device" "$pkg"
 xcrun simctl launch "$device" "$pkg"
 observe returning 'daily heist|locker'
+tap_game 1250 685
+observe field-inbox 'field inbox|checking for briefings|up to date'
+tap_game 1460 95
+observe after-inbox 'daily heist|locker'
+tap_game 1516 89
+observe settings 'settings|touch layout'
+tap_game 1455 882
+observe data-settings 'gameplay data|share gameplay stats'
+tap_game 1464 95
+tap_game 1464 95
+observe after-settings 'daily heist|locker'
 tap_game 370 625
 observe campaign 'crystal|lives|training|skip|left stick'
 echo 'PASS iPhone native input, age entry, guest choice, remembered profile and campaign'
