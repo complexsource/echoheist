@@ -779,6 +779,11 @@ with sync_playwright() as p:
         else:
             capture('guest-reward-missing')
             raise AssertionError(('guest reward missing',before.get('CheckDay'),account_calls[-14:]))
+        tap(1250,685,22)
+        with page.expect_response(lambda r:r.url.endswith('/api/wallet') and r.request.method=='GET',timeout=20000) as fetched_wallet:
+            tap(900,99,23)
+        assert fetched_wallet.value.ok and len(fetched_wallet.value.json()['items'])>=2
+        tap(1450,96,22);tap(1450,96,0)
         first=signin(False);home()
         assert first['id']==guest['id'] and not first['created']
         assert saved(first)['Credits']==before['Credits']
