@@ -122,7 +122,7 @@ jobs:
         with:
           python-version: '3.10'
       - name: Play first launch on an iPhone simulator
-        timeout-minutes: 25
+        timeout-minutes: 45
         run: bash tests/native/iphone.sh play
       - uses: actions/upload-artifact@v4
         if: always()

@@ -32,8 +32,10 @@ xcrun simctl launch "$device" "$pkg"
 tap_text age 'enter your age'
 observe input 'cancel'
 input text 26
+# The hardware input hides the simulator's on-screen number pad and moves the
+# alert. Wait for the value in the relocated field before locating Done.
+observe typed '26'
 tap_text entered 'done'
-observe filled '26'
 tap_text submit 'continue'
 tap_text welcome 'play as a guest'
 tap_text guest 'play offline'

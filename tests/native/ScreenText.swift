@@ -6,12 +6,15 @@ import Vision
 let args = CommandLine.arguments
 guard args.count == 3, let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: args[1]) as CFURL, nil),
       let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { exit(2) }
+let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 1748]
+let sample = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) ?? image
 let terms = args[2].lowercased().components(separatedBy: "|")
 let directions: [CGImagePropertyOrientation] = image.width > image.height ? [.up, .down] : [.left, .right]
 for direction in directions {
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
-    try VNImageRequestHandler(cgImage: image, orientation: direction).perform([request])
+    request.usesLanguageCorrection = false
+    try VNImageRequestHandler(cgImage: sample, orientation: direction).perform([request])
     for observation in request.results ?? [] {
         guard let text = observation.topCandidates(1).first?.string.lowercased(),
               terms.contains(where: { text.contains($0) }) else { continue }
