@@ -16,7 +16,7 @@ namespace EchoHeist
         RunnerArt art;
         RunnerGame game;
         HeistProfile profile;
-        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club, Sound, Age, Google, Welcome, Registration }
+        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club, Sound, Age, Google, Welcome, Registration, DataSettings }
         const string AgeKey="echo.device.age-band.1";
         enum AgeBand { Unknown, Under13, Teen, Adult }
         AgeBand ageBand;
@@ -148,6 +148,7 @@ namespace EchoHeist
                 PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile));PlayerPrefs.Save();
             }
             InitClub();
+            LoadMeasurement();
         }
         // All camera coordinates are presentation-only. Keep touch layout, simulation,
         // replay samples and the full-screen menus in their own spaces.
@@ -238,6 +239,7 @@ namespace EchoHeist
                 cam.orthographicSize=view.height*.5f;
                 cam.transform.position=new Vector3(view.center.x,-view.center.y,-2000);
             }
+            if((target==Page.Home || target==Page.Levels) && sampleRun!=null && game!=null)EndMeasurement("leave");
             var previous=page;
             page=target;RefreshMix();
             if(previous!=target && target!=Page.Result && target!=Page.Pause)NavigateSound();
@@ -308,6 +310,7 @@ namespace EchoHeist
             for(int k=0;k<3;k++)pressed[k]=-10;
             ResetReadouts();
             ResetHintClock();
+            StartMeasurement(resume);
             if(Campaign)Store();
             Show(game.CanContinue?Page.Result:Page.Play);
         }
@@ -333,6 +336,7 @@ namespace EchoHeist
         void OnDestroy(){Application.deepLinkActivated-=ReceiveGoogleLink;foreach(var diagram in diagrams)if(diagram)Destroy(diagram);if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(atlas)Destroy(atlas);if(glaze)Destroy(glaze);if(veil)Destroy(veil);if(star)Destroy(star);art?.Dispose();if(googleButton)Destroy(googleButton);if(hero)Destroy(hero);if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
         void Finish()
         {
+            EndMeasurement(game.Won?"clear":"fail");
             goalPrize=weekPrize=0;
             if(practice){earned=0;faster=false;reward=guide?"GUIDE COMPLETE    /    TRY THIS ROUTE IN PRACTICE":"PRACTICE COMPLETE    /    NO RECORDS SAVED";Show(Page.Result);return;}
             if(Campaign){
@@ -419,7 +423,7 @@ namespace EchoHeist
             if(bootTime>0){if(!appPaused && !lostFocus)bootTime=Mathf.Max(0,bootTime-Mathf.Min(Time.unscaledDeltaTime,.1f));return;}
             CheckEntry();
             if(entryAction!=null)return;
-            if(CanPlay){GoogleTick();FetchRegistration();ClubTick();}
+            if(CanPlay){GoogleTick();FetchRegistration();ClubTick();MeasurementTick();}
             int touches=Input.touchCount;
             for(int i=0;i<touches;i++){
                 var t=Input.GetTouch(i);
@@ -438,7 +442,7 @@ namespace EchoHeist
             if(Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.Escape)){
                 if(hintVisible || mapVisible || receiptVisible){hintVisible=mapVisible=receiptVisible=false;return;}
                 if(page==Page.Pause)Show(Page.Play);else if(page==Page.Play)Suspend();else if(page==Page.Settings || page==Page.Training)Show(back);
-                else if(page==Page.Controls || page==Page.Sound)Show(Page.Settings);else Show(Page.Home);
+                else if(page==Page.DataSettings)Show(dataReturn);else if(page==Page.Controls || page==Page.Sound)Show(Page.Settings);else Show(Page.Home);
             }
             if(page==Page.Collection){
                 if(!profile.Reduced && spin==0)turn+=Time.unscaledDeltaTime;
@@ -493,6 +497,7 @@ namespace EchoHeist
                 if(lastDash>0 && game.DashCooldown<=0)readyAt[1]=Time.unscaledTime;
                 if(lastEcho>0 && game.EchoCooldown<=0)readyAt[2]=Time.unscaledTime;
                 lastDash=game.DashCooldown;lastEcho=game.EchoCooldown;
+                SampleMovement();
                 if(!game.Won && !game.Failed){NearbySounds();UpdateHintClock();}
                 if(game.Won || game.Failed)Finish();
                 else if(game.Playing && Campaign && game.Clock!=lastSaveClock && Time.unscaledTime-saved>6 &&

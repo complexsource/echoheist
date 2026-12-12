@@ -26,6 +26,7 @@ namespace EchoHeist {
         void EnterFlow(bool google){
             googleEntry=google;
             if(enteredAge<13){ageText=entryHint="";Show(Page.Age);return;}
+            RecordMeasurement(google?"choose_google":"choose_guest");
             if(google)BeginGoogle();else OpenRegistration();
         }
         string GuestKey=>ReadAccess(AccountKey+"guest-profile");
@@ -73,6 +74,7 @@ namespace EchoHeist {
             Mid(308,470,1056,68,"Keep your solo progress with a guest profile or sign in with Google.",34,Grey);
             if(Button(317,607,504,92,"PLAY AS A GUEST",true,37,3))EnterFlow(false);
             if(GoogleButton(861,607,488,92))EnterFlow(true);
+            if(AdultSampling && Button(548,707,576,55,"GAMEPLAY DATA SETTINGS",false,23)){dataReturn=Page.Welcome;Show(Page.DataSettings);}
         }
         void OpenRegistration(){
             details=new Registration();entryHint=handleFeedback=handleToCheck="";profileLookup=true;
@@ -112,6 +114,7 @@ namespace EchoHeist {
             entryHint=status==403 || status==503?"New profiles are paused for this release.":"Could not reach registration. Reconnect and try again.";
         }
         void CompleteEntry(){
+            RecordMeasurement("registered");
             if(GooglePlayer){WriteAccess(AccountKey+"guest-profile","");PlayerPrefs.DeleteKey(AccountKey+"finish-profile");}
             RememberChoice();details=new Registration();entryHint=handleFeedback=handleToCheck="";
             Show(Page.Home);if(Joined){if(IsLocal)Sync();else CheckAccess();}

@@ -4,6 +4,7 @@ import {policy,changePolicy,effective,markets} from './launch.mjs';
 import {resolveReport} from './safety.mjs';
 import { check, now, today, hash, key, query, transaction } from './db.mjs';
 import { board } from './competition.mjs';
+import {featureAvailability,gameplayReport,playerDetail} from './operations.mjs';
 import {mailTestStatus,testMailDelivery} from './email.mjs';
 
 export function admin(rules,origin,limit) {
@@ -47,7 +48,8 @@ export function admin(rules,origin,limit) {
     const access={
       '/players':['support','moderator','security'], '/visibility':['moderator','security'],
       '/reports':['moderator','security'], '/resolve':['moderator','security'], '/audit':['security','moderator'],
-      '/launch':['publisher','security'], '/mail-test':['security']
+      '/launch':['publisher','security'], '/mail-test':['security'],
+      '/analytics':['analyst','publisher','security'], '/player':['support','moderator','security']
     };
     const route=req.path.replace(/\/+$/,'').toLowerCase();
     if(!['/overview','/board','/logout','/revoke'].includes(route)){
@@ -55,6 +57,8 @@ export function admin(rules,origin,limit) {
     }
     next();
   });
+  api.get('/data/analytics',async(req,res)=>res.json(await gameplayReport(req.query)));
+  api.get('/data/player',async(req,res)=>res.json(await playerDetail(req.query.id)));
   api.get('/data/mail-test',async(req,res)=>{
     check(req.operator.totpHex,403);
     res.json(await mailTestStatus());
@@ -90,7 +94,7 @@ export function admin(rules,origin,limit) {
     const vaults=await query('SELECT level,COUNT(DISTINCT id) runners FROM wins WHERE day BETWEEN ? AND ? GROUP BY level ORDER BY level',[day-6,day]);
     const access=await query('SELECT action,occurred FROM admin_activity WHERE operator_id=? ORDER BY seq DESC LIMIT 5',[req.operator.id]);
     res.json({...stats,...social,operator:{id:req.operator.id,roles:req.operator.roles,mfa:!!req.operator.totpHex,access},day,activity,vaults,daily:rules.Daily(day),weekly:[0,1,2].map(i=>rules.Weekly(week,i)),date,
-      version:rules.Version(),region:origin.hostname});
+      version:rules.Version(),region:origin.hostname,services:await featureAvailability()});
   });
   api.get('/data/launch',async(req,res)=>{
     const current=await policy();
@@ -112,10 +116,10 @@ export function admin(rules,origin,limit) {
   api.get('/data/players',async(req,res)=>{
     const term=String(req.query.q||'').trim().slice(0,32),offset=Number(req.query.offset||0);
     check(Number.isSafeInteger(offset)&&offset>=0&&offset<=1000000);
-    const condition=term?'WHERE LOCATE(UPPER(?),UPPER(p.name))>0 OR LOCATE(UPPER(?),p.id)>0':'';
-    const rows=await query(`SELECT p.id,p.name,p.avatar,p.rev,p.lastSeen,p.streak,p.hidden,
+    const condition=term?'WHERE LOCATE(UPPER(?),UPPER(COALESCE(r.username,p.name)))>0 OR LOCATE(UPPER(?),p.id)>0':'';
+    const rows=await query(`SELECT p.id,COALESCE(r.username,p.name) name,p.avatar,p.rev,p.lastSeen,p.streak,p.hidden,
       (SELECT COUNT(*) FROM scores s WHERE s.id=p.id AND fast=0 AND version=?) records
-      FROM players p ${condition} ORDER BY p.lastSeen DESC,p.id LIMIT 21 OFFSET ${offset}`,
+      FROM players p LEFT JOIN player_registration r ON r.player_id=p.id ${condition} ORDER BY p.lastSeen DESC,p.id LIMIT 21 OFFSET ${offset}`,
       [rules.Version(),...(term?[term,term]:[])]);
     res.json({more:rows.length>20,rows:rows.slice(0,20)});
   });

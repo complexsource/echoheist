@@ -5,6 +5,19 @@ CREATE TABLE IF NOT EXISTS players (
  created BIGINT, lastSeen BIGINT, hidden TINYINT NOT NULL DEFAULT 0,
  INDEX activity(lastSeen), INDEX creation(created), INDEX by_name(name)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS erased_measurements (
+ digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, expires BIGINT NOT NULL, INDEX(expires)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS measurement_streams (
+ digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, player CHAR(16), last_seen BIGINT NOT NULL, INDEX(last_seen),
+ FOREIGN KEY(player) REFERENCES players(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS gameplay_events (
+ stream CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, event_id CHAR(32) NOT NULL, run_id CHAR(32) NOT NULL, kind VARCHAR(16) NOT NULL,
+ platform VARCHAR(10) NOT NULL, activity VARCHAR(10) NOT NULL, build INT NOT NULL, level TINYINT NOT NULL,
+ mode TINYINT NOT NULL, zone SMALLINT NOT NULL, occurred BIGINT NOT NULL, PRIMARY KEY(stream,event_id),
+ INDEX by_time(occurred,kind), INDEX vault_time(level,occurred), FOREIGN KEY(stream) REFERENCES measurement_streams(digest) ON DELETE CASCADE
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS sessions (
  hash CHAR(64) PRIMARY KEY,id CHAR(16) NOT NULL, expires BIGINT NOT NULL, INDEX expired(expires),
  FOREIGN KEY(id) REFERENCES players(id) ON DELETE CASCADE

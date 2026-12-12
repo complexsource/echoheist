@@ -250,6 +250,7 @@ namespace EchoHeist
             var result=JsonUtility.FromJson<Reply>(json);
             if(string.IsNullOrEmpty(result.token))return;
             bool same=me!=null && me.id==result.id || PlayerPrefs.GetString(AccountKey+"player-id")==result.id;
+            if(!same && PlayerPrefs.HasKey(AccountKey+"player-id"))StopMeasurement();
             PlayerPrefs.SetString(AccountKey+"player-id",result.id);
             token=result.token;WriteAccess(AccountKey+"session",token);
             if(!same){
@@ -266,6 +267,7 @@ namespace EchoHeist
             if(syncNow)Sync();else refresh=true;
         }
         void Leave(){
+            StopMeasurement();
             ClearSafety();cloudPreview=null;
             WriteAccess(AccountKey+"session","");token="";me=null;privateGoogle=false;PlayerPrefs.DeleteKey(AccountKey+"registered-guest");PlayerPrefs.DeleteKey(AccountKey+"player-id");WriteAccess(AccountKey+"guest-profile","");
             PlayerPrefs.DeleteKey(AccountKey+"google-private");

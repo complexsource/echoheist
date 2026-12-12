@@ -124,6 +124,8 @@ try:
         'ECHO_TEST_TAPES':str(tapes),'ECHO_LEGACY_HUB':'0'})
     account=json.loads(req('POST','/api/guest',{})[1])
     auth={'Authorization':'Bearer '+account['token']}
+    from gameplay_measurement import exercise as measure
+    measure(req,{'Cookie':h['Set-Cookie'].split(';')[0]},account,auth)
     start=time.perf_counter()
     for level in range(1,11):
         tape=(tapes/f'{level}.tape').read_text()

@@ -1,0 +1,54 @@
+import React,{useEffect,useRef,useState} from 'react';
+
+export const emptyFilters={from:'',to:'',platform:'',level:'',mode:'',build:''};
+const dateLabel=n=>new Date(n*86400000).toISOString().slice(0,10);
+const names={welcome:'Welcome viewed',choose_guest:'Guest selected',choose_google:'Google selected',registered:'Profile completed',run_start:'Run started',checkpoint:'Checkpoint reached',hit:'Player hit',echo_link:'Echo linked',clear:'Vault cleared',fail:'Run failed',leave:'Run left'};
+const services={guest:'Guest registration',google:'Google sign-in',saves:'Profile saves',rankings:'Public rankings',events:'Online events',purchases:'Purchases',advertising:'Advertising'};
+export function Services({states}){
+ return <section className="panel"><h2>Game availability</h2>{Object.entries(services).map(([key,title])=><div className="kv" key={key}>{title}<b className={states[key]?'enabled':''}>{states[key]?'Enabled':'Paused'}</b></div>)}</section>;
+}
+function csv(report){
+ const rows=[['Date (UTC)','Active players or devices','Starts','Clears'],...report.days.map(x=>[dateLabel(x.day),x.people,x.starts,x.clears])];
+ const file=new Blob([rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
+ const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download='echo-heist-gameplay-'+report.from+'_'+report.to+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+export function AnalyticsFilters({filters,change,vaults}){
+ const key='echo.admin.gameplay-report.v1';
+ const [saved,setSaved]=useState(()=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}});
+ const [feedback,tell]=useState('');
+ function save(){try{localStorage.setItem(key,JSON.stringify(filters));setSaved(filters);tell('Report filters saved on this browser.')}catch{tell('Browser storage is unavailable.')}}
+ const field=(k,v)=>change({...filters,[k]:v});
+ const inputs=[['platform','Platform',[['ios','iOS app'],['android','Android app'],['web','Browser'],['desktop','Desktop']]],['level','Vault',vaults.map((v,i)=>[i+1,v])],['mode','Difficulty',[[0,'Relaxed'],[1,'Normal'],[2,'Expert']]]];
+ return <section className="panel report-controls"><form onSubmit={e=>{e.preventDefault();change({...filters,from:e.target.start.value,to:e.target.end.value,build:e.target.build.value})}}>
+ <label>From (UTC)<input key={filters.from} name="start" type="date" defaultValue={filters.from} max={filters.to||new Date().toISOString().slice(0,10)}/></label>
+ <label>Through (UTC)<input key={filters.to} name="end" type="date" defaultValue={filters.to} min={filters.from} max={new Date().toISOString().slice(0,10)}/></label>
+ {inputs.map(([k,title,opts])=><label key={k}>{title}<select value={filters[k]} onChange={e=>field(k,e.target.value)}><option value="">All</option>{opts.map(([v,name])=><option key={v} value={v}>{name}</option>)}</select></label>)}
+ <label>Build<input name="build" type="number" min="1" max="999999" key={filters.build} defaultValue={filters.build} placeholder="All"/></label><button>Apply dates and build</button>
+ </form><div className="quick-actions">{[7,30,90].map(n=><button key={n} onClick={()=>{const d=Math.floor(Date.now()/86400000);change({...filters,from:dateLabel(d-n+1),to:dateLabel(d)})}}>{n} days</button>)}<button onClick={save}>Save this view</button>{saved&&<button onClick={()=>change({...emptyFilters,...saved})}>Load saved view</button>}</div>{feedback&&<small role="status">{feedback}</small>}</section>;
+}
+export function Analytics({report:r,vaults,Table}){
+ const [openDay,pick]=useState('');
+ const current=k=>Number(r.totals.find(t=>t.kind===k)?.hits||0);
+ const first=Date.parse(r.from)/86400000,last=Date.parse(r.to)/86400000;
+ const days=Array.from({length:last-first+1},(_,i)=>r.days.find(x=>Number(x.day)===first+i)||{day:first+i,people:0,starts:0,clears:0});
+ const max=Math.max(1,...days.map(x=>+x.starts),...days.map(x=>+x.clears));
+ const line=k=>days.map((d,i)=>(days.length===1?50:100*i/(days.length-1))+','+(38-36*d[k]/max)).join(' ');
+ const selected=days.find(d=>dateLabel(d.day)===openDay)||days.at(-1);
+ return <div className="report-body"><div className="row"><small>{r.from} – {r.to} · UTC · Opted-in activity</small><button onClick={()=>csv(r)}>Export daily CSV</button></div>
+ <div className="stats">{[['run_start','Run starts'],['clear','Vault clears'],['hit','Hits'],['echo_link','Echo links']].map(([k,label])=>{const prev=Number(r.previous.find(t=>t.kind===k)?.hits||0),delta=current(k)-prev;return <section className="panel stat" key={k}><span>{label}</span><strong>{current(k).toLocaleString()}</strong><small>{delta>0?'+':''}{delta} vs previous period</small></section>})}</div>
+ <div className="grid"><section className="panel"><h2>Vault activity</h2>{r.days.length?<><svg className="trend" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="Run starts and clears by UTC day"><polyline points={line('starts')}/><polyline points={line('clears')}/></svg>
+ <label>Inspect a day<select value={dateLabel(selected.day)} onChange={e=>pick(e.target.value)}>{days.map(d=><option key={d.day}>{dateLabel(d.day)}</option>)}</select></label><p>{selected.starts} starts · {selected.clears} clears · {selected.people} active players or devices</p></>:<p>No shared runs match these filters.</p>}</section>
+ <section className="panel"><h2>Returning players</h2><p>Players who started another run exactly 1, 7 or 30 days after their first observed run. Only full days count.</p>
+ {r.retention.map(h=><div className="kv" key={h.horizon}>Day {h.horizon}<b>{+h.eligible?Math.round(h.returned/h.eligible*100)+'% · '+h.returned+'/'+h.eligible:'No eligible cohort'}</b></div>)}</section>
+ <section className="panel"><h2>Onboarding</h2><p>Distinct players or devices sharing each step during this period.</p>{['welcome','choose_guest','choose_google','registered'].map(k=><div className="kv" key={k}>{names[k]}<b>{r.totals.find(t=>t.kind===k)?.people||0}</b></div>)}</section>
+ <section className="panel"><h2>Run outcomes</h2>{['run_start','checkpoint','echo_link','hit','clear','fail','leave'].map(k=><div className="kv" key={k}>{names[k]}<b>{current(k)}</b></div>)}</section></div>
+ <section className="panel"><h2>Vault and deck activity</h2><Table titles={['Vault','Deck','Hits','Exits','Checkpoints','Echo links']}>{r.zones.map(z=><tr key={z.level+'-'+z.zone}><td>{vaults[z.level-1]}</td><td>{z.zone<0?'Airborne':z.zone+1}</td><td>{z.hits}</td><td>{z.exits}</td><td>{z.visits}</td><td>{z.links}</td></tr>)}</Table></section></div>;
+}
+export function PlayerHistory({id,request,close,expire,Table,stamp}){
+ const ref=useRef(null),[data,show]=useState(null),[error,fail]=useState('');
+ useEffect(()=>{ref.current.showModal();let mounted=true;request('player?id='+encodeURIComponent(id)).then(d=>{if(mounted)show(d)}).catch(e=>{if(mounted){if(e.status===401)expire();else fail(e.message)}});return ()=>{mounted=false}},[id]);
+ return <dialog ref={ref} className="player-detail" onCancel={close} aria-labelledby="player-heading"><div className="row"><h2 id="player-heading">{data?.player.name||'Player profile'}</h2><button autoFocus onClick={close}>Close</button></div>
+ {error&&<p role="alert">{error}</p>}{!data&&!error&&<p role="status">Loading player activity…</p>}{data&&<><code>{id}</code><p>{data.player.google?'Google linked':data.player.registered?'Registered guest':'Guest'} · Joined {stamp(data.player.created)} · Save revision {data.player.rev}</p>
+ <h3>Gameplay timeline</h3><Table titles={['Time','Event','Vault','Platform','Build']}>{data.history.map((e,i)=><tr key={i}><td>{stamp(e.occurred)}</td><td>{names[e.kind]}</td><td>{e.level||'—'}</td><td>{e.platform}</td><td>{e.build}</td></tr>)}</Table>
+ <h3>Moderation history</h3>{data.moderation.length?data.moderation.map((m,i)=><p key={i}>{stamp(m.atTime)} · {m.hidden?'Hidden':'Restored'} · {m.reason}</p>):<p>No moderation actions recorded.</p>}</>}</dialog>;
+}

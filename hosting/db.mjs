@@ -51,6 +51,9 @@ export async function init() {
   }
 }
 export async function cleanup() {
+  await query('DELETE FROM erased_measurements WHERE expires<? LIMIT 500',[now()]);
+  await query('DELETE FROM gameplay_events WHERE occurred<? LIMIT 5000',[now()-90*86400]);
+  await query('DELETE FROM measurement_streams WHERE last_seen<? LIMIT 500',[now()-90*86400]);
   await query('DELETE FROM admin_activity WHERE occurred<? LIMIT 500',[now()-90*86400]);
   await query('DELETE FROM access_revocations WHERE revoked<? LIMIT 500',[now()-86400]);
   await query('DELETE FROM mail_cooldowns WHERE available<? LIMIT 500',[now()]);

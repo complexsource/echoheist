@@ -6,6 +6,7 @@
   "competition.mjs",
   "db.mjs",
   "admin.mjs",
+  "operations.mjs",
   "providers.mjs",
   "registration.mjs",
   "schema.sql",

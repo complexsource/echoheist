@@ -121,6 +121,7 @@ namespace EchoHeist
                 case Page.Daily: case Page.Contracts: Contracts();break;
                 case Page.Controls: TouchSettings();break;
                 case Page.Sound: SoundSettings();break;
+                case Page.DataSettings: GameplayDataSettings();break;
                 case Page.Collection: Collection();break;
                 case Page.Levels: Levels();break;
                 case Page.Play: PlayHud();break;
@@ -267,7 +268,8 @@ namespace EchoHeist
             Modes(742);
             if(Button(88,847,439,76,profile.Wide?"WIDE CAMERA":"STANDARD CAMERA",profile.Wide,27)){profile.Wide=!profile.Wide;snap=true;SavePrefs();}
             if(Button(547,847,436,76,profile.Shake?"SHAKE   /   ON":"SHAKE   /   OFF",profile.Shake,27)){profile.Shake=!profile.Shake;SavePrefs();}
-            if(Button(1003,847,578,76,"SOUND & HAPTICS",false,29,22))Show(Page.Sound);
+            if(Button(1003,847,AdultSampling?315:578,76,"SOUND & HAPTICS",false,26,22))Show(Page.Sound);
+            if(AdultSampling && Button(1332,847,249,76,"DATA SETTINGS",false,25)){dataReturn=Page.Settings;Show(Page.DataSettings);}
         }
         void Training()
         {
