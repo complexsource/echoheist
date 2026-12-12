@@ -1,6 +1,6 @@
 import {Router} from 'express';
 import {check,hash,now,query,transaction} from './db.mjs';
-import {registrationOpen} from './registration.mjs';
+import {registrationOpen,permitsMeasurement} from './registration.mjs';
 import {googleSavesOpen,effective} from './eligibility.mjs';
 import {policy} from './launch.mjs';
 
@@ -24,7 +24,7 @@ export function dateRange(parameters,clock=now()){
 }
 export async function featureAvailability(){
   const p=effective(await policy());
-  return {guest:registrationOpen(),google:registrationOpen()&&googleSavesOpen(),saves:registrationOpen()||googleSavesOpen(),
+  return {guest:registrationOpen(),google:registrationOpen()&&googleSavesOpen(),saves:p.accountAccess||registrationOpen()||googleSavesOpen(),
     rankings:p.socialAccess,events:p.eventAccess,purchases:p.purchases,advertising:p.advertising};
 }
 
@@ -64,6 +64,7 @@ export function measurementRoutes(limit){
       check(!erased.length,410);
       const [s]=await q('SELECT player FROM measurement_streams WHERE digest=? FOR UPDATE',[digest]);
       check(!s.player || s.player===player,403);
+      if(player)check(await permitsMeasurement(q,player),403);
       if(player&&!s.player)await q('UPDATE measurement_streams SET player=? WHERE digest=?',[player,digest]);
       const values=events.flatMap(e=>[digest,e.id,e.run,e.kind,e.platform,e.activity,e.build,e.level,e.mode,e.zone,e.at]);
       await q('INSERT INTO gameplay_events(stream,event_id,run_id,kind,platform,activity,build,level,mode,zone,occurred) VALUES '+
@@ -118,5 +119,6 @@ export async function playerDetail(id){
   const history=await query(`SELECT e.occurred,e.kind,e.level,e.zone,e.platform,e.build FROM gameplay_events e
     JOIN measurement_streams s ON s.digest=e.stream WHERE s.player=? ORDER BY e.occurred DESC,e.event_id LIMIT 100`,[id]);
   const moderation=await query('SELECT atTime,hidden,reason FROM moderation WHERE player=? ORDER BY seq DESC LIMIT 20',[id]);
-  return {player:p,history,moderation};
+  const support=await query('SELECT actor,reason,occurred FROM support_actions WHERE player=? ORDER BY seq DESC LIMIT 20',[id]);
+  return {player:p,history,moderation,support};
 }

@@ -1,4 +1,5 @@
 """Drive the bundled dashboard through the same loopback proxy as the staging API."""
+import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -10,7 +11,7 @@ def exercise_ui(req, origin, key):
     out.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         for engine in ("chrome", "webkit"):
-            browser = p.chromium.launch(channel="chrome") if engine == "chrome" else p.webkit.launch()
+            browser = p.chromium.launch(channel="chrome") if engine == "chrome" else (p.webkit.connect(os.environ["ECHO_WEBKIT_WS"]) if os.environ.get("ECHO_WEBKIT_WS") else p.webkit.launch())
             context = browser.new_context(viewport={"width": 1320, "height": 920})
             errors = []
             def dispatch(route):
@@ -49,6 +50,24 @@ def exercise_ui(req, origin, key):
             except Exception:
                 print("Dashboard diagnostic",engine,errors,page.locator("body").inner_text()[:165],flush=True)
                 raise
+            for tab,heading in (("Gameplay analytics","Returning players"),("Content studio","Content library"),("Coins & rewards","Achievement rewards"),("Tournaments","Event calendar"),("Service health","Service response times")):
+                button(tab).click()
+                expect(page.get_by_role("heading",name=heading,exact=True)).to_be_visible()
+                for width in (390,320,1320):
+                    page.set_viewport_size({"width":width,"height":900})
+                    assert page.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),(tab,engine,width)
+            button("Gameplay analytics").click()
+            button("30 days").click()
+            expect(page.get_by_role("heading",name="Vault activity")).to_be_visible()
+            button("Save this view").click()
+            expect(button("Load saved view")).to_be_visible()
+            with page.expect_download():
+                button("Export daily CSV").click()
+            button("Content studio").click()
+            page.get_by_label("Type",exact=True).select_option("practice")
+            page.get_by_label("Customize this layout").check()
+            button("Verify route and preview").click()
+            expect(page.get_by_label("Replay time",exact=False)).to_be_visible()
             button("Reports").click()
             expect(page.get_by_text("dismissed",exact=False)).to_be_visible()
             button("Launch policy").click()

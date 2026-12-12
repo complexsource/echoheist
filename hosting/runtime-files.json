@@ -10,6 +10,7 @@
   "content.mjs",
   "rewards.mjs",
   "tournaments.mjs",
+  "health.mjs",
   "providers.mjs",
   "registration.mjs",
   "schema.sql",

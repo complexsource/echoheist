@@ -4,13 +4,37 @@ using UnityEngine;
 namespace EchoHeist {
     public sealed partial class RunnerView {
         [Serializable] sealed class Cup {
-            public string id,title,status,appeal,decision;
+            public string id,title,status,appeal,decision,variant;
+            public VaultLayout layout;public int layoutRevision;
             public int level,mode,version,coins,points,place;
             public long starts,ends;public bool joined;
         }
         [Serializable] sealed class Standing {public string name;public int points,ms,place;}
         [Serializable] sealed class Cups {public Cup[] events;public Standing[] standings;}
         [Serializable] sealed class CupAction {public string id,action,message;}
+        [Serializable] sealed class TrialSubmission {public string id,tape;public int revision;public long ends;}
+        Cup playingCup;
+        string trialKey="";
+        TrialSubmission pendingTrial;
+        float trialRetry;
+        void LoadTrialQueue(){
+            trialKey=Joined?AccountKey+"trial."+PlayerPrefs.GetString(AccountKey+"player-id"):"";
+            pendingTrial=null;
+            if(trialKey!="" && PlayerPrefs.HasKey(trialKey)){
+                try{pendingTrial=JsonUtility.FromJson<TrialSubmission>(PlayerPrefs.GetString(trialKey));}
+                catch(ArgumentException){PlayerPrefs.DeleteKey(trialKey);}
+            }
+        }
+        void SubmitTrial(){
+            if(pendingTrial==null||!Joined||!CanEnterEvents||busy||Time.unscaledTime<trialRetry||page==Page.Play)return;
+            var pending=pendingTrial;string savedKey=trialKey;
+            void Clear(){if(savedKey==trialKey && pendingTrial==pending){pendingTrial=null;PlayerPrefs.DeleteKey(savedKey);PlayerPrefs.Save();}}
+            if(pending.ends<=UtcSeconds()){Clear();return;}
+            trialRetry=Time.unscaledTime+30;
+            Call("tournaments/run","POST",JsonUtility.ToJson(pending),(s,r)=>{
+                Clear();if(page==Page.Result && playingCup?.id==pending.id)reward="TOURNAMENT RESULT VERIFIED";
+            },status=>{if(status==409||status==422){Clear();if(page==Page.Result)reward="EVENT CLOSED OR RESULT INELIGIBLE";}});
+        }
         Cups cups;string cupId="",cupMessage="";
         bool cupLoading;
         int standingPage;
@@ -43,7 +67,10 @@ namespace EchoHeist {
             Text(135,510,768,62,"Ends "+DateTimeOffset.FromUnixTimeSeconds(t.ends).UtcDateTime.ToString("dd MMM, HH:mm")+" UTC",28,Grey);
             bool open=t.status=="open" && at>=t.starts && at<t.ends;
             if(open && !t.joined && Button(137,617,737,78,"JOIN TOURNAMENT",true,32))CupCommand("enter");
-            if(open && t.joined && Button(137,617,737,78,"OPEN CAMPAIGN VAULTS",true,32)){Show(Page.Levels);focusVault=Mathf.Min(t.level-1,profile.Unlocked-1);}
+            if(open && t.joined && Button(137,617,737,78,t.layout!=null?"START FIELD TRIAL":"OPEN CAMPAIGN VAULTS",true,32)){
+                if(t.layout!=null){if(pendingTrial!=null){cupMessage="A previous result is awaiting delivery.";return;}StartRun(t.level,training:true,fieldLayout:t.layout,cup:t);}
+                else {Show(Page.Levels);focusVault=Mathf.Min(t.level-1,profile.Unlocked-1);}return;
+            }
             if(!open)Text(137,617,737,78,t.status=="final"?"FINAL RESULTS":t.status=="cancelled"?"CANCELLED":at<t.starts?"OPENS SOON":"ENTRY CLOSED",34,Lilac);
             Text(1010,263,520,72,"STANDINGS",38,Mint);
             var rows=cups.standings??Array.Empty<Standing>();

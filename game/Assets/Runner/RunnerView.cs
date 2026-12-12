@@ -148,7 +148,7 @@ namespace EchoHeist
                 PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile));PlayerPrefs.Save();
             }
             InitClub();
-            LoadMeasurement();InitDispatches();
+            LoadMeasurement();InitDispatches();LoadTrialQueue();
             if(Joined)activeCallsign=PlayerPrefs.GetString(AccountKey+"callsign."+PlayerPrefs.GetString(AccountKey+"player-id"));
         }
         // All camera coordinates are presentation-only. Keep touch layout, simulation,
@@ -264,9 +264,19 @@ namespace EchoHeist
             PlayerPrefs.SetString(Run,JsonUtility.ToJson(game));PlayerPrefs.Save();saved=Time.unscaledTime;
         }
         void Forget(){PlayerPrefs.DeleteKey(OldTapeKey);PlayerPrefs.DeleteKey(TapeKey);PlayerPrefs.DeleteKey(Run);PlayerPrefs.DeleteKey(Slot);}
-        void StartRun(int level,bool resume=false,bool timed=false,int relay=-1,bool training=false,bool watch=false)
+        bool echoDrill,demonstrating;
+        VaultLayout currentLayout;
+        void StartEchoDrill(bool demo){
+            if(game!=null && page==Page.Pause && Campaign)Store();
+            StartRun(1,training:true);
+            echoDrill=true;demonstrating=demo;art.Rival=null;eligible=false;
+            game.Ground=RunnerGame.LessonFloor;game.X=RunnerGame.LessonA;game.Y=game.Deck[game.Ground].Y;
+            game.Playing=true;game.Invincible=10000;game.AutoJump=false;
+            snap=true;Follow(0);caption=demo?"Watch the runner cross the two pads.":"Walk left to the second violet pad.";toast=3;
+        }
+        void StartRun(int level,bool resume=false,bool timed=false,int relay=-1,bool training=false,bool watch=false,VaultLayout fieldLayout=null,Cup cup=null)
         {
-            guide=watch;
+            echoDrill=demonstrating=false;currentLayout=fieldLayout;playingCup=cup;guide=watch;
             practice=training || watch;
             newMission=false;
             if(watch){
@@ -275,7 +285,7 @@ namespace EchoHeist
                 guideTick=0;
                 if(guideSize==0)guide=false;
             }
-            game=new RunnerGame(level,guide || timed || relay>=0?1:profile.Mode,timed){Weekly=relay>=0,Leg=relay};
+            game=new RunnerGame(level,guide || timed || relay>=0 || fieldLayout!=null?1:profile.Mode,timed,fieldLayout){Weekly=relay>=0,Leg=relay};
             if(resume) {
                 try {
                     game.RuleSet=6; // absent in builds before 15
@@ -291,11 +301,11 @@ namespace EchoHeist
                     game.RestoreDeck();
                 } catch(ArgumentException) { game=new RunnerGame(level,profile.Mode); resume=false; }
             }
-            if(practice)game.Lives=-1;
-            game.Day=HeistProfile.Today;game.AutoJump=!guide && (practice || Campaign) && (profile.Assist || game.Mode==0); game.Emit=Feedback;
+            if(practice && playingCup==null)game.Lives=-1;
+            game.Day=HeistProfile.Today;game.AutoJump=!guide && playingCup==null && (practice || Campaign) && (profile.Assist || game.Mode==0); game.Emit=Feedback;
             frames=resume?HeistRules.Decode(PlayerPrefs.GetString(TapeKey,""),tape):0;
             eligible=game.RuleSet==HeistRules.Version && !game.Continued && !game.Failed && (!resume || !game.Playing || frames>0) && (!game.AutoJump || game.Mode==0);
-            ResetRival();art.Victory=0;
+            ResetRival();if(fieldLayout!=null){raceSize=0;art.Rival=null;}art.Victory=0;
             ResetNearby();
             if(theme!=game.Map.Theme)
             {
@@ -340,6 +350,14 @@ namespace EchoHeist
         {
             EndMeasurement(game.Won?"clear":"fail");
             goalPrize=weekPrize=0;
+            if(playingCup!=null){
+                earned=0;faster=false;reward="FIELD TRIAL COMPLETE";
+                if(game.Won && eligible && frames>0 && Joined){
+                    pendingTrial=new TrialSubmission{id=playingCup.id,revision=playingCup.layoutRevision,tape=HeistRules.Encode(tape,frames),ends=playingCup.ends};
+                    PlayerPrefs.SetString(trialKey,JsonUtility.ToJson(pendingTrial));PlayerPrefs.Save();trialRetry=0;reward="SUBMITTING TOURNAMENT RESULT";
+                }
+                Show(Page.Result);return;
+            }
             if(practice){earned=0;faster=false;reward=guide?"GUIDE COMPLETE    /    TRY THIS ROUTE IN PRACTICE":"PRACTICE COMPLETE    /    NO RECORDS SAVED";Show(Page.Result);return;}
             if(Campaign){
                 if(game.CanContinue){eligible=false;Store();}
@@ -425,7 +443,7 @@ namespace EchoHeist
             if(bootTime>0){if(!appPaused && !lostFocus)bootTime=Mathf.Max(0,bootTime-Mathf.Min(Time.unscaledDeltaTime,.1f));return;}
             CheckEntry();
             if(entryAction!=null)return;
-            if(CanPlay){GoogleTick();FetchRegistration();ClubTick();MeasurementTick();}
+            if(CanPlay){GoogleTick();FetchRegistration();SubmitTrial();ClubTick();MeasurementTick();}
             int touches=Input.touchCount;
             for(int i=0;i<touches;i++){
                 var t=Input.GetTouch(i);
@@ -472,6 +490,10 @@ namespace EchoHeist
                 if((pending&3)==3 && game.DashCooldown<=0)pending&=~2;
                 while(elapsed>=RunnerGame.Step && !game.Won && !game.Failed){
                     elapsed-=RunnerGame.Step;
+                    if(echoDrill && demonstrating){
+                        float direction=game.Clock>.65f && game.X>RunnerGame.LessonB+10?-1:0;
+                        AdvancePlayer(HeistRules.Pack(direction,0,game.LessonReady && game.Replays==0?4:0,false));continue;
+                    }
                     if(guide){
                         if(guideTick>=guideSize){
                             // A stale guide can only fall back to unranked play.

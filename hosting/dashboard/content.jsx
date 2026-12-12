@@ -1,3 +1,4 @@
+import {LayoutEditor} from './layout.jsx';
 import React,{useState} from 'react';
 
 const seconds=()=>Math.floor(Date.now()/1000);
@@ -19,9 +20,11 @@ export default function ContentDesk({data,selected,select,request,reload,expire,
  return <div className="content-desk"><section className="panel content-index"><div className="row"><h2>Content library</h2><button onClick={()=>select('')}>New item</button></div>
  {data.rows.length?data.rows.map(r=><button className="library-item" key={r.id} aria-pressed={selected===r.id} onClick={()=>select(r.id)}><b>{r.payload.copy.en.title}</b><small>{r.id} · {r.live?'Published v'+r.live:'Draft'} · Edited v{r.revision}</small></button>):<p>No content has been created yet.</p>}</section>
  <section className="panel"><h2>{selected?'Edit content':'Create content'}</h2><form className="desk-form" onSubmit={e=>{e.preventDefault();send('draft')}}>
- <label>Content ID<input value={id} disabled={!!selected} required pattern="[a-z][a-z0-9\-]{2,39}" maxLength="40" onChange={e=>key(e.target.value)} placeholder="neon-junction-practice"/></label>
- <label>Type<select value={doc.kind} onChange={e=>set({...doc,kind:e.target.value,level:e.target.value==='news'?0:doc.level||1})}><option value="news">Inbox announcement</option><option value="hint">Vault hint</option><option value="practice">Featured practice</option></select></label>
+ <label>Content ID<input value={id} disabled={!!selected} required pattern="[a-z](?:[a-z0-9]|-){2,39}" maxLength="40" onChange={e=>key(e.target.value)} placeholder="neon-junction-practice"/></label>
+ <label>Type<select value={doc.kind} onChange={e=>set({...doc,kind:e.target.value,layout:e.target.value==='practice'?doc.layout:undefined,level:e.target.value==='news'?0:doc.level||1})}><option value="news">Inbox announcement</option><option value="hint">Vault hint</option><option value="practice">Featured practice</option></select></label>
  {doc.kind!=='news'&&<label>Vault<select value={doc.level} onChange={e=>write('level',+e.target.value)}>{vaults.map((v,i)=><option key={v} value={i+1}>{v}</option>)}</select></label>}
+ {doc.kind==='practice'&&<label className="wide"><input type="checkbox" checked={!!doc.layout} onChange={e=>set({...doc,layout:e.target.checked?{edits:[]}:undefined,proof:''})}/>Customize this layout</label>}
+ {doc.kind==='practice'&&doc.layout&&<LayoutEditor level={doc.level} layout={doc.layout} proof={doc.proof||''} request={request} change={(layout,proof)=>set({...doc,layout,proof})}/>}
  <label>Platform<select value={doc.platform} onChange={e=>write('platform',e.target.value)}>{['all','ios','android','web','desktop'].map(v=><option key={v}>{v}</option>)}</select></label>
  <label>Minimum build<input type="number" value={doc.minBuild} min="24" max="999999" required onChange={e=>write('minBuild',+e.target.value)}/></label>
  {[['start','Starts (UTC)'],['end','Ends (UTC)']].map(([k,label])=><label key={k}>{label}<input type="datetime-local" value={Number.isFinite(doc[k])?toInput(doc[k]):''} required onChange={e=>write(k,fromInput(e.target.value))}/></label>)}

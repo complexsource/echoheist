@@ -1346,6 +1346,27 @@ with sync_playwright() as p:
         assert abs(state()["y"]-601)<4 and not errors
         print("PASS camera settings, pause map, descent and resume")
     try:
+        if "--field-inbox" in sys.argv:
+            page.goto(url,wait_until="domcontentloaded",timeout=90000)
+            ready()
+            tap(1515,90,5);tap(1456,880,21)
+            tap(831,676,21);tap(1455,98,5);tap(1455,98,0)
+            tap(1250,685,22)
+            page.wait_for_timeout(1200)
+            tap(1160,674,22);tap(560,674,2)
+            expect("s.level===2")
+            tap(1597,54,3)
+            tap(1131,745,0)
+            tap(1515,90,5);tap(1340,674,6)
+            tap(400,839,2)
+            expect("s.level===1")
+            page.wait_for_timeout(4800)
+            tap(675,245,2);tap(991,245,0)
+            tap(1515,90,5);tap(1456,880,21);tap(831,676,21)
+            page.wait_for_timeout(2500)
+            assert not errors, errors
+            print("PASS Unity opt-in, published field inbox, variant practice, Echo drill and withdrawal",sys.argv[2])
+            sys.exit(0)
         if "--guest-google" in sys.argv:
             guest_google();sys.exit(0)
         if "--recovery" in sys.argv:

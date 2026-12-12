@@ -156,11 +156,11 @@ namespace EchoHeist
         public Trace[] History=new Trace[216];
         public int Written, Read, ReplayEnd;
         readonly int[] queue, costs;
-        public RunnerGame(int level,int mode=1,bool daily=false)
+        public RunnerGame(int level,int mode=1,bool daily=false,VaultLayout layout=null)
         {
             if(mode<0 || mode>2) throw new ArgumentOutOfRangeException(nameof(mode));
             Mode=mode; Daily=daily; Lives=mode==0?-1:mode==1?3:1; AutoJump=mode==0;
-            Level=level; Map=new Vault(level);
+            Level=level; Map=new Vault(level);layout?.Apply(Map);
             Deck=Map.Deck.ToArray(); Ladders=Map.Ladders.ToArray(); Gems=Map.Gems.ToArray(); Bots=Map.Bots.ToArray();
             // Fill only the perimeter outside the foundation. Keep the lift shaft and all interior gaps.
             var lf=Deck[Map.LeftFloor];var rf=Deck[Map.RightFloor];

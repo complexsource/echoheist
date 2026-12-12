@@ -260,7 +260,7 @@ namespace EchoHeist
                     switch(i){
                         case 0:case 1:Master(i,!on);break;
                         case 2:profile.Mirror=!on;break;case 3:profile.Fixed=!on;break;
-                        case 4:profile.Assist=!on;if(game!=null){game.AutoJump=!guide && (Campaign || practice) && (game.Mode==0 || profile.Assist);if(game.AutoJump && game.Mode>0)eligible=false;}break;
+                        case 4:profile.Assist=!on;if(game!=null){game.AutoJump=!guide && playingCup==null && !echoDrill && (Campaign || practice) && (game.Mode==0 || profile.Assist);if(game.AutoJump && game.Mode>0)eligible=false;}break;
                         case 5:if(!profile.SetLarge(!on)){conflictUntil=Time.unscaledTime+2;Show(Page.Controls);return;}break;case 6:profile.Saver=!on;break;case 7:profile.Reduced=!on;break;
                     }
                     SavePrefs();art.Quiet=profile.Saver || profile.Reduced;
@@ -290,7 +290,8 @@ namespace EchoHeist
                 Text(x+182,y,539,140,tips[i],29,White,false,true);
             }
             if(!Input.touchSupported)Mid(90,714,1492,58,"KEYBOARD     /     WASD OR ARROWS     •     SPACE  JUMP     •     SHIFT  DASH     •     E  ECHO     •     P  PAUSE",29,Grey);
-            if(Button(502,790,667,99,requested>0?"ENTER VAULT":"GOT IT",true,42)){
+            if(requested==0 && Button(135,790,530,99,"WATCH ECHO DRILL",false,35)){StartEchoDrill(true);return;}
+            if(Button(requested>0?502:725,790,667,99,requested>0?"ENTER VAULT":"GOT IT",true,42)){
                 profile.Trained=true;SavePrefs();
                 if(requested>0)StartRun(requested,restoring);else Show(Page.Settings);
             }

@@ -5,10 +5,22 @@ CREATE TABLE IF NOT EXISTS players (
  created BIGINT, lastSeen BIGINT, hidden TINYINT NOT NULL DEFAULT 0,
  INDEX activity(lastSeen), INDEX creation(created), INDEX by_name(name)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS service_minutes (
+ minute BIGINT NOT NULL, area VARCHAR(16) NOT NULL, requests INT NOT NULL, errors INT NOT NULL, rejected INT NOT NULL,
+ slow INT NOT NULL, total_ms BIGINT NOT NULL, peak_ms INT NOT NULL, PRIMARY KEY(minute,area)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS support_actions (
+ seq BIGINT AUTO_INCREMENT PRIMARY KEY, player CHAR(16), actor VARCHAR(48) NOT NULL, reason VARCHAR(140) NOT NULL,
+ occurred BIGINT NOT NULL, INDEX(player,seq), FOREIGN KEY(player) REFERENCES players(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS tournaments (
  id VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, title VARCHAR(52) NOT NULL, starts BIGINT NOT NULL, ends BIGINT NOT NULL,
  level TINYINT NOT NULL, mode TINYINT NOT NULL, version INT NOT NULL, coins INT NOT NULL, status VARCHAR(12) NOT NULL,
  revision INT NOT NULL, INDEX(status,ends)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS tournament_layouts (
+ event_id VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, channel VARCHAR(40) NOT NULL, revision INT NOT NULL, layout TEXT NOT NULL,
+ FOREIGN KEY(event_id) REFERENCES tournaments(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS tournament_entries (
  event_id VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, player CHAR(16) NOT NULL, joined BIGINT NOT NULL,

@@ -91,6 +91,22 @@ try:
         from player_ui import exercise
         exercise(req,root,google=True)
         sys.exit(0)
+    if '--ops-player' in sys.argv:
+        a,_,h=req('POST','/admin/data/login',{'key':key},{'X-Echo-Admin':'1'})
+        assert a==204
+        admin={'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'}
+        now=int(time.time())
+        seed={'id':'field-briefing','reason':'Unity client qualification','revision':0,'live':None,'action':'draft','payload':{
+          'kind':'practice','level':2,'start':now-10,'end':now+1800,'minBuild':24,'platform':'web',
+          'layout':{'edits':[]},'copy':{'en':{'title':'Junction route','body':'Try the upper deck and return by the west ladder.'}}}}
+        assert req('POST','/admin/data/content',seed,admin)[0]==200
+        assert req('POST','/admin/data/content',{**seed,'action':'publish','target':1,'revision':1},admin)[0]==200
+        os.environ['ECHO_PLAYER_SCENARIOS']='field-inbox'
+        from player_ui import exercise
+        exercise(req,root)
+        data=json.loads(req('GET','/admin/data/analytics',headers=admin)[1])
+        assert not data['totals'], 'Opted-out gameplay must be erased'
+        sys.exit(0)
     if '--player-only' in sys.argv or email_ui:
         from player_ui import exercise
         exercise(req,root,mail_container=app if email_ui else None)
@@ -160,6 +176,8 @@ try:
     coins(req,{'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'},account,auth)
     from tournament_lifecycle import exercise as tournament_test
     tournament_test(req,{'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'},account,auth,docker,app,(tapes/'2.tape').read_text())
+    from layout_release import exercise as field_test
+    field_test(req,{'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'},account,auth,docker,app,(root/'game/Assets/Runner/Resources/HeistRoutes.txt').read_text().splitlines()[1])
     # Restore only the ephemeral Linux test database into a separate schema.
     recovery='''set -eu
 export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"

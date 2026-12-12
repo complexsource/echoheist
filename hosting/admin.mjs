@@ -4,6 +4,7 @@ import {policy,changePolicy,effective,markets} from './launch.mjs';
 import {resolveReport} from './safety.mjs';
 import { check, now, today, hash, key, query, transaction } from './db.mjs';
 import { board } from './competition.mjs';
+import {healthDesk} from './health.mjs';
 import {tournamentDesk,tournamentAction} from './tournaments.mjs';
 import {socialAudience} from './eligibility.mjs';
 import {economyDesk,configureEconomy,adjustWallet,supportWallet} from './rewards.mjs';
@@ -53,13 +54,25 @@ export function admin(rules,origin,limit) {
       '/players':['support','moderator','security'], '/visibility':['moderator','security'],
       '/reports':['moderator','security'], '/resolve':['moderator','security'], '/audit':['security','moderator'],
       '/launch':['publisher','security'], '/mail-test':['security'],
-      '/tournaments':['publisher','security','moderator'], '/economy':['publisher','security'], '/adjust-wallet':['security'], '/content':['publisher','security'], '/analytics':['analyst','publisher','security'], '/player':['support','moderator','security']
+      '/service-health':['analyst','security','publisher'], '/lock-sessions':['security'], '/layout':['publisher','security','analyst'], '/recording':['moderator','security'], '/tournaments':['publisher','security','moderator'], '/economy':['publisher','security'], '/adjust-wallet':['security'], '/content':['publisher','security'], '/analytics':['analyst','publisher','security'], '/player':['support','moderator','security']
     };
     const route=req.path.replace(/\/+$/,'').toLowerCase();
     if(!['/overview','/board','/logout','/revoke'].includes(route)){
       check(Object.hasOwn(access,route) && access[route].some(r=>operator.roles.includes(r)),403);
     }
     next();
+  });
+  api.get('/data/service-health',async(req,res)=>res.json(await healthDesk()));
+  api.post('/data/lock-sessions',async(req,res)=>{
+    const {id,reason}=req.body||{};
+    check(typeof id==='string'&&/^[A-F0-9]{16}$/.test(id)&&typeof reason==='string'&&reason.trim().length>=8&&reason.length<=140);
+    await transaction(async q=>{
+      check((await q('SELECT id FROM players WHERE id=? FOR UPDATE',[id])).length,404);
+      check((await q("SELECT id FROM providers WHERE id=? AND provider='Google'",[id])).length,409);
+      await q('UPDATE players SET invite=NULL,inviteUntil=0,recovery=NULL,recoveryUntil=0 WHERE id=?',[id]);
+      await q('DELETE FROM sessions WHERE id=?',[id]);
+      await q('INSERT INTO support_actions(player,actor,reason,occurred) VALUES(?,?,?,?)',[id,req.operator.id,reason.trim(),now()]);
+    });res.sendStatus(204);
   });
   api.get('/data/tournaments',async(req,res)=>res.json(await tournamentDesk(req.query.id,rules)));
   api.post('/data/tournaments',async(req,res)=>{
@@ -73,8 +86,24 @@ export function admin(rules,origin,limit) {
   api.get('/data/economy',async(req,res)=>res.json(await economyDesk()));
   api.post('/data/economy',async(req,res)=>{await configureEconomy(req.body,req.operator.id);res.sendStatus(204)});
   api.post('/data/adjust-wallet',async(req,res)=>res.json(await adjustWallet(req.body,req.operator.id)));
+  api.post('/data/layout',limit(20),async(req,res)=>{
+    const {level,layout={edits:[]},proof='',trace=false}=req.body||{};
+    check(Number.isInteger(level)&&level>=1&&level<=10 && typeof proof==='string'&&proof.length<=12000 && typeof trace==='boolean');
+    const encoded=JSON.stringify(layout);check(encoded.length<=8192 && Array.isArray(layout?.edits));
+    const map=rules.Geometry(level,encoded);check(map,422);
+    const run=trace?rules.FieldReplay(level,encoded,proof,true):'';
+    res.json({map:JSON.parse(map),run:run?JSON.parse(run):null,version:rules.Version()});
+  });
+  api.get('/data/recording',limit(20),async(req,res)=>{
+    const {id,player}=req.query;
+    check(typeof id==='string' && /^[a-z][a-z0-9-]{2,39}$/.test(id) && typeof player==='string' && /^[A-F0-9]{16}$/.test(player));
+    const [e]=await query('SELECT t.level,t.mode,t.version,e.points,e.ms,e.tape,l.layout FROM tournaments t LEFT JOIN tournament_layouts l ON l.event_id=t.id JOIN tournament_entries e ON e.event_id=t.id WHERE t.id=? AND e.player=?',[id,player]);
+    check(e?.tape,404);check(e.version===rules.Version(),409);
+    const run=e.layout?rules.FieldReplay(e.level,e.layout,e.tape,true):rules.Review(e.level,e.mode,e.tape);check(run,422);
+    res.json({map:JSON.parse(rules.Geometry(e.level,e.layout||'{"edits":[]}')),run:JSON.parse(run),points:e.points,ms:e.ms,version:e.version});
+  });
   api.get('/data/content',async(req,res)=>res.json(await contentDesk(req.query.id)));
-  api.post('/data/content',async(req,res)=>res.json(await editContent(req.body,req.operator.id)));
+  api.post('/data/content',async(req,res)=>res.json(await editContent(req.body,req.operator.id,rules)));
   api.get('/data/analytics',async(req,res)=>res.json(await gameplayReport(req.query)));
   api.get('/data/player',async(req,res)=>res.json({...await playerDetail(req.query.id),wallet:await supportWallet(req.query.id)}));
   api.get('/data/mail-test',async(req,res)=>{
@@ -143,7 +172,10 @@ export function admin(rules,origin,limit) {
   });
   api.get('/data/board',async(req,res)=>{
     const {kind,level,mode,sort}=req.query;
-    res.json({rows:await board(rules,{kind,level,mode,sort})});
+    const current=rules.Version(),version=Number(req.query.version||current);
+    check(Number.isInteger(version)&&version>=1&&version<=current);
+    const versions=await query('SELECT DISTINCT version FROM scores ORDER BY version DESC LIMIT 30');
+    res.json({rows:await board(rules,{kind,level,mode,sort},undefined,undefined,version),versions:[...new Set([current,...versions.map(r=>r.version)])],version});
   });
   api.post('/data/visibility',async(req,res)=>{
     const {id,hidden,reason}=req.body||{};

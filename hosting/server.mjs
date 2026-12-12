@@ -11,6 +11,7 @@ import { competition } from './competition.mjs';
 import { admin } from './admin.mjs';
 import { providers } from './providers.mjs';
 import {registration} from './registration.mjs';
+import {observe,flushHealth} from './health.mjs';
 import {tournamentRoutes} from './tournaments.mjs';
 import {rewardRoutes} from './rewards.mjs';
 import {contentRoutes} from './content.mjs';
@@ -48,6 +49,8 @@ app.use((req,res,next)=>{
   if(!local)res.set('Strict-Transport-Security','max-age=86400');
   routes(req,res,next);
 });
+app.use(observe);
+const healthTimer=setInterval(()=>flushHealth().catch(e=>console.error('Service metrics unavailable',e.code)),30000);healthTimer.unref();
 app.get('/release.json',(_req,res)=>res.set('Cache-Control','no-store').json(release));
 app.get('/health',async(req,res)=>{
   await query('SELECT 1');
@@ -69,7 +72,7 @@ app.use(['/api','/signin','/callback'],releaseGuard(origin));
 app.use('/api',accounts(rules,identity.enabled));
 app.use(identity.routes);
 app.use('/api',rewardRoutes());
-app.use('/api',tournamentRoutes());
+app.use('/api',tournamentRoutes(rules,limit));
 app.use('/api',competition(rules));
 app.use('/admin',admin(rules,origin,limit));
 app.use('/admin',express.static(fromHere('dist'),{index:'index.html'}));
@@ -89,4 +92,4 @@ const server=app.listen(Number(process.env.PORT||3000),local?'127.0.0.1':'0.0.0.
 const sweep=()=>cleanup().catch(e=>console.error('Cleanup failed',e.code));
 sweep();
 setInterval(sweep,3600000).unref();
-for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{await pool.end();process.exit(0);}));
+for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{clearInterval(healthTimer);try{await flushHealth()}finally{await pool.end();process.exit(0);}}));

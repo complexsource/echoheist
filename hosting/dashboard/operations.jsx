@@ -1,3 +1,4 @@
+import {SupportAccess} from './health.jsx';
 import {SupportCoins} from './economy.jsx';
 import React,{useEffect,useRef,useState} from 'react';
 
@@ -51,5 +52,5 @@ export function PlayerHistory({id,allowCoins,request,close,expire,Table,stamp}){
  return <dialog ref={ref} className="player-detail" onCancel={close} aria-labelledby="player-heading"><div className="row"><h2 id="player-heading">{data?.player.name||'Player profile'}</h2><button autoFocus onClick={close}>Close</button></div>
  {error&&<p role="alert">{error}</p>}{!data&&!error&&<p role="status">Loading player activity…</p>}{data&&<><code>{id}</code><p>{data.player.google?'Google linked':data.player.registered?'Registered guest':'Guest'} · Joined {stamp(data.player.created)} · Save revision {data.player.rev}</p>
  <h3>Gameplay timeline</h3><Table titles={['Time','Event','Vault','Platform','Build']}>{data.history.map((e,i)=><tr key={i}><td>{stamp(e.occurred)}</td><td>{names[e.kind]}</td><td>{e.level||'—'}</td><td>{e.platform}</td><td>{e.build}</td></tr>)}</Table>
- <SupportCoins id={id} wallet={data.wallet} request={request} allow={allowCoins} expire={expire}/><h3>Moderation history</h3>{data.moderation.length?data.moderation.map((m,i)=><p key={i}>{stamp(m.atTime)} · {m.hidden?'Hidden':'Restored'} · {m.reason}</p>):<p>No moderation actions recorded.</p>}</>}</dialog>;
+ <SupportAccess id={id} history={data.support} request={request} expire={expire} allow={allowCoins && !!data.player.google}/><SupportCoins id={id} wallet={data.wallet} request={request} allow={allowCoins} expire={expire}/><h3>Moderation history</h3>{data.moderation.length?data.moderation.map((m,i)=><p key={i}>{stamp(m.atTime)} · {m.hidden?'Hidden':'Restored'} · {m.reason}</p>):<p>No moderation actions recorded.</p>}</>}</dialog>;
 }

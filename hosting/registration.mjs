@@ -5,6 +5,13 @@ import {check,hash,key,login,now,query,transaction} from './db.mjs';
 const secret=()=>process.env.ECHO_PROFILE_KEY||'';
 export const registrationOpen=()=>process.env.ECHO_PROFILE_REGISTRATION==='reviewed' && /^[0-9a-f]{64}$/i.test(secret());
 
+export async function permitsMeasurement(q,id){
+  const [r]=await q('SELECT details FROM player_registration WHERE player_id=?',[id]);
+  if(!r)return true;
+  if(!registrationOpen())return false;
+  const info=open(r.details);
+  return (Number.isInteger(info.age)?info.age:ageOn(info.dob))>=18;
+}
 function seal(data){
   const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',Buffer.from(secret(),'hex'),iv);
   const bytes=Buffer.concat([cipher.update(JSON.stringify(data),'utf8'),cipher.final()]);

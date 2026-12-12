@@ -57,3 +57,6 @@ main{padding:clamp(20px,3.3vw,54px);min-width:0}header,.row,.kv,.pager,.tools{di
 .content-desk .kv small{display:block}.content-desk .kv{overflow-wrap:anywhere}
 @media(max-width:800px){.content-desk{grid-template-columns:1fr}}
 @media(max-width:420px){.desk-form{grid-template-columns:1fr}}
+.vault-plan{display:block;width:100%;height:clamp(220px,32vh,420px);background:#0b1523;border-radius:10px;margin:10px 0}
+.layout-editor{min-width:0;display:grid;gap:12px;border:1px solid var(--border);border-radius:12px;padding:12px}
+.layout-editor legend{padding:0 6px}.layout-editor details label{margin-top:8px}

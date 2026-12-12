@@ -17,14 +17,14 @@ async function shared(q,a,b,audience){
   if(audience)check((await q("SELECT 1 FROM players p WHERE p.id=? AND "+audience.sql,[b,...audience.args])).length,403);
 }
 
-export async function board(rules,params,id,audience=internal) {
+export async function board(rules,params,id,audience=internal,recordVersion=rules.Version()) {
   const {kind,sort,friend='',crew}=params,level=Number(params.level),mode=Number(params.mode);
   const weekly=kind==='weekly',fast=sort==='time',day=today();
   check(['campaign','weekly','daily','relay'].includes(kind)&&integer(mode,0,2)&&integer(level,0,10));
   check(!friend||validId(friend));
   const period=kind==='daily'?day:weekly||kind==='relay'?rules.Week(day):0;
   const terms=['p.hidden=0','s.kind=?','s.period=?','s.mode=?','s.fast=?','s.version=?'];
-  const args=[weekly?'relay':kind,period,mode,Number(fast&&!weekly&&kind!=='relay'),rules.Version()];
+  const args=[weekly?'relay':kind,period,mode,Number(fast&&!weekly&&kind!=='relay'),recordVersion];
   if(!weekly){terms.push('s.level=?');args.push(level);}
   if(friend){terms.push('s.id=?');args.push(friend);}
   terms.push('EXISTS(SELECT 1 FROM player_sharing c WHERE c.id=s.id AND c.notice=? AND c.rankings=1)');

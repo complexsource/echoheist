@@ -1,4 +1,5 @@
 import React,{useState,useEffect,useRef} from 'react';
+import {Health} from './health.jsx';
 import Tournaments from './tournaments.jsx';
 import {Economy} from './economy.jsx';
 import ContentDesk from './content.jsx';
@@ -6,8 +7,9 @@ import {Analytics,AnalyticsFilters,emptyFilters,Services,PlayerHistory} from './
 import {createRoot} from 'react-dom/client';
 
 const vaults=['Skyline Relay','Neon Junction','Central Station','Molten Vault','Frozen Circuit','Gearworks','Shadow District','Reactor Depths','Sky Fortress','Chrono Core'];
-const links={overview:'Overview',analytics:'Gameplay analytics',content:'Content studio',economy:'Coins & rewards',tournaments:'Tournaments',players:'Players',board:'Rankings',reports:'Reports',launch:'Launch policy',audit:'Activity log'};
+const links={overview:'Overview',analytics:'Gameplay analytics',content:'Content studio',economy:'Coins & rewards',tournaments:'Tournaments','service-health':'Service health',players:'Players',board:'Rankings',reports:'Reports',launch:'Launch policy',audit:'Activity log'};
 const paths={
+ 'service-health':'M2 13h5l3-8 4 15 3-8h5',
  tournaments:'M6 3h12v6a6 6 0 0 1-12 0z M11 15v5 M6 21h12',
  economy:'M12 2l8 6v8l-8 6-8-6V8z M8 12h8',
  content:'M3 5h7l2 2h9v13H3z M7 12h10 M7 16h7',
@@ -119,7 +121,7 @@ function Moderation({p,close,done,expire}){
  <div className="row"><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={busy}>{action}</button></div></form></dialog>
 }
 const markets={IN:'India',US:'United States',GB:'United Kingdom',CA:'Canada',AU:'Australia'};
-const allowed={tournaments:['moderator','publisher','security'],economy:['publisher','security'],content:['publisher','security'],analytics:['analyst','publisher','security'],players:['support','moderator','security'],reports:['moderator','security'],audit:['moderator','security'],launch:['publisher','security']};
+const allowed={'service-health':['analyst','security','publisher'],tournaments:['moderator','publisher','security'],economy:['publisher','security'],content:['publisher','security'],analytics:['analyst','publisher','security'],players:['support','moderator','security'],reports:['moderator','security'],audit:['moderator','security'],launch:['publisher','security']};
 function Launch({data,reload,expire}){
  const {revision,...start}=data.current;
  const [plan,update]=useState(start),[reason,why]=useState(''),[error,fail]=useState(''),[saving,set]=useState(false);
@@ -185,13 +187,14 @@ function Reports({data,reload,expire}){
 function App(){
  const [page,nav]=useState('overview'),[auth,sign]=useState(null),[data,put]=useState(null),[failure,fail]=useState('');
  const [tick,refresh]=useState(0),[term,search]=useState(''),[offset,move]=useState(0),[player,select]=useState(null);
+ const [recordVersion,chooseVersion]=useState('');
  const [kind,category]=useState('campaign'),[level,stage]=useState(1),[mode,difficulty]=useState(1),[sort,order]=useState('points');
  const [tournament,selectTournament]=useState('');
  const [content,selectContent]=useState('');
  const [filters,setFilters]=useState(emptyFilters),[profile,inspect]=useState(null);
  const reload=()=>refresh(i=>i+1);
- useEffect(()=>{if(page!=='analytics'||!auth)return;const t=setInterval(()=>{if(!document.hidden)refresh(i=>i+1)},60000);return ()=>clearInterval(t)},[page,auth]);
- const route=page==='tournaments'?'tournaments'+(tournament?'?id='+encodeURIComponent(tournament):''):page==='content'?'content'+(content?'?id='+encodeURIComponent(content):''):page==='analytics'?'analytics?'+new URLSearchParams(Object.entries(filters).filter(([,v])=>v!=='')):page==='players'?'players?'+new URLSearchParams({q:term,offset}):page==='board'?'board?'+new URLSearchParams({kind,level:kind==='daily'?data?.summary?.daily||1:level,mode:kind==='campaign'?mode:1,sort}):page;
+ useEffect(()=>{if(!['analytics','service-health'].includes(page)||!auth)return;const t=setInterval(()=>{if(!document.hidden)refresh(i=>i+1)},60000);return ()=>clearInterval(t)},[page,auth]);
+ const route=page==='tournaments'?'tournaments'+(tournament?'?id='+encodeURIComponent(tournament):''):page==='content'?'content'+(content?'?id='+encodeURIComponent(content):''):page==='analytics'?'analytics?'+new URLSearchParams(Object.entries(filters).filter(([,v])=>v!=='')):page==='players'?'players?'+new URLSearchParams({q:term,offset}):page==='board'?'board?'+new URLSearchParams({kind,version:recordVersion,level:kind==='daily'?data?.summary?.daily||1:level,mode:kind==='campaign'?mode:1,sort}):page;
  useEffect(()=>{
   if(auth===false)return;
   let live=true;
@@ -218,6 +221,7 @@ function App(){
  {page==='analytics'&&<AnalyticsFilters filters={filters} change={setFilters} vaults={vaults}/>}
  {page==='players'&&<div className="tools"><input placeholder="Find a player by name or ID" aria-label="Search players" value={term} onChange={e=>{search(e.target.value);move(0)}}/></div>}
  {page==='board'&&<div className="tools">
+ <select aria-label="Rules version" value={recordVersion} onChange={e=>chooseVersion(e.target.value)}><option value="">Current rules</option>{(data?.result?.versions||[]).filter(v=>v!==data?.summary?.version).map(v=><option key={v} value={v}>Rules v{v}</option>)}</select>
  <select aria-label="Competition" value={kind} onChange={e=>category(e.target.value)}><option value="campaign">Campaign</option><option value="daily">Daily Heist</option><option value="weekly">Weekly relay</option></select>
  {kind==='campaign'&&<><select aria-label="Vault" value={level} onChange={e=>stage(+e.target.value)}>{vaults.map((v,i)=><option key={v} value={i+1}>{vault(i+1)}</option>)}</select>
  <select aria-label="Difficulty" value={mode} onChange={e=>difficulty(+e.target.value)}>{['Relaxed','Normal','Expert'].map((v,i)=><option key={v} value={i}>{v}</option>)}</select></>}
@@ -225,6 +229,7 @@ function App(){
  {!d&&!failure&&<p role="status">Loading…</p>}
  {d&&page==='overview'&&<Summary data={d}/>}
  {d&&page==='tournaments'&&<Tournaments key={tournament+'-'+(d.events.find(e=>e.id===tournament)?.revision||0)} data={d} selected={tournament} select={selectTournament} request={request} reload={reload} expire={expire} roles={data.summary.operator.roles} vaults={vaults} Table={Table}/>}
+ {d&&page==='service-health'&&<Health data={d} Table={Table}/>}
  {d&&page==='economy'&&<Economy data={d} request={request} reload={reload} expire={expire}/>}
  {d&&page==='content'&&<ContentDesk key={(content||'new')+'-'+(d.rows.find(x=>x.id===content)?.revision||0)+'-'+(d.rows.find(x=>x.id===content)?.live||0)} data={d} selected={content} select={selectContent} request={request} reload={reload} expire={expire} vaults={vaults}/>}
  {d&&page==='analytics'&&<Analytics report={d} vaults={vaults} Table={Table}/>}

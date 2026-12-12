@@ -10,6 +10,7 @@ namespace EchoHeist {
             public string id,title,body,kind;
             public int revision,level;
             public long start,end;
+            public int rules;public VaultLayout layout;
         }
         [Serializable] sealed class Dispatches {
             public Dispatch[] items;
@@ -81,7 +82,9 @@ namespace EchoHeist {
             var wrap=body.wordWrap;body.wordWrap=true;
             Text(238,472,1150,150,chosen.body,32,White,false,true);body.wordWrap=wrap;
             if(chosen.kind=="practice" && Button(241,635,637,78,"PRACTICE VAULT "+chosen.level,true,30)){
-                PlayerPrefs.SetInt(receipt,chosen.revision);StartRun(chosen.level,training:true);return;
+                PlayerPrefs.SetInt(receipt,chosen.revision);
+                if(chosen.layout!=null && chosen.rules!=HeistRules.Version){dispatchMessage="Update the game to play this route.";return;}
+                StartRun(chosen.level,training:true,fieldLayout:chosen.layout);return;
             }
             if(PlayerPrefs.GetInt(receipt)<chosen.revision){
                 if(Button(975,634,431,78,"MARK AS READ",false,27)){PlayerPrefs.SetInt(receipt,chosen.revision);PlayerPrefs.Save();}

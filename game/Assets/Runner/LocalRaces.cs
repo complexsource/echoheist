@@ -253,7 +253,7 @@ namespace EchoHeist
             if(!same && PlayerPrefs.HasKey(AccountKey+"player-id"))StopMeasurement();
             if(!same){wallet=null;activeCallsign=PlayerPrefs.GetString(AccountKey+"callsign."+result.id);}
             PlayerPrefs.SetString(AccountKey+"player-id",result.id);
-            token=result.token;WriteAccess(AccountKey+"session",token);
+            token=result.token;WriteAccess(AccountKey+"session",token);LoadTrialQueue();
             if(!same){
                 PlayerPrefs.DeleteKey(AccountKey+"upload-receipt");
                 ClearSafety();cloudPreview=null;secret=confirm="";rows=Array.Empty<Row>();section=5;
@@ -268,7 +268,7 @@ namespace EchoHeist
             if(syncNow)Sync();else refresh=true;
         }
         void Leave(){
-            wallet=null;activeCallsign="";
+            wallet=null;activeCallsign="";pendingTrial=null;trialKey="";
             StopMeasurement();
             ClearSafety();cloudPreview=null;
             WriteAccess(AccountKey+"session","");token="";me=null;privateGoogle=false;PlayerPrefs.DeleteKey(AccountKey+"registered-guest");PlayerPrefs.DeleteKey(AccountKey+"player-id");WriteAccess(AccountKey+"guest-profile","");

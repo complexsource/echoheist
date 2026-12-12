@@ -236,12 +236,12 @@ namespace EchoHeist
                 return;
             }
             if(Button(409,581,854,98,pause?"RESUME":next?guide?"NEXT GUIDE":"NEXT VAULT":final?guide?"VIEW PROGRESS":"MISSION DEBRIEF":clear?"RETURN HOME":"TRY AGAIN",true,44)){
-                if(pause)Show(Page.Play);else if(final)Show(Page.Finale);else if(next && guide)StartRun(n+1,watch:true);else if(next && game.Weekly)Relay();else if(next)StartRun(n+1);else if(clear)Show(Page.Home);else StartRun(n,false,game.Daily,game.Weekly?game.Leg:-1,practice,guide);
+                if(pause)Show(Page.Play);else if(final)Show(Page.Finale);else if(next && guide)StartRun(n+1,watch:true);else if(next && game.Weekly)Relay();else if(next)StartRun(n+1);else if(clear)Show(Page.Home);else StartRun(n,false,game.Daily,game.Weekly?game.Leg:-1,practice,guide,currentLayout,playingCup);
                 return;
             }
             bool learn=!pause && !clear && Campaign;
             if(Button(409,707,263,82,learn?"SEE GUIDE":"RESTART",false,33,learn?3:19)){
-                if(learn){pace=1;StartRun(n,watch:true);}else StartRun(n,false,game.Daily,game.Weekly?game.Leg:-1,practice,guide);
+                if(learn){pace=1;StartRun(n,watch:true);}else StartRun(n,false,game.Daily,game.Weekly?game.Leg:-1,practice,guide,currentLayout,playingCup);
                 return;
             }
             if(Button(693,707,287,82,pause?"SETTINGS":"VAULTS",false,34)){if(pause){back=Page.Pause;Show(Page.Settings);}else Show(Page.Levels);}
@@ -297,7 +297,13 @@ namespace EchoHeist
         {
             Color shade=Dim(Ink,.90f);
             PaintAwards();Navigator();
-            if(FirstSplit){LinkMarker(RunnerGame.LessonA,true);LinkMarker(RunnerGame.LessonB,true);}
+            if(echoDrill){
+                string instruction=game.LessonSolved?"LINK COMPLETE":game.LessonReady?"HOLD HERE AND TAP ECHO":"CROSS FROM THE RIGHT PAD TO THE LEFT";
+                Panel(450,130,770,70,Ink,15);Mid(463,132,743,65,instruction,29,game.LessonSolved?Mint:Lilac);
+                if(Button(528,212,296,64,demonstrating?"TRY IT":"WATCH",false,26)){StartEchoDrill(!demonstrating);return;}
+                if(Button(848,212,292,64,"LEAVE DRILL",false,26)){Show(Page.Home);return;}
+            }
+            if(FirstSplit || echoDrill){LinkMarker(RunnerGame.LessonA,true);LinkMarker(RunnerGame.LessonB,true);}
             if(game.Map.LinkDeck>=0){LinkMarker(game.Map.LinkA);LinkMarker(game.Map.LinkB);}
             var hudMatrix=GUI.matrix;
             GUI.matrix*=Matrix4x4.Translate(new Vector3(0,-extraY,0));

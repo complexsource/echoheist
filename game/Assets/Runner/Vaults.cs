@@ -14,6 +14,42 @@ namespace EchoHeist
         public Trap(int x, int deck, Hazard type) { X=x; Deck=deck; Type=type; }
     }
 
+    [Serializable] public sealed class LayoutEdit {
+        public string kind;
+        public int index,x;
+    }
+    [Serializable] public sealed class VaultLayout {
+        public LayoutEdit[] edits=Array.Empty<LayoutEdit>();
+        public void Apply(Vault map){
+            if(edits==null || edits.Length>32)throw new ArgumentException("Up to 32 edits are supported.");
+            var used=new HashSet<string>();
+            foreach(var edit in edits){
+                if(edit==null || edit.index<0 || edit.x<0 || edit.x>1672 || !used.Add(edit.kind+"-"+edit.index))
+                    throw new ArgumentException("Invalid or repeated edit.");
+                int i=edit.index,x=edit.x;
+                switch(edit.kind){
+                    case "crystal":
+                        if(i>=map.Gems.Count || !map.Deck[map.Gems[i].Floor].Covers(x))throw new ArgumentException("Crystal must touch its deck.");
+                        map.Gems[i]=new Gem(x,map.Gems[i].Floor);break;
+                    case "ladder":
+                        if(i>=map.Ladders.Count)throw new ArgumentException("Unknown ladder.");
+                        var l=map.Ladders[i];
+                        if(!map.Deck[l.Top].Covers(x)||!map.Deck[l.Bottom].Covers(x))throw new ArgumentException("Both ladder ends need support.");
+                        map.Ladders[i]=new Ladder(x,l.Top,l.Bottom);break;
+                    case "hazard":
+                        if(i>=map.Traps.Count || !map.Deck[map.Traps[i].Deck].Covers(x))throw new ArgumentException("Hazard must touch its deck.");
+                        var trap=map.Traps[i];map.Traps[i]=new Trap(x,trap.Deck,trap.Type);break;
+                    case "left": case "right":
+                        if(i>=map.Deck.Count || i==map.Lift || i==map.LeftFloor || i==map.RightFloor)throw new ArgumentException("Foundation and lift edges are fixed.");
+                        var d=map.Deck[i];float left=edit.kind=="left"?x:d.L,right=edit.kind=="right"?x:d.R;
+                        if(right-left<88)throw new ArgumentException("Platform is too narrow.");
+                        map.Deck[i]=new Floor(left,right,d.Y,d.Surface);break;
+                    default:throw new ArgumentException("Unknown layout element.");
+                }
+            }
+        }
+    }
+
     public sealed class Vault
     {
         public static readonly string[] Names={"Skyline Relay","Neon Junction","Central Station","Molten Vault","Frozen Circuit",

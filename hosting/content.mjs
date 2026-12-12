@@ -9,7 +9,7 @@ function clean(v,min,max){
   check(typeof v==='string' && v.trim().length>=min && v.length<=max && !/[<>\p{Cc}]/u.test(v),422);
   return v.trim();
 }
-function payload(input){
+function payload(input,rules){
   check(input && ['news','practice','hint'].includes(input.kind) && platforms.includes(input.platform),422);
   check(number(input.start,0,4102444800) && number(input.end,input.start+1,4102444800) && number(input.minBuild,24,999999),422);
   check(number(input.level,input.kind==='news'?0:1,input.kind==='news'?0:10),422);
@@ -19,7 +19,18 @@ function payload(input){
     check(locales.test(lang) && v && typeof v==='object',422);
     copy[lang]={title:clean(v.title,2,52),body:clean(v.body,3,220)};
   }
-  return {kind:input.kind,level:input.level,start:input.start,end:input.end,minBuild:input.minBuild,platform:input.platform,copy};
+  const result={kind:input.kind,level:input.level,start:input.start,end:input.end,minBuild:input.minBuild,platform:input.platform,copy};
+  if(input.layout){
+    check(input.kind==='practice' && Array.isArray(input.layout.edits) && input.layout.edits.length<=32,422);
+    const edits=input.layout.edits.map(e=>{
+      check(e && ['crystal','ladder','hazard','left','right'].includes(e.kind) && number(e.index,0,128) && number(e.x,0,1672),422);
+      return {kind:e.kind,index:e.index,x:e.x};
+    });
+    const proof=input.proof||'';check(typeof proof==='string' && proof.length<=12000,422);
+    const layout={edits};check(rules.Geometry(input.level,JSON.stringify(layout)),422);
+    Object.assign(result,{layout,proof,rules:rules.Version()});
+  }
+  return result;
 }
 export async function contentDesk(id){
   if(id)check(typeof id==='string'&&channels.test(id));
@@ -33,11 +44,11 @@ function conflicts(a,b){
   return a.kind!=='news' && a.kind===b.kind && a.level===b.level && a.start<b.end && b.start<a.end &&
     (a.platform==='all'||b.platform==='all'||a.platform===b.platform);
 }
-export async function editContent(body,operator){
+export async function editContent(body,operator,rules){
   const {id,action,revision,live,reason}=body||{};
   check(typeof id==='string' && channels.test(id) && ['draft','publish','withdraw'].includes(action));
   check(number(revision,0,1000000) && (live===null || number(live,1,revision)));
-  const note=clean(reason,3,140),draft=action==='draft'?payload(body.payload):null;
+  const note=clean(reason,3,140),draft=action==='draft'?payload(body.payload,rules):null;
   // All content publications share this single transactional lock. An overlapping
   // schedule cannot pass validation in a second editor's transaction.
   return transaction(async q=>{
@@ -60,6 +71,7 @@ export async function editContent(body,operator){
       check(number(target,1,revision) && target!==live,409);
       const [r]=await q('SELECT payload FROM content_revisions WHERE channel=? AND revision=?',[id,target]);check(r,404);
       const selected=JSON.parse(r.payload);check(selected.end>now(),422);
+      if(selected.layout)check(selected.rules===rules.Version() && rules.FieldReplay(selected.level,JSON.stringify(selected.layout),selected.proof,false),422);
       const others=await q('SELECT r.payload FROM content_channels c JOIN content_revisions r ON r.channel=c.id AND r.revision=c.live WHERE c.id<>?',[id]);
       check(!others.some(x=>conflicts(selected,JSON.parse(x.payload))),409);
       await q('UPDATE content_channels SET live=?,changed=? WHERE id=?',[target,now(),id]);
@@ -79,7 +91,7 @@ export function contentRoutes(limit){
       const p=JSON.parse(row.payload);
       if(at<p.start||at>=p.end||build<p.minBuild||!['all',platform].includes(p.platform))continue;
       const copy=p.copy[locale]||p.copy[locale.split('-')[0]]||p.copy.en;
-      items.push({id:row.id,revision:row.revision,kind:p.kind,level:p.level,start:p.start,end:p.end,...copy});
+      items.push({id:row.id,revision:row.revision,kind:p.kind,level:p.level,start:p.start,end:p.end,layout:p.layout,rules:p.rules,...copy});
     }
     res.json({at,items});
   });
