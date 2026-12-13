@@ -732,6 +732,24 @@ with sync_playwright() as p:
             action(220,498,"GET","friends")
             action(1100,379,"POST","friend")
             assert api("GET","friends")["rows"][0]["id"]==other["id"]
+            with page.expect_response(lambda r:r.url==url+'api/duel',timeout=12000) as join:
+                tap(1187,379,15)
+            first=join.value
+            assert first.ok and first.json()['waiting'],first.status
+            room=first.json()['room']
+            level=first.request.post_data_json['level']
+            peer_heat=dict(id=me['id'],action='join',level=level)
+            rival=api('POST','duel',peer_heat,peer)
+            assert rival['room']==room and 0<rival['delay']<=6000
+            expect("s.page===2",15000)
+            page.wait_for_timeout(480);capture("live-race-countdown")
+            assert state()['lives']==3
+            api('POST','duel',{**peer_heat,'action':'poll','room':room,'count':2},peer)
+            page.wait_for_timeout(6700);capture("live-race-progress")
+            assert state()['page']==2 and state()['level']==level
+            tap(1590,64,3);tap(1135,747,0,1000)
+            tap(224,848,15,800);action(220,498,"GET","friends")
+            print("PASS Unity live friend race countdown, peer activity, normal lives and clean exit")
             tap(700,377,15);tap(730,511,15)
             capture("safety-report")
             action(720,480,"POST","report")

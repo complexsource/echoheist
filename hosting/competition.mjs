@@ -3,7 +3,7 @@ import {verifiedRewards} from './rewards.mjs';
 import { Router } from 'express';
 import {notice,sharingRoutes,requireSocial} from './sharing.mjs';
 import {canInteract,safetyRoutes} from './safety.mjs';
-import { check, now, query, today, transaction } from './db.mjs';
+import { check, key, now, query, today, transaction } from './db.mjs';
 
 const validId=id=>typeof id==='string' && /^[0-9A-F]{16}$/.test(id);
 const integer=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
@@ -46,6 +46,62 @@ export function competition(rules) {
   const api=Router(),version=rules.Version();
   api.use(sharingRoutes());
   api.use(safetyRoutes());
+  // Ephemeral two-person heats. The clock and finished replay live on the server.
+  // Telemetry during the run is cosmetic and never enters scores or the wallet.
+  api.post('/duel',async(req,res)=>{
+    check(req.tournamentAccess,403);
+    const id=req.player,{id:other,action,level,room,count,tape}=req.body||{};
+    check(validId(other)&&id!==other&&integer(level,1,10)&&['join','poll','leave','finish'].includes(action));
+    const [a,b]=[id,other].sort(),side=id===a?'a':'b',peer=id===a?'b':'a';
+    let duration=0;
+    if(action==='finish'){
+      check(typeof tape==='string'&&tape.length>0&&tape.length<=86400);
+      const verified=rules.Verify(level,1,'campaign',today(),tape);
+      check(verified,422);duration=Number(verified.split('|')[1]);
+    }
+    const state=await transaction(async q=>{
+      check((await q('SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE',[a,b])).length===2,403);
+      await canInteract(q,id,other);
+      await shared(q,id,other,req.tournamentAudience);
+      check((await q('SELECT a FROM friends WHERE confirmed=1 AND '+friends+' FOR UPDATE',pair(id,other))).length,403);
+      let [match]=await q('SELECT * FROM friend_duels WHERE a=? AND b=? FOR UPDATE',[a,b]);
+      if(action==='join'&&(!match||match.expires<=now()||match.version!==version)){
+        await q('DELETE FROM friend_duels WHERE a=? AND b=?',[a,b]);
+        const [pending]=await q('SELECT COUNT(*) n FROM friend_duels WHERE (a=? OR b=?) AND expires>? AND starts=0',[id,id,now()]);
+        check(pending.n<3,429);
+        await q('INSERT INTO friend_duels(a,b,room,host,level,starts,expires,version) VALUES (?,?,?,?,?,0,?,?)',[a,b,key(8),id,level,now()+45,version]);
+        [match]=await q('SELECT * FROM friend_duels WHERE a=? AND b=?',[a,b]);
+      }
+      check(match&&match.expires>now()&&match.level===level&&match.version===version,409);
+      if(action==='join'){
+        check(!match.starts,409);
+        if(match.host!==id){
+          match.starts=Date.now()+6000;match.expires=now()+306;
+          await q('UPDATE friend_duels SET starts=?,expires=? WHERE a=? AND b=?',[match.starts,match.expires,a,b]);
+        }
+      }else{
+        check(match.room===room,409);
+        if(action==='leave'){
+          if(!match[side+'_time'])await q('DELETE FROM friend_duels WHERE a=? AND b=?',[a,b]);
+          return {};
+        }
+        if(action==='finish'){
+          check(match.starts>0 && Date.now()-match.starts+150>=duration,422);
+          if(!match[side+'_time']){
+            match[side+'_time']=Math.max(duration,Date.now()-match.starts);
+            await q('UPDATE friend_duels SET '+side+'_time=? WHERE a=? AND b=?',[match[side+'_time'],a,b]);
+          }
+          if(match[peer+'_time'])await q('UPDATE friend_duels SET expires=LEAST(expires,?) WHERE a=? AND b=?',[now()+12,a,b]);
+        }else if(match.starts && Date.now()>=match.starts && !match[side+'_time']){
+          check(integer(count,0,80));
+          await q('UPDATE friend_duels SET '+side+'_count=? WHERE a=? AND b=?',[count,a,b]);
+        }
+      }
+      return {room:match.room,waiting:!match.starts,delay:match.starts?Math.max(0,match.starts-Date.now()):0,
+        remaining:match.expires-now(),peer:match[peer+'_count'],theirs:match[peer+'_time'],mine:match[side+'_time']};
+    });
+    res.json(state);
+  });
   api.post('/friend',async(req,res)=>{
     const id=req.player,other=String(req.body?.id||'').toUpperCase(),action=req.body?.action;
     check(id!==other&&validId(other));
@@ -54,6 +110,7 @@ export function competition(rules) {
       check(players.length===2);
       if(action!=='remove'){await canInteract(q,id,other);await shared(q,id,other,req.audience);}
       if(action==='remove'){
+        await q('DELETE FROM friend_duels WHERE '+friends,pair(id,other));
         await q('DELETE FROM friends WHERE '+friends,pair(id,other));
         await q('DELETE FROM challenges WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)',pair(id,other));
       }else if(action==='accept'){

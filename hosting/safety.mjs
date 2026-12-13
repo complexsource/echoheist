@@ -26,6 +26,7 @@ export function safetyRoutes(){
       await lockPlayers(q,a,b);
       if(!block){await q('DELETE FROM player_blocks WHERE owner=? AND blocked=?',[a,b]);return;}
       await q('INSERT IGNORE INTO player_blocks(owner,blocked,created) VALUES(?,?,?)',[a,b,now()]);
+      await q('DELETE FROM friend_duels WHERE (a=? AND b=?) OR (a=? AND b=?)',[a,b,b,a]);
       await q('DELETE FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)',[a,b,b,a]);
       await q('DELETE FROM challenges WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)',[a,b,b,a]);
     });

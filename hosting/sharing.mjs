@@ -22,6 +22,7 @@ export async function setSharing(q,id,body){
     check(body.revision===prior.revision && body.notice===notice,409);
   }
   if(!social){
+    await q('DELETE FROM friend_duels WHERE a=? OR b=?',[id,id]);
     await q('DELETE FROM challenges WHERE sender=? OR recipient=?',[id,id]);
     await q('DELETE FROM friends WHERE a=? OR b=?',[id,id]);
   }

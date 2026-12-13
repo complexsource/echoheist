@@ -5,6 +5,9 @@ export function Health({data,Table}){
  {data.alerts.length?data.alerts.map(a=><p key={a.area}><strong>{a.area}</strong> · {a.reason}</p>):<p>No alert thresholds crossed in the last hour.</p>}</section>
  <section className="panel"><h2>Traffic window</h2><p>{new Date(data.since*1000).toLocaleTimeString()} – {new Date(data.at*1000).toLocaleTimeString()}</p>
  <small>Server errors and requests taking at least one second are counted independently.</small></section></div>
+ <section className="panel"><h2>Live friend races</h2>
+ <p><strong>{data.duels.rooms-data.duels.waiting-data.duels.finished}</strong> racing · <strong>{data.duels.waiting}</strong> waiting for a friend · <strong>{data.duels.finished}</strong> showing results</p>
+ <small>Open rooms at the last refresh. An invitation expires after 45 seconds. A race lasts up to five minutes.</small></section>
  <section className="panel"><h2>Service response times</h2><Table titles={['Service','Requests','Server errors','Rejected','Over 1s','Average','Peak']}>{data.rows.map(r=><tr key={r.area}><td>{r.area}</td><td>{r.requests}</td><td>{r.errors}</td><td>{r.rejected}</td><td>{r.slow}</td><td>{r.mean} ms</td><td>{r.peak} ms</td></tr>)}</Table></section>
  <section className="panel"><h2>Game reliability · last 24 hours</h2>
  <p>Optional gameplay reports. Interrupted sessions ended without a normal pause or exit. Closing a tab or losing power can cause this too.</p>

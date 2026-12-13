@@ -73,6 +73,11 @@ namespace EchoHeist
             Box(x,y,w,h,hot?RGB(0xffdf8a):Color.Lerp(Line,Ice,press),curve);
             Panel(x+2,y+2,w-4,h-4,hot?Color.Lerp(Gold,White,press*.56f):Color.Lerp(RGB(0x10203b),Slate,press),curve-2);
             float pad=symbol<0?0:Min(61,h*.59f);
+            string translated=title==activeCallsign?title:Nav(title);
+            if(translated!=title){
+                title=translated;
+                size=Min(size,Max(18,FloorToInt(size*(w-pad-22)/Max(1,LabelWidth(title,size)))));
+            }
             if(symbol>=0){
                 float tw=Min(w-pad-15,LabelWidth(title,size));
                 Mark(symbol,title.Length==0?x+w*.5f:x+w*.5f-tw*.5f-pad*.5f,y+h*.5f,
@@ -185,8 +190,8 @@ namespace EchoHeist
         {
             int id=page==Page.Levels?4:page==Page.Daily?5:page==Page.Contracts?9:page==Page.Medals?18:page==Page.Records?6:page==Page.Collection?8:page==Page.Finale?13:page==Page.Controls?17:7;
             Panel(88,51,90,90,Slate,24);Mark(id,133,96,31,Mint);
-            Text(206,40,1118,103,name,75,White);
-            Text(91,153,1492,48,info,30,Grey,false,true);
+            Text(206,40,1118,103,Nav(name),75,White);
+            Text(91,153,1492,48,Nav(info),30,Grey,false,true);
             if(Button(1355,61,222,84,"BACK")){Show(destination);return true;}return false;
         }
         void Levels()
@@ -248,7 +253,7 @@ namespace EchoHeist
                 int x=88+(i%2)*762,y=220+(i/2)*100;
                 Panel(x,y,731,86,Dim(Slate,.92f),19);
                 Mark(i==0?22:i==1?23:i==2?9:i==3?17:i==4?0:i==5?30:i==6?1:2,x+44,y+43,23,on?Mint:Grey);
-                Text(x+89,y,485,86,t,32,White,false,true);
+                Text(x+89,y,485,86,Nav(t),32,White,false,true);
                 Box(x+598,y+17,104,52,on?Mint:Line,26);
                 Dot(x+(on?675:625),y+43,20,on?Ink:White);
                 if(on)Mark(24,x+625,y+43,14,Ink);

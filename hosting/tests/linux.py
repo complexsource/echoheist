@@ -201,6 +201,7 @@ done'''
     docker('cp',str(root/'hosting/tests/access.mjs'),app+':/app/test-access.mjs')
     print(docker('exec',app,'node','test-access.mjs'),flush=True)
     docker('cp',str(root/'hosting/tests/region.mjs'),app+':/app/test-region.mjs')
+    docker('cp',str(tapes/'2.tape'),app+':/app/duel.tape')
     print(docker('exec',app,'node','test-region.mjs'),flush=True)
     print('PASS C# vs WASM score/time parity, rejection, deduplication and isolated database restore')
     print('PASS Linux package, HTTPS proxy checks, admin session, all 10 verified levels in %.2f seconds'%(time.perf_counter()-start))

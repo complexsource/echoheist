@@ -28,12 +28,13 @@ namespace EchoHeist
         void Club(){
             if(Header("CREW",busy?"Connecting...":!OnlineAllowed?(banner!=""?banner:"Offline guest    /    Progress stays on this device."):clash?"Two saves found. Open Account to choose which progress to keep.":banner!=""?banner:
                 Ready?(IsLocal?"Local server":"Connected")+"    /    "+me.name+"    /    "+me.id:Joined?"Offline    /    Progress will sync when you reconnect":"Play offline or join a crew to back up your progress.",Page.Home))return;
+            if(heat!=null){HeatPanel();return;}
             Panel(88,222,322,666,Dim(Slate,.96f),28);
             for(int i=0;i<6;i++){
                 int y=246+i*104;
                 if(section==i){Box(102,y,293,89,Line,18);Box(102,y+18,5,53,Mint,2);}
                 Mark(i==0?5:i==1?6:i==2?18:i==3?3:i==4?8:17,151,y+45,24,section==i?Mint:Grey);
-                Text(199,y,188,89,Panels[i],34,section==i?White:Grey);
+                Text(199,y,188,89,Nav(Panels[i]),34,section==i?White:Grey);
                 if(Hit(102,y,293,89)){ChangeTab(i);return;}
             }
             if(safety!=SafetyView.Closed && Ready)SafetyPanel();
@@ -329,6 +330,12 @@ namespace EchoHeist
                 }
                 if(people){
                     if(row.status=="sent")Mid(945,y,324,99,"INVITED",31,Grey);
+                    else if(row.status=="friend" && CanEnterEvents){
+                        if(Button(942,y+14,162,71,"GHOST",false,27)&&!busy)Social("send",row.id);
+                        if(Button(1112,y+14,160,71,"LIVE",true,28)&&!busy){
+                            heat=new Heat{id=row.id,level=filterVault};opponent=row.name;nextHeat=0;retries=0;return;
+                        }
+                    }
                     else if(Button(942,y+14,330,71,row.status=="invite"?"ACCEPT":"CHALLENGE",true,29)&&!busy)Social(row.status=="invite"?"accept":"send",row.id);
                     if(Button(1291,y+14,260,71,row.status=="invite"?"DECLINE":"REMOVE",false,29)&&!busy)Social("remove",row.id);
                 }else{

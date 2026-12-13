@@ -1,6 +1,6 @@
 import {now,query} from './db.mjs';
 
-const areas=new Map([['google','sign-in'],['registration','registration'],['email','sign-in'],['save','cloud save'],['race','replays'],['tournaments','tournaments'],['wallet','wallet'],['content','content'],['measurement','measurement']]);
+const areas=new Map([['google','sign-in'],['registration','registration'],['email','sign-in'],['save','cloud save'],['race','replays'],['duel','friend races'],['tournaments','tournaments'],['wallet','wallet'],['content','content'],['measurement','measurement']]);
 const buckets=new Map();
 let writing=null;
 function merge(map,row){
@@ -46,5 +46,8 @@ export async function healthDesk(){
     SUM(kind='exception') exceptions,SUM(kind='interrupted') interrupted,MAX(occurred) recent
     FROM gameplay_events WHERE occurred>=? AND kind IN ('exception','interrupted')
     GROUP BY platform,build ORDER BY recent DESC LIMIT 30`,[now()-86400]);
-  return {since,at:now(),rows,alerts,faults};
+  const [duels]=await query(`SELECT COUNT(*) rooms,COUNT(IF(starts=0,1,NULL)) waiting,
+    COUNT(IF(starts>0 AND a_time>0 AND b_time>0,1,NULL)) finished
+    FROM friend_duels WHERE expires>?`,[now()]);
+  return {since,at:now(),rows,alerts,faults,duels};
 }

@@ -62,7 +62,7 @@ export function releaseGuard(origin) {
       if(registeredGuest || !googleSavesOpen() || !registrationOpen() || process.env.ECHO_ELIGIBILITY_RELEASE!=='profile-v1')
         return res.status(403).json({error:'private_account'});
       // Preserve the private Google save if a regional grant expires or is revoked.
-      if(!/^\/api\/(?:privacy|friends?|challenges?|ghost|board|race|checkin|tournaments|report|block|safety|reports|blocks)(?:\/|$)/i.test(path))
+      if(!/^\/api\/(?:privacy|duel|friends?|challenges?|ghost|board|race|checkin|tournaments|report|block|safety|reports|blocks)(?:\/|$)/i.test(path))
         return res.status(403).json({error:'private_account'});
     }
     const current=await policy(),p=sandbox?current:effective(current);
@@ -81,7 +81,7 @@ export function releaseGuard(origin) {
       req.tournamentAccess=!!social && !!events;
       if(req.tournamentAccess && !sandbox)req.tournamentAudience=socialAudience({...p,rules:Object.fromEntries(Object.entries(p.rules).filter(([,r])=>r.events))});
       if(!social && /^\/privacy\/?$/i.test(req.path) && (req.body?.social || req.body?.rankings))return res.sendStatus(403);
-      if(/^\/(?:friends?|challenges?|ghost|board)(?:\/|$)/i.test(req.path)){
+      if(/^\/(?:duel|friends?|challenges?|ghost|board)(?:\/|$)/i.test(req.path)){
         if(!social)return res.sendStatus(403);
         if(!sandbox)req.audience=socialAudience(p);
       }

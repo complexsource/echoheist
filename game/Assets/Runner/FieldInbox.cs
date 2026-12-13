@@ -25,7 +25,10 @@ namespace EchoHeist {
         static long UtcSeconds()=>DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         static bool VisibleDispatch(Dispatch item,long now)=>item!=null && item.start<=now && item.end>now && item.revision>0;
         void InitDispatches(){
+            deviceLanguage=Application.systemLanguage;
             var culture=CultureInfo.CurrentUICulture.Name;
+            if(deviceLanguage==SystemLanguage.French && !culture.StartsWith("fr"))culture="fr";
+            if(deviceLanguage==SystemLanguage.Spanish && !culture.StartsWith("es"))culture="es";
             dispatchLocale=string.IsNullOrEmpty(culture)?"en":culture;
             if(!System.Text.RegularExpressions.Regex.IsMatch(dispatchLocale,"^[a-z]{2,3}(-[A-Z]{2})?$"))dispatchLocale=CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
             dispatchPlatform=Application.platform==RuntimePlatform.WebGLPlayer?"web":Application.platform==RuntimePlatform.IPhonePlayer?"ios":
