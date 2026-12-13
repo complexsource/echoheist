@@ -1,5 +1,6 @@
 """Drive the bundled dashboard through the same loopback proxy as the staging API."""
 import os
+import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -52,6 +53,56 @@ def exercise_ui(req, origin, key):
             except Exception:
                 print("Dashboard diagnostic",engine,errors,page.locator("body").inner_text()[:165],flush=True)
                 raise
+            # Navigate all sections using both the rail and the native mobile selector.
+            sections={"Overview":"overview","Gameplay analytics":"analytics","Content studio":"content","Coins & rewards":"economy",
+                      "Tournaments":"tournaments","Service health":"service-health","Rankings":"board","Players":"players",
+                      "Reports":"reports","Activity log":"audit","Launch policy":"launch"}
+            for title,value in sections.items():
+                page.set_viewport_size({"width":1440,"height":820})
+                button(title).click()
+                expect(page.get_by_role("heading",name=title,exact=True,level=1)).to_be_visible()
+                page.wait_for_function("!document.querySelector('header button[disabled]')")
+                for width in (1440,1180,820,768,390,320):
+                    page.set_viewport_size({"width":width,"height":820})
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),(engine,title,width)
+                    if width<=800:expect(page.get_by_label("Dashboard section")).to_have_value(value)
+                    if value=="content":
+                        library=page.locator(".studio .content-index").bounding_box()
+                        form=page.locator(".studio-form").bounding_box()
+                        assert form["y"]>=library["y"]+library["height"] and form["width"]>=library["width"]*.8,(engine,width)
+                        if width in (1180,390):page.screenshot(path=out/f"studio-review-{engine}-{width}.png")
+            code,body,_=req("POST","/api/guest",{})
+            assert code==200,code
+            player_id=json.loads(body)["id"]
+            page.get_by_label("Dashboard section").select_option("players")
+            page.get_by_label("Search players").fill(player_id)
+            page.get_by_role("button",name=player_id,exact=False).click()
+            dialog=page.get_by_role("dialog")
+            expect(dialog.get_by_text("Account details",exact=True)).to_be_visible()
+            assert dialog.evaluate("d=>d.scrollWidth<=d.clientWidth+1")
+            dialog.get_by_role("button",name="View private details").click()
+            expect(dialog.get_by_text("Registered email",exact=True)).to_be_visible()
+            dialog.get_by_role("button",name="Edit profile").click()
+            dialog.get_by_label("Game username",exact=True).fill("Review Runner")
+            dialog.get_by_label("Reason for account action").select_option("Profile correction")
+            dialog.get_by_role("button",name="Save profile").click()
+            expect(dialog.get_by_text("Profile updated.",exact=True)).to_be_visible()
+            for action,reason in (("Suspend account","Player request"),("Reactivate account","Review completed")):
+                dialog.get_by_role("button",name=action,exact=True).click()
+                dialog.get_by_label("Reason for account action").select_option(reason)
+                dialog.get_by_role("button",name="Confirm "+action.lower()).click()
+                expect(dialog.get_by_role("button",name="Reactivate account" if action.startswith("Suspend") else "Suspend account",exact=True)).to_be_visible()
+            dialog.get_by_role("button",name="Permanently delete",exact=True).click()
+            dialog.get_by_label("Reason for account action").select_option("Test account cleanup")
+            expect(dialog.get_by_role("button",name="Confirm permanently delete")).to_be_disabled()
+            dialog.get_by_role("button",name="Cancel",exact=True).click()
+            dialog.get_by_role("button",name="Permanently delete",exact=True).click()
+            dialog.get_by_label("Type the player ID to confirm").fill(player_id)
+            dialog.get_by_label("Reason for account action").select_option("Test account cleanup")
+            dialog.get_by_role("button",name="Confirm permanently delete").click()
+            expect(dialog).to_have_count(0)
+            expect(page.get_by_text("Player account permanently deleted.",exact=True)).to_be_visible()
+            page.set_viewport_size({"width":1320,"height":920})
             for tab,heading in (("Gameplay analytics","Returning players"),("Content studio","Content library"),("Coins & rewards","Achievement rewards"),("Tournaments","Event calendar"),("Service health","Service response times")):
                 button(tab).click()
                 expect(page.get_by_role("heading",name=heading,exact=True)).to_be_visible()
@@ -68,7 +119,7 @@ def exercise_ui(req, origin, key):
             page.get_by_label('Vault',exact=True).select_option('2')
             page.get_by_label('Map measure').select_option('links')
             page.get_by_label('Inspect a deck').select_option('-1')
-            expect(page.get_by_text('Airborne ·',exact=False).last).to_be_visible()
+            expect(page.get_by_text('Airborne Â·',exact=False).last).to_be_visible()
             button("Content studio").click()
             page.get_by_label("Content type",exact=True).select_option("practice")
             page.get_by_label("Customize this layout").check()

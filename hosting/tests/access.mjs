@@ -356,6 +356,47 @@ const directAuth={Authorization:'Bearer '+direct.token};
 await call('/api/registration/complete',204,{age:32,username:'SkyAgent',fullName:'Edited',email:'changed@example.invalid'},directAuth);
 const created=(await call('/api/registration/lookup',200,{},directAuth)).json();
 assert.equal(created.fullName,'Verified Courier');assert.equal(created.email,'fixture@example.invalid');assert.equal(created.age,32);
+// A disposable guest exercises identity access, repair, session invalidation and erasure.
+address=169;
+{
+  const guestKey=bytes(32),guestBody={guestKey,age:31,username:'OpsLifecycle',fullName:'Fixture Player'};
+  const member=(await call('/api/registration/guest',200,guestBody)).json(),id=member.id;
+  const playerUrl='/admin/data/player?id='+id,who='/admin/data/player-identity',change='/admin/data/player-change';
+  const mutate=(action,revision,more={})=>({id,action,revision,reason:'Player request',...more});
+  const detail=async()=>(await call(playerUrl,200,null,adminHeaders)).json();
+  const identity=async()=>(await call(who,200,{id},adminHeaders)).json();
+  const guestHeader={Authorization:'Bearer '+member.token};
+  const first=await detail();
+  assert(first.account.authenticated>0 && first.account.accountType==='Guest'&&!first.account.suspended);
+  assert(!JSON.stringify(first).includes(guestBody.fullName));
+  assert.equal((await identity()).age,31);
+  assert.equal((await call(who,200,{id:direct.id},adminHeaders)).json().email,created.email);
+  await call(change,403,mutate('suspend',0),{Cookie:adminHeaders.Cookie});
+  await call(change,409,mutate('edit',0,{username:'SkyAgent'}),adminHeaders);
+  await call(change,422,mutate('edit',0,{username:'OpsLifecycle',fullName:null}),adminHeaders);
+  await call(change,204,mutate('edit',0,{username:'OpsRenamed',fullName:'Updated Player'}),adminHeaders);
+  assert.equal((await identity()).fullName,'Updated Player');
+  await call(change,409,mutate('suspend',0),adminHeaders);
+  await call(change,204,mutate('suspend',1),adminHeaders);
+  assert((await detail()).account.suspended);
+  const filtered=(await call('/admin/data/players?type=Guest&status=suspended&q=OpsRenamed',200,null,adminHeaders)).json();
+  assert.deepEqual(filtered.rows.map(p=>p.id),[id]);
+  await call('/api/registration/guest',403,{guestKey});
+  assert.equal((await query('SELECT COUNT(*) n FROM sessions WHERE id=?',[id]))[0].n,0);
+  await call(change,204,mutate('reactivate',2),adminHeaders);
+  const back=(await call('/api/registration/guest',200,{guestKey})).json();
+  assert.equal(back.id,id);
+  await call('/api/save',204,savedProfile,{Authorization:'Bearer '+back.token,'If-Match':'0'},'PUT');
+  assert.equal((await detail()).progress.unlocked,savedProfile.Unlocked);
+  await call(change,422,mutate('delete',3,{confirmId:direct.id}),adminHeaders);
+  await call(change,204,mutate('delete',3,{confirmId:id}),adminHeaders);
+  await call(playerUrl,404,null,adminHeaders);
+  for(const [table,col] of [['players','id'],['sessions','id'],['player_registration','player_id'],['player_control','player']])
+    assert.equal((await query('SELECT COUNT(*) n FROM '+table+' WHERE '+col+'=?',[id]))[0].n,0);
+  assert((await query("SELECT seq FROM player_account_audit WHERE player IS NULL AND action='Delete account'")).length);
+  assert.equal((await call(who,200,{id:direct.id},adminHeaders)).json().email,created.email);
+  console.log('PASS restricted profile details, legacy-safe timestamps, filters, edits, duplicate prevention, suspend/restore, typed deletion and anonymised history');
+}
 address=106;
 const unnamed=(await call('/api/google/finish',200,await browserTicket('missing-name','web',false,{name:''}))).json();
 const unnamedAuth={Authorization:'Bearer '+unnamed.token};

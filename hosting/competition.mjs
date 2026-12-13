@@ -30,6 +30,7 @@ export async function board(rules,params,id,audience=internal,recordVersion=rule
   terms.push('EXISTS(SELECT 1 FROM player_sharing c WHERE c.id=s.id AND c.notice=? AND c.rankings=1)');
   args.push(notice);
   terms.push(audience.sql);args.push(...audience.args);
+  terms.push('NOT EXISTS(SELECT 1 FROM player_control c WHERE c.player=s.id AND c.suspended=1)');
   if(id){terms.push('NOT EXISTS(SELECT 1 FROM player_blocks x WHERE (x.owner=? AND x.blocked=s.id) OR (x.owner=s.id AND x.blocked=?))');args.push(id,id);}
   if(crew==='true'){
     terms.push('(s.id=? OR EXISTS(SELECT 1 FROM friends WHERE confirmed=1 AND ((a=? AND b=s.id) OR (b=? AND a=s.id))))');

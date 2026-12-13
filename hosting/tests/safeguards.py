@@ -141,6 +141,8 @@ def exercise(req, headers, account, auth, docker, app, key):
     assert public("POST",login,creds,hdr)[0]==401
     analyst={"Cookie":out["Set-Cookie"].split(";")[0]}
     assert public("GET","/admin/data/overview",headers=analyst)[0]==200
+    for path in ("player-change","player-identity"):
+        assert public("POST","/admin/data/"+path,{"id":a},{**analyst,**hdr})[0]==403
     for path in ["players","reports","audit","launch","LAUNCH/","Reports/","unlisted"]:
         assert public("GET","/admin/data/"+path,headers=analyst)[0]==403
 

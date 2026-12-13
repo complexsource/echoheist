@@ -1,0 +1,74 @@
+import React,{useState} from 'react';
+
+const badges=['First extraction','Clean getaway','Chain reaction','Misdirection','Quick hands','Against the clock','Master thief','Perfect score','Twin signal','Collector','Full manifest','Silent route','Ghost story','Diversion','Against the odds','Grounded','Under par','No shortcuts','Overtime','Seven mornings','Relay crew','Last light','Master of disguise','Perfect ten'];
+const modes=['Relaxed','Normal','Expert'];
+const actions={edit:'Edit profile',suspend:'Suspend account',reactivate:'Reactivate account',delete:'Permanently delete'};
+const reasons=['Player request','Profile correction','Policy violation','Review completed','Test account cleanup'];
+
+export function AccountControls({data,manage,request,expire,refresh,removed,stamp}){
+  const {player,account}=data;
+  const [identity,showIdentity]=useState(null),[action,choose]=useState(''),[reason,setReason]=useState('');
+  const [username,setUsername]=useState(''),[fullName,setName]=useState(''),[confirmId,confirm]=useState('');
+  const [busy,wait]=useState(false),[error,fail]=useState(''),[message,notify]=useState('');
+  function begin(next){
+    choose(next);setReason('');confirm('');fail('');notify('');
+    setUsername(player.name);setName(identity?.fullName||'');
+  }
+  async function reveal(){
+    wait(true);fail('');
+    try{showIdentity(await request('player-identity',{id:player.id}));}
+    catch(e){if(e.status===401)expire();else fail(e.message);}
+    finally{wait(false);}
+  }
+  async function save(e){
+    e.preventDefault();if(busy)return;wait(true);fail('');
+    try{
+      await request('player-change',{id:player.id,action,reason,revision:account.revision,
+        ...(action==='edit'?{username:username.trim(),...(identity&&player.registered?{fullName:fullName.trim()}:{})}:{}),
+        ...(action==='delete'?{confirmId}: {})});
+      if(action==='delete'){removed();return;}
+      if(action==='edit'&&identity)showIdentity({...identity,fullName:fullName.trim()});
+      choose('');notify(action==='edit'?'Profile updated.':action==='suspend'?'Account suspended. Existing sessions were closed.':'Account reactivated.');
+      await refresh();
+    }catch(e){
+      if(e.status===401)expire();
+      else if(e.status===409){fail('The username is in use or the account changed. Review the current profile and try again.');await refresh();}
+      else fail(e.message);
+    }finally{wait(false);}
+  }
+  return <section className="account-section"><h3>Account details</h3>
+    <dl className="facts">{[['Player ID',player.id],['Game username',player.name],['Account type',account.accountType],
+      ['Account status',account.suspended?'Suspended':'Active'],['Registered',stamp(player.created)],
+      ['Last sign-in',account.authenticated?stamp(account.authenticated):'No recorded sign-in'],['Last active',stamp(player.lastSeen)]]
+      .map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    {manage&&<>{identity?<><dl className="facts private-facts">{[['Full name',identity.fullName],['Registered email',identity.email],[identity.ageAtRegistration?'Age at registration':'Age',identity.age]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v??'Not recorded'}</dd></div>)}</dl>
+      <button disabled={busy||!!action} onClick={()=>showIdentity(null)}>Hide private details</button></>:
+      <button disabled={busy||!!action} onClick={reveal}>View private details</button>}
+      <div className="account-actions">{['edit',account.suspended?'reactivate':'suspend','delete'].map(k=><button className={k==='delete'?'danger':''} key={k} disabled={busy||!!action} onClick={()=>begin(k)}>{actions[k]}</button>)}</div></>}
+    {action&&<form className="action-form" onSubmit={save}><h4>{actions[action]}</h4>
+      {action==='edit'&&<><label>Game username<input autoFocus required minLength="3" maxLength={player.registered?20:16} pattern={player.registered?'[A-Za-z][A-Za-z0-9_]{2,19}':undefined} value={username} onChange={e=>setUsername(e.target.value)}/></label>
+        {!!player.registered&&(identity?<label>Full name<input required maxLength="80" value={fullName} onChange={e=>setName(e.target.value)}/></label>:<p>To edit the full name, cancel and select View private details first.</p>)}</>}
+      {action==='suspend'&&<p>Current sessions will close. The player can sign in again after reactivation. Their progress and rewards are kept.</p>}
+      {action==='reactivate'&&<p>The player can sign in again using their existing account.</p>}
+      {action==='delete'&&<><p>This permanently removes this account’s private profile, sign-ins, cloud save, scores, coins, rewards, entries, social links and linked gameplay history. Staff audit and safety records retain anonymised entries. Offline copies on devices and existing backups follow their own lifecycle.</p>
+        <label>Type the player ID to confirm<input autoFocus required autoComplete="off" spellCheck="false" value={confirmId} onChange={e=>confirm(e.target.value)}/></label></>}
+      <label>Reason for account action<select required value={reason} onChange={e=>setReason(e.target.value)}><option value="">Select a reason</option>{reasons.map(r=><option key={r}>{r}</option>)}</select></label>
+      <div className="quick-actions"><button type="button" disabled={busy} onClick={()=>begin('')}>Cancel</button><button className={action==='delete'?'danger-solid':'primary'} disabled={busy||!reason||(action==='delete'&&confirmId!==player.id)}>{busy?'Saving…':action==='edit'?'Save profile':'Confirm '+actions[action].toLowerCase()}</button></div>
+    </form>}
+    {error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
+  </section>;
+}
+
+export function PlayerProgress({data,Table,stamp}){
+  const {progress,records,events,wallet}=data;
+  const awards=progress?badges.filter((_,i)=>(progress.medals&(1<<i))!==0):[];
+  const titles=wallet.items.filter(t=>t.owned).map(t=>t.title);
+  return <section className="account-section"><h3>Campaign and rewards</h3>
+    {progress?<><dl className="facts">{[['Vaults unlocked',progress.unlocked],['Total clears',progress.clears],['Clean clears',progress.clean],['Stars',progress.stars.reduce((a,b)=>a+b,0)]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v??0}</dd></div>)}</dl>
+      <p>Completed vaults · {progress.stars.map((stars,i)=>(stars>0||(progress.wins&(1<<i)))?String(i+1):null).filter(Boolean).join(', ')||'None recorded'}</p>
+      <p>Achievements · {awards.join(', ')||'None earned'}</p></>:<p>No cloud campaign save yet.</p>}
+    <p>Owned callsigns · {titles.join(', ')||'None earned'}</p>
+    <h3>Verified campaign records</h3><Table titles={['Vault','Difficulty','Score','Time','Board rank']}>{records.map(r=><tr key={r.level+'-'+r.mode}><td>{r.level}</td><td>{modes[r.mode]}</td><td>{r.points}</td><td>{(r.ms/1000).toFixed(3)} s</td><td>{r.position?'#'+r.position:'Unlisted'}</td></tr>)}</Table>
+    <h3>Recent tournaments</h3><Table titles={['Event','Joined','Status','Score','Place']}>{events.map(e=><tr key={e.id}><td>{e.title}</td><td>{stamp(e.joined)}</td><td>{e.excluded?'Excluded':e.status}</td><td>{e.points??'—'}</td><td>{e.place??'—'}</td></tr>)}</Table>
+  </section>;
+}

@@ -33,7 +33,15 @@ const stamp=n=>n?new Date(n*1000).toLocaleString(undefined,{month:'short',day:'n
 const vault=i=>String(i).padStart(2,'0')+' · '+vaults[i-1];
 async function request(path,body){
  const r=await fetch('/admin/data/'+path,{cache:'no-store',...(body?{method:'POST',headers:{'X-Echo-Admin':'1','Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
- if(!r.ok)throw Object.assign(Error(r.status===429?'Too many requests. Wait a minute and retry.':r.status===401?'Check your access key and use a fresh code.':r.status===400&&path.startsWith('analytics')?'Check your filters and select up to 90 days through today.':r.status===409?'This record changed. Refresh and retry.':'Unable to reach the service. Please retry.'),{status:r.status});
+ const messages={401:path==='login'?'Check your access key and use a fresh code.':'Your session has expired. Sign in again.',
+   403:'Your role cannot perform this action.',404:'This record is no longer available.',409:'This record changed. Refresh and retry.',
+   422:'Check the fields and try again.',429:'Too many requests. Wait a minute and retry.',503:'The service is temporarily unavailable. Try again shortly.'};
+ if(!r.ok)throw Object.assign(Error(messages[r.status]||(r.status===400&&path.startsWith('analytics')?'Check your filters and select up to 90 days through today.':'The request could not be completed. Please retry.')),{status:r.status});
+ if(body){
+   const feedback={content:body.action==='draft'?'Draft saved.':body.action==='withdraw'?'Content withdrawn.':'Revision published.',
+     tournaments:'Tournament updated.',economy:'Reward settings saved.',launch:'Launch policy saved.',visibility:'Ranking visibility updated.',resolve:'Report reviewed.'};
+   if(feedback[path])window.dispatchEvent(new CustomEvent('echo-admin-status',{detail:feedback[path]}));
+ }
  if(r.status!==204)return r.json();
 }
 function Brand(){return <div className="brand"><img src="/icon.png" alt=""/><div>Echo Heist<small>Operations</small></div></div>}
@@ -107,7 +115,7 @@ function Summary({data:d}){
    <section className="panel"><h2>Service details</h2>{[['Crew friendships',d.friendships],['Open challenges',d.challenges],['Hidden from rankings',d.hidden],['Records from earlier rules',d.previousRecords],['Rules version',d.version],['Server',d.region]].map(([name,v])=><div className="kv" key={name}>{name}<b>{v}</b></div>)}</section>
   </div></>
 }
-function Table({titles,children}){return <div className="table"><table><thead><tr>{titles.map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{children}</tbody></table>{!children.length&&<p className="empty">No matching records yet.</p>}</div>}
+function Table({titles,children}){return <div className="table" tabIndex="0" role="region" aria-label={titles.join(', ')}><table><thead><tr>{titles.map(t=><th scope="col" key={t}>{t}</th>)}</tr></thead><tbody>{children}</tbody></table>{!React.Children.count(children)&&<p className="empty">No matching records yet.</p>}</div>}
 function Name({p}){return <div className="name"><b>{p.name||'Deleted player'}</b><code>{p.player||p.id}</code></div>}
 function Moderation({p,close,done,expire}){
  const el=useRef(null),[err,fail]=useState(''),[busy,set]=useState(false);
@@ -189,6 +197,9 @@ function Reports({data,reload,expire}){
 function App(){
  const [page,nav]=useState('overview'),[auth,sign]=useState(null),[data,put]=useState(null),[failure,fail]=useState('');
  const [tick,refresh]=useState(0),[term,search]=useState(''),[offset,move]=useState(0),[player,select]=useState(null);
+ const [type,setType]=useState(''),[status,setStatus]=useState(''),[feedback,notice]=useState(''),[pending,loading]=useState(false);
+ useEffect(()=>{const success=e=>notice(e.detail);window.addEventListener('echo-admin-status',success);return ()=>window.removeEventListener('echo-admin-status',success)},[]);
+ useEffect(()=>{if(feedback){const timer=setTimeout(()=>notice(''),6000);return ()=>clearTimeout(timer)}},[feedback]);
  const [auditArea,setAuditArea]=useState('all');
  const [recordVersion,chooseVersion]=useState('');
  const [kind,category]=useState('campaign'),[level,stage]=useState(1),[mode,difficulty]=useState(1),[sort,order]=useState('points');
@@ -197,11 +208,11 @@ function App(){
  const [filters,setFilters]=useState(emptyFilters),[profile,inspect]=useState(null);
  const reload=()=>refresh(i=>i+1);
  useEffect(()=>{if(!['analytics','service-health'].includes(page)||!auth)return;const t=setInterval(()=>{if(!document.hidden)refresh(i=>i+1)},60000);return ()=>clearInterval(t)},[page,auth]);
- const route=page==='audit'?'audit?area='+auditArea:page==='tournaments'?'tournaments'+(tournament?'?id='+encodeURIComponent(tournament):''):page==='content'?'content'+(content?'?id='+encodeURIComponent(content):''):page==='analytics'?'analytics?'+new URLSearchParams(Object.entries(filters).filter(([,v])=>v!=='')):page==='players'?'players?'+new URLSearchParams({q:term,offset}):page==='board'?'board?'+new URLSearchParams({kind,version:recordVersion,level:kind==='daily'?data?.summary?.daily||1:level,mode:kind==='campaign'?mode:1,sort}):page;
+ const route=page==='audit'?'audit?area='+auditArea:page==='tournaments'?'tournaments'+(tournament?'?id='+encodeURIComponent(tournament):''):page==='content'?'content'+(content?'?id='+encodeURIComponent(content):''):page==='analytics'?'analytics?'+new URLSearchParams(Object.entries(filters).filter(([,v])=>v!=='')):page==='players'?'players?'+new URLSearchParams({q:term,offset,type,status}):page==='board'?'board?'+new URLSearchParams({kind,version:recordVersion,level:kind==='daily'?data?.summary?.daily||1:level,mode:kind==='campaign'?mode:1,sort}):page;
  useEffect(()=>{
   if(auth===false)return;
   let live=true;
-  fail('');
+  fail('');loading(true);
   const handle=setTimeout(async()=>{
    try{
     const cached=page!=='overview' && data?.tick===tick && Date.now()-data.fetched<30000;
@@ -209,21 +220,25 @@ function App(){
     if(!live)return;
     const result=page==='overview'?summary:await request(page==='board'&&kind==='daily'?route.replace(/level=\d+/,'level='+summary.daily):route);
     if(live){sign(true);put({summary,result,route,tick,fetched:cached?data.fetched:Date.now()})}
-   }catch(err){if(!live)return;if(err.status===401){sign(false);put(null)}else fail(err.message)}
+   }catch(err){if(!live)return;if(err.status===401)expire();else fail(err.message)}finally{if(live)loading(false)}
   },page==='players'?180:0);
   return ()=>{live=false;clearTimeout(handle)};
  },[route,tick,auth===false]);
- function expire(){sign(false);put(null);select(null);inspect(null);nav('overview');search('');move(0)}
+ function expire(){sign(false);put(null);select(null);inspect(null);nav('overview');search('');move(0);setType('');setStatus('');notice('')}
  if(auth===false)return <Access onLogin={()=>{sign(true);reload()}}/>;
  const d=data?.route===route?data.result:null;
  const canModerate=data?.summary.operator.roles.some(role=>['moderator','security'].includes(role));
- return <div className="app"><aside><Brand/><nav aria-label="Operations navigation">{sections.map(([group,keys])=>{const visible=keys.filter(k=>!allowed[k]||allowed[k].some(r=>data?.summary.operator?.roles.includes(r)));return visible.length>0&&<div className="nav-section" key={group}><small>{group}</small>{visible.map(key=><button key={key} aria-current={page===key?'page':undefined} onClick={()=>nav(key)}><Icon name={key}/>{links[key]}</button>)}</div>})}</nav>
+ const available=key=>!allowed[key]||allowed[key].some(r=>data?.summary.operator?.roles.includes(r));
+ function navigate(key){nav(key);notice('');}
+ return <div className="app"><a className="skip-link" href="#workspace">Skip to dashboard content</a><aside><Brand/><nav aria-label="Operations navigation">{sections.map(([group,keys])=>{const visible=keys.filter(available);return visible.length>0&&<div className="nav-section" key={group}><small>{group}</small>{visible.map(key=><button key={key} aria-current={page===key?'page':undefined} onClick={()=>navigate(key)}><Icon name={key}/><span>{links[key]}</span></button>)}</div>})}</nav>
+  <label className="mobile-section">Dashboard section<select value={page} onChange={e=>navigate(e.target.value)}>{sections.map(([group,keys])=>keys.some(available)&&<optgroup key={group} label={group}>{keys.filter(available).map(k=><option key={k} value={k}>{links[k]}</option>)}</optgroup>)}</select></label>
   <a href="/" target="_blank" rel="noreferrer"><Icon name="open"/>Open game</a>
   <button onClick={async()=>{try{await request('logout',{});expire()}catch(e){if(e.status===401)expire();else fail(e.message)}}}><Icon name="out"/>Sign out</button></aside>
- <main><header><div><small>{data?.summary.region==='127.0.0.1'?'Local · Test data':data?.summary.region||'Echo Heist'}</small><h1>{links[page]}</h1></div><div className="row"><small>{data&&stamp(data.summary.date)}</small><button aria-label="Refresh" onClick={reload}><Icon name="refresh"/></button></div></header>
+ <main id="workspace" tabIndex="-1"><header><div><small>{data?.summary.region==='127.0.0.1'?'Local · Test data':data?.summary.region||'Echo Heist'}</small><h1>{links[page]}</h1></div><div className="row"><small>{data&&stamp(data.summary.date)}</small><button aria-label="Refresh" title="Refresh current view" disabled={pending} onClick={reload}><Icon name="refresh"/></button></div></header>
+ {feedback&&<div className="notice" role="status">{feedback}</div>}
  {failure&&<p role="alert">{failure}</p>}
  {page==='analytics'&&<AnalyticsFilters filters={filters} change={setFilters} vaults={vaults}/>}
- {page==='players'&&<div className="tools"><input placeholder="Find a player by name or ID" aria-label="Search players" value={term} onChange={e=>{search(e.target.value);move(0)}}/></div>}
+ {page==='players'&&<div className="tools player-filters"><label>Search players<input type="search" maxLength="64" placeholder="Game username or player ID" value={term} onChange={e=>{search(e.target.value);move(0)}}/></label><label>Account type<select value={type} onChange={e=>{setType(e.target.value);move(0)}}><option value="">All account types</option>{['Guest','Google','Apple','Email'].map(t=><option key={t}>{t}</option>)}</select></label><label>Account status<select value={status} onChange={e=>{setStatus(e.target.value);move(0)}}><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option></select></label></div>}
  {page==='board'&&<div className="tools">
  <select aria-label="Rules version" value={recordVersion} onChange={e=>chooseVersion(e.target.value)}><option value="">Current rules</option>{(data?.result?.versions||[]).filter(v=>v!==data?.summary?.version).map(v=><option key={v} value={v}>Rules v{v}</option>)}</select>
  <select aria-label="Competition" value={kind} onChange={e=>category(e.target.value)}><option value="campaign">Campaign</option><option value="daily">Daily Heist</option><option value="weekly">Weekly relay</option></select>
@@ -239,12 +254,12 @@ function App(){
  {d&&page==='analytics'&&<Analytics report={d} vaults={vaults} Table={Table} request={request} level={filters.level}/>}
  {d&&page==='reports'&&<Reports data={d} reload={reload} expire={expire}/>}
  {d&&page==='launch'&&<Launch data={d} services={data.summary.services} key={d.current.revision} reload={reload} expire={expire}/>}
- {d&&page==='players'&&<section className="panel list"><Table titles={['Player','Last active','Save revision','Records','Rankings','Manage']}>{d.rows.map(p=><tr key={p.id}><td><button className="player-link" onClick={()=>inspect(p.id)}><Name p={p}/></button></td><td>{stamp(p.lastSeen)}</td><td>{p.rev||'—'}</td><td>{p.records}</td><td>{p.hidden?'Hidden':'Visible'}</td><td>{canModerate?<button onClick={()=>select(p)}>{p.hidden?'Restore':'Hide'}</button>:'View only'}</td></tr>)}</Table>
+ {d&&page==='players'&&<section className="panel list"><Table titles={['Player','Account','Status','Last active','Records','Rankings']}>{d.rows.map(p=><tr key={p.id}><td><button className="player-link" onClick={()=>inspect(p.id)}><Name p={p}/></button></td><td>{p.accountType}</td><td>{p.suspended?'Suspended':'Active'}</td><td>{stamp(p.lastSeen)}</td><td>{p.records}</td><td>{canModerate?<button title={p.hidden?'Restore ranking visibility':'Hide from rankings'} onClick={()=>select(p)}>{p.hidden?'Restore':'Hide'}</button>:(p.hidden?'Hidden':'Visible')}</td></tr>)}</Table>
  <div className="pager"><button disabled={!offset} onClick={()=>move(offset-20)}>Previous</button><span>Page {offset/20+1}</span><button disabled={!d.more} onClick={()=>move(offset+20)}>Next</button></div></section>}
  {d&&page==='board'&&<section className="panel list"><Table titles={['Rank','Player','Score','Time']}>{d.rows.map((p,i)=><tr key={p.id}><td>#{i+1}</td><td><Name p={p}/></td><td>{fmt(p.points)}</td><td>{(p.ms/1000).toFixed(3)}s</td></tr>)}</Table></section>}
  {page==='audit'&&<label>Activity type<select aria-label="Activity type" value={auditArea} onChange={e=>setAuditArea(e.target.value)}><option value="all">All activity</option>{(d?.available||[auditArea]).filter(k=>k!=='all').map(k=><option key={k} value={k}>{k}</option>)}</select></label>}
  {d&&page==='audit'&&<section className="panel list"><Table titles={['Date','Area','Subject','Operator','Action','Reason']}>{d.rows.map((p,i)=><tr key={i}><td>{stamp(p.at_time)}</td><td>{p.area}</td><td>{p.subject}</td><td>{p.actor}</td><td>{p.action}</td><td className="reason">{p.detail}</td></tr>)}</Table></section>}
- {profile&&<PlayerHistory id={profile} allowCoins={data.summary.operator.roles.includes('security')} request={request} close={()=>inspect(null)} expire={expire} Table={Table} stamp={stamp}/>}
+ {profile&&<PlayerHistory key={profile} id={profile} allowCoins={data.summary.operator.roles.includes('security')} request={request} close={()=>inspect(null)} changed={reload} removed={()=>{inspect(null);move(0);reload();notice('Player account permanently deleted.')}} expire={expire} Table={Table} stamp={stamp}/>}
  {player&&<Moderation p={player} close={()=>select(null)} done={()=>{select(null);reload()}} expire={expire}/>}
  </main></div>
 }

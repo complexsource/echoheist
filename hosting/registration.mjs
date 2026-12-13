@@ -30,8 +30,19 @@ export function ageOn(birth,date=new Date()){
   const today=date.toISOString().slice(0,10);
   return date.getUTCFullYear()-day.getUTCFullYear()-Number(today.slice(5)<birth.slice(5));
 }
-function validName(name){
+export function validName(name){
   return name.length>=1 && name.length<=80 && /\p{L}/u.test(name) && !/[\p{C}<>]/u.test(name);
+}
+export function staffProfile(details,defaults){
+  check(/^[0-9a-f]{64}$/i.test(secret()),503);
+  const profile=details?open(details):{}, google=defaults?open(defaults):{};
+  return {fullName:profile.fullName||google.fullName||null,email:google.email||profile.email||null,
+    age:profile.age??(profile.dob?ageOn(profile.dob):null),ageAtRegistration:profile.age!==undefined};
+}
+export function renameProfile(details,fullName){
+  check(/^[0-9a-f]{64}$/i.test(secret()),503);
+  check(typeof fullName==='string'&&validName(fullName),422);
+  return seal({...open(details),fullName});
 }
 function validate(fields,identity){
   const name=fields.age!==undefined && identity?.fullName?identity.fullName:fields.fullName;

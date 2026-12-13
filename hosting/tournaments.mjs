@@ -7,7 +7,7 @@ const number=(n,a,b)=>Number.isSafeInteger(n)&&n>=a&&n<=b;
 const slug=s=>typeof s==='string'&&/^[a-z][a-z0-9-]{2,39}$/.test(s);
 const plain=(s,min,max)=>typeof s==='string'&&s.trim().length>=min&&s.length<=max&&!/[<>\p{Cc}]/u.test(s);
 const internal={sql:'1',args:[]};
-const ranked="p.hidden=0 AND EXISTS(SELECT 1 FROM player_sharing h WHERE h.id=p.id AND h.notice=? AND h.rankings=1) AND EXISTS(SELECT 1 FROM providers g WHERE g.id=p.id AND g.provider='Google')";
+const ranked="p.hidden=0 AND NOT EXISTS(SELECT 1 FROM player_control c WHERE c.player=p.id AND c.suspended=1) AND EXISTS(SELECT 1 FROM player_sharing h WHERE h.id=p.id AND h.notice=? AND h.rankings=1) AND EXISTS(SELECT 1 FROM providers g WHERE g.id=p.id AND g.provider='Google')";
 const metadata='id,title,starts,ends,level,mode,version,coins,status,revision';
 async function list(q){
   return q('SELECT '+metadata+',(SELECT channel FROM tournament_layouts WHERE event_id=tournaments.id) variant,(SELECT revision FROM tournament_layouts WHERE event_id=tournaments.id) layoutRevision FROM tournaments WHERE ends>? OR status IN (\'draft\',\'open\') ORDER BY starts DESC,id LIMIT 100',[now()-90*86400]);

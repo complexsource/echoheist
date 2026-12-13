@@ -5,6 +5,15 @@ CREATE TABLE IF NOT EXISTS players (
  created BIGINT, lastSeen BIGINT, hidden TINYINT NOT NULL DEFAULT 0,
  INDEX activity(lastSeen), INDEX creation(created), INDEX by_name(name)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS player_control (
+ player CHAR(16) PRIMARY KEY, suspended TINYINT NOT NULL DEFAULT 0, revision INT UNSIGNED NOT NULL DEFAULT 0,
+ authenticated BIGINT, FOREIGN KEY(player) REFERENCES players(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS player_account_audit (
+ seq BIGINT AUTO_INCREMENT PRIMARY KEY, player CHAR(16), actor VARCHAR(48) NOT NULL,
+ action VARCHAR(24) NOT NULL, reason VARCHAR(48) NOT NULL, occurred BIGINT NOT NULL,
+ INDEX(player,seq), FOREIGN KEY(player) REFERENCES players(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS service_minutes (
  minute BIGINT NOT NULL, area VARCHAR(16) NOT NULL, requests INT NOT NULL, errors INT NOT NULL, rejected INT NOT NULL,
  slow INT NOT NULL, total_ms BIGINT NOT NULL, peak_ms INT NOT NULL, PRIMARY KEY(minute,area)

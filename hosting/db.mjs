@@ -75,6 +75,11 @@ export async function cleanup() {
     await query('DELETE FROM '+t+' WHERE expires<? LIMIT 500',[now()]);
 }
 export async function login(q,id) {
+  // Every issuer takes the same parent lock as account suspension and erasure.
+  check((await q('SELECT id FROM players WHERE id=? FOR UPDATE',[id])).length,401);
+  const [state]=await q('SELECT suspended FROM player_control WHERE player=? FOR UPDATE',[id]);
+  check(!state?.suspended,403);
+  await q('INSERT INTO player_control(player,authenticated) VALUES(?,?) ON DUPLICATE KEY UPDATE authenticated=VALUES(authenticated)',[id,now()]);
   const token=key();
   await q('INSERT INTO sessions(hash,id,expires) VALUES(?,?,?)',[hash(token),id,now()+180*86400]);
   return {id,token};

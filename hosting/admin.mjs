@@ -10,6 +10,7 @@ import {socialAudience} from './eligibility.mjs';
 import {economyDesk,configureEconomy,adjustWallet,supportWallet} from './rewards.mjs';
 import {contentDesk,editContent} from './content.mjs';
 import {featureAvailability,gameplayReport,playerDetail} from './operations.mjs';
+import {accountActivity,changePlayer,directory,privateIdentity} from './player-admin.mjs';
 import {mailTestStatus,testMailDelivery} from './email.mjs';
 
 export function admin(rules,origin,limit) {
@@ -52,6 +53,7 @@ export function admin(rules,origin,limit) {
     req.operator=operator;
     const access={
       '/players':['support','moderator','security'], '/visibility':['moderator','security'],
+      '/player-identity':['security'], '/player-change':['security'],
       '/reports':['moderator','security'], '/resolve':['moderator','security'], '/audit':['security','moderator'],
       '/launch':['publisher','security'], '/mail-test':['security'],
       '/service-health':['analyst','security','publisher'], '/lock-sessions':['security'], '/layout':['publisher','security','analyst'], '/recording':['moderator','security'], '/tournaments':['publisher','security','moderator'], '/economy':['publisher','security'], '/adjust-wallet':['security'], '/content':['publisher','security'], '/analytics':['analyst','publisher','security'], '/player':['support','moderator','security']
@@ -105,7 +107,14 @@ export function admin(rules,origin,limit) {
   api.get('/data/content',async(req,res)=>res.json(await contentDesk(req.query.id)));
   api.post('/data/content',async(req,res)=>res.json(await editContent(req.body,req.operator.id,rules)));
   api.get('/data/analytics',async(req,res)=>res.json(await gameplayReport(req.query)));
-  api.get('/data/player',async(req,res)=>res.json({...await playerDetail(req.query.id),wallet:await supportWallet(req.query.id)}));
+  api.get('/data/player',async(req,res)=>{
+    const detail=await playerDetail(req.query.id);
+    res.json({...detail,...await accountActivity(req.query.id,rules.Version()),wallet:await supportWallet(req.query.id)});
+  });
+  api.post('/data/player-identity',limit(30),async(req,res)=>res.json(await privateIdentity(req.body?.id,req.operator.id)));
+  api.post('/data/player-change',limit(30),async(req,res)=>{
+    await changePlayer(req.body,req.operator.id);res.sendStatus(204);
+  });
   api.get('/data/mail-test',async(req,res)=>{
     check(req.operator.totpHex,403);
     res.json(await mailTestStatus());
@@ -161,14 +170,7 @@ export function admin(rules,origin,limit) {
     res.sendStatus(204);
   });
   api.get('/data/players',async(req,res)=>{
-    const term=String(req.query.q||'').trim().slice(0,32),offset=Number(req.query.offset||0);
-    check(Number.isSafeInteger(offset)&&offset>=0&&offset<=1000000);
-    const condition=term?'WHERE LOCATE(UPPER(?),UPPER(COALESCE(r.username,p.name)))>0 OR LOCATE(UPPER(?),p.id)>0':'';
-    const rows=await query(`SELECT p.id,COALESCE(r.username,p.name) name,p.avatar,p.rev,p.lastSeen,p.streak,p.hidden,
-      (SELECT COUNT(*) FROM scores s WHERE s.id=p.id AND fast=0 AND version=?) records
-      FROM players p LEFT JOIN player_registration r ON r.player_id=p.id ${condition} ORDER BY p.lastSeen DESC,p.id LIMIT 21 OFFSET ${offset}`,
-      [rules.Version(),...(term?[term,term]:[])]);
-    res.json({more:rows.length>20,rows:rows.slice(0,20)});
+    res.json(await directory(req.query,rules.Version()));
   });
   api.get('/data/board',async(req,res)=>{
     const {kind,level,mode,sort}=req.query;
@@ -196,7 +198,8 @@ export function admin(rules,origin,limit) {
         content:"SELECT changed at_time,'Content' area,editor actor,channel subject,action,reason detail FROM content_actions",
         tournaments:"SELECT at_time,'Tournaments' area,actor,event_id subject,action,reason detail FROM tournament_history",
         economy:["SELECT at_time,'Rewards' area,actor,subject,'Configuration' action,detail FROM reward_audit","SELECT at_time,'Rewards' area,actor,player subject,source action,reason detail FROM coin_ledger WHERE source IN ('support-credit','reversal')"],
-        support:"SELECT occurred at_time,'Accounts' area,actor,COALESCE(player,'Removed') subject,'Sign-out' action,reason detail FROM support_actions",
+        support:["SELECT occurred at_time,'Accounts' area,actor,COALESCE(player,'Removed') subject,'Sign-out' action,reason detail FROM support_actions",
+          "SELECT occurred at_time,'Accounts' area,actor,COALESCE(player,'Removed') subject,action,reason detail FROM player_account_audit"],
         policy:"SELECT changed_at at_time,'Launch' area,operator_id actor,CAST(revision AS CHAR) subject,'Policy update' action,reason detail FROM launch_history",
         access:"SELECT occurred at_time,'Admin' area,operator_id actor,operator_id subject,action,'' detail FROM admin_activity"
       };
