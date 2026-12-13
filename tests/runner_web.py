@@ -497,6 +497,7 @@ with sync_playwright() as p:
         }""")
         assert sum('/Build/' in p for p in cached)==4,cached
         assert any('runner.css' in p for p in cached)
+        assert sum(p.rsplit('/',1)[-1] in {f'vault-score-{i}.wav' for i in range(1,6)} for p in cached)==5,cached
         assert sum(p.endswith('/icon.png') for p in cached)==2 and any(p.endswith('/maskable.png') for p in cached),cached
         tap(350,625,2,550)
         walk(310);expect('s.count===1')
@@ -519,6 +520,7 @@ with sync_playwright() as p:
         # Observe the decoded soundtrack at its actual output node.
         page.add_init_script("""(()=>{
             window.scoreMeter={starts:0,peak:0};
+            if(typeof AudioBufferSourceNode==="undefined")return;
             const start=AudioBufferSourceNode.prototype.start;
             const connect=AudioNode.prototype.connect;
             AudioNode.prototype.connect=function(dest,...args){
@@ -540,6 +542,7 @@ with sync_playwright() as p:
             };
         })()""")
         page.goto(url,wait_until="domcontentloaded",timeout=100000);ready()
+        assert page.evaluate("typeof AudioBufferSourceNode!=='undefined'"),"Audio test requires Web Audio. Use ECHO_WEBKIT_WS for an audio-capable WebKit."
         def screen():return Image.open(BytesIO(page.screenshot(scale="css"))).convert("RGB")
         def area(pic,x,y,r=8):
             xx,yy=coords(x,y);xx,yy=round(xx),round(yy)
@@ -554,6 +557,9 @@ with sync_playwright() as p:
             x,y=88+i%2*762,220+i//2*100
             tap(x+320,y+42,5)
             probes.append((x+625,y+43))
+        # Ghost, camera, shake and difficulty use a highlighted button for their selected state.
+        for x,y in [(836,683),(325,882),(840,882),(1370,785)]:tap(x,y,5)
+        probes.extend([(644,663),(148,875),(647,875),(1171,776)])
         after=screen()
         for j,(x,y) in enumerate(probes):
             if j==1 and engine!="webkit" and difference(area(before,x,y),area(after,x,y))<3:
