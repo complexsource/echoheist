@@ -1,3 +1,4 @@
+import {erasePlayer} from './player-erasure.mjs';
 import {guestSaveSession,registrationOpen} from './registration.mjs';
 import {setSharing} from './sharing.mjs';
 import {Router, urlencoded} from 'express';
@@ -116,8 +117,13 @@ export function privacy(origin,limit){
     check(req.headers.origin===origin.origin,403);
     const {code,confirm}=req.body||{};
     check(confirm==='yes' && typeof code==='string' && /^[0-9a-f]{32}$/i.test(code));
-    const removed=await query('DELETE FROM players WHERE recovery=? AND recoveryUntil>=?',[hash(code.toUpperCase()),now()]);
-    res.status(removed.affectedRows?200:400).type('html').send(head+(removed.affectedRows?
+    const removed=await transaction(async q=>{
+      const [player]=await q('SELECT id FROM players WHERE recovery=? AND recoveryUntil>=? FOR UPDATE',[hash(code.toUpperCase()),now()]);
+      if(!player)return false;
+      await erasePlayer(q,player.id);
+      return true;
+    });
+    res.status(removed?200:400).type('html').send(head+(removed?
       '<h2>Account deleted</h2><p>Your online progress and active sessions have been removed.</p>':
       '<h2>Code unavailable</h2><p>The recovery code is invalid, has expired or has already been used.</p><a href="/delete-account/">Try again</a>')+'</main></html>');
   });

@@ -47,18 +47,21 @@ async function request(path,body){
 function Brand(){return <div className="brand"><img src="/icon.png" alt=""/><div>Echo Heist<small>Operations</small></div></div>}
 function Access({onLogin}){
  const [error,fail]=useState(''),[wait,set]=useState(false),[backup,useBackup]=useState(false);
- const [mfa,requireCode]=useState(null);
- useEffect(()=>{request('login').then(r=>requireCode(r.mfaRequired)).catch(()=>{});},[]);
+ const [mfa,requireCode]=useState(null),[attempt,retry]=useState(0);
+ useEffect(()=>{let active=true;fail('');
+   request('login').then(r=>{if(active)requireCode(r.mfaRequired)}).catch(e=>{if(active)fail(e.message)});
+   return ()=>{active=false};
+ },[attempt]);
  return <main className="entry"><form className="panel" onSubmit={async e=>{
    e.preventDefault();set(true);
    try{await request('login',{key:e.target.elements.secret.value.trim(),code:e.target.elements.code?.value.trim()||''});onLogin()}catch(err){fail(err.message)}finally{set(false)}
  }}>
   <Brand/><h1>Admin sign in</h1><label>Access key<input required autoFocus type="password" name="secret" autoComplete="current-password"/></label>
-  {mfa===false?<p>Key-only access. Authenticator setup is inactive.</p>:<>
+  {mfa===null?(error?<button type="button" onClick={()=>retry(n=>n+1)}>Retry sign-in settings</button>:<p role="status">Loading sign-in settings…</p>):mfa===false?<p>Key-only access. Authenticator setup is inactive.</p>:<>
   {mfa===true&&<p>{backup?'A recovery code can be used only once. It closes your other sessions.':'MFA required. Use your new access key and a fresh code from your authenticator.'}</p>}
   <label>{backup?'Single-use recovery code':'Authenticator code'}<input key={String(backup)} name="code" required={backup||mfa===true} type={backup?'password':'text'} inputMode={backup?'text':'numeric'} pattern={backup?'[A-Fa-f0-9]{20}':'[0-9]{6}'} maxLength={backup?20:6} autoComplete="one-time-code" placeholder={backup?'20 characters':'6 digits'}/></label>
   <button type="button" onClick={()=>{useBackup(!backup);fail('')}}>{backup?'Use authenticator':'Use a recovery code'}</button></>}
-  {error&&<p role="alert">{error}</p>}<button className="primary" disabled={wait}>{wait?'Checking…':'Open dashboard'}</button>
+  {error&&<p role="alert">{error}</p>}<button className="primary" disabled={wait||mfa===null}>{wait?'Checking…':'Open dashboard'}</button>
   <a href="/">Go to the game <Icon name="launch"/></a>
  </form></main>
 }
@@ -121,11 +124,11 @@ function Moderation({p,close,done,expire}){
  const el=useRef(null),[err,fail]=useState(''),[busy,set]=useState(false);
  useEffect(()=>{el.current.showModal()},[]);
  const action=p.hidden?'Restore rankings':'Hide from rankings';
- return <dialog ref={el} onCancel={close}><form onSubmit={async e=>{
+ return <dialog ref={el} onCancel={close} aria-labelledby="moderation-heading"><form onSubmit={async e=>{
   e.preventDefault();set(true);
   try{await request('visibility',{id:p.id,hidden:!p.hidden,reason:e.target.elements.reason.value.trim()});done()}
   catch(ex){if(ex.status===401)expire();else fail(ex.message)}finally{set(false)}
- }}><h2>{action}</h2><Name p={p}/><p>{p.hidden?'Show this player’s verified runs and ghosts again.':'Remove this player from public boards, ghosts and challenges. Their saved game stays intact.'}</p>
+ }}><h2 id="moderation-heading">{action}</h2><Name p={p}/><p>{p.hidden?'Show this player’s verified runs and ghosts again.':'Remove this player from public boards, ghosts and challenges. Their saved game stays intact.'}</p>
  <label>Reason for the activity log<input required minLength="3" maxLength="140" name="reason"/></label>{err&&<p role="alert">{err}</p>}
  <div className="row"><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={busy}>{action}</button></div></form></dialog>
 }

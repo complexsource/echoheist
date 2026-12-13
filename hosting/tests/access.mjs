@@ -365,7 +365,6 @@ address=169;
   const mutate=(action,revision,more={})=>({id,action,revision,reason:'Player request',...more});
   const detail=async()=>(await call(playerUrl,200,null,adminHeaders)).json();
   const identity=async()=>(await call(who,200,{id},adminHeaders)).json();
-  const guestHeader={Authorization:'Bearer '+member.token};
   const first=await detail();
   assert(first.account.authenticated>0 && first.account.accountType==='Guest'&&!first.account.suspended);
   assert(!JSON.stringify(first).includes(guestBody.fullName));
@@ -388,11 +387,32 @@ address=169;
   assert.equal(back.id,id);
   await call('/api/save',204,savedProfile,{Authorization:'Bearer '+back.token,'If-Match':'0'},'PUT');
   assert.equal((await detail()).progress.unlocked,savedProfile.Unlocked);
+  const stream=bytes(32),eventId=bytes(16),timestamp=Math.floor(Date.now()/1000),testEvent='support-test-cleanup';
+  await query('INSERT INTO measurement_streams VALUES(?,?,?)',[stream,id,timestamp]);
+  await query("INSERT INTO gameplay_events VALUES(?,?,?,'run_start','ios','campaign',24,1,1,0,?)",[stream,eventId,bytes(16),timestamp]);
+  await query("INSERT INTO frame_samples VALUES(?,?,?,'ios',24,1,1,60,120,2000,0)",[stream,eventId,timestamp]);
+  await query("INSERT INTO coin_ledger(player,reference,amount,source,reason,actor,at_time) VALUES(?,'fixture',50,'achievement','Test clear','game',?)",[id,timestamp]);
+  await query("INSERT INTO mission_days VALUES('fixture',?,20000)",[id]);
+  await query("INSERT INTO tournaments VALUES(?,'Cleanup tournament',?,?,1,1,7,0,'draft',1)",[testEvent,timestamp,timestamp+3600]);
+  await query('INSERT INTO tournament_entries(event_id,player,joined) VALUES(?,?,?)',[testEvent,id,timestamp]);
+  await query("INSERT INTO scores VALUES(?,1,1,'daily',7,70,30000,'',0,7)",[id]);
+  await query('INSERT INTO friends(a,b,confirmed) VALUES(?,?,1)',[id,direct.id]);
+  const report=await query("INSERT INTO player_reports(reporter,subject,category,submitted,decision) VALUES(?,?,'replay',?,'Fixture private note')",[id,direct.id,timestamp]);
+  const previous=await detail();
+  assert.equal(previous.timedRecords[0].points,70);assert.equal(previous.events[0].id,testEvent);
+  assert.equal(previous.missions[0].days,1);assert.equal(previous.history[0].kind,'run_start');
   await call(change,422,mutate('delete',3,{confirmId:direct.id}),adminHeaders);
   await call(change,204,mutate('delete',3,{confirmId:id}),adminHeaders);
   await call(playerUrl,404,null,adminHeaders);
-  for(const [table,col] of [['players','id'],['sessions','id'],['player_registration','player_id'],['player_control','player']])
+  for(const [table,col] of [['players','id'],['sessions','id'],['player_registration','player_id'],['player_control','player'],
+    ['coin_ledger','player'],['mission_days','player'],['tournament_entries','player'],['scores','id'],['friends','a'],['measurement_streams','player']])
     assert.equal((await query('SELECT COUNT(*) n FROM '+table+' WHERE '+col+'=?',[id]))[0].n,0);
+  for(const table of ['gameplay_events','frame_samples'])
+    assert.equal((await query('SELECT COUNT(*) n FROM '+table+' WHERE stream=?',[stream]))[0].n,0);
+  assert.equal((await query('SELECT COUNT(*) n FROM erased_measurements WHERE digest=?',[stream]))[0].n,1);
+  const [retained]=await query('SELECT reporter,subject,decision FROM player_reports WHERE ticket=?',[report.insertId]);
+  assert.equal(retained.reporter,null);assert.equal(retained.subject,direct.id);assert.equal(retained.decision,'Account erased');
+  assert.equal((await query('SELECT COUNT(*) n FROM tournaments WHERE id=?',[testEvent]))[0].n,1);
   assert((await query("SELECT seq FROM player_account_audit WHERE player IS NULL AND action='Delete account'")).length);
   assert.equal((await call(who,200,{id:direct.id},adminHeaders)).json().email,created.email);
   console.log('PASS restricted profile details, legacy-safe timestamps, filters, edits, duplicate prevention, suspend/restore, typed deletion and anonymised history');

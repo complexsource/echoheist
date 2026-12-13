@@ -2,6 +2,12 @@ import React,{useState} from 'react';
 
 const badges=['First extraction','Clean getaway','Chain reaction','Misdirection','Quick hands','Against the clock','Master thief','Perfect score','Twin signal','Collector','Full manifest','Silent route','Ghost story','Diversion','Against the odds','Grounded','Under par','No shortcuts','Overtime','Seven mornings','Relay crew','Last light','Master of disguise','Perfect ten'];
 const modes=['Relaxed','Normal','Expert'];
+function recordPeriod(record){
+  if(record.kind==='campaign')return 'All time';
+  const day=record.kind==='relay'?record.period*7-2:record.period;
+  const date=new Date(Date.UTC(2025,0,1)+day*86400000).toISOString().slice(0,10);
+  return record.kind==='relay'?'Week of '+date:date;
+}
 const actions={edit:'Edit profile',suspend:'Suspend account',reactivate:'Reactivate account',delete:'Permanently delete'};
 const reasons=['Player request','Profile correction','Policy violation','Review completed','Test account cleanup'];
 
@@ -32,7 +38,7 @@ export function AccountControls({data,manage,request,expire,refresh,removed,stam
       await refresh();
     }catch(e){
       if(e.status===401)expire();
-      else if(e.status===409){fail('The username is in use or the account changed. Review the current profile and try again.');await refresh();}
+      else if(e.status===409){showIdentity(null);choose('');fail('The username is in use or the account changed. Review the refreshed profile before trying again.');await refresh();}
       else fail(e.message);
     }finally{wait(false);}
   }
@@ -60,15 +66,18 @@ export function AccountControls({data,manage,request,expire,refresh,removed,stam
 }
 
 export function PlayerProgress({data,Table,stamp}){
-  const {progress,records,events,wallet}=data;
+  const {progress,records,events,wallet,timedRecords,missions}=data;
   const awards=progress?badges.filter((_,i)=>(progress.medals&(1<<i))!==0):[];
   const titles=wallet.items.filter(t=>t.owned).map(t=>t.title);
   return <section className="account-section"><h3>Campaign and rewards</h3>
     {progress?<><dl className="facts">{[['Vaults unlocked',progress.unlocked],['Total clears',progress.clears],['Clean clears',progress.clean],['Stars',progress.stars.reduce((a,b)=>a+b,0)]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v??0}</dd></div>)}</dl>
-      <p>Completed vaults · {progress.stars.map((stars,i)=>(stars>0||(progress.wins&(1<<i)))?String(i+1):null).filter(Boolean).join(', ')||'None recorded'}</p>
+      <p>Completed vaults · {progress.stars.map((stars,i)=>stars>0?String(i+1):null).filter(Boolean).join(', ')||'None recorded'}</p>
+      <p>Daily clears · {progress.dailyClears}</p>
       <p>Achievements · {awards.join(', ')||'None earned'}</p></>:<p>No cloud campaign save yet.</p>}
     <p>Owned callsigns · {titles.join(', ')||'None earned'}</p>
     <h3>Verified campaign records</h3><Table titles={['Vault','Difficulty','Score','Time','Board rank']}>{records.map(r=><tr key={r.level+'-'+r.mode}><td>{r.level}</td><td>{modes[r.mode]}</td><td>{r.points}</td><td>{(r.ms/1000).toFixed(3)} s</td><td>{r.position?'#'+r.position:'Unlisted'}</td></tr>)}</Table>
     <h3>Recent tournaments</h3><Table titles={['Event','Joined','Status','Score','Place']}>{events.map(e=><tr key={e.id}><td>{e.title}</td><td>{stamp(e.joined)}</td><td>{e.excluded?'Excluded':e.status}</td><td>{e.points??'—'}</td><td>{e.place??'—'}</td></tr>)}</Table>
+    <details><summary>Daily, relay and fastest records ({timedRecords.length})</summary><Table titles={['Activity','Period','Vault','Difficulty','Score','Time']}>{timedRecords.map(r=><tr key={[r.kind,r.period,r.level,r.mode,r.fast].join('-')}><td>{r.kind}{r.fast?' · fastest':''}</td><td>{recordPeriod(r)}</td><td>{r.level}</td><td>{modes[r.mode]}</td><td>{r.points}</td><td>{(r.ms/1000).toFixed(3)} s</td></tr>)}</Table></details>
+    <details><summary>Challenge participation ({missions.length})</summary><Table titles={['Challenge','Qualifying days','Last played (UTC)']}>{missions.map(m=><tr key={m.channel}><td>{m.channel}</td><td>{m.days}</td><td>{new Date(m.lastDay*86400000).toISOString().slice(0,10)}</td></tr>)}</Table></details>
   </section>;
 }

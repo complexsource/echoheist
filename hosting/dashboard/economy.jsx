@@ -8,7 +8,7 @@ export function Economy({data,request,reload,expire}){
    try{
      const body=action==='rules'?{revision:data.rules.revision,first:+form.get('first'),clean:+form.get('clean')}:
        {sku:sku||form.get('sku'),title:form.get('title'),price:+form.get('price'),active:form.has('active'),revision:item?.revision||0};
-     await request('economy',{...body,action,reason});note('');reload();
+     await request('economy',{...body,action,reason});if(action==='item')choose(body.sku);note('');reload();
    }catch(e){if(e.status===401)expire();else fail(e.message)}finally{wait(false)}
  }
  return <><section className="panel report-controls"><label>Change reason<input value={reason} onChange={e=>note(e.target.value)} maxLength="140" placeholder="Describe the balance change"/></label>{error&&<p role="alert">{error}</p>}</section>

@@ -9,6 +9,8 @@ export default function ContentDesk({data,selected,select,request,reload,expire,
  const row=data.rows.find(r=>r.id===selected);
  const [doc,set]=useState(()=>row?.payload||blank()),[id,key]=useState(selected),[reason,note]=useState(''),[lang,language]=useState('en');
  const [extra,newLang]=useState(''),[error,fail]=useState(''),[busy,wait]=useState(false),[target,version]=useState(row?.revision||0);
+ const [search,filter]=useState(''),[confirm,setConfirm]=useState('');
+ const matches=data.rows.filter(r=>(r.id+' '+r.payload.copy.en.title).toLowerCase().includes(search.trim().toLowerCase()));
  const copy=doc.copy[lang]||{title:'',body:''},write=(k,v)=>set({...doc,[k]:v});
  const edit=(k,v)=>write('copy',{...doc.copy,[lang]:{...copy,[k]:v}});
  async function send(action){
@@ -18,7 +20,7 @@ export default function ContentDesk({data,selected,select,request,reload,expire,
    finally{wait(false)}
  }
  return <div className="content-desk studio"><section className="panel content-index"><div className="row"><div><h2>Content library</h2>{!data.rows.length&&<p>No content has been created yet.</p>}</div>{selected&&<button onClick={()=>select('')}>New item</button>}</div>
- {data.rows.length>0&&<div className="library-grid">{data.rows.map(r=><button className="library-item" key={r.id} aria-pressed={selected===r.id} onClick={()=>select(r.id)}><b>{r.payload.copy.en.title}</b><small>{r.id} · {r.live?'Published v'+r.live:'Draft'} · Edited v{r.revision}</small></button>)}</div>}</section>
+ {data.rows.length>0&&<><label>Find content<input type="search" value={search} onChange={e=>filter(e.target.value)} placeholder="Title or content ID"/></label>{matches.length?<div className="library-grid">{matches.map(r=><button className="library-item" key={r.id} aria-pressed={selected===r.id} onClick={()=>select(r.id)}><b>{r.payload.copy.en.title}</b><small>{r.id} · {r.live?'Published v'+r.live:'Draft'} · Edited v{r.revision}</small></button>)}</div>:<p>No matching content.</p>}</>}</section>
  <section className="panel"><h2>{selected?'Edit content':'Create content'}</h2><form className="desk-form studio-form" onSubmit={e=>{e.preventDefault();send('draft')}}>
  <fieldset className="wide desk-form"><legend>Delivery</legend>
  <label>Content ID<input value={id} disabled={!!selected} required pattern="[a-z](?:[a-z0-9]|-){2,39}" maxLength="40" onChange={e=>key(e.target.value)} placeholder="neon-junction-practice"/></label>
@@ -38,10 +40,12 @@ export default function ContentDesk({data,selected,select,request,reload,expire,
  {(copy.title||copy.body||doc.kind==='practice')&&<div className="content-preview wide"><small>Mobile preview · {lang}</small><h3>{copy.title}</h3><p>{copy.body}</p>{doc.kind==='practice'&&<b>Practice {vaults[doc.level-1]}</b>}</div>}</fieldset>
  <label className="wide">Change reason<input value={reason} required minLength="3" maxLength="140" onChange={e=>note(e.target.value)}/></label>
  <button className="primary" disabled={busy}>{busy?'Saving…':'Save draft'}</button></form>
- {row&&<div className="publish-actions"><label>Saved revision<select value={target} onChange={e=>version(+e.target.value)}>{data.history.map(h=><option key={h.revision} value={h.revision}>v{h.revision} · {h.payload.copy.en.title}</option>)}</select></label>
+ {row&&<div className="publish-actions"><label>Saved revision<select value={target} disabled={busy||!!confirm} onChange={e=>version(+e.target.value)}>{data.history.map(h=><option key={h.revision} value={h.revision}>v{h.revision} · {h.payload.copy.en.title}</option>)}</select></label>
  <p>Publishing serves the selected revision during its schedule. Pick an earlier saved revision to roll back.</p>
- <div className="quick-actions"><button disabled={busy||reason.trim().length<3||row.live===target} onClick={()=>send('publish')}>Publish revision</button>
- <button disabled={busy||reason.trim().length<3||row.live===null} onClick={()=>send('withdraw')}>Withdraw item</button></div></div>}
+ <div className="quick-actions"><button disabled={busy||!!confirm||reason.trim().length<3||row.live===target} onClick={()=>setConfirm('publish')}>Publish revision</button>
+ <button disabled={busy||!!confirm||reason.trim().length<3||row.live===null} onClick={()=>setConfirm('withdraw')}>Withdraw item</button></div>
+ {confirm&&<div className="action-form" role="group" aria-label="Confirm publication change"><p>{confirm==='publish'?'Show '+id+' revision '+target+' to its scheduled audience?':'Withdraw '+id+' from the game? Its saved revisions remain available.'}</p>
+ <div className="quick-actions"><button autoFocus disabled={busy} onClick={()=>setConfirm('')}>Go back</button><button disabled={busy||reason.trim().length<3} onClick={()=>{const action=confirm;setConfirm('');send(action)}}>{confirm==='publish'?'Confirm publication':'Confirm withdrawal'}</button></div></div>}</div>}
  {error&&<p role="alert">{error}</p>}</section>
  <section className="panel wide"><h2>Publishing history</h2>{data.changes.length?data.changes.map((c,i)=><div className="kv" key={i}><span>{c.channel} · v{c.revision} · {c.action}<small>{c.reason}</small></span><span>{c.editor}<small>{new Date(c.changed*1000).toISOString().slice(0,16).replace('T',' ')} UTC</small></span></div>):<p>No publishing activity yet.</p>}</section></div>;
 }

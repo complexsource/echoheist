@@ -1,3 +1,4 @@
+import {erasePlayer} from './player-erasure.mjs';
 import {Router} from 'express';
 import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 import {check,hash,key,login,now,query,transaction} from './db.mjs';
@@ -99,7 +100,7 @@ export function registration(limit,googleAvailable){
     const proof=guestProof(req.body||{});check(proof);
     await transaction(async q=>{
       const [row]=await q('SELECT player_id FROM player_registration WHERE guest_digest=? FOR UPDATE',[proof]);
-      if(row?.player_id)await q('DELETE FROM players WHERE id=?',[row.player_id]);
+      if(row?.player_id)await erasePlayer(q,row.player_id);
       else if(row)await q('DELETE FROM player_registration WHERE guest_digest=? AND player_id IS NULL',[proof]);
     });
     res.sendStatus(204);

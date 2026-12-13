@@ -49,6 +49,7 @@ export function sharingRoutes(){
 }
 
 export async function requireSocial(q,a,b){
-  const choices=await q('SELECT id FROM player_sharing WHERE id IN (?,?) AND notice=? AND social=1',[a,b,notice]);
+  const choices=await q(`SELECT sh.id FROM player_sharing sh LEFT JOIN player_control c ON c.player=sh.id
+    WHERE sh.id IN (?,?) AND sh.notice=? AND sh.social=1 AND COALESCE(c.suspended,0)=0`,[a,b,notice]);
   check(choices.length===2,403);
 }

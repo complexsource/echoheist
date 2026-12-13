@@ -1,3 +1,4 @@
+import {erasePlayer} from './player-erasure.mjs';
 import {check,now,query,transaction} from './db.mjs';
 import {renameProfile,staffProfile} from './registration.mjs';
 import {notice} from './sharing.mjs';
@@ -30,7 +31,7 @@ export async function accountActivity(id,version){
   const {save,...account}=row;
   const profile=save?JSON.parse(save):null;
   const progress=profile?{unlocked:profile.Unlocked,clears:profile.Clears,clean:profile.Clean,
-    medals:profile.Medals,stars:profile.Stars||[],wins:profile.LocalWins||0}:null;
+    medals:profile.Medals,stars:profile.Stars||[],dailyClears:profile.DailyClears||0}:null;
   // Match the operations campaign board's sharing rules and stable tie break.
   const records=await query(`WITH categories AS (
       SELECT level,mode FROM scores WHERE id=? AND version=? AND kind='campaign' AND period=0 AND fast=0
@@ -45,7 +46,11 @@ export async function accountActivity(id,version){
     [id,version,version,notice,id,version]);
   const events=await query(`SELECT t.id,t.title,t.status,e.joined,e.points,e.place,e.excluded FROM tournament_entries e
     JOIN tournaments t ON t.id=e.event_id WHERE e.player=? ORDER BY e.joined DESC,t.id LIMIT 100`,[id]);
-  return {account,progress,records,events};
+  const timedRecords=await query(`SELECT level,mode,kind,period,fast,points,ms FROM scores WHERE id=? AND version=?
+    AND (kind<>'campaign' OR fast=1) ORDER BY period DESC,kind,level,mode,fast LIMIT 100`,[id,version]);
+  const missions=await query(`SELECT channel,COUNT(*) days,MAX(play_day) lastDay FROM mission_days
+    WHERE player=? GROUP BY channel ORDER BY lastDay DESC,channel LIMIT 100`,[id]);
+  return {account,progress,records,events,timedRecords,missions};
 }
 
 async function audit(q,id,actor,action,reason){
@@ -63,28 +68,6 @@ export async function privateIdentity(id,actor){
   });
 }
 
-async function erase(q,id){
-  // Prevent delayed analytics batches and outstanding provider returns from restoring removed data.
-  await q(`INSERT INTO erased_measurements(digest,expires) SELECT digest,? FROM measurement_streams WHERE player=?
-    ON DUPLICATE KEY UPDATE expires=GREATEST(expires,VALUES(expires))`,[now()+31*86400,id]);
-  await q('DELETE FROM measurement_streams WHERE player=?',[id]);
-  const providers=await q('SELECT provider,sub FROM providers WHERE id=?',[id]);
-  for(const {provider,sub} of providers){
-    await q('DELETE FROM login_codes WHERE provider=? AND sub=?',[provider,sub]);
-    await q('DELETE FROM sign_in_codes WHERE provider=? AND subject=?',[provider,sub]);
-    if(provider==='Email')await q('DELETE FROM mail_cooldowns WHERE recipient=?',[sub]);
-    if(provider==='Google'){
-      await q('DELETE d FROM google_pending_defaults d JOIN google_signin_attempts a ON a.digest=d.digest WHERE a.subject=?',[sub]);
-      await q('DELETE f FROM google_return_flow f JOIN google_signin_attempts a ON a.device=f.device WHERE a.subject=?',[sub]);
-      await q('DELETE FROM google_signin_attempts WHERE subject=?',[sub]);
-    }
-  }
-  await q("UPDATE moderation SET reason='Account erased' WHERE player=?",[id]);
-  await q("UPDATE support_actions SET reason='Account erased' WHERE player=?",[id]);
-  await q("UPDATE player_reports SET decision=IF(decision IS NULL,NULL,'Account erased') WHERE reporter=? OR subject=?",[id,id]);
-  await q('DELETE FROM players WHERE id=?',[id]);
-}
-
 export async function changePlayer(body,actor){
   const {id,action,revision,reason}=body||{};
   check(validId(id)&&['edit','suspend','reactivate','delete'].includes(action)&&reasons.includes(reason),422);
@@ -96,7 +79,7 @@ export async function changePlayer(body,actor){
     if(action==='delete'){
       check(body.confirmId===id,422);
       await audit(q,id,actor,'Delete account',reason);
-      await erase(q,id);
+      await erasePlayer(q,id);
       return;
     }
     let suspended=!!state?.suspended;

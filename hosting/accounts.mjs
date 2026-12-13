@@ -1,3 +1,4 @@
+import {erasePlayer} from './player-erasure.mjs';
 import {bindSession} from './eligibility.mjs';
 import { readSharing } from './sharing.mjs';
 import { Router } from 'express';
@@ -80,7 +81,7 @@ export function accounts(rules,enabled) {
     res.json({code});
   });
   api.delete('/account',async(req,res)=>{
-    await query('DELETE FROM players WHERE id=?',[req.player]);
+    await transaction(q=>erasePlayer(q,req.player));
     res.sendStatus(204);
   });
   api.get('/save',async(req,res)=>{
