@@ -29,7 +29,7 @@ const paths={
 };
 function Icon({name}){return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>}
 const fmt=n=>new Intl.NumberFormat().format(n);
-const stamp=n=>n?new Date(n*1000).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'—';
+const stamp=n=>n?new Date(n*1000).toLocaleString(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'—';
 const vault=i=>String(i).padStart(2,'0')+' · '+vaults[i-1];
 async function request(path,body){
  const r=await fetch('/admin/data/'+path,{cache:'no-store',...(body?{method:'POST',headers:{'X-Echo-Admin':'1','Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
@@ -177,7 +177,7 @@ function Launch({data,services,reload,expire}){
  {error&&<p role="alert">{error}</p>}
  <button className="primary" disabled={saving||plan.accounts&&!plan.countries.length||reason.trim().length<8}>{saving?'Saving…':'Save policy'}</button>
  </form>
- <section className="panel list"><h2>Change history</h2><Table titles={['Revision','Date','Operator','Reason']}>{data.history.map(h=><tr key={h.revision}><td>{h.revision}</td><td>{stamp(h.changed_at)}</td><td>{h.operator_id}</td><td className="reason">{h.reason}</td></tr>)}</Table>{!data.history.length&&<p>No changes recorded.</p>}</section>
+ <section className="panel list"><h2>Change history</h2><Table titles={['Revision','Date','Operator','Reason']}>{data.history.map(h=><tr key={h.revision}><td>{h.revision}</td><td>{stamp(h.changed_at)}</td><td>{h.operator_id}</td><td className="reason">{h.reason}</td></tr>)}</Table></section>
  </div>
 }
 function Reports({data,reload,expire}){
@@ -194,8 +194,8 @@ function Reports({data,reload,expire}){
   {error&&<p role="alert">{error}</p>}
   <div className="row"><button type="button" onClick={()=>choose(null)}>Cancel</button><button disabled={saving} className="primary">Close report</button></div>
  </form>}
- <section className="panel list"><Table titles={['Ticket','Date','Player ID','Category','Review']}>{data.rows.map(row=><tr key={row.ticket}><td>#{row.ticket}</td><td>{stamp(row.submitted)}</td><td><code>{row.subject||'Removed'}</code></td><td>{row.category}</td><td>{row.status==='open'?<button disabled={!!item} onClick={()=>{choose(row);fail('')}}>Review</button>:<span>{row.status} · {row.reviewer}</span>}</td></tr>)}</Table>
- {!data.rows.length&&<p>No reports to review.</p>}</section></div>
+ <section className="panel list"><Table titles={['Ticket','Date','Player ID','Category','Review']}>{data.rows.map(row=><tr key={row.ticket}><td>#{row.ticket}</td><td>{stamp(row.submitted)}</td><td><code>{row.subject||'Removed'}</code></td><td>{row.category}</td><td>{row.status==='open'?<button disabled={!!item} onClick={()=>{choose(row);fail('')}}>Review</button>:<details><summary>{row.status} · {row.reviewer}</summary><p>{row.decision||'No review note recorded.'}</p><small>{stamp(row.reviewed)}</small></details>}</td></tr>)}</Table>
+ </section></div>
 }
 function App(){
  const [page,nav]=useState('overview'),[auth,sign]=useState(null),[data,put]=useState(null),[failure,fail]=useState('');

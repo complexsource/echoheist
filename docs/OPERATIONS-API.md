@@ -43,7 +43,10 @@ All paths below start with `/admin/data/`. Reads require an active operator sess
 | Path | Contract |
 |---|---|
 | analytics | GET a UTC range of up to 90 days. Returns events, unique participants, day totals, the preceding period, retention horizons, frame samples and deck counts |
-| player | GET a single support profile by id. Returns chosen handle, account state, gameplay, moderation, access history and wallet. Private registration fields are omitted |
+| players | GET the player directory. Search by username or player ID with `q`, filter by `type` and `status`, and page with `offset`. Each response includes up to 20 rows and a `more` flag |
+| player | GET a support profile by ID. Returns account state, latest recorded login, campaign progress, achievements, verified records, operational campaign ranking, tournament entries, challenge participation, gameplay timeline and wallet. Covers available cloud data and opted-in measurements |
+| player-identity | POST `{id}` as a security operator to reveal registered full name, email and age where held. Each successful reveal creates an audit entry. An age supplied at signup is explicitly labeled as age at registration |
+| player-change | POST `id`, `action`, expected `revision` and a listed `reason` as a security operator. Supported actions are edit, suspend, reactivate and delete. Edit accepts the public username and optionally the registered full name. Permanent deletion requires a matching `confirmId`. A conflict returns 409 and requires refreshing the profile |
 | lock-sessions | POST a Google-linked player ID and a support reason. Closes sessions and expires outstanding recovery codes. The player signs in through their linked provider |
 | service-health | GET the last hour of aggregate service statistics and current alerts |
 | content | GET an index or the revision history of one channel. POST draft, publish or withdraw with both expected draft and live revisions, plus a change reason. Publish an older saved revision to roll back |
@@ -56,6 +59,11 @@ All paths below start with `/admin/data/`. Reads require an active operator sess
 | audit | GET with an area filter for operator, support, content, tournament, reward, launch or moderation activity. The original moderation-only response remains available to existing callers |
 
 ## Rules and limits
+
+- The additive `player_control` table tracks suspension, account-management revision and the last successful authentication. The game already tracked activity separately. Older accounts acquire a login timestamp on their next sign-in.
+- Suspension closes active sessions and outstanding invitations. It prevents new game sessions and excludes the account from shared rankings and tournament adjudication. Reactivation restores sign-in and retains the player's records. Verified provider addresses and age declarations are read-only in the staff profile.
+- In-game deletion, guest credential deletion, recovery-code deletion and staff deletion use the same database transaction. Linked gameplay streams, outstanding provider returns, social relationships and account-owned records are removed. A temporary digest suppresses late measurement batches. Retained safety and staff actions lose their link to the erased account. Reviewed free-text notes are redacted on affected records. The other participant and the event itself retain their records. Server deletion cannot erase a separate offline save or rewrite an existing backup.
+- The security audit records the operator, time, action and reason for account management. Preset reasons avoid logging private profile values. Private identity details never appear in the searchable player directory or the ordinary support response.
 
 - Raw gameplay and frame samples expire after 90 days. Device queues hold 160 events and send them in batches. Removing consent clears the local queue and requests deletion. Offline erasure retries on reconnect. Stream secrets do not appear in the offline event queue or admin reports.
 - A run start, a clear and a leaderboard improvement are different events. Gameplay charts use opted-in players or devices. Cohorts start on a player's first observed run in the retained data. D1, D7 and D30 count players returning on that exact UTC day after the full day has elapsed. The dashboard compares the same filters over two equal-length ranges. A preceding period outside retention can be incomplete.

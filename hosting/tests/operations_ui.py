@@ -1,6 +1,7 @@
 """Drive the bundled dashboard through the same loopback proxy as the staging API."""
 import os
 import json
+import csv
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -114,8 +115,14 @@ def exercise_ui(req, origin, key):
             expect(page.get_by_role("heading",name="Vault activity")).to_be_visible()
             button("Save this view").click()
             expect(button("Load saved view")).to_be_visible()
-            with page.expect_download():
+            with page.expect_download() as exported:
                 button("Export daily CSV").click()
+            csv_path=out/f"dashboard-daily-{engine}.csv"
+            exported.value.save_as(csv_path)
+            with csv_path.open(encoding="utf-8",newline="") as saved:
+                days=list(csv.DictReader(saved))
+            assert len(days)==30 and len({r["Date (UTC)"] for r in days})==30
+            assert all(r["Starts"].isdigit() and r["Clears"].isdigit() for r in days)
             page.get_by_label('Vault',exact=True).select_option('2')
             page.get_by_label('Map measure').select_option('links')
             page.get_by_label('Inspect a deck').select_option('-1')
@@ -162,7 +169,7 @@ def exercise_ui(req, origin, key):
             page.get_by_label("Callsign",exact=True).fill("Review "+engine)
             page.get_by_label("Change reason",exact=True).fill("Qualification reward")
             button("Save callsign").click()
-            expect(page.get_by_label("Reward",exact=True)).to_have_value("review-"+engine)
+            expect(page.get_by_role("combobox",name="Reward",exact=True)).to_have_value("review-"+engine)
             expect(page.get_by_label("Callsign",exact=True)).to_have_value("Review "+engine)
             button("Reports").click()
             expect(page.get_by_text("dismissed",exact=False)).to_be_visible()
