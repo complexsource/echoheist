@@ -230,7 +230,7 @@ namespace EchoHeist
             if(Button(790,593,204,99,"MAP",false,34,4)){OpenAtlas(preview);return;}
             if(playable){
                 if(Button(1009,593,225,99,"GUIDE",false,34,3)){pace=1;StartRun(n+1,watch:true);return;}
-                if(Button(1249,593,310,99,(browsingPractice?"TRY ":"PLAY ")+(n+1).ToString("00"),true,40)){
+                if(Button(1249,593,310,99,(browsingPractice?Nav("TRY"):Nav("PLAY"))+" "+(n+1).ToString("00"),true,40)){
                     if(browsingPractice)StartRun(n+1,training:true);else Select(n+1);return;
                 }
             }else Mid(1005,592,546,99,"Clear vault "+n+" to unlock",31,Grey);
@@ -239,7 +239,7 @@ namespace EchoHeist
         void Modes(int y)
         {
             for(int i=0;i<3;i++){
-                string t=HeistProfile.Modes[i]+(page==Page.Levels && browsingPractice?"    /    UNLIMITED":i==0?"    /    UNLIMITED":i==1?"    /    3 LIVES":"    /    1 LIFE");
+                string t=Nav(HeistProfile.Modes[i])+"    /    "+Nav(page==Page.Levels && browsingPractice || i==0?"UNLIMITED":i==1?"3 LIVES":"1 LIFE");
                 if(Button(85+i*511,y,480,94,t,profile.Mode==i,34)){profile.Mode=i;SavePrefs();}
             }
         }
@@ -269,7 +269,7 @@ namespace EchoHeist
                 }
             }
             if(Button(88,635,486,89,"TOUCH LAYOUT",false,34,17))Show(Page.Controls);
-            if(Button(593,635,486,89,profile.Race?"BEST GHOST   /   ON":"BEST GHOST   /   OFF",profile.Race,32)){profile.Race=!profile.Race;if(back==Page.Pause && !guide)ResetRival();SavePrefs();}
+            if(Button(593,635,486,89,profile.Race?"BEST GHOST   /   ON":"BEST GHOST   /   OFF",profile.Race,32)){profile.Race=!profile.Race;if(back==Page.Pause && !guide && !racing && currentLayout==null)ResetRival();SavePrefs();}
             if(Button(1098,635,483,89,"HOW TO PLAY")) {requested=0;Show(Page.Training);}
             Modes(742);
             if(Button(88,847,486,76,profile.Wide?"WIDE CAMERA":"STANDARD CAMERA",profile.Wide,27)){profile.Wide=!profile.Wide;snap=true;SavePrefs();}

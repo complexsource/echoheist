@@ -162,7 +162,7 @@ namespace EchoHeist
         void MapPanel(){
             var g=atlasRun;var m=g.Map;
             Panel(126,56,1420,826,Ink,30);
-            Text(182,76,1020,80,Vault.Names[g.Level-1].ToUpperInvariant(),55,White);
+            Text(182,76,1020,80,g.Map.Custom?"FIELD COURSE":Vault.Names[g.Level-1].ToUpperInvariant(),55,White);
             if(Button(1244,80,242,70,"BACK",false,30)){mapVisible=false;return;}
             GUI.BeginGroup(MapWindow);
             float w=MapWindow.width,h=MapWindow.height;

@@ -145,6 +145,9 @@ def exercise_ui(req, origin, key, empty_studio=False):
             for tab,heading in (("Gameplay analytics","Returning players"),("Content studio","Content library"),("Coins & rewards","Achievement rewards"),("Tournaments","Event calendar"),("Service health","Service response times")):
                 button(tab).click()
                 expect(page.get_by_role("heading",name=heading,exact=True)).to_be_visible()
+                if tab=='Service health':
+                    expect(page.get_by_role('heading',name='Live friend races')).to_be_visible()
+                    expect(page.get_by_role('heading',name='Game reliability',exact=False)).to_be_visible()
                 for width in (390,320,1320):
                     page.set_viewport_size({"width":width,"height":900})
                     assert page.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),(tab,engine,width)

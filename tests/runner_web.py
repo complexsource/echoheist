@@ -13,7 +13,8 @@ with sync_playwright() as p:
     browser=launch_webkit(p) if engine=="webkit" else p.chromium.launch(
         channel="chrome",args=["--enable-unsafe-swiftshader","--ignore-gpu-blocklist"])
     phone=p.devices["iPhone 13" if engine=="webkit" else "Pixel 5"]
-    context=browser.new_context(**{**phone,"viewport":{"width":844,"height":390},"device_scale_factor":2})
+    locale="fr-CA" if "--french" in sys.argv else "es-ES" if "--spanish" in sys.argv else "en-US"
+    context=browser.new_context(**{**phone,"viewport":{"width":844,"height":390},"device_scale_factor":2,"locale":locale})
     page=context.new_page()
     if "--return-visit" in sys.argv:
         # Measure a second visit independently. Report the hosting provider's
@@ -737,15 +738,22 @@ with sync_playwright() as p:
             first=join.value
             assert first.ok and first.json()['waiting'],first.status
             room=first.json()['room']
-            level=first.request.post_data_json['level']
+            level=1  # A new sandbox player defaults to the first unlocked vault.
             peer_heat=dict(id=me['id'],action='join',level=level)
             rival=api('POST','duel',peer_heat,peer)
             assert rival['room']==room and 0<rival['delay']<=6000
             expect("s.page===2",15000)
             page.wait_for_timeout(480);capture("live-race-countdown")
             assert state()['lives']==3
+            page.wait_for_timeout(6100)
             api('POST','duel',{**peer_heat,'action':'poll','room':room,'count':2},peer)
-            page.wait_for_timeout(6700);capture("live-race-progress")
+            with page.expect_response(lambda r:r.url==url+'api/duel' and r.status==200,timeout=10000) as progress:
+                page.wait_for_timeout(250)
+            if progress.value.json()['peer']!=2:
+                with page.expect_response(lambda r:r.url==url+'api/duel',timeout=10000) as progress:
+                    page.wait_for_timeout(250)
+            assert progress.value.json()['peer']==2
+            page.wait_for_timeout(340);capture("live-race-progress")
             assert state()['page']==2 and state()['level']==level
             tap(1590,64,3);tap(1135,747,0,1000)
             tap(224,848,15,800);action(220,498,"GET","friends")
@@ -1464,7 +1472,18 @@ with sync_playwright() as p:
         assert abs(state()["y"]-601)<4 and not errors
         print("PASS camera settings, pause map, descent and resume")
     try:
+        if "--french" in sys.argv or "--spanish" in sys.argv:
+            page.goto(url,wait_until="domcontentloaded",timeout=90000)
+            ready();expect("s.page===0")
+            capture(locale+"-home")
+            tap(1515,90,5,590);capture(locale+"-settings")
+            tap(1455,98,0,500);tap(236,730,1,800)
+            capture(locale+"-vaults")
+            assert not errors,errors
+            print("PASS navigation with",locale)
+            sys.exit(0)
         if "--field-inbox" in sys.argv:
+            import os
             page.goto(url,wait_until="domcontentloaded",timeout=90000)
             ready()
             tap(1515,90,5);tap(1155,97,21)
@@ -1473,6 +1492,9 @@ with sync_playwright() as p:
             page.wait_for_timeout(1200)
             tap(1160,674,22);tap(560,674,2)
             expect("s.level===2")
+            if os.environ.get('ECHO_CUSTOM_TEST')=='1':
+                expect("s.x===210 && s.lives===-1")
+                capture("independent-course")
             tap(1597,54,3)
             tap(1131,745,0)
             tap(1515,90,5);tap(1340,674,6)

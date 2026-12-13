@@ -79,9 +79,6 @@ namespace EchoHeist {
                 Panel(549,320,574,231,Ink,30);
                 Mid(552,343,568,61,"LIVE RACE   /   NORMAL",33,Ice);
                 Mid(552,405,568,119,left.ToString(),93,Gold);
-            }else{
-                Box(661,99,350,55,Dim(Ink,.88f),20);
-                Mid(665,99,342,55,live.theirs>0?"RIVAL FINISHED":"RIVAL    "+live.peer+" / "+game.Gems.Length,29,Lilac);
             }
         }
     }

@@ -26,6 +26,9 @@ The game connection pool allows four connections. Heavy gameplay reports have a 
 
 | Method and path | Contract |
 |---|---|
+| GET /api/access/status | Report effective access and regional choices for the current session. Profile mode reports the effective age minimum for each available country. |
+| POST /api/access/region | Submit country, accept=true and the current policy revision. Requires a registered, unsuspended Google session. The encrypted registration supplies the self-declared age. A grant expires after 30 days or earlier on policy change or revocation. |
+| POST /api/duel | Two eligible friends join the same vault on Normal. Send id, level and action. Include the room for poll, finish and leave. Poll sends count, finish sends a replay tape. See [race timing and privacy](BUILD-26.md). |
 | GET /api/content | Requires platform and build. Locale defaults to en. Returns scheduled, published revisions visible at server time. Translation fallback tries exact locale, base language and English. No registration needed |
 | POST /api/measurement | The client opts in and sends a private stream, consent value 1 and up to 40 typed events. Unique event IDs deduplicate retries. A valid session can link the stream to a player. Known registered minors cannot link gameplay activity |
 | DELETE /api/measurement | The same private stream authorizes erasure. Pending late uploads receive 410. This works after sign-out |

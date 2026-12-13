@@ -178,11 +178,11 @@ namespace EchoHeist
             Box(728,80,216,7,accent,4);
             if(!replace && Campaign && (pause || game.Failed) && Button(349,101,206,72,"HINT",false,32,4)){hintVisible=true;return;}
             if(pause && !game.Daily && !game.Weekly && Button(1117,101,202,72,"MAP",false,32,4)){OpenAtlas(game);return;}
-            if(clear && Button(1084,98,234,74,"RECEIPT",false,30,6)){receiptVisible=true;return;}
+            if(clear && !game.Map.Custom && !racing && Button(1084,98,234,74,"RECEIPT",false,30,6)){receiptVisible=true;return;}
             Mark(replace?27:pause?14:clear?11:27,836,126,27,accent);
-            Mid(355,152,962,47,(replace?"NEW RUN":guide?"ROUTE GUIDE":racing?"LIVE RACE":practice?"PRACTICE":game.Weekly?"WEEKLY RELAY":game.Daily?"DAILY HEIST":HeistProfile.Modes[game.Mode])+"    /    "+Vault.Names[n-1].ToUpperInvariant(),32,accent);
+            Mid(355,152,962,47,(replace?"NEW RUN":guide?"ROUTE GUIDE":racing?"LIVE RACE":practice?"PRACTICE":game.Weekly?"WEEKLY RELAY":game.Daily?"DAILY HEIST":HeistProfile.Modes[game.Mode])+"    /    "+(!replace && game.Map.Custom?"FIELD COURSE":Vault.Names[n-1].ToUpperInvariant()),32,accent);
             string title=replace?"REPLACE SAVE?":pause?"PAUSED":clear?(final && Campaign?"CAMPAIGN CLEAR":guide?"ROUTE COMPLETE":"VAULT CLEAR"):Causes[game.DeathCause];
-            Mid(346,197,980,110,title,86,White);
+            Mid(346,197,980,110,Nav(title),86,White);
             if(replace)
             {
                 Mid(373,344,926,66,"Starting this vault will replace your saved run.",38,Gold);
@@ -192,7 +192,9 @@ namespace EchoHeist
                 return;
             }
             float progress=profile.Reduced?1:Clamp01((Time.unscaledTime-changed-.65f)*2.4f);
-            if(clear){
+            if(clear && (game.Map.Custom || racing)){
+                Mid(365,331,942,65,game.Count+" / "+game.Gems.Length+" CRYSTALS   /   "+(game.Hits==0?"CLEAN ESCAPE":game.Hits+" HITS"),39,Gold);
+            }else if(clear){
                 for(int starIndex=0;starIndex<3;starIndex++){
                     float a=Clamp01(progress*3-starIndex);
                     float size=67+(profile.Reduced?0:Sin(a*PI)*18);
@@ -210,7 +212,9 @@ namespace EchoHeist
             else Mid(367,326,938,67,game.Count+" / "+game.Gems.Length+" CRYSTALS COLLECTED",40,Gold);
             Metric(384,"SCORE",(clear?RoundToInt(progress*game.Score):game.Score).ToString("N0"),Gold);
             Metric(693,"RUN TIME",game.Clock.ToString("F1")+"s",White);
-            Metric(1002,"TARGET",Vault.Par[n-1]+"s",Ice);
+            if(game.Map.Custom)Metric(1002,"DECKS",currentLayout.rows.Length.ToString(),Ice);
+            else if(racing)Metric(1002,"RIVAL",live==null?"…":live.theirs>0?(live.theirs*.001f).ToString("F1")+"s":live.peer+" / "+game.Gems.Length,Ice);
+            else Metric(1002,"TARGET",Vault.Par[n-1]+"s",Ice);
             Mid(354,496,964,41,"Best chain  "+game.PeakChain+"/5       Hits  "+game.Hits+"       Stuns  "+game.Stuns+"       Cache  "+(game.Secret?"found":"hidden"),28,Grey);
             string info=pause && racing?"The race clock keeps running. Restart switches to practice.":reward!=""?reward:pause?practice?"Your campaign save is safe.":!Campaign?"Returning home ends this attempt.":"Contract    /    "+HeistProfile.Brief[n-1]:
                 !clear?HintsAfterLoss[game.DeathCause]:game.Weekly?"RELAY    /    "+profile.WeeklyPoints+" PTS":
@@ -279,7 +283,7 @@ namespace EchoHeist
         static readonly string[] ChainLabels={"","1 / 5    +125","2 / 5    +150","3 / 5    +175","4 / 5    +200","5 / 5    +200"};
         void ResetReadouts(){
             levelId=game.Level.ToString("00");
-            vaultName=guide?"GUIDE":racing?"LIVE":practice?"PRACTICE":Vault.Names[game.Level-1].ToUpperInvariant();
+            vaultName=game.Map.Custom?"COURSE":guide?"GUIDE":racing?"LIVE":practice?"PRACTICE":Vault.Names[game.Level-1].ToUpperInvariant();
             shownPoints=shownCount=shownSeconds=shownPads=-1;
             displayPoints=game.Score;floatingIndex=0;System.Array.Clear(floats,0,floats.Length);
         }
@@ -314,7 +318,7 @@ namespace EchoHeist
             Mid(550,15,98,69,countText,36,White);
             Box(665,35,2,34,Line);Mid(671,15,144,69,scoreText,39,Gold);
             Box(832,18,229,69,shade,22);
-            if(game.Mode==0 || practice && !racing)Mid(837,15,101,69,"FREE",31,White);
+            if(game.Lives<0 || game.Mode==0)Mid(837,15,101,69,"FREE",31,White);
             else {
                 for(int i=0;i<3;i++){
                     float x=864+i*28;
@@ -337,6 +341,10 @@ namespace EchoHeist
             if(!game.Ascending && game.Map.LinkDeck>=0){
                 Box(sx,18,130,69,shade,19);
                 Mid(sx,15,130,69,game.Linked?"LINKED":game.Map.NeedsLink?"LINK 0/1":"BRIDGE",29,game.Linked?Ice:Lilac);
+            }
+            if(racing && live!=null && Time.unscaledTime>=goAt){
+                Box(sx,18,248,69,shade,19);
+                Mid(sx,15,248,69,live.theirs>0?"RIVAL FINISHED":"RIVAL  "+live.peer+" / "+game.Gems.Length,28,Lilac);
             }
             if(!game.Ascending && game.Level==10){
                 Color c=game.Phase==2?RGB(0xff7583):game.Phase==1?Gold:Ice;

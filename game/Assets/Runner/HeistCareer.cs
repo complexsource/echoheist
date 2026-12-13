@@ -111,6 +111,7 @@ namespace EchoHeist
             if(game.All)return "ACTIVATE THE AMBER PADS";
             if(game.ScanDeck>=0 && game.ScanResult==0 && game.Ground==game.ScanDeck && Abs(game.X-game.ScanX)<349)
                 return "Dash through the scan or send your Echo for +350.";
+            if(game.Map.Custom)return activity<4?"Collect every crystal, then reach the glowing gate.":null;
             if(Campaign && profile.Stars[game.Level-1]==0 && game.Level==1){
                 if(game.Count==0 && Abs(game.X-498)<165)return profile.Mirror?"Drag the right stick left to collect a crystal.":"Drag the left stick toward the first crystal.";
                 if(game.LessonReady)return "Tap the violet Echo. Your copy takes the other pad.";

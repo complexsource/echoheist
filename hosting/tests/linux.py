@@ -98,12 +98,16 @@ try:
         assert a==204
         admin={'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'}
         now=int(time.time())
+        course={'format':1,'start':210,'gate':1340,'theme':1,'dashMs':950,'echoMs':4800,'edits':[],
+            'rows':[{'left':126 if i else 0,'right':1546 if i else 1672,'ladder':(1290 if i%2 else 310) if i else 0,
+                     'crystal':620 if i%2 else 950,'hazard':0,'guard':0,'surface':0} for i in range(3)]}
         seed={'id':'field-briefing','reason':'Unity client qualification','revision':0,'live':None,'action':'draft','payload':{
-          'kind':'practice','level':2,'start':now-10,'end':now+1800,'minBuild':24,'platform':'web',
-          'layout':{'edits':[]},'copy':{'en':{'title':'Junction route','body':'Try the upper deck and return by the west ladder.'}}}}
+          'kind':'practice','level':2,'start':now-10,'end':now+1800,'minBuild':26,'platform':'web',
+          'layout':course,'copy':{'en':{'title':'Junction route','body':'Try the upper deck and return by the west ladder.'}}}}
         assert req('POST','/admin/data/content',seed,admin)[0]==200
         assert req('POST','/admin/data/content',{**seed,'action':'publish','target':1,'revision':1},admin)[0]==200
         os.environ['ECHO_PLAYER_SCENARIOS']='field-inbox'
+        os.environ['ECHO_CUSTOM_TEST']='1'
         from player_ui import exercise
         exercise(req,root)
         data=json.loads(req('GET','/admin/data/analytics',headers=admin)[1])
