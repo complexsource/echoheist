@@ -73,6 +73,9 @@ def exercise_ui(req, origin, key):
                         library=page.locator(".studio .content-index").bounding_box()
                         form=page.locator(".studio-form").bounding_box()
                         assert form["y"]>=library["y"]+library["height"] and form["width"]>=library["width"]*.8,(engine,width)
+                        if width<=390:
+                            shelf=page.locator(".studio .library-grid")
+                            assert shelf.evaluate("el=>el.scrollWidth>el.clientWidth && el.clientHeight<150"),(engine,width)
                         if width in (1180,390):page.screenshot(path=out/f"studio-review-{engine}-{width}.png")
             code,body,_=req("POST","/api/guest",{})
             assert code==200,code

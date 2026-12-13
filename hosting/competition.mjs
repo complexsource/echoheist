@@ -72,7 +72,7 @@ export function competition(rules) {
     const {sql,args}=req.audience||internal;
     const rows=await query(`SELECT p.id,COALESCE(r.username,p.name) name,p.avatar,IF(f.confirmed=1,'friend',IF(f.a=?,'sent','invite')) status
       FROM friends f JOIN players p ON p.id=IF(f.a=?,f.b,f.a) LEFT JOIN player_registration r ON r.player_id=p.id
-      WHERE (f.a=? OR f.b=?) AND ${sql} AND
+      WHERE (f.a=? OR f.b=?) AND ${sql} AND NOT EXISTS(SELECT 1 FROM player_control c WHERE c.player=p.id AND c.suspended=1) AND
         (SELECT COUNT(*) FROM player_sharing WHERE id IN (f.a,f.b) AND social=1 AND notice=?)=2
         ORDER BY f.confirmed,f.b=? DESC,name`,[id,id,id,id,...args,notice,id]);
     res.json({rows});
@@ -97,7 +97,7 @@ export function competition(rules) {
   api.get('/challenges',async(req,res)=>{
     const {sql,args}=req.audience||internal;
     const rows=await query(`SELECT sender id,COALESCE(r.username,p.name) name,p.avatar,level,mode,points,ms FROM challenges JOIN players p ON p.id=sender LEFT JOIN player_registration r ON r.player_id=p.id
-      WHERE recipient=? AND expires>? AND version=? AND p.hidden=0 AND ${sql} AND
+      WHERE recipient=? AND expires>? AND version=? AND p.hidden=0 AND ${sql} AND NOT EXISTS(SELECT 1 FROM player_control c WHERE c.player=p.id AND c.suspended=1) AND
       (SELECT COUNT(*) FROM player_sharing WHERE id IN (sender,recipient) AND social=1 AND notice=?)=2
       ORDER BY expires DESC LIMIT 50`,[req.player,now(),version,...args,notice]);
     res.json({rows});

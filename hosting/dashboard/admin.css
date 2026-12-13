@@ -153,5 +153,7 @@ td {vertical-align:middle}
   .row {flex-wrap:wrap}
   .kv {gap:6px 14px}
   .desk-form {grid-template-columns:minmax(0,1fr)}
+  .studio .library-grid {display:flex;overflow-x:auto;overflow-y:hidden;max-height:none;scroll-snap-type:x proximity;padding:2px 2px 8px}
+  .studio .library-grid .library-item {flex:0 0 min(84%,280px);scroll-snap-align:start}
   header {gap:8px;padding-bottom:12px;margin-bottom:16px}
 }

@@ -41,3 +41,13 @@ Public rankings and tournaments use the existing regional eligibility, privacy a
 Build 24 was not played on a physical phone during qualification. Windows reported Bluetooth entries for an iPhone. No USB Apple device or Android debugging target was available. The simulator and browser results do not measure physical haptics, temperature or battery drain.
 
 The [implementation checklist](OPERATIONS-PLATFORM.md) and [API and database reference](OPERATIONS-API.md) describe the acceptance criteria, operating limits and rollback procedure.
+
+## Dashboard review on the development branch
+
+The dashboard qualification runs the packaged React client against Express and an isolated MariaDB database. Chrome and WebKit visit Overview, Gameplay analytics, Content studio, Tournaments, Coins & rewards, Rankings, Players, Reports, Launch policy, Service health and Activity log at 320, 390, 768, 820, 1180 and 1440 CSS pixels. The test checks document overflow, navigation, alignment of the content library and editor, and mobile browsing within the library.
+
+The browser journeys cover player search, a private identity reveal, profile editing, account suspension and reactivation, cancellation and confirmation of deletion, and keyboard entry and dismissal of the player dialog. They also exercise paged activity, content search and publication, withdrawal, tournament cancellation, reward creation, report filters, 30-day CSV contents, persisted launch settings, activity filters and logout.
+
+The database checks use disposable accounts, configured operator roles and isolated identity providers. They cover case-insensitive username collisions, stale revisions, retained sessions, access denial, ranking and friendship visibility, pagination across simultaneous events, complete player erasure and the survival of unrelated records. The migration runs twice against a restored player table with a different collation. The suite separately exercises replay verification across all ten vaults.
+
+Run `python -B -u hosting/tests/linux.py --repo --upgrade-db` with Docker, the reference replay inputs, Playwright Chrome and WebKit, and `ECHO_DASHBOARD_QA=1`. The tests write responsive Content Studio screenshots and sample CSV exports under `Builds/Release100`. Browser viewport results cover layout and interaction. Physical phone, assistive-technology and production-scale load acceptance are separate checks.

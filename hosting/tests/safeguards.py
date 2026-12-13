@@ -61,6 +61,17 @@ def exercise(req, headers, account, auth, docker, app, key):
     become_friends()
     post("/api/challenge", {"id": b, "level": 1, "mode": 1}, auth)
     assert req("GET", ghost + "&invite=true", headers=second)[0] == 200
+    recovery=post("/api/code",{"code":"recovery"},auth,200)["code"]
+    revision=fetch("/admin/data/player?id="+a,admin)["account"]["revision"]
+    post("/admin/data/player-change",{"action":"suspend","reason":"Policy violation","id":a,"revision":revision},admin)
+    assert req("GET","/api/me",headers=auth)[0]==401
+    assert not fetch("/api/friends",second)["rows"] and not fetch("/api/challenges",second)["rows"]
+    assert not fetch(board,second)["rows"] and req("GET",ghost,headers=second)[0]==403
+    post("/api/redeem",{"code":recovery},{},403)
+    post("/admin/data/player-change",{"action":"reactivate","reason":"Review completed","id":a,"revision":revision+1},admin)
+    auth["Authorization"]="Bearer "+post("/api/redeem",{"code":recovery},{},200)["token"]
+    assert fetch("/api/friends",second)["rows"] and fetch("/api/challenges",second)["rows"]
+    assert req("GET",ghost,headers=second)[0]==200
     post("/api/block", {"id": a, "blocked": True}, second)
     assert fetch("/api/blocks?page=0",second)=={"rows":[{"id":a}],"more":False}
     assert req("GET","/api/blocks?page=-1",headers=second)[0]==400
