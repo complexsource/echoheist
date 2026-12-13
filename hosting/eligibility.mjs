@@ -1,4 +1,4 @@
-import {guestSaveSession,registrationOpen} from './registration.mjs';
+import {guestSaveSession,registrationOpen,staffProfile} from './registration.mjs';
 // Only a reviewed external verifier can sign an admission. Never trust a client age or IP.
 import {createPublicKey} from 'node:crypto';
 import {jwtVerify} from 'jose';
@@ -19,7 +19,20 @@ export async function googleSaveSession(req){
   return rows.length>0;
 }
 const hex=(v,n=64)=>typeof v==='string'&&v.length===n&&/^[A-F0-9]+$/.test(v);
-const notice=1,issuer=process.env.ECHO_AGE_ISSUER;
+const profileRelease=process.env.ECHO_ELIGIBILITY_RELEASE==='profile-v1';
+const notice=1,issuer=profileRelease?'echoheist:google-profile:v1':process.env.ECHO_AGE_ISSUER;
+export const rolloutFloor=profileRelease?13:18;
+function reviewedProfiles(){
+  if(!profileRelease||!registrationOpen()||!googleSavesOpen()||!process.env.ECHO_OPERATORS)return null;
+  try{
+    if(!staff(new URL(process.env.ECHO_ORIGIN)).some(u=>u.totpHex&&u.roles.includes('security')))return null;
+    // Each reviewed country has its own non-reducible age floor. No defaults.
+    const floors=JSON.parse(process.env.ECHO_PROFILE_MARKETS||'{}');
+    const approved=Object.keys(floors);
+    if(!approved.length||approved.some(c=>!markets.includes(c)||!Number.isInteger(floors[c])||floors[c]<13||floors[c]>21))return null;
+    return {floors,approved};
+  }catch{return null;}
+}
 function settings(){
   try{
     const url=new URL(issuer);
@@ -32,7 +45,7 @@ function settings(){
     return {publicKey,approved};
   }catch{return null;}
 }
-const config=settings();
+const config=profileRelease?reviewedProfiles():settings();
 export function effective(p){
   const countries=p.countries.filter(c=>config?.approved.includes(c));
   const accountAccess=p.accounts && countries.length>0;
@@ -40,11 +53,11 @@ export function effective(p){
   const eventMarkets=(process.env.ECHO_EVENT_MARKETS||'').split(',');
   const rules=Object.fromEntries(countries.map(c=>{
     const region=p.overrides?.[c];
-    return [c,{minimumAge:Math.max(p.minimumAge,region?.minimumAge||18),
+    return [c,{minimumAge:Math.max(p.minimumAge,region?.minimumAge||rolloutFloor,config.floors?.[c]||rolloutFloor),
       social:accountAccess&&p.social&&region?.social!==false&&socialMarkets.includes(c),
       events:accountAccess&&p.events&&region?.events!==false&&eventMarkets.includes(c)}];
   }));
-  return {accountAccess,socialAccess:countries.some(c=>rules[c].social),eventAccess:countries.some(c=>rules[c].events),
+  return {profileRelease,rolloutFloor,accountAccess,socialAccess:countries.some(c=>rules[c].social),eventAccess:countries.some(c=>rules[c].events),
     countries,rules,minimumAge:p.minimumAge,revision:p.revision,advertising:false,purchases:false};
 }
 function valid(grant,p){
@@ -105,6 +118,30 @@ export function accessRoutes(backend,policy,limit){
   const r=Router(),status=async()=>effective(await policy());
   const form=urlencoded({extended:false,limit:1024,parameterLimit:5});
   const unavailable=res=>screen(res,'Play as a guest','<p>Online access is unavailable. Your campaign and rewards stay on this device. Return to the game to keep playing.</p>');
+  r.post('/api/access/region',limit(8),async(req,res)=>{
+    const {country,accept,revision}=req.body||{};
+    check(profileRelease&&config&&googleSavesOpen()&&registrationOpen()&&accept===true,403);
+    const token=req.get('authorization')?.match(/^Bearer ([A-F0-9]{64})$/)?.[1];check(token,401);
+    res.json(await transaction(async q=>{
+      const p=effective(await policy(q,true));
+      check(p.accountAccess && p.countries.includes(country) && revision===p.revision,403);
+      const rule=p.rules[country];
+      check(rule.social||rule.events,403);
+      const [player]=await q(`SELECT s.id,r.details FROM sessions s
+        JOIN google_save_sessions g ON g.session_hash=s.hash
+        JOIN player_registration r ON r.player_id=s.id
+        JOIN providers x ON x.id=s.id AND x.provider='Google'
+        LEFT JOIN player_control c ON c.player=s.id
+        WHERE s.hash=? AND s.expires>? AND COALESCE(c.suspended,0)=0 FOR UPDATE`,[hash(token),now()]);
+      check(player,403);
+      const {age}=staffProfile(player.details);
+      check(Number.isSafeInteger(age) && age>=rule.minimumAge,403);
+      await q('DELETE FROM online_access WHERE session_hash=?',[hash(token)]);
+      await bindSession(q,token,{subject:hash(issuer+'|'+player.id),authority:hash(issuer),country,
+        threshold:rule.minimumAge,revision:p.revision,notice,expires:now()+30*86400});
+      return {active:true,accountAccess:true,profileAccess:true,socialAccess:rule.social,eventAccess:rule.events,minimumAge:rule.minimumAge};
+    }));
+  });
   r.get('/api/access/status',limit(30),async(req,res)=>{
     // An expired private session must prompt device recovery. An inactive
     // eligibility policy is a different state and can still have a valid session.
@@ -115,6 +152,14 @@ export function accessRoutes(backend,policy,limit){
       const active=googleSavesOpen();
       const p=await status();
       const [profile]=await query('SELECT 1 FROM sessions s JOIN player_registration r ON r.player_id=s.id WHERE s.hash=?',[hash(req.get('authorization').slice(7))]);
+      if(profileRelease && active && profile && p.accountAccess){
+        const grant=await admission(req,p);
+        const rule=grant&&p.rules[grant.country];
+        const regions=p.countries.filter(c=>p.rules[c].social||p.rules[c].events);
+        return res.json({active,accountAccess:active,profileAccess:!!grant,competitionReview:!grant&&regions.length>0,
+          revision:p.revision,minimumAge:13,countries:regions,floors:regions.map(c=>p.rules[c].minimumAge),
+          socialAccess:!!rule?.social,eventAccess:!!rule?.events});
+      }
       return res.json({accountAccess:active,active,competitionReview:!!profile && p.accountAccess,minimumAge:13,countries:[],socialAccess:false,eventAccess:false});
     }
     const p=await status();
@@ -124,7 +169,7 @@ export function accessRoutes(backend,policy,limit){
   });
   r.get('/access',limit(20),async(req,res)=>{
     const p=await status();
-    if(!p.accountAccess)return unavailable(res);
+    if(profileRelease||!p.accountAccess)return unavailable(res);
     const device=req.query.device;check(hex(device));
     screen(res,'Choose how to play','<p>Keep playing offline for free without an account. Online accounts are available only to verified adults aged '+p.minimumAge+' or older in approved markets.</p>'+
       '<p>Our age service returns an age threshold, country and private reference. Echo Heist does not ask for a birth date or ID image. Friends and rankings start off.</p>'+
@@ -134,7 +179,7 @@ export function accessRoutes(backend,policy,limit){
   });
   r.post('/access/begin',limit(8),form,async(req,res)=>{
     const p=await status(),{device,country,accept}=req.body||{};
-    check(p.accountAccess&&req.headers.origin===backend.origin&&accept==='yes'&&hex(device)&&p.countries.includes(country),403);
+    check(!profileRelease&&p.accountAccess&&req.headers.origin===backend.origin&&accept==='yes'&&hex(device)&&p.countries.includes(country),403);
     const nonce=key(),secret=key(),threshold=p.rules[country].minimumAge;
     await query('INSERT INTO access_checks(nonce,browser,device,country,threshold,revision,notice,expires) VALUES(?,?,?,?,?,?,?,?)',
       [hash(nonce),hash(secret),device,country,threshold,p.revision,notice,now()+600]);
@@ -143,7 +188,7 @@ export function accessRoutes(backend,policy,limit){
   });
   // Back-channel notification. No proof, bearer or personal data goes into a URL.
   r.post('/api/access/decision',limit(100),async(req,res)=>{
-    check(config && typeof req.body?.assertion==='string'&&req.body.assertion.length<8192,403);
+    check(!profileRelease && config && typeof req.body?.assertion==='string'&&req.body.assertion.length<8192,403);
     let claim;
     try{
       ({payload:claim}=await jwtVerify(req.body.assertion,config.publicKey,{issuer,audience:backend.origin,
@@ -177,7 +222,7 @@ export function accessRoutes(backend,policy,limit){
   });
   r.post('/api/access/activate',limit(8),async(req,res)=>{
     const {code,verifier}=req.body||{};
-    check(hex(code,20)&&hex(verifier),403);
+    check(!profileRelease&&hex(code,20)&&hex(verifier),403);
     const bearer=req.get('authorization')?.match(/^Bearer ([A-F0-9]{64})$/)?.[1];
     const result=await transaction(async q=>{
       const p=effective(await policy(q,true));

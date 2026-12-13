@@ -18,7 +18,7 @@ namespace EchoHeist {
             public List<PlayEvent> events=new List<PlayEvent>();
         }
         [Serializable] sealed class Erasure { public string stream; }
-        const int MeasurementBuild=25;
+        const int MeasurementBuild=26;
         EventBatch sampled=new EventBatch();
         string samplePlatform,sampleRun,pendingErasure;
         bool measuring,sendingSamples,sampleLink;
@@ -27,10 +27,28 @@ namespace EchoHeist {
         int sampleFrames,lateFrames,frameTarget;
         string SampleKey=>AccountKey+"measurement.";
         bool AdultSampling=>ageBand==AgeBand.Adult;
+        bool reportingFault;
+        int clientFaults;
+        void RecordClientFault(string message,string trace,LogType type){
+            if(type!=LogType.Exception || !measuring || reportingFault || clientFaults>=4)return;
+            // Never upload exception text, stack traces or device identifiers.
+            reportingFault=true;
+            try{clientFaults++;RecordMeasurement("exception",!string.IsNullOrEmpty(sampleRun) && game!=null);}
+            finally{reportingFault=false;}
+        }
+        void ObserveSession(){
+            if(!measuring)return;
+            if(PlayerPrefs.GetInt(SampleKey+"running",0)==1)RecordMeasurement("interrupted");
+            MarkForeground(true);
+        }
+        void MarkForeground(bool foreground){
+            if(!measuring)return;
+            PlayerPrefs.SetInt(SampleKey+"running",foreground?1:0);PlayerPrefs.Save();
+        }
         void LoadMeasurement(){
             if(!AdultSampling)return;
-            samplePlatform=Application.isMobilePlatform?(Application.platform==RuntimePlatform.IPhonePlayer?"ios":"android"):
-                Application.platform==RuntimePlatform.WebGLPlayer?"web":"desktop";
+            Application.logMessageReceived+=RecordClientFault;
+            samplePlatform=Application.platform==RuntimePlatform.WebGLPlayer?"web":Application.platform==RuntimePlatform.IPhonePlayer?"ios":Application.platform==RuntimePlatform.Android?"android":"desktop";
             var key=ReadAccess(SampleKey+"stream");
             pendingErasure=ReadAccess(SampleKey+"erase");
             measuring=!string.IsNullOrEmpty(key);
@@ -39,7 +57,7 @@ namespace EchoHeist {
             catch(ArgumentException){sampled=new EventBatch();}
             sampled.stream=key;
             if(sampled.events==null)sampled.events=new List<PlayEvent>();
-            sampleRun=PlayerPrefs.GetString(SampleKey+"run","");
+            sampleRun=PlayerPrefs.GetString(SampleKey+"run","");ObserveSession();
         }
         void SaveMeasurement(){
             if(!measuring)return;
@@ -49,7 +67,7 @@ namespace EchoHeist {
         }
         void StopMeasurement(){
             if(!measuring)return;
-            pendingErasure=sampled.stream;
+            MarkForeground(false);pendingErasure=sampled.stream;
             WriteAccess(SampleKey+"erase",pendingErasure);
             WriteAccess(SampleKey+"stream","");
             sampled=new EventBatch();sampleRun=null;measuring=false;
@@ -61,7 +79,7 @@ namespace EchoHeist {
             if(Header("GAMEPLAY DATA","Choose what you share with the Echo Heist team.",dataReturn))return;
             Panel(198,239,1276,557,Slate,28);
             Text(278,302,1090,94,"Help us improve the vaults",56,White);
-            Text(278,411,1090,127,"Share starts, collisions, checkpoints and clears. Signed-in activity is linked to your player ID. Events expire after 90 days.",32,Grey);
+            Text(278,411,1090,127,"Share runs, frame timing, errors and interrupted sessions for 90 days. Signed-in events link to your player ID.",32,Grey);
             Text(278,536,1090,64,"Turning this off removes activity shared by this device.",29,Mint);
             MeasurementControl(278,632,1090,94);
         }
@@ -72,7 +90,7 @@ namespace EchoHeist {
             if(!Button(x,y,w,h,label,measuring,24) || erasing)return;
             if(measuring){StopMeasurement();return;}
             var stream=Guid.NewGuid().ToString("N")+Guid.NewGuid().ToString("N");
-            WriteAccess(SampleKey+"stream",stream);sampled=new EventBatch{stream=stream};measuring=true;
+            WriteAccess(SampleKey+"stream",stream);sampled=new EventBatch{stream=stream};measuring=true;MarkForeground(true);
             if(dataReturn==Page.Welcome)RecordMeasurement("welcome");
         }
         void RecordMeasurement(string kind,bool play=false,int frames=0,int ms=0,int late=0,int target=0){

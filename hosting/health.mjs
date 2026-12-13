@@ -42,5 +42,9 @@ export async function healthDesk(){
   const since=now()-3600;
   const rows=await query('SELECT area,SUM(requests) requests,SUM(errors) errors,SUM(rejected) rejected,SUM(slow) slow,ROUND(SUM(total_ms)/SUM(requests)) mean,MAX(peak_ms) peak FROM service_minutes WHERE minute>=? GROUP BY area ORDER BY errors DESC,requests DESC',[since]);
   const alerts=rows.filter(r=>r.errors>=3 || r.requests>=10&&r.slow/r.requests>=0.1).map(r=>({area:r.area,reason:r.errors>=3?'Repeated server errors':'At least 10% of requests took a second or longer'}));
-  return {since,at:now(),rows,alerts};
+  const faults=await query(`SELECT platform,build,COUNT(DISTINCT stream) devices,
+    SUM(kind='exception') exceptions,SUM(kind='interrupted') interrupted,MAX(occurred) recent
+    FROM gameplay_events WHERE occurred>=? AND kind IN ('exception','interrupted')
+    GROUP BY platform,build ORDER BY recent DESC LIMIT 30`,[now()-86400]);
+  return {since,at:now(),rows,alerts,faults};
 }

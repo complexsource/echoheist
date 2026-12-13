@@ -41,7 +41,7 @@ namespace EchoHeist {
         void ReadCups(string selected){
             if(busy||cupLoading){cupMessage="Account sync is busy. Tap Refresh in a moment.";return;}
             cupLoading=true;cupMessage="Loading events...";
-            Call("tournaments"+(selected==""?"":"?id="+selected),"GET",null,(s,r)=>{
+            Call("tournaments?build="+MeasurementBuild+(selected==""?"":"&id="+selected),"GET",null,(s,r)=>{
                 cupLoading=false;cups=JsonUtility.FromJson<Cups>(s);cupId=selected;
                 cupMessage="";standingPage=0;
                 if(selected=="" && cups.events.Length>0)ReadCups(cups.events[0].id);
@@ -66,12 +66,13 @@ namespace EchoHeist {
             Text(135,445,768,58,"Winner earns "+t.coins+" event coins",30,Gold);
             Text(135,510,768,62,"Ends "+DateTimeOffset.FromUnixTimeSeconds(t.ends).UtcDateTime.ToString("dd MMM, HH:mm")+" UTC",28,Grey);
             bool open=t.status=="open" && at>=t.starts && at<t.ends;
+            if(open && t.version!=HeistRules.Version){Text(137,617,737,78,"Update Echo Heist to play this event.",30,Gold);open=false;}
             if(open && !t.joined && Button(137,617,737,78,"JOIN TOURNAMENT",true,32))CupCommand("enter");
             if(open && t.joined && Button(137,617,737,78,t.layout!=null?"START FIELD TRIAL":"OPEN CAMPAIGN VAULTS",true,32)){
                 if(t.layout!=null){if(pendingTrial!=null){cupMessage="A previous result is awaiting delivery.";return;}StartRun(t.level,training:true,fieldLayout:t.layout,cup:t);}
                 else {Show(Page.Levels);focusVault=Mathf.Min(t.level-1,profile.Unlocked-1);}return;
             }
-            if(!open)Text(137,617,737,78,t.status=="final"?"FINAL RESULTS":t.status=="cancelled"?"CANCELLED":at<t.starts?"OPENS SOON":"ENTRY CLOSED",34,Lilac);
+            if(!open && t.version==HeistRules.Version)Text(137,617,737,78,t.status=="final"?"FINAL RESULTS":t.status=="cancelled"?"CANCELLED":at<t.starts?"OPENS SOON":"ENTRY CLOSED",34,Lilac);
             Text(1010,263,520,72,"STANDINGS",38,Mint);
             var rows=cups.standings??Array.Empty<Standing>();
             for(int i=standingPage*4;i<Math.Min(rows.Length,standingPage*4+4);i++)Text(1014,352+(i%4)*65,518,62,"#"+(rows[i].place>0?rows[i].place:i+1)+"   "+rows[i].name+"   "+rows[i].points,27,White);

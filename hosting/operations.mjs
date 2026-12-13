@@ -4,7 +4,7 @@ import {registrationOpen,permitsMeasurement} from './registration.mjs';
 import {googleSavesOpen,effective} from './eligibility.mjs';
 import {policy} from './launch.mjs';
 
-const types=new Set(['welcome','choose_guest','choose_google','registered','performance','run_start','checkpoint','hit','echo_link','clear','fail','leave']);
+const types=new Set(['exception','interrupted','welcome','choose_guest','choose_google','registered','performance','run_start','checkpoint','hit','echo_link','clear','fail','leave']);
 const platforms=new Set(['ios','android','web','desktop']);
 const activities=new Set(['campaign','daily','relay','practice']);
 const hex=(value,length)=>typeof value==='string' && value.length===length && /^[A-Fa-f0-9]+$/.test(value);

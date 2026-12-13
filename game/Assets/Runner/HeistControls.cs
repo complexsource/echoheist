@@ -116,7 +116,7 @@ namespace EchoHeist
             var knob=p+(preview?Vector2.zero:knobVector)*r*.56f;
             Icon(7,knob.x,knob.y,r*.395f,White);
             for(int i=0;i<3;i++){
-                float cd=preview || i==0?0:i==1?game.DashCooldown/RunnerGame.DashWait:game.EchoCooldown/RunnerGame.EchoWait;
+                float cd=preview || i==0?0:i==1?game.DashCooldown/game.Map.DashDelay:game.EchoCooldown/game.Map.EchoDelay;
                 float pulse=profile.Reduced || preview?0:Clamp01(1-(Time.unscaledTime-pressed[i])*5);
                 p=ActionAt(i);r=Radius(i)*(1-.085f*pulse);
                 Color accent=i==0?Mint:i==1?Blue:Lilac;

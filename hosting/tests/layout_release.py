@@ -29,6 +29,32 @@ def exercise(req,admin,account,auth,docker,app,tape):
     post('/admin/data/tournaments',cup,204)
     post('/admin/data/tournaments',{**cup,'revision':1,'action':'publish'},204)
     post('/admin/data/content',{**item,'revision':2,'live':2,'action':'withdraw'})
+    course={'format':1,'start':210,'gate':1340,'theme':1,'dashMs':950,'echoMs':4800,'edits':[],
+            'rows':[{'left':126 if i else 0,'right':1546 if i else 1672,'ladder':(1290 if i%2 else 310) if i else 0,
+                     'crystal':620 if i%2 else 950,'hazard':0,'guard':0,'surface':0} for i in range(3)]}
+    for n in (2,3,4,5):
+        rows=(course['rows']+[course['rows'][1],course['rows'][2]])[:n]
+        result=post(url,{'level':2,'layout':{**course,'rows':rows},'trace':True})
+        assert result['run'] and result['run']['points']>0 and len(result['map']['decks'])==n+1, (n,result)
+    for bad in ({'start':-10},{'dashMs':0},{'format':2},{'rows':course['rows'][:1]},
+                {'rows':[course['rows'][0],{**course['rows'][1],'ladder':1}]}):
+        post(url,{'level':2,'layout':{**course,**bad}},422)
+    release={**item,'id':'roof-run','payload':{**doc,'layout':course}}
+    post('/admin/data/content',release,422)
+    release['payload']['minBuild']=26
+    costume={**item,'id':'violet-runner','payload':{**doc,'layout':None,'kind':'outfit','level':0,'minBuild':26,
+             'suit':3,'armor':5,'visor':1,'trail':4,'projection':2,'emote':3}}
+    post('/admin/data/content',{**costume,'payload':{**costume['payload'],'visor':5}},422)
+    for entry in (release,costume):
+        post('/admin/data/content',entry)
+        post('/admin/data/content',{**entry,'revision':1,'action':'publish','target':1})
+    def feed(build):
+        return {d['id']:d for d in json.loads(req('GET','/api/content?platform=ios&build='+str(build))[1])['items']}
+    assert 'roof-run' not in feed(25) and 'violet-runner' not in feed(25)
+    assert feed(26)['roof-run']['layout']==course and feed(26)['violet-runner']['emote']==3
+    for entry in (release,costume):
+        post('/admin/data/content',{**entry,'revision':1,'live':1,'action':'withdraw'})
+    print('PASS independent course generation, verified routes, skin availability and old build isolation')
     pid=account['id']
     assert len(pid)==16 and all(c in '0123456789ABCDEF' for c in pid)
     def sql(code):

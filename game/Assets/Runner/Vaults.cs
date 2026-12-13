@@ -18,10 +18,21 @@ namespace EchoHeist
         public string kind;
         public int index,x;
     }
+    [Serializable] public sealed class CourseRow {
+        public int left,right,ladder,crystal,hazard,guard,surface;
+    }
     [Serializable] public sealed class VaultLayout {
+        // Format 1 creates an independent practice or tournament course. The base
+        // campaign, its saved progress and the competitive rules stay untouched.
+        public int format,theme,start,gate,dashMs,echoMs;
+        public CourseRow[] rows;
         public LayoutEdit[] edits=Array.Empty<LayoutEdit>();
         public void Apply(Vault map){
             if(edits==null || edits.Length>32)throw new ArgumentException("Up to 32 edits are supported.");
+            if(format!=0){
+                if(format!=1 || edits.Length!=0)throw new ArgumentException("Unknown course format.");
+                map.BuildCourse(this);return;
+            }
             var used=new HashSet<string>();
             foreach(var edit in edits){
                 if(edit==null || edit.index<0 || edit.x<0 || edit.x>1672 || !used.Add(edit.kind+"-"+edit.index))
@@ -186,6 +197,37 @@ namespace EchoHeist
                 Roof=from=idx;x=next;
             }
             Beacon=x;Top=Deck[Roof].Y-288;
+        }
+        public bool Custom;
+        public float DashDelay=DashWait,EchoDelay=EchoWait;
+        internal void BuildCourse(VaultLayout plan){
+            void Require(bool ok){if(!ok)throw new ArgumentException("Invalid field course.");}
+            Require(plan.rows!=null && plan.rows.Length>=2 && plan.rows.Length<=5);
+            Require(plan.theme==1 || plan.theme==3 || plan.theme==4);
+            Require(plan.start>=75 && plan.start<=1597 && plan.dashMs>=600 && plan.dashMs<=3500 && plan.echoMs>=3600 && plan.echoMs<=9000);
+            Custom=true;Theme=plan.theme;Start=plan.start;Exit=plan.gate;Ground=LeftFloor=RightFloor=0;
+            DashDelay=plan.dashMs/1000f;EchoDelay=plan.echoMs/1000f;
+            Deck.Clear();Ladders.Clear();Gems.Clear();Bots.Clear();Traps.Clear();Plates.Clear();
+            Lift=LinkDeck=Bridge=Relay=Bypass=-1;
+            for(int i=0;i<plan.rows.Length;i++){
+                var row=plan.rows[i];Require(row!=null && row.left>=0 && row.right<=1672 && row.right-row.left>=240);
+                Require(i>0 || row.left==0 && row.right==1672 && row.ladder==0);
+                Require(row.surface>=0 && row.surface<=3);
+                bool On(int x)=>x>=row.left+48 && x<=row.right-48;
+                Require(On(row.crystal));
+                F(row.left,row.right,820-i*168,(Surface)row.surface);
+                G(i,row.crystal);
+                if(i>0){
+                    Require(On(row.ladder) && Deck[i-1].Covers(row.ladder-32) && Deck[i-1].Covers(row.ladder+32));
+                    L(row.ladder,i,i-1);
+                }
+                if(row.hazard!=0){Require(On(row.hazard) && (i>0 || Math.Abs(Start-row.hazard)>180));T(i,row.hazard);}
+                if(row.guard!=0){Require(On(row.guard) && (i>0 || Math.Abs(Start-row.guard)>250));B(i,row.guard,Kind.Guard);}
+            }
+            ExitDeck=Deck.Count-1;Require(Deck[ExitDeck].Covers(Exit-48)&&Deck[ExitDeck].Covers(Exit+48));
+            PatrolRoutes=Ladders.Count;Extend(1);
+            CacheDeck=0;CacheX=Start<836?1550:122;
+            CacheLadder=Ladders.Count;L( (int)(Deck[ExitDeck].L+Deck[ExitDeck].R)/2,Entry,ExitDeck);
         }
         public Vault(int n)
         {

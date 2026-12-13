@@ -15,6 +15,7 @@ namespace EchoHeist
         readonly Matrix4x4[] gemPose=new Matrix4x4[26];
         static readonly int RigId=Shader.PropertyToID("_Rig");
         int loadedLevel;
+        VaultLayout loadedLayout;
         readonly MaterialPropertyBlock props=new MaterialPropertyBlock();
         readonly Matrix4x4[] pose=new Matrix4x4[26];
         readonly Mesh courier=RunnerMesh.Courier(), hunter=RunnerMesh.Hunter(), crystal=RunnerMesh.Crystal(),
@@ -75,12 +76,13 @@ namespace EchoHeist
             if(shortcut!=null)Object.Destroy(shortcut);
             if(floors!=null) foreach(var m in floors) if(m!=null) Object.Destroy(m);
         }
-        public void SetLevel(Texture2D texture, RunnerGame g)
+        public void SetLevel(Texture2D texture, RunnerGame g,VaultLayout layout=null)
         {
             System.Array.Clear(particles,0,particles.Length);
             // Retain only the current vault. Restarting never recreates immutable
             // terrain. Timers, hazards and moving decks come from the fresh game.
-            if(loadedLevel==g.Level && plate.mainTexture==texture)return;
+            if(loadedLevel==g.Level && plate.mainTexture==texture && loadedLayout==layout)return;
+            loadedLayout=layout;
             DropSet();
             ladder=RunnerMesh.Scenery(g);
             cacheEntry=RunnerMesh.Scenery(g,false,97);
@@ -345,7 +347,7 @@ namespace EchoHeist
             jewels.SetMatrixArray(RigId,gemPose);
             Draw(gemGroup,Matrix4x4.identity,metal,jewels);
         }
-        public void Render(RunnerGame g,float delta)
+        public void Render(RunnerGame g,float delta,bool overview=false)
         {
             time+=delta;
             vertices.Clear(); colors.Clear(); coords.Clear(); triangles.Clear();
@@ -395,7 +397,7 @@ namespace EchoHeist
                     }
                 }
             }
-            if(g.Ascending){
+            if(g.Ascending || overview){
                 for(int i=0;i<terraces.Length;i++){
                     float row=-34-i*684;
                     if(bounds.yMax>=row-624 && bounds.yMin<=row+305)Solid(terraces[i],0,0,0);
@@ -419,18 +421,19 @@ namespace EchoHeist
                     Solid(pad,g.Map.RelayX,y,-71);
                     Light(g.Map.RelayX,y-24,69,45,g.Charged?Cyan:0xffb831,.9f,-92);
                 }
-                if(!g.Bounty && Visible(g.Deck[g.Map.Stash].Y)){
+                if((!overview || g.Secret) && !g.Bounty && Visible(g.Deck[g.Map.Stash].Y)){
                     float y=g.Deck[g.Map.Stash].Y-53;
                     for(int j=-1;j<=1;j++)Solid(crystal,g.Map.StashX+j*27,y-19+Abs(j)*21,-85,time*110+j*20);
                     Light(g.Map.StashX,y-5,103,78,0xffac21,.54f);
                 }
-                if(Visible(g.GoalY)){
+                if((!overview || g.Ascending) && Visible(g.GoalY)){
                     Solid(door,g.GoalX,g.GoalY-72,10);
                     Light(g.GoalX,g.GoalY-70,122,120,g.SummitReady?Cyan:0xff7256,.42f);
                 }
             }
             if(shortcut!=null && g.Solid(g.Map.Bridge))Solid(shortcut,0,0,0);
             {
+                if(overview && !g.Ascending)Solid(door,g.Map.Beacon,g.Deck[g.Map.Roof].Y-72,10);
                 if(!g.Ascending && g.Level!=1 && g.Level!=4 && Visible(g.ExitY))Solid(door,g.Exit,g.ExitY-72,10);
                 for(int i=0;i<g.Deck.Length;i++){
                     var f=g.Deck[i];if(!Visible(f.Y) || !g.Ascending && i>=g.Map.BaseDecks)continue; float cx=(f.L+f.R)/2;

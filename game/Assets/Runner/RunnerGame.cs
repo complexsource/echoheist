@@ -162,6 +162,7 @@ namespace EchoHeist
         {
             if(mode<0 || mode>2) throw new ArgumentOutOfRangeException(nameof(mode));
             Mode=mode; Daily=daily; Lives=mode==0?-1:mode==1?3:1; AutoJump=mode==0;
+            if(layout!=null && layout.format!=0 && level!=2)throw new ArgumentException("Field courses use the junction rules.");
             Level=level; Map=new Vault(level);layout?.Apply(Map);
             Deck=Map.Deck.ToArray(); Ladders=Map.Ladders.ToArray(); Gems=Map.Gems.ToArray(); Bots=Map.Bots.ToArray();
             // Fill only the perimeter outside the foundation. Keep the lift shaft and all interior gaps.
@@ -252,7 +253,7 @@ namespace EchoHeist
             }
             if(echo && EchoCooldown<=0)
             {
-                Echo=3.6f; EchoCooldown=EchoWait; EchoX=X; EchoY=Y; EchoDir=Facing; EchoDeck=Ground; Double=Capture();
+                Echo=3.6f; EchoCooldown=Map.EchoDelay; EchoX=X; EchoY=Y; EchoDir=Facing; EchoDeck=Ground; Double=Capture();
                 Read=Math.Max(0,Written-History.Length); ReplayEnd=Written; Replays++; Burst(Effect.Echo);
             }
             if(Echo>0 && Read<ReplayEnd)
@@ -263,7 +264,7 @@ namespace EchoHeist
             History[Written++%History.Length]=Capture();
             if(dash && DashCooldown<=0)
             {
-                Dashes++; Jumping=false; Dash=.19f; DashCooldown=DashWait; Climbing=-1; Vy=0; grabLock=.2f;
+                Dashes++; Jumping=false; Dash=.19f; DashCooldown=Map.DashDelay; Climbing=-1; Vy=0; grabLock=.2f;
                 Burst(Effect.Dash);
             }
             // A held climb command must not pull a jump back to the same ladder.

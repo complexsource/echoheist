@@ -170,6 +170,13 @@ def exercise_ui(req, origin, key, empty_studio=False):
             page.get_by_label("Customize this layout").check()
             button("Verify route and preview").click()
             expect(page.get_by_label("Replay time",exact=False)).to_be_visible()
+            page.get_by_label("Content type",exact=True).select_option("course")
+            button("Add deck").click()
+            button("Verify new course").click()
+            expect(page.get_by_label("Replay time",exact=False)).to_be_visible()
+            page.get_by_label("Content type",exact=True).select_option("outfit")
+            page.get_by_label("Victory animation").select_option("3")
+            expect(page.get_by_label("Minimum build")).to_have_value("26")
             item="review-news-"+engine
             page.get_by_label("Content type",exact=True).select_option("news")
             page.get_by_label("Content ID",exact=True).fill(item)

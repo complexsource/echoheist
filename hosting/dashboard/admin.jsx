@@ -152,8 +152,8 @@ function Launch({data,services,reload,expire}){
  };
  return <div className="policy">
  <section className="panel"><small>Release safeguards · revision {revision}</small>
- <h2>{data.effective.accountAccess?'Verified adult access':'Private play'}</h2>
- <p>{data.effective.accountAccess?'Eligible markets: '+data.effective.countries.join(', ')+'. Only verified adults can connect.':'Solo campaign is available. The Game availability panel shows guest registration and Google sign-in. This policy controls access to restricted competition and sharing.'} Ads and purchases remain disabled.</p>
+ <h2>{data.effective.accountAccess?data.effective.profileRelease?'Google profile access':'Verified adult access':'Private play'}</h2>
+ <p>{data.effective.accountAccess?'Eligible markets: '+data.effective.countries.join(', ')+(data.effective.profileRelease?'. Registered Google players confirm their region. Their saved age is self-declared.':'. Only verified adults can connect.'):'Solo campaign is available. The Game availability panel shows guest registration and Google sign-in. This policy controls access to restricted competition and sharing.'} Ads and purchases remain disabled.</p>
  <p>Social features {data.effective.socialAccess?'on':'off'} · Online events {data.effective.eventAccess?'on':'off'}</p></section>
  <Services states={services}/>
  <form className="panel" onSubmit={async e=>{
@@ -162,16 +162,17 @@ function Launch({data,services,reload,expire}){
   catch(e){if(e.status===401)expire();else fail(e.message)}finally{set(false)}
  }}>
  <h2>Requested rollout</h2>
+ <p>Current access method · {data.effective.profileRelease?'Google account with declared age and region':'Verified adult'}. Market approvals are managed separately from these controls.</p>
  <p>Saving a policy requires connected players to verify again. Public access cannot exceed approved markets or bypass age checks.</p>
  <fieldset><legend>Planned markets</legend>{data.markets.map(c=><label key={c}><input type="checkbox" checked={plan.countries.includes(c)} onChange={()=>setCountry(c)}/>{markets[c]||c}</label>)}</fieldset>
- <label>Minimum online age <select value={plan.minimumAge} onChange={e=>update({...plan,minimumAge:+e.target.value})}>{[18,19,20,21].map(n=><option key={n} value={n}>{n}+</option>)}</select></label>
+ <label>Minimum online age <select value={plan.minimumAge} onChange={e=>update({...plan,minimumAge:+e.target.value})}>{(data.effective.profileRelease?[13,14,15,16,17,18,19,20,21]:[18,19,20,21]).map(n=><option key={n} value={n}>{n}+</option>)}</select></label>
  <fieldset><legend>Online access</legend>{[['accounts','Accounts'],['social','Social and rankings'],['events','Online events']].map(([k,label])=><label key={k}><input type="checkbox" checked={plan[k]} disabled={k!=='accounts'&&!plan.accounts} onChange={()=>change(k)}/>{label}</label>)}</fieldset>
  <details><summary>Country restrictions</summary>
  <p>Only selected countries are listed. The higher age and stricter sharing rules apply. Global switches and release approvals take priority.</p>
  {plan.countries.map(c=>{
    const rule=plan.overrides?.[c]||{minimumAge:18,social:true,events:true};
-   return <fieldset key={c}><legend>{markets[c]||c} · {data.effective.rules[c]?'Eligible':'Paused'}</legend>
-    <label>Age floor <select value={rule.minimumAge} onChange={e=>regional(c,{...rule,minimumAge:+e.target.value})}>{[18,19,20,21].map(n=><option key={n} value={n}>{n}+</option>)}</select></label>
+   return <fieldset key={c}><legend>{markets[c]||c} · {data.effective.rules[c]?('Minimum '+data.effective.rules[c].minimumAge+'+'):'Paused'}</legend>
+    <label>Age floor <select value={rule.minimumAge} onChange={e=>regional(c,{...rule,minimumAge:+e.target.value})}>{(data.effective.profileRelease?[13,14,15,16,17,18,19,20,21]:[18,19,20,21]).map(n=><option key={n} value={n}>{n}+</option>)}</select></label>
     {['social','events'].map(k=><label key={k}><input type="checkbox" checked={rule[k]} onChange={e=>regional(c,{...rule,[k]:e.target.checked})}/>Allow {k} when approved</label>)}
    </fieldset>;
  })}</details>

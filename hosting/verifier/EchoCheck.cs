@@ -31,7 +31,7 @@ public static partial class EchoCheck
     [JSExport] public static string Geometry(int level,string raw){
         if(level<1 || level>10)return "";
         try{
-            var map=new Vault(level);JsonSerializer.Deserialize<VaultLayout>(raw,options)?.Apply(map);
+            var map=new RunnerGame(level,1,false,JsonSerializer.Deserialize<VaultLayout>(raw,options)).Map;
             return JsonSerializer.Serialize(new {
                 decks=map.Deck.Select(d=>new {left=d.L,right=d.R,y=d.Y}),
                 ladders=map.Ladders.Select(l=>new {x=l.X,top=l.Top,bottom=l.Bottom}),
@@ -48,9 +48,46 @@ public static partial class EchoCheck
         if(level<1 || level>10 || raw.Length>8192 || tape.Length>86400)return "";
         try{
             var sim=new RunnerGame(level,1,false,JsonSerializer.Deserialize<VaultLayout>(raw,options));
-            if(tape.Length==0)tape=guides.Value[level-1];
+            if(tape.Length==0)tape=sim.Map.Custom?CourseGuide(level,raw):guides.Value[level-1];
             return Simulate(sim,tape,trace);
         }catch(Exception e) when(e is JsonException || e is ArgumentException){return "";}
+    }
+    // Convert the editor's route into ordinary 60 Hz inputs. Only the separate
+    // replay from the initial state determines whether the route can publish.
+    static string CourseGuide(int level,string raw){
+        var layout=JsonSerializer.Deserialize<VaultLayout>(raw,options);
+        var inputs=new int[HeistRules.TapeLimit];
+        for(int strategy=0;strategy<3;strategy++){
+            var g=new RunnerGame(level,1,false,layout);
+            int length=0;
+            while(!g.Failed && !g.Won && length<3600){
+                int floor=g.Ground;
+                bool up=g.Climbing>=0,jump=false,dash=false;
+                float direction=0;
+                if(floor>=0){
+                    bool roof=floor==g.Map.Roof;
+                    bool pickup=!roof && !g.Gems[floor].Taken;
+                    int goal=roof?g.Map.Beacon:pickup?g.Gems[floor].X:floor==g.ExitDeck?g.Exit:g.Ladders[floor].X;
+                    float distance=goal-g.X;
+                    up=!roof && !pickup && Math.Abs(distance)<31 && (floor!=g.ExitDeck || g.Ascending);
+                    if(!up){
+                        direction=Math.Clamp(distance/60f,-1f,1f);
+                        if(strategy>0 && !roof && Math.Abs(distance)>80){
+                            var row=layout.rows[floor];
+                            bool ahead(float x)=>x!=0 && (x-g.X)*direction>0 && Math.Abs(x-g.X)<120;
+                            if(ahead(row.hazard) || g.Bots.Any(b=>b.Deck==floor && ahead(b.X))){
+                                dash=strategy==2 && g.DashCooldown<=0;jump=!dash;
+                            }
+                        }
+                    }
+                }else if(!up)direction=Math.Sign(g.Vx);
+                int input=HeistRules.Pack(direction,up?-1:0,jump?1:dash?2:0,jump || floor<0);
+                inputs[length++]=input;
+                HeistRules.Apply(g,input);
+            }
+            if(g.Won)return HeistRules.Encode(inputs,length);
+        }
+        return "";
     }
     [JSExport] public static string Verify(int level,int mode,string kind,int today,string tape)
     {

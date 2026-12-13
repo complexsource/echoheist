@@ -215,9 +215,9 @@ namespace EchoHeist
             GUI.EndGroup();
             var preview=PreviewVault(n);
             Panel(766,212,818,537,Slate,24);
-            Scenery(preview.Map.Theme,new Rect(783,226,784,169));
-            Box(783,328,784,67,Dim(Ink,.88f));
-            Text(809,329,744,62,Vault.Names[n].ToUpperInvariant(),44,White);
+            ShowMiniature(new Rect(783,226,784,169),preview,1);
+            Box(783,341,784,54,Dim(Ink,.82f));
+            Text(806,341,745,54,Vault.Names[n].ToUpperInvariant(),37,White);
             bool playable=browsingPractice || n<profile.Unlocked;
             Text(807,409,734,56,HeistProfile.Brief[n],34,White);
             Text(807,470,735,48,preview.Gems.Length+" crystals    /    "+Vault.Par[n]+"s target    /    "+profile.Best[id]+" best pts",29,Ice,false,true);
@@ -317,7 +317,7 @@ namespace EchoHeist
         static readonly int[] BadgeMarks={13,27,1,2,20,5,6,18,28,26,4,11,2,9,27,16,20,17,5,26,9,13,8,6};
         void Medals()
         {
-            if(Header("ACHIEVEMENTS",profile.Total+" / 30 stars     •     "+profile.Clears+" escapes     •     "+profile.Clean+" clean runs     •     Tap a badge to pin it",Page.Home))return;
+            if(Header("ACHIEVEMENTS",profile.Total+" / 30 stars     •     "+profile.Clears+" escapes     •     "+profile.Clean+" clean runs     •     +15 credits per badge   /   Tap to pin",Page.Home))return;
             for(int row=0;row<8;row++){
                 int i=badgePage*8+row;
                 int x=90+row%2*764,y=227+row/2*137;bool yes=(profile.Medals&(1<<i))!=0;
@@ -333,7 +333,8 @@ namespace EchoHeist
                 Mid(x+568,y+10,143,42,state,22,yes?Mint:Grey);
                 Box(x+128,y+108,541,4,Line);
                 if(count>0)Box(x+128,y+108,541*Clamp01(count/(float)goal),4,yes?Mint:Gold);
-                Text(x+128,y+63,580,43,HeistProfile.Goals[i],29,Grey,false,true);
+                Text(x+117,y+57,439,48,HeistProfile.Goals[i],27,Grey,false,true);
+                Mid(x+557,y+57,161,48,yes?"15 CR":"+15 CR",23,yes?Mint:Gold);
             }
             for(int i=0;i<3;i++)if(Button(126+i*482,795,448,84,i==0?"BASICS":i==1?"MASTERY":"CHALLENGES",badgePage==i,34))badgePage=i;
         }

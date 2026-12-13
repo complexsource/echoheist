@@ -64,13 +64,17 @@ namespace EchoHeist
         bool IsLocal {get;set;}
         [Serializable] sealed class Admission {
             public bool accountAccess,active,socialAccess,eventAccess,competitionReview;
-            public int minimumAge;
+            public int minimumAge,revision;
+            public string[] countries;
+            public int[] floors;
+            public bool profileAccess;
         }
         Admission admission;
         string proofSecret="",proofLink="",signInLink="";
         bool OnlineAllowed=>IsLocal || admission!=null && admission.active && Joined;
-        bool CanShare=>!privateGoogle && (IsLocal || OnlineAllowed && admission.socialAccess);
-        bool CanEnterEvents=>!privateGoogle && (IsLocal || OnlineAllowed && admission.eventAccess);
+        bool PrivatePlay=>privateGoogle && admission?.profileAccess!=true;
+        bool CanShare=>!PrivatePlay && (IsLocal || OnlineAllowed && admission.socialAccess);
+        bool CanEnterEvents=>!PrivatePlay && (IsLocal || OnlineAllowed && admission.eventAccess);
         void CheckAccess(){
             if(IsLocal || origin=="" || busy)return;
             Call("access/status","GET",null,(s,r)=>{
@@ -138,7 +142,7 @@ namespace EchoHeist
         }
         void SaveMail(){PlayerPrefs.SetString(AccountKey+"mail",JsonUtility.ToJson(mail));PlayerPrefs.Save();}
         void ReportRace(string data){
-            if(privateGoogle || !OnlineAllowed || !Joined || data.Length==0 || !CanEnterEvents && (game.Daily || game.Weekly))return;
+            if(PrivatePlay || !OnlineAllowed || !Joined || data.Length==0 || !CanEnterEvents && (game.Daily || game.Weekly))return;
             var f=new RunPacket{level=game.Level,mode=game.Mode,kind=game.Daily?"daily":game.Weekly?"relay":"campaign",day=game.Day,leg=game.Leg,tape=data};
             while(mail.items.Count>0 && (mail.items.Count>=16 || JsonUtility.ToJson(mail).Length+data.Length>260000))mail.items.RemoveAt(0);
             mail.items.Add(f);SaveMail();nextSync=0;
@@ -157,7 +161,7 @@ namespace EchoHeist
             if(!Joined || busy || Time.unscaledTime<nextSync || page!=Page.Home && page!=Page.Club)return;
             if(refresh || Time.unscaledTime>refreshAt){if(safety==SafetyView.Closed && confirm=="")Sync();return;}
             if(!Ready)return;
-            if(mail.items.Count>0){
+            if(mail.items.Count>0 && !PrivatePlay){
                 var run=mail.items[0];
                 if(!CanEnterEvents && run.kind!="campaign"){mail.items.RemoveAt(0);SaveMail();return;}
                 Call("race","POST",JsonUtility.ToJson(run),(s,r)=>{
@@ -307,6 +311,11 @@ namespace EchoHeist
                         banner="Session expired. Use your recovery code.";
                     }else if(status==403){
                         string response=req.downloadHandler.text;
+                        if(!IsLocal && privateGoogle && (response.Contains("private_account") || response.Contains("verification_required") || response.Contains("private_play"))){
+                            admission=new Admission{active=true,accountAccess=true};ClearSafety();rows=Array.Empty<Row>();
+                            banner="Online access has changed. Check your region in Crew.";nextSync=Time.unscaledTime+30;
+                            fail?.Invoke(status);yield break;
+                        }
                         if(!IsLocal && (response.Contains("verification_required") || response.Contains("private_play"))){
                             admission=null;connected=false;me=null;rows=Array.Empty<Row>();ClearSafety();
                             banner="Online access paused. Progress stays on this device.";fail?.Invoke(status);yield break;

@@ -68,7 +68,7 @@ namespace EchoHeist
         }
         void Look(){
             art.Suit=profile.Style>0?5+profile.Style:profile.Suit;art.Armor=profile.Style>0?4+profile.Style:profile.Gear[1];art.Visor=profile.Gear[2];
-            art.Trail=profile.Gear[3];art.Projection=profile.Gear[4];art.Emote=profile.Gear[5];
+            art.Trail=profile.Gear[3];art.Projection=profile.Gear[4];art.Emote=profile.Gear[5];DressCourier();
         }
         float Side(float x)=>profile.Mirror?Width-x:x;
         Vector2 ControlAt(int i){
@@ -312,7 +312,7 @@ namespace EchoHeist
                 theme=game.Map.Theme; if(stage!=null)Destroy(stage);
                 stage=Decode(theme==0?Skyline:theme==1?Transit:theme==2?Molten:theme==3?Arctic:Orbital);
             }
-            art.SetLevel(stage,game);
+            art.SetLevel(stage,game,currentLayout);
             snap=true;
             overview=!resume && !profile.Reduced && !guide && !practice && !timed && relay<0 && (profile.IntroMask&(1<<level))==0?1.1f:0;
             if(overview>0){profile.IntroMask|=1<<level;SavePrefs();}
@@ -339,13 +339,13 @@ namespace EchoHeist
             if(page==Page.Play) { Store(); Show(Page.Pause); }
         }
         void OnApplicationFocus(bool focus){lostFocus=!focus;HandleInterruption();}
-        void OnApplicationPause(bool pause){appPaused=pause;HandleInterruption();}
+        void OnApplicationPause(bool pause){appPaused=pause;MarkForeground(!pause);HandleInterruption();}
         void HandleInterruption(){
             if(lostFocus || appPaused){EndLayoutEdit();Suspend();}
             RefreshMix();
         }
-        void OnApplicationQuit(){EndLayoutEdit();if(page==Page.Play)Store();}
-        void OnDestroy(){Application.deepLinkActivated-=ReceiveGoogleLink;foreach(var diagram in diagrams)if(diagram)Destroy(diagram);if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(vaultScenery)Destroy(vaultScenery);if(atlas)Destroy(atlas);if(glaze)Destroy(glaze);if(veil)Destroy(veil);if(star)Destroy(star);art?.Dispose();if(googleButton)Destroy(googleButton);if(hero)Destroy(hero);if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
+        void OnApplicationQuit(){MarkForeground(false);EndLayoutEdit();if(page==Page.Play)Store();}
+        void OnDestroy(){Application.logMessageReceived-=RecordClientFault;ReleaseMiniature();Application.deepLinkActivated-=ReceiveGoogleLink;foreach(var diagram in diagrams)if(diagram)Destroy(diagram);if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(vaultScenery)Destroy(vaultScenery);if(atlas)Destroy(atlas);if(glaze)Destroy(glaze);if(veil)Destroy(veil);if(star)Destroy(star);art?.Dispose();if(googleButton)Destroy(googleButton);if(hero)Destroy(hero);if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
         void Finish()
         {
             EndMeasurement(game.Won?"clear":"fail");
@@ -465,10 +465,11 @@ namespace EchoHeist
             Vector2 knobTarget=axis==Vector2.zero?Vector2.zero:rawStick;
             knobVector=profile.Reduced?knobTarget:Vector2.MoveTowards(knobVector,knobTarget,Time.unscaledDeltaTime*(knobTarget==Vector2.zero?13:30));
             if(Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.Escape)){
-                if(hintVisible || mapVisible || receiptVisible){hintVisible=mapVisible=receiptVisible=false;return;}
+                if(hintVisible || mapVisible || receiptVisible){hintVisible=mapVisible=receiptVisible=false;ReleaseMiniature();return;}
                 if(page==Page.Pause)Show(Page.Play);else if(page==Page.Play)Suspend();else if(page==Page.Settings || page==Page.Training)Show(back);
                 else if(page==Page.WalletShop || page==Page.Tournaments)Show(Page.Inbox);else if(page==Page.DataSettings)Show(dataReturn);else if(page==Page.Controls || page==Page.Sound)Show(Page.Settings);else Show(Page.Home);
             }
+            UpdateMiniature();
             if(page==Page.Collection){
                 if(!profile.Reduced && spin==0)turn+=Time.unscaledDeltaTime;
                 art.Victory=tab==5?1:0;

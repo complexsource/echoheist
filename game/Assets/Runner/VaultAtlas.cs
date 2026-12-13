@@ -23,7 +23,7 @@ namespace EchoHeist
             GUI.DrawTextureWithTexCoords(area,vaultScenery,new Rect(0,(4-Clamp(district,0,4))*.2f,1,.2f));
         }
         void OpenAtlas(RunnerGame run){
-            atlasRun=run;mapVisible=true;mapCenter=mapTarget=run.Y;mapZoom=zoomTarget=2;
+            atlasRun=run;mapVisible=true;mapCenter=mapTarget=run.Y;mapZoom=zoomTarget=2;mapCenter=CenterLimit(mapCenter);
         }
         float MapSpan=>Max(941,atlasRun.Map.Bottom-atlasRun.Map.Top+120);
         float CenterLimit(float y){
@@ -61,6 +61,104 @@ namespace EchoHeist
                 mapCenter=CenterLimit(Lerp(mapCenter,mapTarget,blend));
             }
         }
+        // A single small render target is shared by the route preview, hint and
+        // atlas. Only the live atlas reads the real run, and never steps it.
+        Camera miniatureCamera;
+        RunnerArt miniatureArt;
+        RenderTexture miniatureTexture;
+        Texture2D miniatureStage;
+        int miniatureTheme=-1,miniatureKind,clipStart,clipEnd,clipAt;
+        RunnerGame miniatureSource,clip;
+        int[] clipInputs;
+        float clipAccum,lastMapY,lastMapZoom;
+        void ReleaseMiniature(){
+            if(!miniatureCamera)return;
+            miniatureCamera.enabled=false;miniatureCamera.targetTexture=null;
+            Destroy(miniatureCamera.gameObject);miniatureCamera=null;
+            miniatureTexture.Release();Destroy(miniatureTexture);
+            miniatureArt.Dispose();miniatureArt=null;
+            if(miniatureStage)Destroy(miniatureStage);
+            miniatureStage=null;miniatureTheme=-1;miniatureKind=0;miniatureSource=clip=null;
+        }
+        void ShowMiniature(Rect box,RunnerGame source,int kind){
+            if(miniatureKind==kind && miniatureSource==source && miniatureTexture && miniatureTexture.IsCreated())
+                GUI.DrawTexture(box,miniatureTexture,ScaleMode.StretchToFill,false);
+            else Scenery(source.Map.Theme,box);
+        }
+        void BeginClip(int kind,RunnerGame source){
+            if(guides==null)guides=Resources.Load<TextAsset>("HeistRoutes").text.Trim().Split('\n');
+            if(clipInputs==null)clipInputs=new int[HeistRules.TapeLimit];
+            int length=HeistRules.Decode(guides[source.Level-1],clipInputs);
+            clipStart=0;clipEnd=Min(length,kind==1?420:175);
+            if(kind==2){
+                float best=float.MaxValue;
+                var search=new RunnerGame(source.Level);
+                for(int i=0;i<length;i++){
+                    if(i%4==0 && search.Ascending==source.Ascending && search.Respawn<=0){
+                        float score=Abs(search.X-source.X)+Abs(search.Y-source.Y)*2;
+                        if(score<best){best=score;clipStart=Clamp(i-18,0,Max(0,length-clipEnd));}
+                    }
+                    HeistRules.Apply(search,clipInputs[i]);
+                }
+                clipEnd+=clipStart;
+            }
+            RestartClip();
+        }
+        void RestartClip(){
+            clip=new RunnerGame(miniatureSource.Level);clipAccum=0;
+            for(clipAt=0;clipAt<clipStart;clipAt++)HeistRules.Apply(clip,clipInputs[clipAt]);
+        }
+        void UpdateMiniature(){
+            int kind=mapVisible?3:hintVisible?2:page==Page.Levels?1:0;
+            if(kind==0){if(miniatureCamera)ReleaseMiniature();return;}
+            var source=kind==3?atlasRun:kind==2?game:PreviewVault(focusVault);
+            if(!miniatureCamera){
+                miniatureCamera=new GameObject("Vault miniature").AddComponent<Camera>();
+                miniatureCamera.CopyFrom(cam);miniatureCamera.depth=cam.depth-1;
+                miniatureCamera.allowMSAA=false;miniatureCamera.allowHDR=false;
+                miniatureCamera.transform.position=new Vector3(0,0,-2000);
+                miniatureCamera.rect=new Rect(0,0,1,1);
+                miniatureArt=new RunnerArt(miniatureCamera,this);
+            }
+            bool reset=miniatureSource!=source || miniatureKind!=kind;
+            if(miniatureKind!=kind){
+                if(miniatureTexture){miniatureCamera.targetTexture=null;miniatureTexture.Release();Destroy(miniatureTexture);}
+                int w=kind==3?896:kind==1?784:480,h=kind==3?616:kind==1?170:170;
+                miniatureTexture=new RenderTexture(w,h,16,RenderTextureFormat.ARGB32){name="Vault live view",useMipMap=false};
+                miniatureCamera.targetTexture=miniatureTexture;
+            }
+            miniatureCamera.enabled=false;
+            if(!reset && miniatureTexture.IsCreated() && (kind==3?Abs(lastMapY-mapCenter)<.02f && Abs(lastMapZoom-mapZoom)<.0001f:profile.Reduced))return;
+            if(reset){
+                miniatureSource=source;miniatureKind=kind;
+                if(kind!=3)BeginClip(kind,source);
+                if(miniatureTheme!=source.Map.Theme){
+                    if(miniatureStage)Destroy(miniatureStage);
+                    miniatureTheme=source.Map.Theme;
+                    miniatureStage=Decode(miniatureTheme==0?Skyline:miniatureTheme==1?Transit:miniatureTheme==2?Molten:miniatureTheme==3?Arctic:Orbital);
+                }
+                miniatureArt.SetLevel(miniatureStage,source,source==game?currentLayout:null);
+                miniatureArt.Quiet=true;miniatureArt.Suit=art.Suit;miniatureArt.Armor=art.Armor;miniatureArt.Visor=art.Visor;
+            }
+            bool motion=kind!=3 && !profile.Reduced;
+            if(motion && clipEnd>clipStart){
+                if(clipAt>=clipEnd)RestartClip();
+                clipAccum+=Min(.1f,Time.unscaledDeltaTime)*60;
+                while(clipAccum>=1 && clipAt<clipEnd){HeistRules.Apply(clip,clipInputs[clipAt++]);clipAccum--;}
+            }
+            var g=kind==3?source:clip;
+            lastMapY=mapCenter;lastMapZoom=mapZoom;
+            float width=kind==3?1672*MapWindow.width/(MapWindow.width-50):kind==2?960:1420;
+            float height=kind==3?MapSpan/mapZoom:kind==2?340:306;
+            float cx=kind==3?836:Clamp(g.X,width/2-60,1732-width/2);
+            float cy=kind==3?mapCenter:g.Y-(kind==1?24:75);
+            miniatureCamera.transform.position=new Vector3(cx,-cy,-2000);
+            miniatureCamera.orthographic=true;miniatureCamera.orthographicSize=height/2;
+            miniatureCamera.aspect=width/height;
+            miniatureArt.Lens(new Rect(cx-width/2,cy-height/2,width,height));
+            miniatureArt.Render(g,motion?Time.unscaledDeltaTime:0,kind==3);
+            miniatureCamera.enabled=true;
+        }
         void MapPanel(){
             var g=atlasRun;var m=g.Map;
             Panel(126,56,1420,826,Ink,30);
@@ -68,26 +166,10 @@ namespace EchoHeist
             if(Button(1244,80,242,70,"BACK",false,30)){mapVisible=false;return;}
             GUI.BeginGroup(MapWindow);
             float w=MapWindow.width,h=MapWindow.height;
-            Scenery(m.Theme,new Rect(0,0,w,h));Box(0,0,w,h,Dim(Ink,.83f));
+            ShowMiniature(new Rect(0,0,w,h),g,3);
             float X(float x)=>25+x*(w-50)/1672;
             float Y(float y)=>h*.5f+(y-mapCenter)*h*mapZoom/MapSpan;
             bool InView(float y)=>y>-24 && y<h+24;
-            for(int i=0;i<g.Ladders.Length;i++){
-                var ladder=g.Ladders[i];
-                if(i==m.Bypass && !g.Express || i>=m.CacheLadder && !g.CacheReady && !g.Secret)continue;
-                float x=X(ladder.X),a=Y(g.Deck[ladder.Top].Y),b=Y(g.Deck[ladder.Bottom].Y);
-                if(b<0 || a>h)continue;
-                Color color=i>=m.PatrolRoutes?Mint:Gold;
-                Box(x-7,a,3,b-a,color);Box(x+4,a,3,b-a,color);
-                float step=Max(8,31*h*mapZoom/MapSpan);
-                for(float y=a+Ceil(Max(0,-a)/step)*step;y<b && y<h;y+=step)Box(x-5,y,11,2,color);
-            }
-            for(int i=0;i<g.Deck.Length;i++){
-                var f=g.Deck[i];float x=X(f.L),y=Y(f.Y),length=X(f.R)-x;
-                if(!InView(y))continue;
-                Color edge=f.Surface==Surface.Ice?Ice:f.Surface==Surface.Bridge?Lilac:f.Surface==Surface.Steel?Grey:Gold;
-                Box(x,y,length,11,RGB(0x27435b),3);Box(x,y,length,3,edge,1);
-            }
             void Pin(float x,float y,int icon,Color tint,float radius){
                 y=Y(y)-radius;if(!InView(y))return;
                 x=X(x);Dot(x,y,radius+2,Ink);Mark(icon,x,y,radius,tint);
@@ -105,6 +187,7 @@ namespace EchoHeist
             if(g.Echo>0)Pin(g.EchoX,g.EchoY,2,Lilac,13);
             float px=X(g.X),py=Y(g.Y)-10;
             if(InView(py)){Dot(px,py,15,Ink);Dot(px,py,10,White);Dot(px,py,5,Blue);}
+            if(py<0 || py>h)Mark(3,px,Clamp(py,19,h-19),13,Mint);
             GUI.EndGroup();
             Text(1100,188,385,64,"ROUTE MAP",39,Ice);
             Text(1100,257,385,48,"Drag to explore",30,White,false,true);

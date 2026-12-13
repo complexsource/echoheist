@@ -11,6 +11,7 @@ namespace EchoHeist {
             public int revision,level;
             public long start,end;
             public int rules;public VaultLayout layout;
+            public int suit,armor,visor,trail,projection,emote;
         }
         [Serializable] sealed class Dispatches {
             public Dispatch[] items;
@@ -20,7 +21,7 @@ namespace EchoHeist {
         bool fetchingDispatches;
         string dispatchMessage="",dispatchLocale,dispatchPlatform;
         float nextDispatchRefresh;
-        string DispatchCache=>AccountKey+"dispatches."+dispatchLocale+"."+dispatchPlatform;
+        string DispatchCache=>AccountKey+"dispatches."+MeasurementBuild+"."+dispatchLocale+"."+dispatchPlatform;
         static long UtcSeconds()=>DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         static bool VisibleDispatch(Dispatch item,long now)=>item!=null && item.start<=now && item.end>now && item.revision>0;
         void InitDispatches(){
@@ -59,6 +60,18 @@ namespace EchoHeist {
             foreach(var d in dispatches)if(VisibleDispatch(d,at) && d.kind=="hint" && d.level==level)return d;
             return null;
         }
+        const string OutfitKey="echo.field.outfit.1";
+        string SelectedOutfit=>PlayerPrefs.GetString(OutfitKey,"");
+        void DressCourier(){
+            if(page==Page.Collection || page==Page.Club)return;
+            var id=SelectedOutfit;if(id=="")return;
+            foreach(var d in dispatches){
+                if(d.kind!="outfit" || d.id!=id || !VisibleDispatch(d,UtcSeconds()))continue;
+                art.Suit=Mathf.Clamp(d.suit,0,11);art.Armor=Mathf.Clamp(d.armor,0,10);art.Visor=Mathf.Clamp(d.visor,0,4);
+                art.Trail=Mathf.Clamp(d.trail,0,4);art.Projection=Mathf.Clamp(d.projection,0,4);art.Emote=Mathf.Clamp(d.emote,0,3);
+                return;
+            }
+        }
         void InboxScreen(){
             if(Header("FIELD INBOX",dispatchMessage.Length>0?dispatchMessage:"Heist briefings, vault tips and featured practice.",Page.Home))return;
             if(Joined && CanEnterEvents && CanShare && Button(451,60,287,82,"EVENTS",false,28)){Show(Page.Tournaments);cups=null;ReadCups("");return;}
@@ -81,7 +94,11 @@ namespace EchoHeist {
             Text(238,360,1150,98,chosen.title,54,White);
             var wrap=body.wordWrap;body.wordWrap=true;
             Text(238,472,1150,150,chosen.body,32,White,false,true);body.wordWrap=wrap;
-            if(chosen.kind=="practice" && Button(241,635,637,78,"PRACTICE VAULT "+chosen.level,true,30)){
+            if(chosen.kind=="outfit" && Button(241,635,637,78,SelectedOutfit==chosen.id?"RESTORE LOCKER LOOK":"EQUIP FEATURED LOOK",true,30)){
+                PlayerPrefs.SetString(OutfitKey,SelectedOutfit==chosen.id?"":chosen.id);
+                PlayerPrefs.SetInt(receipt,chosen.revision);PlayerPrefs.Save();Look();PlayCue(Prize,.65f,RewardPulse);
+            }
+            if(chosen.kind=="practice" && Button(241,635,637,78,chosen.layout?.format==1?"PLAY CUSTOM COURSE":"PRACTICE VAULT "+chosen.level,true,30)){
                 PlayerPrefs.SetInt(receipt,chosen.revision);
                 if(chosen.layout!=null && chosen.rules!=HeistRules.Version){dispatchMessage="Update the game to play this route.";return;}
                 StartRun(chosen.level,training:true,fieldLayout:chosen.layout);return;

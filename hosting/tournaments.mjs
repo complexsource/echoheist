@@ -92,9 +92,10 @@ export function tournamentRoutes(rules,limit){
     check((await query('SELECT p.id FROM players p WHERE p.id=? AND '+ranked,[req.player,notice])).length,403);next();
   });
   r.get('/tournaments',async(req,res)=>{
-    const rows=await query(`SELECT t.*,e.joined,e.points,e.place,e.appeal,e.decision,l.channel variant,l.revision layoutRevision,l.layout FROM tournaments t LEFT JOIN tournament_layouts l ON l.event_id=t.id
+    const all=await query(`SELECT t.*,e.joined,e.points,e.place,e.appeal,e.decision,l.channel variant,l.revision layoutRevision,l.layout FROM tournaments t LEFT JOIN tournament_layouts l ON l.event_id=t.id
       LEFT JOIN tournament_entries e ON e.event_id=t.id AND e.player=? WHERE t.status<>'draft' AND (t.status='open' OR e.player IS NOT NULL)
       AND t.ends>? ORDER BY t.starts DESC,t.id LIMIT 50`,[req.player,now()-90*86400]);
+    const rows=all.filter(t=>!t.layout||JSON.parse(t.layout).format!==1||Number(req.query.build)>=26);
     const id=req.query.id;
     if(id)check(slug(id)&&rows.some(t=>t.id===id),404);
     const standings=id?(await rank(query,id,req.tournamentAudience,req.player)).slice(0,50):[];

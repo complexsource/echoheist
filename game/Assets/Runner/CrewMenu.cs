@@ -18,7 +18,7 @@ namespace EchoHeist
             ClearSafety();section=index;secret=confirm="";banner="";signIn=false;offset=0;rows=Array.Empty<Row>();wardrobe=profile.Style;
             signInLink="";
             if(Joined && CanShare && index>=1 && index<=3)ListRows();
-            if(index==5 && Joined && !OnlineAllowed)CheckAccess();
+            if(Joined && (index==5 && !OnlineAllowed || privateGoogle && !RegisteredGuest && index>=1 && index<=3 && !CanShare))CheckAccess();
         }
         void Portrait(float x,float y,int index,int size){
             int i=Clamp(index,0,5);
@@ -40,7 +40,7 @@ namespace EchoHeist
             else if(section==0)Events();
             else if(section==4)Outfits();
             else if(!Joined)ConnectPanel();
-            else if(privateGoogle && section!=5)PrivateOnlinePanel();
+            else if(PrivatePlay && section!=5)PrivateOnlinePanel();
             else if(!OnlineAllowed || !CanShare && section!=5)PrivacyPanel();
             else if(section==5)AccountPanel();
             else if(!Ready)ConnectPanel();
@@ -52,9 +52,43 @@ namespace EchoHeist
                 if(Button(657,679,689,94,"PRIVACY & SAFETY",true,34))OpenPrivacy();
             }else Table();
         }
+        [Serializable] sealed class RegionChoice {public string country;public bool accept;public int revision;}
+        int regionIndex=-1;
+        string selectedRegion="";
+        void RegionPanel(){
+            var markets=admission.countries;
+            Mid(470,272,1070,74,"ONLINE COMPETITION",47,Mint);
+            Mid(470,354,1070,55,"Choose your country of residence. We check your saved age.",30,White);
+            bool chosen=regionIndex>=0 && regionIndex<markets.Length && markets[regionIndex]==selectedRegion;
+            int shift=Button(552,445,128,74,"<",false,38)?-1:Button(1336,445,128,74,">",false,38)?1:0;
+            if(shift!=0 && !busy){
+                regionIndex=chosen?(regionIndex+markets.Length+shift)%markets.Length:shift<0?markets.Length-1:0;
+                selectedRegion=markets[regionIndex];chosen=true;
+            }
+            string country=selectedRegion=="IN"?"India":selectedRegion=="GB"?"United Kingdom":selectedRegion=="US"?"United States":
+                selectedRegion=="CA"?"Canada":selectedRegion=="AU"?"Australia":selectedRegion;
+            Mid(690,445,634,74,chosen?country+"    /    "+admission.floors[regionIndex]+"+":"Select a country",39,Gold);
+            Mid(457,539,1101,58,"Only listed regions qualify. Rankings and friends need your permission.",28,Grey);
+            if(Button(528,616,446,69,"PRIVACY NOTICE",false,27))OpenGamePage(config.publicGame.TrimEnd('/')+"/privacy");
+            if(Button(1040,616,446,69,"TERMS",false,27))OpenGamePage(config.publicGame.TrimEnd('/')+"/terms");
+            if(chosen && Button(529,725,956,85,busy?"CHECKING...":"CONFIRM REGION AND ACCEPT TERMS",true,32) && !busy){
+                var choice=new RegionChoice{country=selectedRegion,revision=admission.revision,accept=true};
+                Call("access/region","POST",JsonUtility.ToJson(choice),(s,r)=>{
+                    admission=JsonUtility.FromJson<Admission>(s);selectedRegion="";regionIndex=-1;
+                    banner="Region confirmed. Choose what you share.";if(Ready)OpenPrivacy();else Sync();
+                },status=>{if(status==403)banner="Profile or region ineligible. Your private save is safe.";});
+            }
+        }
         void PrivateOnlinePanel(){
             Panel(438,222,1142,666,Slate,26);
+            if(RegisteredGuest){
+                Mid(461,377,1085,79,"KEEP YOUR PROGRESS",48,Mint);
+                Mid(461,471,1085,72,"Link your guest profile to Google for eligible online play.",33,Grey);
+                if(GoogleButton(691,629,640,92) && !busy)EnterFlow(true);
+                return;
+            }
             if(admission!=null && admission.competitionReview){
+                if(admission.countries!=null && admission.countries.Length>0 && admission.floors?.Length==admission.countries.Length){RegionPanel();return;}
                 Mid(462,346,1095,92,"ONLINE COMPETITION",48,White);
                 Mid(467,454,1080,75,"Confirm your eligibility to enter events in an approved region.",31,Grey);
                 if(Button(566,622,439,86,"CHECK ELIGIBILITY",true,31) && !busy)VerifyAge();
@@ -63,7 +97,8 @@ namespace EchoHeist
             }
             Mid(462,391,1095,92,"ONLINE COMPETITION IS PAUSED",43,White);
             Mid(467,501,1080,70,"Play solo and keep your saves backed up with Google.",32,Grey);
-            if(Button(710,661,593,91,"MY RECORDS",true,34)){aim=profile.Mode;Show(Page.Records);}
+            if(Button(1030,661,421,91,"CHECK ACCESS",false,29) && !busy)CheckAccess();
+            if(Button(558,661,421,91,"MY RECORDS",true,34)){aim=profile.Mode;Show(Page.Records);}
         }
         string returnCode="",retryGoogleCode="";
         bool requestGoogle;
@@ -74,7 +109,7 @@ namespace EchoHeist
         void BeginGoogle(){
             if(enteredAge<13){EnterFlow(true);return;}
             ClearGoogleAttempt();googlePaused=false;Show(Page.Google);
-            googleMessage="Opening Google account selection…";requestGoogle=origin!="";
+            googleMessage="Opening Google account selection...";requestGoogle=origin!="";
             if(!requestGoogle){googlePaused=true;googleMessage="Google sign-in needs a connection to the game service.";}
         }
         void GoogleTick(){
@@ -337,7 +372,7 @@ namespace EchoHeist
             Text(619,251,478,72,me.name,45,White);Text(621,323,475,51,me.id,28,Ice);
             if(!privateGoogle && Button(1090,266,203,83,"RENAME",false,29)&&!busy)Ask("name","Name (3-16 letters or digits)");
             if(Button(1306,266,228,83,"PRIVACY",true,29)){
-                if(privateGoogle)OpenGamePage(config.publicGame.TrimEnd('/')+"/privacy");else OpenPrivacy();
+                if(PrivatePlay)OpenGamePage(config.publicGame.TrimEnd('/')+"/privacy");else OpenPrivacy();
             }
             if(clash){
                 Mid(457,378,1103,71,"CHOOSE YOUR SAVE",43,Gold);

@@ -79,49 +79,8 @@ namespace EchoHeist
             }
             return "Look "+(game.Deck[floor].Y<game.Y?"above":"below")+" for the "+goal+". Open the map to trace the connecting decks.";
         }
-        Vector2[] hintPath;
-        int hintLevel,hintPoints,hintStart;
-        float hintAt=-1;
         void GuideExcerpt(){
-            if(hintLevel!=game.Level || hintPath==null){
-                if(guides==null)guides=Resources.Load<TextAsset>("HeistRoutes").text.Trim().Split('\n');
-                var inputs=new int[HeistRules.TapeLimit];
-                int count=HeistRules.Decode(guides[game.Level-1],inputs);
-                var run=new RunnerGame(game.Level);
-                hintPath=new Vector2[count/3+1];hintPoints=0;
-                for(int i=0;i<count;i++){
-                    if(i%3==0)hintPath[hintPoints++]=new Vector2(run.X,run.Y);
-                    HeistRules.Apply(run,inputs[i]);
-                    if(run.Won || run.Failed)break;
-                }
-                hintLevel=game.Level;hintAt=-1;
-            }
-            if(hintPoints<2)return;
-            if(hintAt!=game.Clock){
-                hintAt=game.Clock;float best=float.MaxValue;
-                for(int i=0;i<Max(1,hintPoints-38);i++){
-                    float d=(hintPath[i]-new Vector2(game.X,game.Y)).sqrMagnitude;
-                    if(d<best){best=d;hintStart=i;}
-                }
-            }
-            int length=Min(38,hintPoints-hintStart);
-            float f=profile.Reduced?0:Repeat(Time.unscaledTime*16,length);
-            int a=FloorToInt(f),b=Min(a+1,length-1);
-            Vector2 runner=Vector2.Lerp(hintPath[hintStart+a],hintPath[hintStart+b],f-a),origin=hintPath[hintStart];
-            GUI.BeginGroup(new Rect(310,354,390,138));
-            Scenery(game.Map.Theme,new Rect(0,0,390,138));Box(0,0,390,138,Dim(Ink,.77f));
-            float X(float value)=>195+(value-origin.x)*.27f;
-            float Y(float value)=>77+(value-origin.y)*.27f;
-            foreach(var floor in game.Deck)Box(X(floor.L),Y(floor.Y),(floor.R-floor.L)*.27f,6,Grey);
-            foreach(var l in game.Ladders){
-                float x=X(l.X),top=Y(game.Deck[l.Top].Y),bottom=Y(game.Deck[l.Bottom].Y);
-                if(x<0 || x>390 || bottom<0 || top>138)continue;
-                Box(x-4,top,2,bottom-top,Gold);Box(x+3,top,2,bottom-top,Gold);
-                for(float y=top;y<bottom;y+=9)if(y>0 && y<138)Box(x-4,y,9,2,Gold);
-            }
-            for(int i=0;i<a;i+=4){var v=hintPath[hintStart+i];Dot(X(v.x),Y(v.y)-4,3,Ice);}
-            Dot(X(runner.x),Y(runner.y)-6,8,Ink);Dot(X(runner.x),Y(runner.y)-6,5,Mint);
-            GUI.EndGroup();
+            ShowMiniature(new Rect(310,354,390,138),game,2);
         }
         void HintPanel(){
             Panel(221,95,1230,750,Dim(Ink,.99f),36);

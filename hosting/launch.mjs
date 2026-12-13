@@ -6,16 +6,16 @@ import {check, now, hash, query, transaction} from './db.mjs';
 
 // Distribution and legal approval live outside the dashboard. Operators can
 // narrow the allowed set, but cannot override a missing approval or proof.
-import {effective,markets,admission,socialAudience,documentHead,googleSaveSession,googleSavesOpen} from './eligibility.mjs';
+import {effective,markets,rolloutFloor,admission,socialAudience,documentHead,googleSaveSession,googleSavesOpen} from './eligibility.mjs';
 export {effective,markets};
 const base={countries:[],minimumAge:18,accounts:false,social:false,events:false,overrides:{}};
 const defaults={...base,revision:0};
-export function validatePolicy(body) {
+export function validatePolicy(body,minimum=rolloutFloor) {
   check(body && typeof body==='object' && !Array.isArray(body));
   const {countries,minimumAge,accounts,social,events}=body;
   check(Array.isArray(countries) && countries.length<=markets.length && new Set(countries).size===countries.length &&
     countries.every(c=>markets.includes(c)));
-  check(Number.isInteger(minimumAge) && minimumAge>=18 && minimumAge<=21);
+  check(Number.isInteger(minimumAge) && minimumAge>=minimum && minimumAge<=21);
   check([accounts,social,events].every(v=>typeof v==='boolean') && (accounts||!social&&!events));
   check(!accounts || countries.length>0);
   check(Object.keys(body).every(k=>Object.hasOwn(base,k)));
@@ -24,14 +24,14 @@ export function validatePolicy(body) {
   for(const [c,rule] of Object.entries(overrides)){
     check(countries.includes(c)&&rule&&typeof rule==='object'&&!Array.isArray(rule)&&
       Object.keys(rule).every(k=>['minimumAge','social','events'].includes(k))&&
-      Number.isInteger(rule.minimumAge)&&rule.minimumAge>=18&&rule.minimumAge<=21&&
+      Number.isInteger(rule.minimumAge)&&rule.minimumAge>=minimum&&rule.minimumAge<=21&&
       typeof rule.social==='boolean'&&typeof rule.events==='boolean');
   }
   return {countries:[...countries].sort(),minimumAge,accounts,social,events,overrides};
 }
 export async function policy(q=query,locked=false) {
   const [row]=await q('SELECT revision,settings FROM launch_policy WHERE id=1'+(locked?' FOR UPDATE':''));
-  return row?{...validatePolicy(JSON.parse(row.settings)),revision:row.revision}:defaults;
+  return row?{...validatePolicy(JSON.parse(row.settings),13),revision:row.revision}:defaults;
 }
 export async function changePolicy(input,operator) {
   const {reason,revision,settings}=input||{};
@@ -59,7 +59,11 @@ export function releaseGuard(origin) {
       const allowed=req.method==='GET' && (path==='/api/me'||path==='/api/save') || req.method==='PUT' && path==='/api/save';
       const personalWallet=path==='/api/wallet' && ['GET','POST'].includes(req.method);
       if((registeredGuest?registrationOpen():googleSavesOpen()) && (allowed||personalWallet))return next();
-      return res.status(403).json({error:'private_account'});
+      if(registeredGuest || !googleSavesOpen() || !registrationOpen() || process.env.ECHO_ELIGIBILITY_RELEASE!=='profile-v1')
+        return res.status(403).json({error:'private_account'});
+      // Preserve the private Google save if a regional grant expires or is revoked.
+      if(!/^\/api\/(?:privacy|friends?|challenges?|ghost|board|race|checkin|tournaments|report|block|safety|reports|blocks)(?:\/|$)/i.test(path))
+        return res.status(403).json({error:'private_account'});
     }
     const current=await policy(),p=sandbox?current:effective(current);
     if(!sandbox){

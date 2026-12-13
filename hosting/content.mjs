@@ -10,9 +10,9 @@ function clean(v,min,max){
   return v.trim();
 }
 function payload(input,rules){
-  check(input && ['news','practice','hint','mission'].includes(input.kind) && platforms.includes(input.platform),422);
+  check(input && ['news','practice','hint','mission','outfit'].includes(input.kind) && platforms.includes(input.platform),422);
   check(number(input.start,0,4102444800) && number(input.end,input.start+1,4102444800) && number(input.minBuild,24,999999),422);
-  check(number(input.level,input.kind==='news'?0:1,input.kind==='news'?0:10),422);
+  check(number(input.level,['news','outfit'].includes(input.kind)?0:1,['news','outfit'].includes(input.kind)?0:10),422);
   check(input.copy && typeof input.copy==='object' && Object.hasOwn(input.copy,'en') && Object.keys(input.copy).length<=12,422);
   const copy=Object.create(null);
   for(const [lang,v] of Object.entries(input.copy)){
@@ -20,6 +20,12 @@ function payload(input,rules){
     copy[lang]={title:clean(v.title,2,52),body:clean(v.body,3,220)};
   }
   const result={kind:input.kind,level:input.level,start:input.start,end:input.end,minBuild:input.minBuild,platform:input.platform,copy};
+  if(input.kind==='outfit'){
+    check(input.minBuild>=26,422);
+    for(const [field,last] of Object.entries({suit:11,armor:10,visor:4,trail:4,projection:4,emote:3})){
+      check(number(input[field],0,last),422);result[field]=input[field];
+    }
+  }
   if(input.kind==='mission'){
     const {goal,days,coins}=input;
     check(input.platform==='all'&&input.minBuild===24 && ['clear','clean','echo'].includes(goal)&&number(days,1,31)&&number(coins,1,1000),422);
@@ -33,7 +39,22 @@ function payload(input,rules){
       return {kind:e.kind,index:e.index,x:e.x};
     });
     const proof=input.proof||'';check(typeof proof==='string' && proof.length<=12000,422);
-    const layout={edits};check(rules.Geometry(input.level,JSON.stringify(layout)),422);
+    const layout={edits};
+    if(input.layout.format!==undefined){
+      const {format,rows,theme,start,gate,dashMs,echoMs}=input.layout;
+      check(input.minBuild>=26&&input.level===2&&format===1&&edits.length===0&&[1,3,4].includes(theme)
+        &&number(start,75,1597)&&number(gate,48,1624)&&number(dashMs,600,3500)&&number(echoMs,3600,9000)
+        &&Array.isArray(rows)&&number(rows.length,2,5),422);
+      Object.assign(layout,{format,theme,start,gate,dashMs,echoMs,rows:rows.map(row=>{
+        check(row&&typeof row==='object',422);
+        const section={};
+        for(const k of ['left','right','ladder','crystal','hazard','guard','surface']){
+          check(number(row[k],0,k==='surface'?3:1672),422);section[k]=row[k];
+        }
+        return section;
+      })});
+    }
+    check(rules.Geometry(input.level,JSON.stringify(layout)),422);
     Object.assign(result,{layout,proof,rules:rules.Version()});
   }
   return result;
@@ -47,7 +68,7 @@ export async function contentDesk(id){
   return {rows:rows.map(r=>({...r,payload:JSON.parse(r.payload)})),history:history.map(r=>({...r,payload:JSON.parse(r.payload)})),changes,asOf:now()};
 }
 function conflicts(a,b){
-  return a.kind!=='news' && a.kind===b.kind && a.level===b.level && a.start<b.end && b.start<a.end &&
+  return a.kind!=='news' && a.kind!=='outfit' && a.kind===b.kind && a.level===b.level && a.start<b.end && b.start<a.end &&
     (a.platform==='all'||b.platform==='all'||a.platform===b.platform);
 }
 export async function editContent(body,operator,rules){
@@ -103,7 +124,9 @@ export function contentRoutes(limit){
       const p=JSON.parse(row.payload);
       if(at<p.start||at>=p.end||build<p.minBuild||!['all',platform].includes(p.platform))continue;
       const copy=p.copy[locale]||p.copy[locale.split('-')[0]]||p.copy.en;
-      const detail=p.kind==='mission' && copy===p.copy.en?{...copy,body:copy.body+' · '+p.days+' UTC day(s) · '+p.coins+' event coins'}:copy;
+      const detail=p.kind==='outfit'?{...copy,suit:p.suit,armor:p.armor,visor:p.visor,trail:p.trail,projection:p.projection,emote:p.emote}:
+        p.kind==='mission'?{...copy,body:copy.body+' · '+p.days+' UTC day(s) · '+p.coins+' event coins'}:copy;
+      if(p.layout?.format===1 && build<26)continue;
       items.push({id:row.id,revision:row.revision,kind:p.kind,level:p.level,start:p.start,end:p.end,layout:p.layout,rules:p.rules,...detail});
     }
     res.json({at,items});

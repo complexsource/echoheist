@@ -1,3 +1,4 @@
+import {Course,Outfit,newCourse} from './course.jsx';
 import {LayoutEditor} from './layout.jsx';
 import React,{useState} from 'react';
 
@@ -16,7 +17,7 @@ export default function ContentDesk({data,selected,select,request,reload,expire,
  async function send(action){
    if(busy)return;wait(true);fail('');
    try{const r=await request('content',{id,action,reason,live:row?.live??null,revision:row?.revision||0,target,payload:doc});select(r.id);reload()}
-   catch(e){if(e.status===401)expire();else fail(e.status===409?'The item changed or its schedule overlaps another release. Refresh to review the latest version.':e.status===422?'Check the dates, vault, title and message in each language.':e.message)}
+   catch(e){if(e.status===401)expire();else fail(e.status===409?'The item changed or its schedule overlaps another release. Refresh to review the latest version.':e.status===422?'Check the schedule, build and translations. Courses need a valid layout and a winning route to publish.':e.message)}
    finally{wait(false)}
  }
  return <div className="content-desk studio"><section className="panel content-index"><div className="row"><div><h2>Content library</h2>{!data.rows.length&&<p>No content has been created yet.</p>}</div>{selected&&<button onClick={()=>select('')}>New item</button>}</div>
@@ -24,20 +25,28 @@ export default function ContentDesk({data,selected,select,request,reload,expire,
  <section className="panel"><h2>{selected?'Edit content':'Create content'}</h2><form className="desk-form studio-form" onSubmit={e=>{e.preventDefault();send('draft')}}>
  <fieldset className="wide desk-form"><legend>Delivery</legend>
  <label>Content ID<input value={id} disabled={!!selected} required pattern="[a-z](?:[a-z0-9]|-){2,39}" maxLength="40" onChange={e=>key(e.target.value)} placeholder="neon-junction-practice"/></label>
- <label>Type<select aria-label="Content type" value={doc.kind} onChange={e=>set({...doc,kind:e.target.value,goal:doc.goal||'clear',days:doc.days||1,coins:doc.coins||40,platform:e.target.value==='mission'?'all':doc.platform,minBuild:e.target.value==='mission'?24:doc.minBuild,layout:e.target.value==='practice'?doc.layout:undefined,level:e.target.value==='news'?0:doc.level||1})}><option value="news">Inbox announcement</option><option value="mission">Reward challenge</option><option value="hint">Vault hint</option><option value="practice">Featured practice</option></select></label>
- {doc.kind!=='news'&&<label>Vault<select value={doc.level} onChange={e=>write('level',+e.target.value)}>{vaults.map((v,i)=><option key={v} value={i+1}>{v}</option>)}</select></label>}
+ <label>Type<select aria-label="Content type" value={doc.layout?.format===1?'course':doc.kind} onChange={e=>{
+   const type=e.target.value,course=type==='course',outfit=type==='outfit',mission=type==='mission';
+   set({...doc,kind:course?'practice':type,goal:doc.goal||'clear',days:doc.days||1,coins:doc.coins||40,
+    platform:mission?'all':doc.platform,minBuild:mission?24:(course||outfit)?Math.max(26,doc.minBuild):doc.minBuild,
+    layout:course?newCourse():undefined,proof:'',level:course?2:type==='news'||outfit?0:doc.level||1,
+    ...(outfit?{suit:0,armor:0,visor:0,trail:0,projection:0,emote:0}:{})})
+ }}><option value="news">Inbox announcement</option><option value="mission">Reward challenge</option><option value="hint">Vault hint</option><option value="practice">Featured practice</option><option value="course">New field course</option><option value="outfit">Featured courier</option></select></label>
+ {doc.kind==='outfit'?<Outfit doc={doc} write={write}/>:doc.layout?.format===1?<Course layout={doc.layout} change={l=>write('layout',l)} request={request}/>:<>
+ {doc.kind!=='news'&&<label>Vault<select value={doc.level} onChange={e=>set({...doc,level:+e.target.value,layout:doc.layout?{edits:[]}:undefined,proof:''})}>{vaults.map((v,i)=><option key={v} value={i+1}>{v}</option>)}</select></label>}
  {doc.kind==='practice'&&<label className="wide"><input type="checkbox" checked={!!doc.layout} onChange={e=>set({...doc,layout:e.target.checked?{edits:[]}:undefined,proof:''})}/>Customize this layout</label>}
  {doc.kind==='practice'&&doc.layout&&<LayoutEditor level={doc.level} layout={doc.layout} proof={doc.proof||''} request={request} change={(layout,proof)=>set({...doc,layout,proof})}/>}
+ </>}
  <label>Platform<select disabled={doc.kind==='mission'} value={doc.platform} onChange={e=>write('platform',e.target.value)}>{['all','ios','android','web','desktop'].map(v=><option key={v}>{v}</option>)}</select></label>
  {doc.kind==='mission'&&<><label>Achievement condition<select value={doc.goal} onChange={e=>write('goal',e.target.value)}><option value="clear">Clear the vault</option><option value="clean">Clear without a hit</option><option value="echo">Clear using Echo</option></select></label><label>Distinct UTC days<input type="number" min="1" max="31" required value={doc.days} onChange={e=>write('days',+e.target.value)}/></label><label>Event coins<input type="number" min="1" max="1000" required value={doc.coins} onChange={e=>write('coins',+e.target.value)}/></label></>}
- <label>Minimum build<input disabled={doc.kind==='mission'} type="number" value={doc.minBuild} min="24" max="999999" required onChange={e=>write('minBuild',+e.target.value)}/></label>
+ <label>Minimum build<input disabled={doc.kind==='mission'} type="number" value={doc.minBuild} min={doc.layout?.format===1||doc.kind==="outfit"?26:24} max="999999" required onChange={e=>write('minBuild',+e.target.value)}/></label>
  {[['start','Starts (UTC)'],['end','Ends (UTC)']].map(([k,label])=><label key={k}>{label}<input type="datetime-local" value={Number.isFinite(doc[k])?toInput(doc[k]):''} required onChange={e=>write(k,fromInput(e.target.value))}/></label>)}
  </fieldset><fieldset className="wide desk-form"><legend>Player message</legend>
  <label>Language<select value={lang} onChange={e=>language(e.target.value)}>{Object.keys(doc.copy).map(l=><option key={l}>{l}</option>)}</select></label>
  <div className="translation"><label>Add translation<input value={extra} onChange={e=>newLang(e.target.value)} placeholder="e.g. fr-CA" maxLength="6"/></label><button type="button" disabled={!/^[a-z]{2,3}(-[A-Z]{2})?$/.test(extra)||!!doc.copy[extra]||Object.keys(doc.copy).length>=12} onClick={()=>{write('copy',{...doc.copy,[extra]:{title:'',body:''}});language(extra);newLang('')}}>Add language</button></div>
  <label className="wide">Title<input value={copy.title} onChange={e=>edit('title',e.target.value)} minLength="2" maxLength="52" required/></label>
  <label className="wide">Message<textarea value={copy.body} onChange={e=>edit('body',e.target.value)} minLength="3" maxLength="220" required rows="3"/></label>
- {(copy.title||copy.body||doc.kind==='practice')&&<div className="content-preview wide"><small>Mobile preview · {lang}</small><h3>{copy.title}</h3><p>{copy.body}</p>{doc.kind==='practice'&&<b>Practice {vaults[doc.level-1]}</b>}</div>}</fieldset>
+ {(copy.title||copy.body||doc.kind==='practice')&&<div className="content-preview wide"><small>Mobile preview · {lang}</small><h3>{copy.title}</h3><p>{copy.body}</p>{doc.kind==='practice'&&<b>{doc.layout?.format===1?'Custom field course':'Practice '+vaults[doc.level-1]}</b>}</div>}</fieldset>
  <label className="wide">Change reason<input value={reason} required minLength="3" maxLength="140" onChange={e=>note(e.target.value)}/></label>
  <button className="primary" disabled={busy}>{busy?'Saving…':'Save draft'}</button></form>
  {row&&<div className="publish-actions"><label>Saved revision<select value={target} disabled={busy||!!confirm} onChange={e=>version(+e.target.value)}>{data.history.map(h=><option key={h.revision} value={h.revision}>v{h.revision} · {h.payload.copy.en.title}</option>)}</select></label>
