@@ -88,8 +88,8 @@ jobs:
 
   simulator:
     if: inputs.native_qa && inputs.qa_target != 'android'
-    runs-on: macos-15-intel
-    timeout-minutes: 65
+    runs-on: ${{ inputs.host == 'macos-15-intel' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 110
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     permissions:
@@ -108,7 +108,7 @@ jobs:
         id: simulator-cache
         with:
           path: ${{ runner.temp }}/echo-qa-app
-          key: iphone-simulator-intel-xcode26.3-${{ inputs.export_sha256 }}
+          key: iphone-simulator-${{ runner.arch == 'ARM64' && 'arm64' || 'intel' }}-xcode26.3-${{ inputs.export_sha256 }}
       - name: Compile the simulator app
         if: steps.simulator-cache.outputs.cache-hit != 'true'
         timeout-minutes: 35
@@ -117,12 +117,12 @@ jobs:
         if: steps.simulator-cache.outputs.cache-hit != 'true'
         with:
           path: ${{ runner.temp }}/echo-qa-app
-          key: iphone-simulator-intel-xcode26.3-${{ inputs.export_sha256 }}
+          key: iphone-simulator-${{ runner.arch == 'ARM64' && 'arm64' || 'intel' }}-xcode26.3-${{ inputs.export_sha256 }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.10'
       - name: Play first launch on an iPhone simulator
-        timeout-minutes: 45
+        timeout-minutes: 80
         run: |
           printf '127.0.0.1 echoheist.cxsource.tech apiechoheist.cxsource.tech\n' | sudo tee -a /etc/hosts >/dev/null
           bash tests/native/iphone.sh play

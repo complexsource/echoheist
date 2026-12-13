@@ -257,7 +257,7 @@ namespace EchoHeist.Editor
             var arch=PlayerSettings.iOS.simulatorSdkArchitecture;
             try{
                 PlayerSettings.iOS.sdkVersion=iOSSdkVersion.SimulatorSDK;
-                PlayerSettings.iOS.simulatorSdkArchitecture=AppleMobileArchitectureSimulator.X86_64;
+                PlayerSettings.iOS.simulatorSdkArchitecture=AppleMobileArchitectureSimulator.Universal;
                 Heist(BuildTarget.iOS,"Builds/EchoHeist/Simulator/Xcode");
             }finally{
                 PlayerSettings.iOS.sdkVersion=sdk;PlayerSettings.iOS.simulatorSdkArchitecture=arch;

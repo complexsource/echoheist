@@ -7,7 +7,7 @@ if [[ "$1" == build ]]; then
   tar -xzf "$RUNNER_TEMP/EchoHeist-Simulator.tgz" -C "$RUNNER_TEMP/echo-sim"
   [[ $(/usr/libexec/PlistBuddy -c 'Print :UnityNotificationRequestAuthorizationOnAppLaunch' "$RUNNER_TEMP/echo-sim/Xcode/Info.plist") == false ]]
   xcodebuild -quiet -jobs 3 -project "$RUNNER_TEMP/echo-sim/Xcode/Unity-iPhone.xcodeproj" -scheme Unity-iPhone -configuration Release \
-    -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/echo-build" ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
+    -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/echo-build" ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
   built=$(find "$RUNNER_TEMP/echo-build/Build/Products/Release-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)
   test -n "$built"; mkdir -p "$(dirname "$app")";ditto "$built" "$app"
   exit 0
