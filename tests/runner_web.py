@@ -328,7 +328,7 @@ with sync_playwright() as p:
             page.evaluate("n=>{window.qaMeasure=n===1;window.qaNextPass=n===2}",cycle)
             for i in (9,1,7,2,3,4,5,6,8,0):
                 tap(223,735,1);tap(1144,100,1)
-                tap(220+(i if i<5 else 9-i)*307,300 if i<5 else 480,1)
+                select_vault(i)
                 tap(1415,677,2,520)
                 expect(f"s.level==={i+1} && s.lives===-1 && s.count===0")
                 page.keyboard.press('Space');page.wait_for_timeout(440)
@@ -355,6 +355,14 @@ with sync_playwright() as p:
         for resource in ("Texture","Renderbuffer","Framebuffer","Program","VertexArray"):
             assert sample[resource]<=samples[9][resource],(resource,sample)
         print("PASS 30 vault entries and restarts, median/max ms",sorted(restarts)[15],max(restarts))
+    def select_vault(index):
+        # Scroll the progression path to the bottom, then bring the selected vault into view.
+        for _ in range(7):page.keyboard.down("ArrowDown");page.wait_for_timeout(100);page.keyboard.up("ArrowDown");page.wait_for_timeout(65)
+        steps=min(6,max(0,index-2))
+        for _ in range(steps):page.keyboard.down("ArrowUp");page.wait_for_timeout(100);page.keyboard.up("ArrowUp");page.wait_for_timeout(65)
+        page.wait_for_timeout(730)
+        tap(430,676-index*118+steps*118,1)
+
     def practice():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
@@ -367,7 +375,7 @@ with sync_playwright() as p:
         for i in (9,1,7,2,3,4,5,6,8,0):
             tap(223,735,1)
             tap(1144,100,1)
-            tap(220+(i if i<5 else 9-i)*307,300 if i<5 else 480,1)
+            select_vault(i)
             if i==9:capture("practice-map")
             tap(1415,677,2,550)
             expect(f"s.level==={i+1} && s.lives===-1 && s.count===0")
@@ -505,6 +513,69 @@ with sync_playwright() as p:
         assert not errors,errors
         print('PASS offline reload, restored campaign and playable cached build')
 
+    def courier_review():
+        from PIL import Image,ImageChops,ImageStat
+        from io import BytesIO
+        # Observe the decoded soundtrack at its actual output node.
+        page.add_init_script("""(()=>{
+            window.scoreMeter={starts:0,peak:0};
+            const start=AudioBufferSourceNode.prototype.start;
+            const connect=AudioNode.prototype.connect;
+            AudioNode.prototype.connect=function(dest,...args){
+                if(this instanceof AudioBufferSourceNode && this.loop && this.buffer?.duration>12){
+                    const analyzer=this.context.createAnalyser(),samples=new Float32Array(1024);
+                    connect.call(this,analyzer);connect.call(analyzer,dest);
+                    const sampler=setInterval(()=>{
+                        analyzer.getFloatTimeDomainData(samples);
+                        for(const x of samples)scoreMeter.peak=Math.max(scoreMeter.peak,Math.abs(x));
+                    },24);
+                    this.addEventListener('ended',()=>{clearInterval(sampler);analyzer.disconnect();},{once:true});
+                    return dest;
+                }
+                return connect.call(this,dest,...args);
+            };
+            AudioBufferSourceNode.prototype.start=function(...args){
+                if(this.loop && this.buffer?.duration>12)scoreMeter.starts++;
+                return start.apply(this,args);
+            };
+        })()""")
+        page.goto(url,wait_until="domcontentloaded",timeout=100000);ready()
+        def screen():return Image.open(BytesIO(page.screenshot(scale="css"))).convert("RGB")
+        def area(pic,x,y,r=8):
+            xx,yy=coords(x,y);xx,yy=round(xx),round(yy)
+            return pic.crop((xx-r,yy-r,xx+r,yy+r))
+        def difference(a,b):return sum(ImageStat.Stat(ImageChops.difference(a,b)).mean)/3
+        tap(1512,91,5)
+        before=screen()
+        # Use each actual switch. An unsupported haptic motor has its own noninteractive row.
+        probes=[]
+        for i in range(8):
+            if i==1 and engine=="webkit":continue
+            x,y=88+i%2*762,220+i//2*100
+            tap(x+320,y+42,5)
+            probes.append((x+625,y+43))
+        after=screen()
+        for j,(x,y) in enumerate(probes):
+            if j==1 and engine!="webkit" and difference(area(before,x,y),area(after,x,y))<3:
+                continue  # Some desktop Chromium hosts also report no haptic motor.
+            assert difference(area(before,x,y),area(after,x,y))>4,(x,y)
+        tap(1450,99,0);page.reload(wait_until="domcontentloaded");ready();tap(1512,91,5)
+        restored=screen()
+        for x,y in probes:assert difference(area(restored,x,y),area(after,x,y))<3,(x,y)
+        tap(1150,97,21);tap(1450,97,5)
+        tap(1310,885,16);tap(1433,659,16);capture("mix-four-channels")
+        page.wait_for_function("scoreMeter.starts>0 && scoreMeter.peak>.02",timeout=15000)
+        tap(1450,97,5)
+        tap(1450,97,0);tap(1020,90,14);capture("career");tap(1330,295,8)
+        capture("achievements");tap(836,830,8);tap(1450,97,0)
+        tap(223,735,1);tap(1144,100,1);select_vault(9)
+        capture("vertical-vaults");tap(895,642,1);capture("vault-atlas")
+        tap(1380,552,1);tap(1280,744,1);tap(1280,651,1);tap(1355,115,1)
+        tap(1415,645,2);expect("s.level===10 && s.lives===-1")
+        tap(1595,56,3);capture("pause-metrics");tap(1215,137,3);capture("live-atlas")
+        tap(1355,115,3);tap(1150,741,0)
+        assert not errors,errors
+        print("PASS saved settings, measured music, career, achievements, vault browsing, map navigation and practice")
     def presentation():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
@@ -553,7 +624,7 @@ with sync_playwright() as p:
     def cache_route():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
-        tap(210,739,1);tap(1144,97,1);tap(210,305,1);tap(1420,674,2,720)
+        tap(210,739,1);tap(1144,97,1);select_vault(0);tap(1420,674,2,720)
         walk(310);climb(427,601,"s")
         walk(846);expect("s.score>=600")
         climb(650,802,"s")
@@ -779,7 +850,7 @@ with sync_playwright() as p:
         else:
             capture('guest-reward-missing')
             raise AssertionError(('guest reward missing',before.get('CheckDay'),account_calls[-14:]))
-        tap(1250,685,22)
+        tap(1250,742,22)
         with page.expect_response(lambda r:r.url.endswith('/api/wallet') and r.request.method=='GET',timeout=20000) as fetched_wallet:
             tap(900,99,23)
         assert fetched_wallet.value.ok and len(fetched_wallet.value.json()['items'])>=2
@@ -1129,11 +1200,11 @@ with sync_playwright() as p:
             assert d>8,(i,d)
         tap(1458,97,5);tap(1280,880,16)
         capture("sound-settings")
-        tap(770,468,16);tap(770,305,16)
+        tap(770,664,16);tap(770,398,16);tap(770,266,16)
         before=meter()
         assert before["peak"]>.005 and before["beds"]>=1,before
         if page.evaluate("()=>typeof navigator.vibrate==='function'"):
-            tap(770,645,16)
+            tap(770,523,16)
         tap(1458,97,5);tap(1452,99,0)
         assert len(meter()["cues"])==len(before["cues"]),meter()
         page.reload(wait_until="domcontentloaded",timeout=100000);ready()
@@ -1145,9 +1216,9 @@ with sync_playwright() as p:
             assert d<3,(i,d)
         assert not meter()["cues"] and not meter()["pulses"],meter()
         tap(840,853,13);tap(1458,97,5);tap(1280,880,16)
-        tap(1433,301,16);tap(1217,471,16)
+        tap(1433,266,16);tap(1217,398,16)
         if page.evaluate("()=>typeof navigator.vibrate==='function'"):
-            tap(995,645,16);tap(1433,645,16)
+            tap(995,523,16);tap(1433,523,16)
             pulses=meter()["pulses"]
             assert len(pulses)>=2 and pulses[-1][0]>pulses[-2][0],pulses
         tap(1458,97,5);tap(1452,99,0)
@@ -1311,7 +1382,7 @@ with sync_playwright() as p:
         capture("hint")
         tap(451,685,3)
         capture("hint-map")
-        tap(1280,760,2)
+        tap(1350,115,3);tap(836,630,2)
         climb(427,601,"s")
         climb(650,802,"s")
         # Wait in the ground patrol's lane. A real collision, never a test-only kill command.
@@ -1346,7 +1417,7 @@ with sync_playwright() as p:
         ready()
         tap(340,624,2,1450);capture("standard-lens")
         tap(1597,54,3);tap(1200,130,3);capture("pause-map")
-        tap(1280,760,2);tap(1597,54,3);tap(840,746,5)
+        tap(1350,115,3);tap(836,630,2);tap(1597,54,3);tap(840,746,5)
         tap(297,879,5);tap(730,883,5);capture("wide-settings")
         tap(1455,98,3);tap(768,622,2,730);capture("wide-lens")
         walk(310);climb(427,601,"s")
@@ -1357,9 +1428,9 @@ with sync_playwright() as p:
         if "--field-inbox" in sys.argv:
             page.goto(url,wait_until="domcontentloaded",timeout=90000)
             ready()
-            tap(1515,90,5);tap(1456,880,21)
+            tap(1515,90,5);tap(1155,97,21)
             tap(831,676,21);tap(1455,98,5);tap(1455,98,0)
-            tap(1250,685,22)
+            tap(1250,742,22)
             page.wait_for_timeout(1200)
             tap(1160,674,22);tap(560,674,2)
             expect("s.level===2")
@@ -1370,7 +1441,7 @@ with sync_playwright() as p:
             expect("s.level===1")
             page.wait_for_timeout(4800)
             tap(675,245,2);tap(991,245,0)
-            tap(1515,90,5);tap(1456,880,21)
+            tap(1515,90,5);tap(1155,97,21)
             with page.expect_response(lambda r:r.url.endswith('/api/measurement') and r.request.method=='DELETE',timeout=75000) as deletion:
                 tap(831,676,21)
             assert deletion.value.status==204, ('Measurement withdrawal',deletion.value.status)
@@ -1391,6 +1462,8 @@ with sync_playwright() as p:
             crew();sys.exit(0)
         if "--ascent" in sys.argv:
             ascent();sys.exit(0)
+        if "--courier" in sys.argv:
+            courier_review();sys.exit(0)
         if "--two-thumbs" in sys.argv:
             two_thumbs();sys.exit(0)
         if "--devices" in sys.argv:

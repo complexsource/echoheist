@@ -103,8 +103,8 @@ namespace EchoHeist
                 float t=profile.Reduced?0:5f-bootTime;
                 GUI.DrawTexture(view,cover,ScaleMode.ScaleAndCrop);
                 Box(view.x,view.y,view.width,view.height,Dim(Ink,.74f));
-                int pose=(int)(Max(0,t)*18)%12;
-                GUI.DrawTextureWithTexCoords(new Rect(627,151,418,349),hero,new Rect(pose/12f,0,1/12f,1));
+                int pose=(int)(Max(0,t)*16/.74f)%16;
+                GUI.DrawTextureWithTexCoords(new Rect(627,151,418,349),hero,new Rect(pose/16f,0,1/16f,1));
                 Box(467,493,738,3,Mint,1);
                 Mid(296,515,1080,146,"ECHO HEIST",116,White);
                 Mid(409,680,854,54,"Opening the vault",32,Mint);
@@ -173,8 +173,7 @@ namespace EchoHeist
             if(Button(391,813,265,86,"LOCKER",false,36,8))Show(Page.Collection);
             if(profile.Total>0 && (profile.LastPaid<Today || profile.GoalRewardDay<Today)){Dot(645,711,14,Ink);Dot(645,711,9,Gold);}
             if(Button(857,49,344,83,activeCallsign.Length>0?activeCallsign:profile.Title,false,activeCallsign.Length>15 || profile.Title.Length>15?25:32,18))Show(Page.Finale);
-            if(Button(1040,647,480,76,"FIELD INBOX",false,30,5)){dispatchIndex=0;Show(Page.Inbox);}
-            Mid(987,742,585,59,Joined?"PLAYER PROFILE":"Guest progress stays on this device",29,White);
+            if(Button(1040,697,480,86,"FIELD INBOX",false,30,5)){dispatchIndex=0;Show(Page.Inbox);}
             if(GooglePlayer?Button(1040,813,480,86,"MY ACCOUNT",false,32,17):GoogleButton(1040,813,480,86)){
                 if(GooglePlayer)OpenClub(5);else EnterFlow(true);
             }
@@ -192,47 +191,44 @@ namespace EchoHeist
         }
         void Levels()
         {
+            if(mapVisible){MapPanel();return;}
             if(Header(browsingPractice?"PRACTICE":"VAULT NETWORK",browsingPractice?"Try any vault with unlimited lives or take over a route guide. Your save stays safe.":"Earn stars for escaping, beating the target and taking no damage. Contracts pay 50 credits.",Page.Home))return;
             if(Button(1014,61,315,84,browsingPractice?"CAMPAIGN":"PRACTICE",browsingPractice,33)){
                 browsingPractice=!browsingPractice;focusVault=Min(focusVault,profile.Unlocked-1);
             }
-            // The district route follows the same serpentine order as the cards.
-            for(int k=0;k<9;k++){
-                int ax=220+(k<5?k:9-k)*307,ay=k<5?304:490;
-                Color rail=profile.Stars[k]>0?Mint:Line;
-                if(k==4)Box(ax-4,ay+86,8,24,rail,4);
-                else Box(ax+(k<5?132:-179),ay,47,7,rail,3);
-            }
-            for(int i=0;i<10;i++){
-                int x=220+(i<5?i:9-i)*307,y=i<5?304:490;
-                bool open=browsingPractice || i<profile.Unlocked,active=i==focusVault;
-                Color tint=i<3?Ice:i<6?Gold:Lilac;
-                float pulse=profile.Reduced?0:Sin(Time.unscaledTime*3);
-                Box(x-138,y-80,276,171,active?Gold:open?Line:Dim(Line,.45f),23);
-                Panel(x-135,y-77,270,165,active?RGB(0x293d54):open?RGB(0x122743):RGB(0x0b182c),20);
-                if(active)Box(x-77,y-81,154,6,Color.Lerp(Gold,White,.36f+.31f*pulse),3);
-                Mid(x-125,y-68,83,65,(i+1).ToString("00"),48,active?Gold:open?tint:Grey);
-                if(open)Stars(x+49,y-35,profile.Stars[i],31);
-                else Mark(12,x+89,y-35,19,Line);
-                Mid(x-130,y-10,260,52,Vault.Names[i].ToUpperInvariant(),32,open?White:Grey);
-                if(open){
-                    bool got=(profile.Contracts&(1<<i))!=0;
-                    Mark(got?11:20,x-83,y+59,14,got?Mint:tint);
-                    Text(x-60,y+38,183,41,got?"CONTRACT":Vault.Par[i]+"s TARGET",25,got?Mint:tint);
-                }else Mid(x-125,y+38,250,41,"LOCKED",23,Line);
-                if(open && Hit(x-138,y-80,276,171))focusVault=i;
-            }
             int n=focusVault,id=profile.Mode*10+n;
-            Panel(86,606,1498,149,Slate,22);
-            Blueprint(n,99,620,259);
-            int flag=1<<n;
-            bool complete=(profile.Contracts&flag)!=0;
-            Text(376,622,744,57,(complete?"DONE    /    ":"")+HeistProfile.Brief[n],33,complete?Ice:White);
-            Text(376,677,740,57,loot[n]+" GEMS   /   "+Vault.Par[n]+"s   /   "+(profile.Best[id]==0?"NO BEST":(profile.Times[id]*.001f).ToString("F2")+"s BEST")+"   /   CACHE "+((profile.Caches&flag)!=0?"FOUND":"HIDDEN"),28,Ice);
-            if(Button(1085,636,194,90,"GUIDE",false,32)){pace=1;StartRun(n+1,watch:true);return;}
-            if(Button(1293,636,269,90,(browsingPractice?"TRY ":"PLAY ")+(n+1).ToString("00"),true)){
-                if(browsingPractice)StartRun(n+1,training:true);else Select(n+1);
+            Panel(88,212,657,537,Slate,24);
+            GUI.BeginGroup(DistrictList);
+            for(int i=0;i<10;i++){
+                float y=418-i*118+vaultScroll;
+                if(y< -99 || y>537)continue;
+                bool selected=i==n,open=browsingPractice || i<profile.Unlocked;
+                Color hue=profile.Stars[i]>0?Mint:open?Gold:Grey;
+                Box(47,y-12,5,118,Line);Dot(49,y+47,selected?16:11,hue);
+                Panel(82,y,551,98,selected?RGB(0x30465a):Ink,17);
+                Text(103,y,69,96,(i+1).ToString("00"),40,hue);
+                Text(182,y+3,420,48,Vault.Names[i].ToUpperInvariant(),33,White);
+                string state=profile.Stars[i]>0?profile.Stars[i]+" / 3 STARS":i==profile.Pursuit-1?"CURRENT VAULT":open?"AVAILABLE":"LOCKED";
+                Text(183,y+50,415,37,state,24,hue);
+                if(DistrictList.Contains(tap) && Hit(170,y+212,551,98)){focusVault=i;n=i;id=profile.Mode*10+n;}
             }
+            GUI.EndGroup();
+            var preview=PreviewVault(n);
+            Panel(766,212,818,537,Slate,24);
+            Scenery(preview.Map.Theme,new Rect(783,226,784,169));
+            Box(783,328,784,67,Dim(Ink,.88f));
+            Text(809,329,744,62,Vault.Names[n].ToUpperInvariant(),44,White);
+            bool playable=browsingPractice || n<profile.Unlocked;
+            Text(807,409,734,56,HeistProfile.Brief[n],34,White);
+            Text(807,470,735,48,preview.Gems.Length+" crystals    /    "+Vault.Par[n]+"s target    /    "+profile.Best[id]+" best pts",29,Ice,false,true);
+            Text(807,517,735,48,(n<3?"Introductory":n<7?"Advanced":"Expert route")+"    /    "+profile.Credits+" credits    /    "+((profile.Contracts&(1<<n))!=0?"Contract cleared":"+50 contract"),27,Gold,false,true);
+            if(Button(790,593,204,99,"MAP",false,34,4)){OpenAtlas(preview);return;}
+            if(playable){
+                if(Button(1009,593,225,99,"GUIDE",false,34,3)){pace=1;StartRun(n+1,watch:true);return;}
+                if(Button(1249,593,310,99,(browsingPractice?"TRY ":"PLAY ")+(n+1).ToString("00"),true,40)){
+                    if(browsingPractice)StartRun(n+1,training:true);else Select(n+1);return;
+                }
+            }else Mid(1005,592,546,99,"Clear vault "+n+" to unlock",31,Grey);
             Modes(774);
         }
         void Modes(int y)
@@ -244,7 +240,8 @@ namespace EchoHeist
         }
         void Settings()
         {
-            if(Header("SETTINGS","Applies immediately. Difficulty changes on your next heist.",back))return;
+            if(Header("SETTINGS","Changes save on this device. Difficulty applies to the next heist.",back))return;
+            if(AdultSampling && Button(1002,61,330,84,"DATA SETTINGS",false,29,7)){dataReturn=Page.Settings;Show(Page.DataSettings);}
             for(int i=0;i<8;i++){
                 bool on=i==0?profile.Audio:i==1?profile.Buzz:i==2?profile.Mirror:i==3?profile.Fixed:i==4?profile.Assist:i==5?profile.Large:i==6?profile.Saver:profile.Reduced;
                 string t=i==0?"Game audio":i==1?(hasMotor?"Haptics":"Haptics unavailable"):i==2?"Left-handed actions":i==3?"Fixed joystick":i==4?"Auto-jump assist":i==5?"Larger buttons":i==6?"Battery saver  /  30 fps":"Reduce effects";
@@ -270,10 +267,9 @@ namespace EchoHeist
             if(Button(593,635,486,89,profile.Race?"BEST GHOST   /   ON":"BEST GHOST   /   OFF",profile.Race,32)){profile.Race=!profile.Race;if(back==Page.Pause && !guide)ResetRival();SavePrefs();}
             if(Button(1098,635,483,89,"HOW TO PLAY")) {requested=0;Show(Page.Training);}
             Modes(742);
-            if(Button(88,847,439,76,profile.Wide?"WIDE CAMERA":"STANDARD CAMERA",profile.Wide,27)){profile.Wide=!profile.Wide;snap=true;SavePrefs();}
-            if(Button(547,847,436,76,profile.Shake?"SHAKE   /   ON":"SHAKE   /   OFF",profile.Shake,27)){profile.Shake=!profile.Shake;SavePrefs();}
-            if(Button(1003,847,AdultSampling?315:578,76,"SOUND & HAPTICS",false,26,22))Show(Page.Sound);
-            if(AdultSampling && Button(1332,847,249,76,"DATA SETTINGS",false,25)){dataReturn=Page.Settings;Show(Page.DataSettings);}
+            if(Button(88,847,486,76,profile.Wide?"WIDE CAMERA":"STANDARD CAMERA",profile.Wide,27)){profile.Wide=!profile.Wide;snap=true;SavePrefs();}
+            if(Button(593,847,486,76,profile.Shake?"SHAKE   /   ON":"SHAKE   /   OFF",profile.Shake,27)){profile.Shake=!profile.Shake;SavePrefs();}
+            if(Button(1098,847,483,76,"SOUND & HAPTICS",false,26,22))Show(Page.Sound);
         }
         void Training()
         {
@@ -330,7 +326,13 @@ namespace EchoHeist
                 if(yes && Hit(x,y,724,122)){profile.Pin=profile.Pin==i+1?0:i+1;SavePrefs();}
                 Dot(x+65,y+61,43,Dim(Ink,.66f));
                 Mark(yes?BadgeMarks[i]:12,x+65,y+61,yes?29:23,yes?Gold:Grey);
-                Text(x+128,y+7,580,58,HeistProfile.Badges[i].ToUpperInvariant(),42,yes?Gold:White);
+                int goal=i==7?30:i==10 || i==23?10:i==19?7:1;
+                int count=yes?goal:i==7?profile.Total:i==10?HeistProfile.Bits(profile.Caches):i==19?profile.DailyClears:i==23?profile.Clean:0;
+                string state=yes?(profile.Pin==i+1?"PINNED":"EARNED"):count>0?count+" / "+goal:"LOCKED";
+                Text(x+116,y+5,460,52,HeistProfile.Badges[i].ToUpperInvariant(),34,yes?Gold:White);
+                Mid(x+568,y+10,143,42,state,22,yes?Mint:Grey);
+                Box(x+128,y+108,541,4,Line);
+                if(count>0)Box(x+128,y+108,541*Clamp01(count/(float)goal),4,yes?Mint:Gold);
                 Text(x+128,y+63,580,43,HeistProfile.Goals[i],29,Grey,false,true);
             }
             for(int i=0;i<3;i++)if(Button(126+i*482,795,448,84,i==0?"BASICS":i==1?"MASTERY":"CHALLENGES",badgePage==i,34))badgePage=i;

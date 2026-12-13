@@ -51,6 +51,9 @@ mergeInto(LibraryManager.library, {
   EchoBank: function(ptr,size) {
     return window.echoPlayer.bank ? window.echoPlayer.bank(HEAPU8.slice(ptr,ptr+size)) : 0;
   },
+  EchoScore: function(index,gain) {
+    window.echoPlayer.score(index,gain);
+  },
   EchoMix: function(enabled,bed,gain) {
     if(window.echoPlayer.mix) window.echoPlayer.mix(enabled,bed,gain);
   },

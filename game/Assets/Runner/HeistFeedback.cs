@@ -9,8 +9,33 @@ namespace EchoHeist
         const int Tap=22,Slide=23,RunFoot=24,PatrolFoot=25,TrailAir=26,Electric=27,Over=28,Prize=29,Drop=30,Crusher=31;
         const int SelectPulse=1,PushOff=2,Contact=3,BurstPulse=4,CopyPulse=5,Collect=6,Impact=7,Damage=8,Success=9,RewardPulse=10;
         const string MixKey="echo.mix.1.";
-        readonly int[] levels={3,2,2};
-        static readonly string[] MixLabels={"Effects","Environment","Haptic strength"};
+        readonly int[] levels={3,2,2,2};
+        int desiredScore=-1;
+        float scoreGain;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")] static extern void EchoScore(int index,float gain);
+        void TickScore(){}
+#else
+        AudioSource scoreVoice;
+        int loadedScore=-1;
+        void TickScore(){
+            if(!scoreVoice)return;
+            bool switching=loadedScore!=desiredScore;
+            float target=switching?0:scoreGain;
+            scoreVoice.volume=MoveTowards(scoreVoice.volume,target,Time.unscaledDeltaTime*.95f);
+            if(scoreVoice.volume>0){if(!switching && scoreVoice.clip && !scoreVoice.isPlaying)scoreVoice.Play();return;}
+            if(switching){
+                scoreVoice.Stop();
+                var previous=scoreVoice.clip;
+                scoreVoice.clip=desiredScore<0?null:Resources.Load<AudioClip>("VaultMusic"+(desiredScore+1));
+                loadedScore=desiredScore;
+                if(previous && previous!=scoreVoice.clip)Resources.UnloadAsset(previous);
+            }
+            if(scoreVoice.clip && scoreGain>0 && !scoreVoice.isPlaying)scoreVoice.Play();
+            else if(scoreGain==0 && scoreVoice.isPlaying)scoreVoice.Pause();
+        }
+#endif
+        static readonly string[] MixLabels={"Effects","Environment","Haptic strength","Music"};
         static readonly string[] MixSteps={"OFF","LOW","MEDIUM","HIGH"};
         static readonly float[] MixGain={0,.32f,.62f,1};
         bool lostFocus,appPaused,hasMotor,feedbackReady;
@@ -45,7 +70,12 @@ namespace EchoHeist
         }
 #endif
         void InitSounds(){
-            for(int i=0;i<3;i++)levels[i]=Clamp(PlayerPrefs.GetInt(MixKey+i,levels[i]),0,3);
+            for(int i=0;i<levels.Length;i++)levels[i]=Clamp(PlayerPrefs.GetInt(MixKey+i,levels[i]),0,3);
+#if !UNITY_WEBGL || UNITY_EDITOR
+            scoreVoice=gameObject.AddComponent<AudioSource>();
+            scoreVoice.loop=true;scoreVoice.playOnAwake=false;scoreVoice.spatialBlend=0;scoreVoice.volume=0;
+            gameObject.AddComponent<AudioListener>();
+#endif
             var asset=Resources.Load<TextAsset>("HeistSounds");
             if(!asset)return;
             var bytes=asset.bytes;
@@ -53,7 +83,6 @@ namespace EchoHeist
 #if UNITY_WEBGL && !UNITY_EDITOR
             hasMotor=EchoBank(bytes,bytes.Length)!=0;
 #else
-            gameObject.AddComponent<AudioListener>();
             for(int i=0;i<channels.Length;i++)channels[i]=Voice();
             bed=Voice();bed.loop=true;
             using(var reader=new System.IO.BinaryReader(new System.IO.MemoryStream(bytes))){
@@ -79,6 +108,7 @@ namespace EchoHeist
         void DisposeSounds(){
             feedbackReady=false;
 #if !UNITY_WEBGL || UNITY_EDITOR
+            if(scoreVoice && scoreVoice.clip){var clip=scoreVoice.clip;scoreVoice.Stop();scoreVoice.clip=null;Resources.UnloadAsset(clip);}
             if(sounds!=null)foreach(var clip in sounds)Destroy(clip);
 #if UNITY_ANDROID && !UNITY_EDITOR
             hapticDevice?.Dispose();hostActivity?.Dispose();
@@ -88,6 +118,14 @@ namespace EchoHeist
         void RefreshMix(){
             if(!feedbackReady)return;
             bool enabled=AwakeAudio && profile.Audio;
+            bool scorePage=page==Page.Play || page==Page.Sound;
+            desiredScore=scorePage && enabled && levels[3]>0?((game?.Level??1)-1)%5:-1;
+            scoreGain=desiredScore>=0?.42f*MixGain[levels[3]]:0;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            EchoScore(desiredScore,scoreGain);
+#else
+            if(!enabled){scoreVoice.Stop();scoreVoice.volume=0;}
+#endif
             int air=theme==1 || theme==2?33:32;
             float volume=enabled && (page==Page.Play || page==Page.Sound)?.14f*MixGain[levels[1]]:0;
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -126,19 +164,19 @@ namespace EchoHeist
         void NavigateSound(){if(Time.unscaledTime-lastTap<.18f)PlayCue(Slide,.22f);}
         void SoundSettings(){
             if(Header("SOUND & HAPTICS","Select a level to preview it. These settings stay on this device.",Page.Settings))return;
-            for(int i=0;i<3;i++){
-                int y=231+i*168;
-                Panel(88,y,1496,146,Dim(Slate,.94f),24);
-                Mark(i==2?23:22,153,y+73,31,i==2?Lilac:Mint);
-                Text(213,y,464,146,MixLabels[i],42,White);
-                if(i==2 && !hasMotor){Mid(670,y,869,146,"Unavailable on this device or browser",32,Grey);continue;}
+            for(int i=0;i<levels.Length;i++){
+                int y=205+i*133;
+                Panel(88,y,1496,119,Dim(Slate,.94f),24);
+                Mark(i==2?23:22,153,y+60,31,i==2?Lilac:Mint);
+                Text(213,y,464,119,MixLabels[i],42,White);
+                if(i==2 && !hasMotor){Mid(670,y,869,119,"Unavailable on this device or browser",32,Grey);continue;}
                 for(int j=0;j<=3;j++){
                     bool active=(i==2?profile.Buzz:profile.Audio)?levels[i]==j:j==0;
-                    if(!Button(672+j*221,y+28,205,90,MixSteps[j],active,32,-1,true))continue;
+                    if(!Button(672+j*221,y+19,205,80,MixSteps[j],active,32,-1,true))continue;
                     levels[i]=j;PlayerPrefs.SetInt(MixKey+i,j);
-                    if(i==2)profile.Buzz=j>0;else if(j>0 || levels[0]+levels[1]==0)profile.Audio=j>0;
+                    if(i==2)profile.Buzz=j>0;else if(j>0 || levels[0]+levels[1]+levels[3]==0)profile.Audio=j>0;
                     SavePrefs();RefreshMix();
-                    if(j>0 && i!=1){nextPulse=0;PlayCue(i==2?3:0,i==2?0:.77f,i==2?CopyPulse:0);}
+                    if(j>0 && i!=1 && i!=3){nextPulse=0;PlayCue(i==2?3:0,i==2?0:.77f,i==2?CopyPulse:0);}
                 }
             }
             Mid(88,754,1496,67,"Environment previews the current vault’s air and machinery.",32,Grey);
@@ -147,7 +185,7 @@ namespace EchoHeist
         void Master(int which,bool on){
             if(which==0){
                 profile.Audio=on;
-                if(on && levels[0]+levels[1]==0){levels[0]=3;PlayerPrefs.SetInt(MixKey+0,3);}
+                if(on && levels[0]+levels[1]+levels[3]==0){levels[0]=3;PlayerPrefs.SetInt(MixKey+0,3);}
             }else{
                 profile.Buzz=on;
                 if(on && levels[2]==0){levels[2]=2;PlayerPrefs.SetInt(MixKey+2,2);}
@@ -196,10 +234,15 @@ namespace EchoHeist
         // simulation tick without changing the replay, ladder exits or fall recovery.
         bool heavyContact;
         void AdvancePlayer(int input){
+            int oldLadder=game.Climbing,previousSecond=CeilToInt(game.Clock);
             bool descending=game.Ground<0 && game.Climbing<0 && game.Vy>135;
             heavyContact=false;
             bool lesson=FirstSplit;
             HeistRules.Apply(game,input);
+            if(game.Daily && !game.Failed && game.Clock>=game.Deadline-5 && CeilToInt(game.Clock)!=previousSecond)
+                PlayCue(Tap,.46f,rate:1.15f+(5-Max(0,game.Deadline-game.Clock))*.07f);
+            if(oldLadder<0 && game.Climbing>=0 && (!guide || pace<=1))
+                PlayCue((int)RunnerGame.Effect.Rung,.55f,guide?0:Contact,rate:.79f);
             if(lesson && game.LessonSolved){
                 caption="Linked! Move to the ladder and push down."; toast=2.6f;
                 PlayCue((int)RunnerGame.Effect.Sync,.65f,PushOff);

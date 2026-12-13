@@ -1,5 +1,5 @@
 """Bake mono PCM material effects. No external files, codecs or runtime synthesis."""
-from math import exp, sqrt, tanh
+from math import exp, pi, sin, sqrt, tanh
 from pathlib import Path
 from random import Random
 from struct import pack
@@ -34,6 +34,26 @@ def clip(key, layers):
     rng = Random(3012 + key)
     for args in layers:
         layer(buf, rng, *args)
+    # Tuned resonances give each material a pitch. Leave some of the impact noise
+    # underneath so the note still sounds attached to the object that made it.
+    motifs = {
+        0:(880,1320), 1:(183,290), 2:(150,445), 3:(392,587,784),
+        4:(98,192), 5:(110,73), 6:(392,494,587,784), 7:(83,),
+        8:(330,494), 9:(148,), 10:(412,827), 11:(440,659,880),
+        12:(523,784,1047), 13:(660,554), 14:(174,), 15:(82,123),
+        16:(277,247), 17:(659,), 18:(330,392,494), 19:(523,659),
+        20:(587,740,880), 21:(440,660), 22:(697,), 23:(392,494),
+        24:(117,), 25:(92,), 26:(293,440), 27:(124,), 28:(196,147,98),
+        29:(659,831,988), 30:(196,147), 31:(61,),
+    }
+    for index,hz in enumerate(motifs[key]):
+        start=int(index*RATE*(.062 if key in (6,28,29) else .032))
+        length=int(RATE*(.12 if key in (7,9,10,14,22,24,25) else .27))
+        if len(buf)<start+length:buf.extend([0.]*(start+length-len(buf)))
+        for j in range(length):
+            t=j/RATE
+            env=min(1,t*220)*(1-j/length)**3
+            buf[start+j]+=.30*env*(sin(2*pi*hz*t)+.20*sin(4*pi*hz*t))
     return buf
 
 

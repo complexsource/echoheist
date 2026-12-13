@@ -249,9 +249,9 @@ namespace EchoHeist
             EndLayoutEdit();axis=rawStick=knobVector=Vector2.zero;stick=default;queued=default;elapsed=0;
             Application.targetFrameRate=profile.Saver || page!=Page.Play ? 30:60;
             art.Quiet=profile.Saver || profile.Reduced; Look();
-            dragId=-1;
+            dragId=atlasFinger=-1;
             if(target==Page.Collection){item=profile.Equipped(tab);turn=spin=0;}
-            if(target==Page.Levels){browsingPractice=false;focusVault=profile.Pursuit-1;}
+            if(target==Page.Levels){browsingPractice=false;focusVault=profile.Pursuit-1;vaultScroll=vaultTarget=Clamp(focusVault*118,0,708);}
             if(target==Page.Medals)badgePage=0;
         }
         void SavePrefs(){ PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile));if(CanPlay && !Joined)PlayerPrefs.SetInt(GuestProgress,1);DirtyClub(); PlayerPrefs.Save(); }
@@ -345,7 +345,7 @@ namespace EchoHeist
             RefreshMix();
         }
         void OnApplicationQuit(){EndLayoutEdit();if(page==Page.Play)Store();}
-        void OnDestroy(){Application.deepLinkActivated-=ReceiveGoogleLink;foreach(var diagram in diagrams)if(diagram)Destroy(diagram);if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(atlas)Destroy(atlas);if(glaze)Destroy(glaze);if(veil)Destroy(veil);if(star)Destroy(star);art?.Dispose();if(googleButton)Destroy(googleButton);if(hero)Destroy(hero);if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
+        void OnDestroy(){Application.deepLinkActivated-=ReceiveGoogleLink;foreach(var diagram in diagrams)if(diagram)Destroy(diagram);if(glyphs!=null)foreach(var glyph in glyphs)if(glyph)Destroy(glyph);if(vaultScenery)Destroy(vaultScenery);if(atlas)Destroy(atlas);if(glaze)Destroy(glaze);if(veil)Destroy(veil);if(star)Destroy(star);art?.Dispose();if(googleButton)Destroy(googleButton);if(hero)Destroy(hero);if(cover)Destroy(cover);if(stage)Destroy(stage);DisposeSounds();}
         void Finish()
         {
             EndMeasurement(game.Won?"clear":"fail");
@@ -400,6 +400,7 @@ namespace EchoHeist
         void Finger(int id,Vector2 p,bool start,bool end)
         {
             if(bootTime>0)return;
+            if(AtlasTouch(id,p,start,end))return;
             if(page==Page.Controls && EditTouch(id,p,start,end))return;
             if(end && id==dragId)dragId=-1;
             if(page==Page.Collection && !end){
@@ -420,7 +421,7 @@ namespace EchoHeist
                 }
                 if(stickId!=-1 || Side(p.x)>744 || p.y<314)return;
                 Vector2 offset=p-Pad;
-                if(profile.Fixed && offset.magnitude>StickRadius+24)return;
+                if(profile.Fixed && offset.magnitude>StickRadius+Max(24,StickRadius*.25f))return;
                 stickId=id;
                 float d=offset.magnitude/StickRadius;
                 // Preserve a direct tap on an arrow. Other floating starts always begin neutral.
@@ -440,22 +441,25 @@ namespace EchoHeist
         }
         void Update()
         {
-            Fit();click=false;
+            Fit();TickScore();click=false;TickAtlas();
             if(bootTime>0){if(!appPaused && !lostFocus)bootTime=Mathf.Max(0,bootTime-Mathf.Min(Time.unscaledDeltaTime,.1f));return;}
             CheckEntry();
             if(entryAction!=null)return;
             if(CanPlay){GoogleTick();FetchRegistration();SubmitTrial();ClubTick();MeasurementTick();}
             int touches=Input.touchCount;
+            bool stickPresent=false,jumpPresent=false;
             for(int i=0;i<touches;i++){
                 var t=Input.GetTouch(i);
+                if(t.phase==TouchPhase.Canceled && t.fingerId==atlasFinger){atlasFinger=-1;continue;}
                 if(t.phase==TouchPhase.Canceled && t.fingerId==layoutId){EndLayoutEdit();continue;}
-                Finger(t.fingerId,Point(t.position),t.phase==TouchPhase.Began,t.phase==TouchPhase.Ended || t.phase==TouchPhase.Canceled);
+                bool ended=t.phase==TouchPhase.Ended || t.phase==TouchPhase.Canceled;
+                Finger(t.fingerId,Point(t.position),t.phase==TouchPhase.Began,ended);
+                if(!ended){stickPresent|=t.fingerId==stickId;jumpPresent|=t.fingerId==jumpId;}
             }
-            if(touches==0){
-                if(layoutId>=0)EndLayoutEdit();
-                if(stickId>=0)Finger(stickId,default,false,true);
-                if(jumpId>=0)jumpId=-1;
-            }
+            if(touches==0 && atlasFinger>=0)atlasFinger=-1;
+            if(touches==0 && layoutId>=0)EndLayoutEdit();
+            if(stickId>=0 && !stickPresent)Finger(stickId,default,false,true);
+            if(jumpId>=0 && !jumpPresent)jumpId=-1;
             if(touches==0 && (Input.GetMouseButton(0) || Input.GetMouseButtonUp(0)))
                 Finger(-2,Point(Input.mousePosition),Input.GetMouseButtonDown(0),Input.GetMouseButtonUp(0));
             Vector2 knobTarget=axis==Vector2.zero?Vector2.zero:rawStick;

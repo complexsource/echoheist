@@ -59,6 +59,10 @@ def inspect_deployment(web, package, html, assets):
         shell_inputs = [template.encode(), *shell]
         if artwork.is_file():
             shell_inputs.append(artwork.read_bytes())
+        for song in sorted(web.glob("vault-score-*.wav")):
+            raw = song.read_bytes()
+            require(z.read("web/" + song.name) == raw, "Wrong browser score: " + song.name)
+            shell_inputs.append(raw)
         digest = hashlib.sha256(b'\0'.join(shell_inputs)).digest()
         revision = str(int.from_bytes(digest[:8], 'big'))
         expected, count = re.subn(r'(runner\.(?:js|css)\?v=)[\w.-]+',lambda m:m[1]+revision,source)

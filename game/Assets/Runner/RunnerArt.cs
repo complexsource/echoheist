@@ -163,27 +163,27 @@ namespace EchoHeist
             float wind=timed?motion.Lean:0;
             float load=run*swingWeight;
             if(!enemy && !Quiet)h+=win*(4+4*Sin(time*7));
-            float lean=stun?-17:-run*(enemy?5:11)-leap*(5-air*8)+win*5+brake*12-compression*9-wind*6;
-            lean=Lerp(Lerp(lean,4+Sin(phase)*3,enemy?(climb?1:0):attachAmount),-35,thrust);
+            float lean=stun?-17:-run*(enemy?5:4)-leap*(3-air*5)+win*5+brake*12-compression*9-wind*6;
+            lean=Lerp(Lerp(lean,enemy?4+Sin(phase)*3:0,enemy?(climb?1:0):attachAmount),-35,thrust);
             // Follow the climbing hand through the pull. The same phase and weight are on the Echo tape.
             if(!enemy){
                 float pull=Sin(phase*2)*attachAmount;
                 h+=pull*2.3f-Abs(air)*leap*1.6f-brace*4;
-                lean+=3.2f*pull+4.5f*leap*air-brace*7;
+                lean+=(1-attachAmount)*(3.2f*leap*air-brace*5);
             }
             if(stun) h=20;
             pose[1]=Joint(0,h,0,lean);
             if(!enemy)
             {
-                pose[2]=pose[1]*Joint(5,61,0,-lean*.68f+Sin(beat*3)*1.5f+compression*5-air*5*leap+Sin(phase*2)*load*2-attachAmount*8+thrust*5);
+                pose[2]=pose[1]*Joint(5,61,0,-lean*.68f+Sin(beat*3)*1.5f+compression*5-air*5*leap+Sin(phase*2)*load*2-attachAmount*2+thrust*5);
                 float blink=Lerp(.14f,1,SmoothStep(0,1,Abs(Repeat(beat+.63f,4.3f)-.073f)/.073f));
                 blink=Lerp(blink,.79f,Clamp01(brace+thrust*.78f));
                 pose[20]=pose[2]*Matrix4x4.Scale(new Vector3(1,blink,1));
                 var end=pose[1]*Joint(-8,29,5);
                 for(int j=0;j<7;j++)
                 {
-                    float wave=Sin(beat*6-j*.74f)+.36f*Sin(phase*2-j*.44f)*load;
-                    float angle=8+wave*Lerp(7,16,run)*(Quiet?.45f:1)-run*12-thrust*14+j*(1-run)*4.7f+air*leap*(18+j*2.6f)+brake*j*4+compression*(j-3)*4+brace*j*1.5f+wind*(j-2)+attachAmount*(11+Sin(beat*4-j*.58f)*5);
+                    float wave=Sin(beat*(4+run*3)-j*.78f)*(.32f+.68f*j/6f)+.22f*Sin(phase*2-j*.52f)*load;
+                    float angle=8+wave*Lerp(7,16,run)*(Quiet?.45f:1)-run*12-thrust*14+j*(1-run)*4.7f+air*leap*(18+j*2.6f)+brake*j*4+compression*(j-3)*4+brace*j*1.5f+wind*(j-2)*2+brake*Sin(j*.52f)*14+attachAmount*(11+Sin(beat*4-j*.58f)*5);
                     pose[13+j]=Joint(end.m03,end.m13,end.m23,angle);
                     end=pose[13+j]*Joint(-15,0,0);
                 }
@@ -196,7 +196,7 @@ namespace EchoHeist
                 float arm=-15-sign*15*(1-run)-run*r*56, fore=34+run*42;
                 float attach=enemy?(climb?1:0):attachAmount;
                 if(!enemy){
-                    arm=-8+sign*(15+2*Sin(beat*3))*(1-swingWeight)-Cos(phase-.2f)*sign*(21+run*34)*swingWeight+brake*sign*31-compression*19;
+                    arm=-8+sign*(15+2*Sin(beat*3))*(1-swingWeight)-Cos(phase-.06f)*sign*(17+run*29)*swingWeight+brake*sign*31-compression*19;
                     fore=24+run*52+Sin(phase-.38f)*sign*load*13+compression*19;
                     if(win>0){
                         arm=Lerp(arm,Emote==3?156+14*Sin(time*7):Emote==1?139+16*Sin(time*12):sign>0?124:Emote==2?75:-28,win);
@@ -271,7 +271,7 @@ namespace EchoHeist
             props.SetFloat("_Rival",rival?1:0);
             props.SetColor("_Suit",enemy?Color.clear:RunnerMesh.RGB(suitColors[Suit]));
             float size=enemy?(variant==4?1.29f:1.02f):displayScale;
-            var turn=enemy?Quaternion.identity:Quaternion.Euler(0,(1-Sin(Abs(turnFace)*PI*.5f))*sideView*90+previewAngle+attachAmount*sideView*-25,0);
+            var turn=enemy?Quaternion.identity:Quaternion.Euler(0,Lerp((1-Sin(Abs(turnFace)*PI*.5f))*sideView*90,-90*sideView,attachAmount)+previewAngle,0);
             Draw(enemy?hunter:courier,Matrix4x4.TRS(new Vector3(x,-y,ghost?-130:enemy?-210:-320),
                 turn,new Vector3(sideView*size,size,size)),ghost?projection:metal,props);
         }

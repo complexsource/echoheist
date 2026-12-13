@@ -50,6 +50,8 @@ namespace EchoHeist
         public float coyote, jumpBuffer, grabLock;
         // Zero means no departure, so old saves also start armed. Index + 1 otherwise.
         public int Departed, SideTicks, NeutralTicks;
+        // Presentation remembers the approach direction even while diagonal stick input changes.
+        public int LadderLook;
         public float LastClimb;
         public int checkpoint;
         public float safeX;
@@ -241,6 +243,8 @@ namespace EchoHeist
             ChainTime=Dec(ChainTime); if(ChainTime<=0) Chain=0;
             coyote=Ground>=0 ? .115f : Dec(coyote);
             jumpBuffer=jump ? .14f : Dec(jumpBuffer);
+            int approachFacing=Facing;
+            if(Climbing<0 && Math.Abs(dx)>.17f)LadderLook=0;
             if(Math.Abs(dx)>.17f && Dash<=0){
                 int direction=dx>0?1:-1;
                 if(Facing!=direction && Ground>=0 && Math.Abs(Vx)>80){ Pivot=.115f; Changes++;Burst(Effect.Turn); }
@@ -286,7 +290,7 @@ namespace EchoHeist
                 }
                 if(pick>=0){
                     if(!Ascending && pick==Map.CacheLadder)Ascend(Ground,Ladders[pick].X,true);
-                    AlignX=X-Ladders[pick].X;
+                    LadderLook=approachFacing;AlignX=X-Ladders[pick].X;
                     Jumping=false;Ground=-1;Climbing=pick;Vx=Vy=0;SideTicks=0;
                     LastClimb=dy;Landing=0;Departed=0;
                 }
@@ -382,7 +386,7 @@ namespace EchoHeist
             if(Ground<0 || Dash>0)TravelSpeed=0;
             LadderBlend=Approach(LadderBlend,Climbing>=0?1:0,Step*12);
             AlignX=Approach(AlignX,0,Step*610);
-            TurnFace=Approach(TurnFace,Facing,Step*21);
+            TurnFace=Approach(TurnFace,LadderLook==0?Facing:LadderLook,Step*21);
             bool airborne=Climbing<0 && Ground<0 && Dash<=0;
             AirBlend=Approach(AirBlend,airborne?1:0,Step*(airborne?16:19));
             float speed=Math.Abs(TravelSpeed);
@@ -637,7 +641,7 @@ namespace EchoHeist
         void ReturnToCheckpoint()
         {
             Invincible=Mode==0?2.4f:2; Respawn=.44f; X=safeX; Ground=checkpoint; Y=Deck[Ground].Y; Vx=Vy=TravelSpeed=Stride=LadderBlend=0;
-            Gait=AirBlend=RunBlend=Brake=AlignX=BoostBlend=Lean=FootLoad=0;TurnFace=Facing;
+            Gait=AirBlend=RunBlend=Brake=AlignX=BoostBlend=Lean=FootLoad=0;LadderLook=0;TurnFace=Facing;
             Written=Read=ReplayEnd=0; Echo=Dash=jumpBuffer=0; Jumping=false; Climbing=-1; grabLock=.12f; Departed=SideTicks=NeutralTicks=0;
         }
     }

@@ -83,10 +83,24 @@ tap 550 645;screen profile 'CONTINUE SOLO|RECHECK CONNECTION|Could not reach reg
 tap 1110 637;screen home 'DAILY|LOCKER|Guest progress stays'
 adb shell am force-stop "$pkg"
 launch;screen returning 'DAILY|LOCKER|Guest progress stays'
-tap 1250 685;screen field-inbox 'FIELD INBOX|Checking for briefings|up to date'
+tap 1250 742;screen field-inbox 'FIELD INBOX|Checking for briefings|up to date'
 tap 1460 95;screen after-inbox 'DAILY|LOCKER'
 tap 1516 89;screen settings 'SETTINGS|TOUCH LAYOUT'
-tap 1455 882;screen privacy 'GAMEPLAY DATA|SHARE GAMEPLAY STATS'
+tap 1160 100;screen privacy 'GAMEPLAY DATA|SHARE GAMEPLAY STATS'
 tap 1464 95;tap 1464 95;screen after-settings 'DAILY|LOCKER'
+tap 220 736
+screen vaults 'vault network|practice'
+tap 890 650
+screen atlas 'route map|full route'
+tap 1370 550
+tap 1350 115
+screen vault-return 'vault network|practice'
+tap 1460 95
+tap 1516 89
+screen settings-return 'touch layout|settings'
+tap 1350 879
+screen mix 'music|haptic strength'
+tap 1460 95
+tap 1460 95
 tap 370 625;screen campaign 'LIVES|TRAINING|MOVE|JUMP|SKIP|CRYSTAL|RESUME'
 echo 'PASS Android ARM64 APK, manual age entry, guest choice, repeat launch and campaign'

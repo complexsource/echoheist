@@ -537,7 +537,17 @@ if(args.Length==0){
     Step(0,1); Check(g.Climbing==0 && g.Vy==0,"Falling catch");
     g.Panels[1]=-.5f;Step(0,-1);
     Check(g.Climbing<0 && g.Vy>0,"Invisible ladder after support loss");
-    Console.WriteLine("PASS held jump, release, intentional re-grab, mid-rung exits, falling catch and missing support");
+    foreach(int direction in new[]{-1,1}){
+        g=new RunnerGame(2);
+        var ladder=g.Ladders[0];
+        g.X=ladder.X;g.Y=(g.Deck[ladder.Top].Y+g.Deck[ladder.Bottom].Y)/2;
+        g.Ground=-1;g.Facing=-1;g.TurnFace=-1;
+        Step(.25f,direction);
+        Check(g.Climbing==0 && g.LadderLook==-1,"Airborne ladder catch keeps approach facing");
+        for(int tick=0;tick<180 && g.Climbing>=0;tick++)Step(0,direction);
+        Check(g.Ground==(direction<0?ladder.Top:ladder.Bottom) && g.TurnFace<-.99f,"Top and bottom restore facing");
+    }
+    Console.WriteLine("PASS held jump, release, intentional re-grab, bidirectional airborne grabs, facing restoration and missing support");
     Console.WriteLine("PASS thumb deadzone, axis lock, buffered actions, rung contacts and jump transitions");
     Check(HeistRules.Decode("!invalid",input)==0 && HeistRules.Decode("AAAAAA==",input)==0,"Tape bounds");
     Console.WriteLine("PASS support feet, action zones, rewards, relay, gear and verified input races.");

@@ -13,7 +13,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
   const expected=files.map(file=>file.slice(6,38)).sort().join('-')+'-'+shell;
   if(files.length!==4||!shell||expected!==build)throw Error('Build changed during install');
   // Multiple links and the loading screen share an icon. Cache.addAll rejects duplicate URLs.
-  const assets=new Set(['rooftops.webp','icon.png','maskable.png','game.webmanifest','Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf',...files,
+  const assets=new Set(['rooftops.webp','icon.png','maskable.png','game.webmanifest','Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf',...Array.from({length:5},(_,i)=>'vault-score-'+(i+1)+'.wav'),...files,
      ...(html.match(/(?:icon\.png|runner\.(?:css|js))\?v=[\d.]+/g)||[])]);
   if(html.includes("src='/hub.js'"))assets.add('hub.js');
   const cache=await caches.open(current);
@@ -31,7 +31,7 @@ self.addEventListener('fetch',event=>{
   const path=new URL(req.url).pathname.slice(new URL(scope).pathname.length);
   if(!path||path==='index.html'){
     event.respondWith(fetch(req,{cache:'no-cache'}).then(async res=>res.ok?res:(await caches.match(index))||res).catch(()=>caches.match(index)));
-  }else if(/^(Build\/[a-f0-9]{32}\.|runner\.|hub\.js|Barlow|icon\.png|maskable\.png|rooftops\.webp|game\.webmanifest)/.test(path)){
+  }else if(/^(Build\/[a-f0-9]{32}\.|vault-score-[1-5]\.wav$|runner\.|hub\.js|Barlow|icon\.png|maskable\.png|rooftops\.webp|game\.webmanifest)/.test(path)){
     event.respondWith(caches.open(current).then(async c=>(await c.match(req))||fetch(req)));
   }
 });

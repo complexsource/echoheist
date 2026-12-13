@@ -37,7 +37,7 @@ index=index.replace(wasm,public_wasm)
 shell={name:(root/'web/runner'/name).read_text(encoding='utf8').encode()
        for name in ['offline.js','game.webmanifest','runner.css','runner.js']}
 template=re.sub(r'(runner\.(?:js|css)\?v=)[\w.-]+', r'\1',index)
-digest=hashlib.sha256(b'\0'.join([template.encode(),*shell.values(),(web/'rooftops.webp').read_bytes()])).digest()
+digest=hashlib.sha256(b'\0'.join([template.encode(),*shell.values(),(web/'rooftops.webp').read_bytes(),*((web/f'vault-score-{i}.wav').read_bytes() for i in range(1,6))])).digest()
 revision=str(int.from_bytes(digest[:8],'big'))
 for name in ['runner.js','runner.css']:
     index,count=re.subn(re.escape(name)+r'\?v=[\w.-]+',name+'?v='+revision,index)
@@ -64,7 +64,7 @@ with zipfile.ZipFile(dest.with_suffix('.zip.tmp'),'w',compression=zipfile.ZIP_DE
         if found:z.write(found[-1],'runtime/'+pattern)
     z.writestr('web/index.html',index)
     z.writestr('web/'+public_wasm,packet)
-    for name in sorted((assets-{wasm})|{'rooftops.webp','icon.png','Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf','barlow-OFL.txt','barlowcondensed-OFL.txt'}):
+    for name in sorted((assets-{wasm})|{f'vault-score-{i}.wav' for i in range(1,6)}|{'rooftops.webp','icon.png','Barlow-SemiBold.ttf','BarlowCondensed-Bold.ttf','barlow-OFL.txt','barlowcondensed-OFL.txt'}):
         z.write(web/name,'web/'+name)
     for name,data in shell.items():z.writestr('web/'+name,data)
     z.write(web/'maskable.png' if (web/'maskable.png').is_file() else root/'Builds/EchoHeist-1.6.0/Web/maskable.png','web/maskable.png')

@@ -49,6 +49,80 @@ namespace EchoHeist
             if(!training)Store();
             Show(Page.Play);
         }
+        string NextMove(){
+            if(game.Failed)return HintsAfterLoss[game.DeathCause];
+            if(game.CanCastLink)return "Cast Echo here and hold this pad while your copy reaches its partner.";
+            int floor=-1;float x=game.X;string goal="";
+            float best=float.MaxValue;
+            void Consider(int deck,float at,string label){
+                float d=Abs(game.X-at)+Abs(game.Y-game.Deck[deck].Y)*1.8f;
+                if(d>=best)return;best=d;floor=deck;x=at;goal=label;
+            }
+            if(game.Ascending){
+                if(game.SummitReady)Consider(game.Map.Roof,game.Map.Beacon,"rooftop gate");
+                else Consider(game.Map.Relay,game.Map.RelayX,"amber relay");
+            }else{
+                foreach(var gem in game.Gems)if(!gem.Taken)Consider(gem.Floor,gem.X,"crystal");
+                for(int i=0;i<game.Map.Plates.Count;i++)if((game.Switches&(1<<i))==0){
+                    var plate=game.Map.Plates[i];Consider(plate.Floor,plate.X,"amber switch");
+                }
+                if(floor<0 && !game.Synced)return "Cross between the violet pads and cast Echo on the second pad.";
+                if(floor<0)Consider(game.ExitDeck,game.Exit,"ascent gate");
+            }
+            if(floor==game.Ground)return "The "+goal+" is on this deck. Move "+(x<game.X?"left.":"right.");
+            if(game.Climbing>=0)return "Climb "+(game.Deck[floor].Y<game.Y?"up":"down")+" toward the deck with the "+goal+".";
+            for(int i=0;i<game.Ladders.Length;i++){
+                var l=game.Ladders[i];if(!game.CanClimb(i))continue;
+                bool up=l.Bottom==game.Ground && l.Top==floor,down=l.Top==game.Ground && l.Bottom==floor;
+                if(up || down)return "Use the ladder "+(Abs(l.X-game.X)<54?"here":l.X<game.X?"to your left":"to your right")+
+                    ". Push "+(up?"up":"down")+" to reach the "+goal+".";
+            }
+            return "Look "+(game.Deck[floor].Y<game.Y?"above":"below")+" for the "+goal+". Open the map to trace the connecting decks.";
+        }
+        Vector2[] hintPath;
+        int hintLevel,hintPoints,hintStart;
+        float hintAt=-1;
+        void GuideExcerpt(){
+            if(hintLevel!=game.Level || hintPath==null){
+                if(guides==null)guides=Resources.Load<TextAsset>("HeistRoutes").text.Trim().Split('\n');
+                var inputs=new int[HeistRules.TapeLimit];
+                int count=HeistRules.Decode(guides[game.Level-1],inputs);
+                var run=new RunnerGame(game.Level);
+                hintPath=new Vector2[count/3+1];hintPoints=0;
+                for(int i=0;i<count;i++){
+                    if(i%3==0)hintPath[hintPoints++]=new Vector2(run.X,run.Y);
+                    HeistRules.Apply(run,inputs[i]);
+                    if(run.Won || run.Failed)break;
+                }
+                hintLevel=game.Level;hintAt=-1;
+            }
+            if(hintPoints<2)return;
+            if(hintAt!=game.Clock){
+                hintAt=game.Clock;float best=float.MaxValue;
+                for(int i=0;i<Max(1,hintPoints-38);i++){
+                    float d=(hintPath[i]-new Vector2(game.X,game.Y)).sqrMagnitude;
+                    if(d<best){best=d;hintStart=i;}
+                }
+            }
+            int length=Min(38,hintPoints-hintStart);
+            float f=profile.Reduced?0:Repeat(Time.unscaledTime*16,length);
+            int a=FloorToInt(f),b=Min(a+1,length-1);
+            Vector2 runner=Vector2.Lerp(hintPath[hintStart+a],hintPath[hintStart+b],f-a),origin=hintPath[hintStart];
+            GUI.BeginGroup(new Rect(310,354,390,138));
+            Scenery(game.Map.Theme,new Rect(0,0,390,138));Box(0,0,390,138,Dim(Ink,.77f));
+            float X(float value)=>195+(value-origin.x)*.27f;
+            float Y(float value)=>77+(value-origin.y)*.27f;
+            foreach(var floor in game.Deck)Box(X(floor.L),Y(floor.Y),(floor.R-floor.L)*.27f,6,Grey);
+            foreach(var l in game.Ladders){
+                float x=X(l.X),top=Y(game.Deck[l.Top].Y),bottom=Y(game.Deck[l.Bottom].Y);
+                if(x<0 || x>390 || bottom<0 || top>138)continue;
+                Box(x-4,top,2,bottom-top,Gold);Box(x+3,top,2,bottom-top,Gold);
+                for(float y=top;y<bottom;y+=9)if(y>0 && y<138)Box(x-4,y,9,2,Gold);
+            }
+            for(int i=0;i<a;i+=4){var v=hintPath[hintStart+i];Dot(X(v.x),Y(v.y)-4,3,Ice);}
+            Dot(X(runner.x),Y(runner.y)-6,8,Ink);Dot(X(runner.x),Y(runner.y)-6,5,Mint);
+            GUI.EndGroup();
+        }
         void HintPanel(){
             Panel(221,95,1230,750,Dim(Ink,.99f),36);
             Mark(4,312,187,38,Lilac);
@@ -56,64 +130,17 @@ namespace EchoHeist
             if(Button(1138,142,242,78,"BACK",false,34)){hintVisible=false;return;}
             Panel(286,264,1100,252,Slate,28);
             Mid(306,285,1060,66,Objective(),42,Gold);
-            string clue=game.CacheReady && !game.Ascending?"Take the blue ladder or enter the gate. Both lead to the roof.":
-                game.CanCastLink?"Tap Echo here. Wait while your copy crosses the other pad.":
-                game.Ascending?"The map marks the relay and the final gate.":
-                !game.Synced || game.OnLink && !game.Linked?"Cross from one pad to the other, then cast within 3.6 seconds.":
-                game.Failed?HintsAfterLoss[game.DeathCause]:Vault.Hints[game.Level-1];
+            string clue=NextMove();
+            bool wrapped=body.wordWrap;body.wordWrap=true;
+            GuideExcerpt();
+            Text(733,349,630,153,clue,31,White,false,true);body.wordWrap=wrapped;
             var dispatch=VaultDispatch(game.Level);
-            if(dispatch!=null && !game.CanCastLink && !game.Failed && !game.Ascending){
-                bool wrap=body.wordWrap;body.wordWrap=true;
-                Text(313,352,1046,145,dispatch.body,29,White,true,true);body.wordWrap=wrap;
-            }else Mid(313,369,1046,87,clue,32,White);
-            Mid(285,534,1102,62,"Practice and guides never replace a saved campaign.",31,Grey);
-            if(Button(285,638,365,104,"SHOW MAP",true,34,4)){hintVisible=false;mapVisible=true;return;}
+            bool wrap=body.wordWrap;body.wordWrap=true;
+            Text(288,518,1096,108,dispatch!=null?dispatch.body:"Guide plays a recorded escape. Practice starts from this checkpoint.",29,Grey,true,true);
+            body.wordWrap=wrap;
+            if(Button(285,638,365,104,"SHOW MAP",true,34,4)){hintVisible=false;OpenAtlas(game);return;}
             if(Button(667,638,356,104,"PRACTICE HERE",false,32,19)){RecoverRun(true);return;}
             if(Button(1040,638,346,104,"GUIDE",false,34,3)){pace=1;StartRun(game.Level,watch:true);}
-        }
-        void MapPanel(){
-            Panel(127,54,1418,832,Dim(Ink,.98f),38);
-            Text(194,77,840,74,"VAULT MAP    /    "+Vault.Names[game.Level-1].ToUpperInvariant(),41,White);
-            if(Button(1215,75,261,74,"BACK",false,32)){mapVisible=false;return;}
-            var m=game.Map;
-            float t=m.Top+120,scaleY=588/(890-t);
-            float X(float x)=>206+x*.51f;
-            float Y(float y)=>196+(y-t)*scaleY;
-            Panel(185,173,903,635,Slate,23);
-            for(int i=0;i<game.Ladders.Length;i++){
-                var a=game.Ladders[i];
-                if(i==m.Bypass && !game.Express || i>=m.CacheLadder && !game.Secret)continue;
-                float y=Y(game.Deck[a.Top].Y);
-                Box(X(a.X)-3,y,6,Y(game.Deck[a.Bottom].Y)-y,i>=m.CacheLadder?Ice:game.CanClimb(i)?Gold:Line,2);
-            }
-            for(int i=0;i<game.Deck.Length;i++){
-                var d=game.Deck[i];
-                bool visited=i<m.Entry?(game.SeenDecks&(1<<i))!=0:(game.SeenRows&(1<<game.Row(i)))!=0;
-                if(i==m.Stash && !game.Bounty && game.Ground!=i && m.Rows>1)continue;
-                Box(X(d.L),Y(d.Y),X(d.R)-X(d.L),6,visited?Ice:Grey,3);
-            }
-            foreach(var p in game.Gems)if(!p.Taken)Dot(X(p.X),Y(game.Deck[p.Floor].Y)-8,5,Gold);
-            for(int i=0;i<m.Plates.Count;i++){
-                var p=m.Plates[i];
-                Dot(X(p.X),Y(game.Deck[p.Floor].Y)-8,8,(game.Switches&(1<<i))!=0?Mint:Gold);
-            }
-            if(m.Relay>=0)Dot(X(m.RelayX),Y(game.Deck[m.Relay].Y)-8,9,game.Charged?Mint:Gold);
-            if(m.LinkDeck>=0)foreach(int x in new[]{m.LinkA,m.LinkB})Dot(X(x),Y(game.Deck[m.LinkDeck].Y)-7,7,game.Linked?Mint:Lilac);
-            if(game.CacheReady)Mark(3,X(m.CacheRoute.X),Y(game.Deck[m.CacheRoute.Bottom].Y)-15,14,Ice);
-            if(game.Ascending)Mark(11,X(m.Beacon),Y(game.GoalY)-14,15,Mint);
-            else Mark(11,X(game.Exit),Y(game.ExitY)-15,15,game.Open?Mint:Grey);
-            Dot(X(game.X),Y(game.Y)-7,14,Ink);Dot(X(game.X),Y(game.Y)-7,10,White);
-            if(game.Echo>0)Dot(X(game.EchoX),Y(game.EchoY)-6,8,Lilac);
-            Text(1137,216,360,63,game.Ascending?"ROOFTOPS":"LOWER VAULT",39,Ice);
-            Text(1137,280,360,61,game.Count+" / "+game.Gems.Length+" CRYSTALS",31,Gold);
-            string[] labels={"Your position",game.Secret?"Deck / shortcut":"Visited deck","Loot or relay","Echo or link","Active gate"};
-            Color[] hues={White,Ice,Gold,Lilac,Mint};
-            for(int i=0;i<labels.Length;i++){
-                Dot(1150,406+i*58,9,hues[i]);Text(1179,381+i*58,328,50,labels[i],30,White,false,true);
-            }
-            if(Button(1127,709,352,91,game.Failed?"BACK":"RESUME",true,37)){
-                if(game.Failed)mapVisible=false;else Show(Page.Play);
-            }
         }
         void Direction(float x,float y,Color color,int icon){
             var p=Project(x,y);
@@ -173,6 +200,10 @@ namespace EchoHeist
                 goalPrize+weekPrize>0?"Mission rewards  +"+(goalPrize+weekPrize)+" CR     /     Total  +"+earned+" CR":"Credits earned this escape    /    +"+earned;
             Text(335,755,980,63,note,31,Mint,false,true);
         }
+        void Metric(int x,string label,string value,Color color){
+            Panel(x,404,287,89,Slate,15);
+            Mid(x,408,287,29,label,24,Grey);Mid(x,435,287,51,value,42,color);
+        }
         void Overlay()
         {
             bool pause=page==Page.Pause,replace=page==Page.Replace;
@@ -187,7 +218,7 @@ namespace EchoHeist
             Box(300,80,1072,778,Line,40);Panel(303,83,1066,772,Dim(Ink,.97f),38);
             Box(728,80,216,7,accent,4);
             if(!replace && Campaign && (pause || game.Failed) && Button(349,101,206,72,"HINT",false,32,4)){hintVisible=true;return;}
-            if(pause && !game.Daily && !game.Weekly && Button(1117,101,202,72,"MAP",false,32,4)){mapVisible=true;return;}
+            if(pause && !game.Daily && !game.Weekly && Button(1117,101,202,72,"MAP",false,32,4)){OpenAtlas(game);return;}
             if(clear && Button(1084,98,234,74,"RECEIPT",false,30,6)){receiptVisible=true;return;}
             Mark(replace?27:pause?14:clear?11:27,836,126,27,accent);
             Mid(355,152,962,47,(replace?"NEW RUN":guide?"ROUTE GUIDE":practice?"PRACTICE":game.Weekly?"WEEKLY RELAY":game.Daily?"DAILY HEIST":HeistProfile.Modes[game.Mode])+"    /    "+Vault.Names[n-1].ToUpperInvariant(),32,accent);
@@ -218,15 +249,15 @@ namespace EchoHeist
                 Mid(1027,332,265,64,earned>0?"+"+RoundToInt(earned*progress)+" CREDITS":"",34,Gold);
             }
             else Mid(367,326,938,67,game.Count+" / "+game.Gems.Length+" CRYSTALS COLLECTED",40,Gold);
-            Panel(383,400,906,105,Dim(Slate,.78f),21);
-            Mid(353,399,966,60,(clear?RoundToInt(progress*game.Score):game.Score)+" PTS      /      "+game.Clock.ToString("F1")+"s      /      TARGET  "+Vault.Par[n-1]+"s",40,White);
-            string stats= "CHAIN  "+game.PeakChain+"/5    /    HITS  "+game.Hits+"    /    STUNS  "+game.Stuns+"    /    "+(game.Secret?"CACHE FOUND":"NO CACHE");
-            Mid(354,452,964,47,stats,29,Grey);
+            Metric(384,"SCORE",(clear?RoundToInt(progress*game.Score):game.Score).ToString("N0"),Gold);
+            Metric(693,"RUN TIME",game.Clock.ToString("F1")+"s",White);
+            Metric(1002,"TARGET",Vault.Par[n-1]+"s",Ice);
+            Mid(354,496,964,41,"Best chain  "+game.PeakChain+"/5       Hits  "+game.Hits+"       Stuns  "+game.Stuns+"       Cache  "+(game.Secret?"found":"hidden"),28,Grey);
             string info=reward!=""?reward:pause?practice?"Your campaign save is safe.":!Campaign?"Returning home ends this attempt.":"Contract    /    "+HeistProfile.Brief[n-1]:
                 !clear?HintsAfterLoss[game.DeathCause]:game.Weekly?"RELAY    /    "+profile.WeeklyPoints+" PTS":
                 Campaign && (profile.Contracts&(1<<(n-1)))==0?"Next goal    /    "+HeistProfile.Brief[n-1]:
                 game.Hits>0?"Escape without a hit for a clean star.":game.Clock>Vault.Par[n-1]?"Beat the target for a time star.":"ALL THREE STARS";
-            Mid(343,511,986,54,info,32,accent);
+            Mid(343,536,986,40,info,29,accent);
             if(!pause && game.CanContinue && Campaign){
                 if(Button(409,581,854,98,"FREE CONTINUE    /    1 LIFE",true,39,3)){RecoverRun(false);return;}
                 if(Button(409,707,263,82,"RESTART",false,33,19)){StartRun(n);return;}

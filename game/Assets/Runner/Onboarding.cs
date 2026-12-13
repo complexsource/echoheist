@@ -37,7 +37,14 @@ namespace EchoHeist {
         bool GoogleButton(float x,float y,float w,float h){
             if(!googleButton)googleButton=Decode(Resources.Load<TextAsset>(Application.platform==RuntimePlatform.IPhonePlayer?"GoogleButtonIos":"GoogleButton"));
             if(!googleButton)return false;
-            GUI.DrawTexture(new Rect(x,y,w,h),googleButton,ScaleMode.ScaleToFit,true);
+            // Keep Google's approved lettering and multicolour G at their original aspect.
+            // A separately sized frame gives all layouts the same visible and interactive bounds.
+            Box(x,y,w,h,RGB(0x8e918f),16);
+            Box(x+2,y+2,w-4,h-4,RGB(0x131314),14);
+            float fit=Min((h-6)/googleButton.height,(w-8)/googleButton.width);
+            float innerW=googleButton.width*fit*.94f,innerH=googleButton.height*fit*.84f;
+            GUI.DrawTextureWithTexCoords(new Rect(x+(w-innerW)/2,y+(h-innerH)/2,innerW,innerH),
+                googleButton,new Rect(.03f,.08f,.94f,.84f));
             return Hit(x,y,w,h);
         }
         void InputField(float x,float y,float w,string label,string value,string placeholder,string action,bool editable=true){
@@ -68,13 +75,17 @@ namespace EchoHeist {
             }
         }
         void Welcome(){
-            Panel(254,173,1164,595,Slate,32);
+            Panel(254,135,1164,686,Slate,32);
             Mark(13,382,296,42,Gold);Text(450,243,840,100,"ECHO HEIST",42,Mint);
             Mid(286,352,1100,100,"Choose how to play",66,White);
             Mid(308,470,1056,68,"Keep your solo progress with a guest profile or sign in with Google.",34,Grey);
-            if(Button(317,607,504,92,"PLAY AS A GUEST",true,37,3))EnterFlow(false);
-            if(GoogleButton(861,607,488,92))EnterFlow(true);
-            if(AdultSampling && Button(548,707,576,55,"GAMEPLAY DATA SETTINGS",false,23)){dataReturn=Page.Welcome;Show(Page.DataSettings);}
+            if(Button(343,586,470,94,"PLAY AS A GUEST",true,37,3))EnterFlow(false);
+            if(GoogleButton(859,586,470,94))EnterFlow(true);
+            if(AdultSampling){
+                Box(343,708,986,2,Line);
+                Text(343,720,575,72,"Optional gameplay statistics",31,Grey,false,true);
+                if(Button(921,721,408,69,"DATA SETTINGS",false,29,7)){dataReturn=Page.Welcome;Show(Page.DataSettings);}
+            }
         }
         void OpenRegistration(){
             details=new Registration();entryHint=handleFeedback=handleToCheck="";profileLookup=true;

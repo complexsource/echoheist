@@ -17,7 +17,7 @@ LAST = CACHE / "player"
 VERSION = (ROOT / "game/ProjectSettings/ProjectVersion.txt").read_text().splitlines()[0].split()[-1]
 BASE = ("index.html", "icon.png", "maskable.png", "BarlowCondensed-Bold.ttf", "Barlow-SemiBold.ttf",
         "barlow-OFL.txt", "barlowcondensed-OFL.txt")
-SHELL = ("runner.css", "runner.js", "game.webmanifest", "rooftops.webp")
+SHELL = ("runner.css", "runner.js", "game.webmanifest", "rooftops.webp", *(f"vault-score-{i}.wav" for i in range(1,6)))
 
 
 def editor():
