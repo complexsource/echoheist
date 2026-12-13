@@ -29,3 +29,21 @@ Support, moderation, analytics, publishing and security operators can read resul
 ## Reproducing the checks
 
 Run the Runner.Tests project with a writable ECHO_TEST_TAPES directory. Use that path for `python -B hosting/tests/linux.py --repo --upgrade-db` with ECHO_DASHBOARD_QA=1. Use --arena-only for the isolated two-player regional suite. Use --player-only with ECHO_PLAYER_SCENARIOS=player-safety and ECHO_PLAYER_ENGINES="chrome webkit" for two independent Unity sessions and a verified escape. These tests use temporary MariaDB containers and synthetic players.
+
+## Qualification · 14 December 2026
+
+- The [Git deployment run](https://github.com/complexsource/echoheist/actions/runs/49168004410) passed on 759cb35. The isolated Linux package passed on a restored database and a second run checked a fresh database. The package identifies player `174b498d2506716bcadf` and server `7124ae59242ecea9a931`.
+- Unity route tests covered all ten vaults, Echo mechanics, input buffers, saves, rewards and 180,000 randomized simulation ticks. The server replay tests matched the C# points and times. Online tests covered malformed and conflicting inputs, retries, simultaneous finishes, timeout points and ties, three-life elimination, leaving, lost peers, rematches, award limits, sharing, account deletion, MFA permissions and regional test restrictions.
+- The Chrome and WebKit journeys used two Unity instances with separate local profiles on an isolated service. The first race ended by forfeit. A second test replayed a winning vault 1 recording at real-time speed against an unfinished Unity player. The latter switched to Defeat automatically. Both records showed the same winner and scores. Only synthetic accounts participated.
+- Responsive tests exercised all dashboard sections at 320, 390, 768, 820, 1180 and 1440 pixels. Additional tests populated the Arena with eight verified matches and checked both browsers at 320, 390, 768, 1060 and 1620 pixels. The operator search narrowed the performance report to the selected competitor. Reward edits use the published revision and reject stale writes.
+- The [hosted device archive](https://github.com/complexsource/echoheist/actions/runs/49166429101) compiled on macOS. Android APK signature verification confirmed the Android debug certificate and ARM64 version code 27. The iOS payload passed identifier, SDK, version and ARM64 executable checks. It is unsigned. Both builds use `com.complexsource.echoheist` and version 1.0.0.
+
+The [native smoke tests](https://github.com/complexsource/echoheist/actions/runs/49167685949) passed on an Android emulator and an iPhone simulator. They exercised offline onboarding, home, inbox, privacy and data settings, the vault map, sound settings and campaign entry. These jobs used the same Unity source as the final package. The subsequent changes cover dashboard layout and tests. No physical device was operated. The multiplayer evidence comes from Chrome and WebKit, and the test fixture used a controlled clock for some server outcomes.
+
+For an iPhone-to-PC check, use a matching Build 27 service and player on each screen. Confirm that each tester is signed in to a different eligible Google profile. Check that an escape stops the other runner on both Wi-Fi and cellular, inspect the mirrored scores and then try a rematch. The live Build 26 service cannot supply the new Arena endpoints. No production database, tester grant or release setting was changed.
+
+| Local file under Builds/Release100/Arena27 | SHA-256 |
+| --- | --- |
+| EchoHeist/Android/EchoHeist.apk | `67594a0277a237615b257c73649c79a629e659f96e6730a46baeda12063aa0a0` |
+| EchoHeist/iOS/EchoHeist-1.0.0-build27-unsigned.ipa | `4f1df1306a3c98d1f2cde321e4b52d7e344a41b6dfd8305b3f749fc22ab84c1f` |
+| EchoHeist-Build27-Hostinger.zip | `838ff97ee0f90cb1530e21ef916d782eb01775b1e4fa8c2023ff3523b83b3d44` |
