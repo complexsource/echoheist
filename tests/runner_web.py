@@ -364,6 +364,19 @@ with sync_playwright() as p:
         tap(430,676-index*118+steps*118,1)
 
     def practice():
+        import wave
+        scores=[]
+        for i in range(1,6):
+            song=Path(__file__).resolve().parents[1]/"web/runner"/f"vault-score-{i}.wav"
+            with wave.open(str(song),"rb") as wav:scores.append(wav.getnframes()/wav.getframerate())
+        page.add_init_script("""(()=>{
+            window.playedScore=0;
+            const start=AudioBufferSourceNode.prototype.start;
+            AudioBufferSourceNode.prototype.start=function(...args){
+                if(this.loop && this.buffer?.duration>12)window.playedScore=this.buffer.duration;
+                return start.apply(this,args);
+            };
+        })()""")
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
         tap(340,624,2,580)
@@ -377,8 +390,10 @@ with sync_playwright() as p:
             tap(1144,100,1)
             select_vault(i)
             if i==9:capture("practice-map")
+            page.evaluate("window.playedScore=0")
             tap(1415,677,2,550)
             expect(f"s.level==={i+1} && s.lives===-1 && s.count===0")
+            page.wait_for_function("expected=>Math.abs(window.playedScore-expected)<.005",arg=scores[i%5],timeout=12000)
             capture(f"practice-{i+1:02d}")
             if i==1:
                 # Tap and hold the visible stick arrow. Let go to stop.
