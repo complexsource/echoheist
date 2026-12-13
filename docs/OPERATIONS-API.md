@@ -2,7 +2,7 @@
 
 ## Release and storage
 
-The Unity Android, iOS and WebGL players share the C# simulation. Existing campaign runs use rules version 7. Build 24 can also consume a published field layout. The Node service uses the same simulation compiled to WebAssembly for replay verification. The dashboard is bundled React served by the existing Hostinger application. Cookies, operator MFA, API origin validation and account admission use the existing hosting configuration.
+The Unity Android, iOS and WebGL players share the C# simulation. Existing campaign runs use rules version 7. Build 24 introduced published field layouts. Build 26 adds independent courses and timed costume selections. Set the minimum build to 26 or higher for either feature. The Node service uses the same simulation compiled to WebAssembly for replay verification. The dashboard is bundled React served by the existing Hostinger application. Cookies, operator MFA, API origin validation and account admission use the existing hosting configuration.
 
 Start the application with the existing database settings. Startup creates the new InnoDB tables through the existing initializer. It preserves player IDs, registration data, save slots and score keys. The two initial callsigns are redeemable items. Their seed statements run idempotently. A player earns event coins in the online ledger. Existing solo credits, offline purchases and cloud-save revisions keep their existing meaning.
 

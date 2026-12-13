@@ -1,5 +1,7 @@
 # Echo Heist operations platform
 
+See [Build 26](BUILD-26.md) for independent course authoring, live race rooms, the regional profile policy and current qualification. The original operations checklist follows.
+
 Development branch `codex/game-operations-platform` starts at stable commit `02677f5`. The public service, production credentials and player data are outside the development environment. AI, purchases, subscriptions, refunds and external push delivery are excluded. Coin rewards and the in-game inbox remain in scope.
 
 ## Acceptance checklist

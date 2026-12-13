@@ -1,5 +1,7 @@
 # Echo Heist 1.0.0 qualification
 
+This file preserves the Build 17 baseline. See the [Build 26 qualification and operating guide](BUILD-26.md) for the current development branch.
+
 Internal build 17, reviewed 11 December 2026. The player safety branch includes the campaign, renderer and restricted-service work. Build 15 was superseded after complete route tests uncovered an ambiguous ladder. The last recorded public check was 1.6.0 with rules 6. No live changes, store uploads or store signatures are implied by these checks.
 
 ## Promotion decisions

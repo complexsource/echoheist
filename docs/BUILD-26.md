@@ -13,7 +13,7 @@ Branch `codex/build-26`. The branch targets a test release. Merging to main trig
 
 ## Regional rollout
 
-Private backup is independent from competition. Self-declaration is a product eligibility check, not proof of identity or parental approval. Keep the deployment allowlists empty until a publisher review covers the proposed feature and territory. Do not enter credentials into the repository, workflow logs or dashboard notes.
+Private backup is independent from competition. Self-declaration records the player’s own answer. It establishes neither identity nor parental approval. Keep the deployment allowlists empty until a publisher review covers the proposed feature and territory. Do not enter credentials into the repository, workflow logs or dashboard notes.
 
 1. Use the existing Google private-save and registration settings, encrypted profile storage and an MFA-protected security operator. Maintain the same profile encryption key across deployments.
 2. On an approved deployment only, select `ECHO_ELIGIBILITY_RELEASE=profile-v1`. Set `ECHO_PROFILE_MARKETS` to a JSON object mapping reviewed two-letter country codes to integer minimum ages from 13 to 21. Missing or malformed maps grant no competition access. Additional codes must also be present in `ECHO_EXTRA_MARKETS`.
