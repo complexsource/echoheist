@@ -11,6 +11,16 @@ Branch `codex/build-26`. The branch targets a test release. Merging to main trig
 - Content can feature a timed appearance using built-in gear and victory styles. It does not change what a player owns. The client uses device language for core French and Spanish navigation labels. Other strings fall back to English. Scheduled content has its own locale selection and fallback.
 - In Service health, view the last hour of API timings, currently open race rooms and 24 hours of optional game error and interruption counts. These counts exclude raw stack traces and exception text. Interrupted sessions include abrupt exits and lost power. They are not confirmed OS crashes.
 
+## Closed playtest
+
+Keep public competition disabled and leave `ECHO_ELIGIBILITY_RELEASE` unset. This mode requires active registration, Google private saves and an MFA security operator. It has no test passwords, automatic enrollment or special usernames. Do not set `ECHO_ISOLATED_TEST` or switch on public launch flags.
+
+1. In Players, check the exact registered username and player ID. Select **Enable online test** and confirm. This grants 14 days for that ID. A registered guest must link Google to the same profile to use it. A saved age of 18 or higher is required. This is a self-declaration.
+2. In Build 26, sign in with Google, open Crew and select Ranks or Friends. Choose your country of residence (India, United States, United Kingdom, Canada or Australia), review the terms and confirm. The session must have its own valid admission. The player controls rankings and friend sharing independently in Privacy. For head-to-head races both players must accept the friendship and enable sharing.
+3. For events, use Field Inbox and Events. A live tournament requires a published schedule and a compatible client. The public rollout status stays closed. Invitations confer no admin permissions, wallet balance or automatic participation.
+4. In Players, select **Revoke online test** to end access on all devices while keeping progress. Suspension also removes the invitation. Check Activity log for changes. Expiration is enforced on reads independently of cleanup. Public eligibility configuration disables this mode. Before any wider rollout review test scores, events and awards separately.
+5. The additive `online_testers` table references players by ID with cascading deletion. Security staff use the existing versioned `POST /admin/data/player-change` API with action `enroll` or `revoke`, reason `Closed playtest`, matching id and confirmId, current revision and the displayed username on enrollment. No grants ship in source.
+
 ## Regional rollout
 
 Private backup is independent from competition. Self-declaration records the player’s own answer. It establishes neither identity nor parental approval. Keep the deployment allowlists empty until a publisher review covers the proposed feature and territory. Do not enter credentials into the repository, workflow logs or dashboard notes.

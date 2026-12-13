@@ -13,10 +13,10 @@ const reasons=['Player request','Profile correction','Policy violation','Review 
 
 export function AccountControls({data,manage,request,expire,refresh,removed,stamp}){
   const {player,account}=data;
-  const testing=action==='enroll'||action==='revoke';
   const [identity,showIdentity]=useState(null),[action,choose]=useState(''),[reason,setReason]=useState('');
   const [username,setUsername]=useState(''),[fullName,setName]=useState(''),[confirmId,confirm]=useState('');
   const [busy,wait]=useState(false),[error,fail]=useState(''),[message,notify]=useState('');
+  const testing=action==='enroll'||action==='revoke';
   function begin(next){
     choose(next);setReason(['enroll','revoke'].includes(next)?'Closed playtest':'');confirm('');fail('');notify('');
     setUsername(player.name);setName(identity?.fullName||'');
