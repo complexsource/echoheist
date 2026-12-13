@@ -12,13 +12,13 @@ Object.assign(process.env,{PORT:'3003',ECHO_ISOLATED_TEST:'0',ECHO_ELIGIBILITY_R
   ECHO_PROFILE_MARKETS:'{"IN":18,"GB":13}',ECHO_SOCIAL_MARKETS:'IN,GB',ECHO_EVENT_MARKETS:'IN,GB',
   ECHO_PROFILE_KEY:rand(32),ECHO_PROFILE_REGISTRATION:'reviewed',ECHO_GOOGLE_PRIVATE_SAVES:'1',
   GOOGLE_CLIENT_ID:'fixture.invalid',GOOGLE_CLIENT_SECRET:rand(32),
-  ECHO_OPERATORS:JSON.stringify([{id:'safety',roles:['security'],digest:createHash('sha256').update(operatorKey).digest('hex').toUpperCase(),totpHex:operatorSeed}])});
+  ECHO_OPERATORS:JSON.stringify([{id:'regional-qa',roles:['security'],digest:createHash('sha256').update(operatorKey).digest('hex').toUpperCase(),totpHex:operatorSeed}])});
 if(preview)for(const name of ['ECHO_ELIGIBILITY_RELEASE','ECHO_PROFILE_MARKETS','ECHO_SOCIAL_MARKETS','ECHO_EVENT_MARKETS'])delete process.env[name];
 const {query,transaction,hash}=await import('./db.mjs');
 const {attachGuest}=await import('./registration.mjs');
 const {policy,changePolicy}=await import('./launch.mjs');
 const settings={accounts:true,social:true,events:true,minimumAge:13,countries:['GB','IN','US']};
-async function apply(){return changePolicy({settings,revision:(await policy()).revision,reason:'Isolated policy review'},'safety')}
+async function apply(){return changePolicy({settings,revision:(await policy()).revision,reason:'Isolated policy review'},'regional-qa')}
 const {revision}=preview?{revision:26}:await apply();
 await import('./server.mjs');
 let ip=50,cookie='';
