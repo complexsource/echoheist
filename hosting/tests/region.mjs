@@ -215,11 +215,19 @@ await age(timed,100000);
 const timeout=(await play(b,'poll',timed)).result;
 assert.equal(timeout.reason,'Time limit');assert.equal(timeout.outcome,'loss');
 assert.equal((await play(a,'poll',timed)).result.coins,0);
+// Alternating direction once a second exhausts all three lives on vault 2.
+const eliminated=await rematch();await age(eliminated);
+const moves=Buffer.alloc(678*4);
+for(let i=0;i<678;i++)moves.writeUInt32LE(Math.floor(i/60)%2?0x7f00:0x7ffe,i*4);
+const dnf=(await play(b,'finish',eliminated,{delta:moves.toString('base64')})).result;
+assert.equal(dnf.reason,'Out of lives');assert.equal(dnf.outcome,'loss');
+const survivor=(await play(a,'poll',eliminated)).result;
+assert.equal(survivor.outcome,'win');assert.equal(survivor.coins,0);
 const abandoned=await rematch();await age(abandoned);
 await query('UPDATE arena_rooms SET a_seen=0,b_seen=0 WHERE room=?',[abandoned]);
 await play(a,'poll',abandoned,{},409);
 assert.equal((await query('SELECT 1 FROM arena_rooms WHERE room=?',[abandoned])).length,0);
-console.log('PASS Arena stream integrity, first escape, two receipts, concurrent finish, rematch, draw, forfeit, disconnect, stats, standings and daily wallet');
+console.log('PASS Arena stream integrity, first escape, two receipts, concurrent finish, rematch, draw, elimination, forfeit, disconnect, stats, standings and daily wallet');
 
 console.log('PASS private live race, shared countdown, replay verification, idempotent finish');
 if(preview){

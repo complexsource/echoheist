@@ -87,6 +87,8 @@ def exercise_ui(req, origin, key, empty_studio=False):
                     if width<=800:expect(page.get_by_label("Dashboard section")).to_have_value(value)
                     if value=="arena":
                         expect(page.get_by_role("heading",name="Match history")).to_be_visible()
+                        if width<=820:
+                            assert page.locator(".arena-history .table").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
                         if width in (1180,390):page.screenshot(path=out/f"arena-{engine}-{width}.png")
                     if value=="content":
                         library=page.locator(".studio .content-index").bounding_box()

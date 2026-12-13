@@ -30,11 +30,11 @@ export default function Arena({data,filters,change,request,reload,expire,roles,v
    const f=new FormData(e.currentTarget);
    apply(f.get('q').trim(),Number(f.get('level')));
  }
- const runner=(id,name)=>id?<button className="arena-link" onClick={()=>apply(id)} title={'Show results for '+id}>{name}</button>:<span>Deleted player</span>;
+ const runner=(id,name)=>id?<button className="arena-link" onClick={()=>apply(id)} title={name+' · '+id}>{name}</button>:<span>Deleted player</span>;
  return <div className="arena-desk">
   <div className="arena-summary">{[['Matches',stats.games],['First escapes',stats.escapes],['Draws',stats.draws],['Mean duration',stats.average!=null?(stats.average/1000).toFixed(1)+' s':'—']].map(([label,value])=>
    <section className="panel" key={label}><small>{label}</small><strong>{value}</strong></section>)}</div>
-  <section className="panel"><h2>Match history</h2>
+  <section className="panel arena-history"><h2>Match history</h2>
    <form className="arena-tools" onSubmit={find} key={filters.q+':'+filters.level}>
     <label>Username, player ID or match ID<input name="q" type="search" defaultValue={filters.q} maxLength="32" pattern="[\p{L}\p{N}_. \-]*"/></label>
     <label>Vault<select aria-label="Vault" defaultValue={filters.level} name="level"><option value="0">All vaults</option>{vaults.map((v,i)=><option key={v} value={i+1}>{v}</option>)}</select></label>
