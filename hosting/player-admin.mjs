@@ -2,6 +2,7 @@ import {erasePlayer} from './player-erasure.mjs';
 import {check,now,query,transaction} from './db.mjs';
 import {renameProfile,staffProfile} from './registration.mjs';
 import {notice} from './sharing.mjs';
+import {testPolicy} from './eligibility.mjs';
 
 const validId=id=>typeof id==='string' && /^[A-F0-9]{16}$/.test(id);
 const accountType="COALESCE((SELECT provider FROM providers WHERE id=p.id ORDER BY FIELD(provider,'Google','Apple','Email') LIMIT 1),'Guest')";
@@ -29,6 +30,9 @@ export async function accountActivity(id,version){
     c.authenticated,COALESCE(c.suspended,0) suspended,COALESCE(c.revision,0) revision ${joinProfile} WHERE p.id=?`,[id]);
   check(row,404);
   const {save,...account}=row;
+  const [entry]=await query('SELECT expires FROM online_testers WHERE player=? AND expires>?',[id,now()]);
+  account.testUntil=entry?.expires||0;
+  account.canEnroll=!!testPolicy && !entry && !account.suspended;
   const profile=save?JSON.parse(save):null;
   const progress=profile?{unlocked:profile.Unlocked,clears:profile.Clears,clean:profile.Clean,
     medals:profile.Medals,stars:profile.Stars||[],dailyClears:profile.DailyClears||0,credits:profile.Credits||0}:null;
@@ -70,7 +74,9 @@ export async function privateIdentity(id,actor){
 
 export async function changePlayer(body,actor){
   const {id,action,revision,reason}=body||{};
-  check(validId(id)&&['edit','suspend','reactivate','delete'].includes(action)&&reasons.includes(reason),422);
+  const testing=action==='enroll'||action==='revoke';
+  check(validId(id) && (testing?reason==='Closed playtest':
+    ['edit','suspend','reactivate','delete'].includes(action)&&reasons.includes(reason)),422);
   check(Number.isSafeInteger(revision)&&revision>=0,422);
   return transaction(async q=>{
     const [p]=await q('SELECT id FROM players WHERE id=? FOR UPDATE',[id]);check(p,404);
@@ -83,7 +89,25 @@ export async function changePlayer(body,actor){
       return;
     }
     let suspended=!!state?.suspended;
-    if(action==='edit'){
+    if(testing){
+      check(body.confirmId===id,422);
+      const [entry]=await q('SELECT expires FROM online_testers WHERE player=? FOR UPDATE',[id]);
+      if(action==='enroll'){
+        check(testPolicy && !suspended,403);
+        check(!entry || entry.expires<=now(),409);
+        const [profile]=await q('SELECT username,details FROM player_registration WHERE player_id=? FOR UPDATE',[id]);
+        check(profile && profile.username===body.username,409);
+        const {age}=staffProfile(profile.details);
+        check(Number.isSafeInteger(age) && age>=testPolicy.minimumAge,422);
+        await q(`INSERT INTO online_testers(player,expires) VALUES(?,?)
+          ON DUPLICATE KEY UPDATE expires=VALUES(expires)`,[id,now()+14*86400]);
+      }else{
+        check(entry,409);
+        await q('DELETE FROM online_testers WHERE player=?',[id]);
+      }
+      // No existing competition consent carries over to a fresh grant.
+      await q('DELETE g FROM online_access g JOIN sessions s ON s.hash=g.session_hash WHERE s.id=?',[id]);
+    }else if(action==='edit'){
       const username=body.username;
       const [record]=await q('SELECT details FROM player_registration WHERE player_id=? FOR UPDATE',[id]);
       if(record){
@@ -97,12 +121,13 @@ export async function changePlayer(body,actor){
     }else{
       check(suspended!==(action==='suspend'),409);suspended=action==='suspend';
       if(suspended){
+        await q('DELETE FROM online_testers WHERE player=?',[id]);
         await q('DELETE FROM sessions WHERE id=?',[id]);
         await q('UPDATE players SET invite=NULL,inviteUntil=0 WHERE id=?',[id]);
       }
     }
     await q(`INSERT INTO player_control(player,suspended,revision) VALUES(?,?,1)
       ON DUPLICATE KEY UPDATE suspended=VALUES(suspended),revision=revision+1`,[id,Number(suspended)]);
-    await audit(q,id,actor,{edit:'Edit profile',suspend:'Suspend',reactivate:'Reactivate'}[action],reason);
+    await audit(q,id,actor,{enroll:'Enable online test',revoke:'Revoke online test',edit:'Edit profile',suspend:'Suspend',reactivate:'Reactivate'}[action],reason);
   });
 }

@@ -6,7 +6,7 @@ import {check, now, hash, query, transaction} from './db.mjs';
 
 // Distribution and legal approval live outside the dashboard. Operators can
 // narrow the allowed set, but cannot override a missing approval or proof.
-import {effective,markets,rolloutFloor,admission,socialAudience,documentHead,googleSaveSession,googleSavesOpen} from './eligibility.mjs';
+import {closedTest,effective,markets,rolloutFloor,admission,socialAudience,documentHead,googleSaveSession,googleSavesOpen} from './eligibility.mjs';
 export {effective,markets};
 const base={countries:[],minimumAge:18,accounts:false,social:false,events:false,overrides:{}};
 const defaults={...base,revision:0};
@@ -54,18 +54,20 @@ export function releaseGuard(origin) {
     const path=req.originalUrl.split('?')[0];
     if(req.method==='DELETE' && ['/api/account','/api/privacy','/api/sessions/others'].includes(path))return next();
     if(req.method==='GET' && path==='/api/privacy')return next();
+    let test=null;
     const registeredGuest=await guestSaveSession(req);
     if(registeredGuest || await googleSaveSession(req)){
       const allowed=req.method==='GET' && (path==='/api/me'||path==='/api/save') || req.method==='PUT' && path==='/api/save';
       const personalWallet=path==='/api/wallet' && ['GET','POST'].includes(req.method);
       if((registeredGuest?registrationOpen():googleSavesOpen()) && (allowed||personalWallet))return next();
-      if(registeredGuest || !googleSavesOpen() || !registrationOpen() || process.env.ECHO_ELIGIBILITY_RELEASE!=='profile-v1')
+      if(!registeredGuest && !sandbox)test=await closedTest(req);
+      if(registeredGuest || !googleSavesOpen() || !registrationOpen() || (!test && process.env.ECHO_ELIGIBILITY_RELEASE!=='profile-v1'))
         return res.status(403).json({error:'private_account'});
       // Preserve the private Google save if a regional grant expires or is revoked.
       if(!/^\/api\/(?:privacy|duel|friends?|challenges?|ghost|board|race|checkin|tournaments|report|block|safety|reports|blocks)(?:\/|$)/i.test(path))
         return res.status(403).json({error:'private_account'});
     }
-    const current=await policy(),p=sandbox?current:effective(current);
+    const current=test||await policy(),p=sandbox?current:test||effective(current);
     if(!sandbox){
       if(!p.accountAccess||/^\/api\/guest\/?$/i.test(path))return res.status(403).json({error:'private_play'});
       // Browser OAuth navigations carry single-use, device-bound start and state tickets.

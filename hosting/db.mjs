@@ -63,6 +63,7 @@ export async function init() {
   }
 }
 export async function cleanup() {
+  await query('DELETE FROM online_testers WHERE expires<=? LIMIT 500',[now()]);
   await query('DELETE FROM service_minutes WHERE minute<? LIMIT 5000',[now()-30*86400]);
   await query('DELETE FROM erased_measurements WHERE expires<? LIMIT 500',[now()]);
   await query('DELETE FROM frame_samples WHERE occurred<? LIMIT 5000',[now()-90*86400]);

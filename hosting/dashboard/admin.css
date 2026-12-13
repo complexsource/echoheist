@@ -125,6 +125,9 @@ td {vertical-align:middle}
 .private-facts,.action-form {padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
 .action-form {margin-top:12px;display:grid;gap:12px}
 .action-form h4,.action-form p {margin:0}
+.test-access {margin:16px 0;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
+.test-access h4 {margin:0}
+.test-access p {margin:8px 0 12px;color:var(--muted);line-height:1.5}
 .account-actions {display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px}
 .danger {color:var(--danger);border-color:#69413e}
 .danger-solid {background:#8a3937;color:white}

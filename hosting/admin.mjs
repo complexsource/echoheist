@@ -6,7 +6,7 @@ import { check, now, today, hash, key, query, transaction } from './db.mjs';
 import { board } from './competition.mjs';
 import {healthDesk} from './health.mjs';
 import {tournamentDesk,tournamentAction} from './tournaments.mjs';
-import {socialAudience} from './eligibility.mjs';
+import {socialAudience,testPolicy} from './eligibility.mjs';
 import {economyDesk,configureEconomy,adjustWallet,supportWallet} from './rewards.mjs';
 import {contentDesk,editContent} from './content.mjs';
 import {featureAvailability,gameplayReport,playerDetail,playerHistory} from './operations.mjs';
@@ -82,7 +82,7 @@ export function admin(rules,origin,limit,providers) {
     check(allowed.some(r=>req.operator.roles.includes(r)),403);
     const isolated=origin.hostname==='localhost'||origin.hostname==='127.0.0.1'||(origin.origin==='https://staging.echo.invalid'&&process.env.ECHO_ISOLATED_TEST==='1');
     const p=effective(await policy());
-    const audience=isolated?{sql:'1',args:[]}:socialAudience({...p,rules:Object.fromEntries(Object.entries(p.rules).filter(([,v])=>v.events))});
+    const audience=isolated?{sql:'1',args:[]}:socialAudience(testPolicy||{...p,rules:Object.fromEntries(Object.entries(p.rules).filter(([,v])=>v.events))});
     await tournamentAction(req.body,req.operator.id,rules,audience);res.sendStatus(204);
   });
   api.get('/data/economy',async(req,res)=>res.json(await economyDesk()));
@@ -114,6 +114,7 @@ export function admin(rules,origin,limit,providers) {
   api.post('/data/player-identity',limit(30),async(req,res)=>res.json(await privateIdentity(req.body?.id,req.operator.id)));
   api.get('/data/player-history',async(req,res)=>res.json(await playerHistory(req.query.id,req.query.cursor)));
   api.post('/data/player-change',limit(30),async(req,res)=>{
+    if(['enroll','revoke'].includes(req.body?.action))check(req.operator.totpHex,403);
     await changePlayer(req.body,req.operator.id);res.sendStatus(204);
   });
   api.get('/data/mail-test',async(req,res)=>{
