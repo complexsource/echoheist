@@ -103,6 +103,7 @@ export async function changePlayer(body,actor){
           ON DUPLICATE KEY UPDATE expires=VALUES(expires)`,[id,now()+14*86400]);
       }else{
         check(entry,409);
+        await q('DELETE FROM arena_rooms WHERE a=? OR b=?',[id,id]);
         await q('DELETE FROM online_testers WHERE player=?',[id]);
       }
       // No existing competition consent carries over to a fresh grant.
@@ -121,6 +122,7 @@ export async function changePlayer(body,actor){
     }else{
       check(suspended!==(action==='suspend'),409);suspended=action==='suspend';
       if(suspended){
+        await q('DELETE FROM arena_rooms WHERE a=? OR b=?',[id,id]);
         await q('DELETE FROM online_testers WHERE player=?',[id]);
         await q('DELETE FROM sessions WHERE id=?',[id]);
         await q('UPDATE players SET invite=NULL,inviteUntil=0 WHERE id=?',[id]);

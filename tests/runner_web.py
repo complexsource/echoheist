@@ -703,6 +703,7 @@ with sync_playwright() as p:
         page.wait_for_timeout(1900)
         return {"Authorization":"Bearer "+token}
     def player_safety():
+        global page
         from urllib.parse import urlsplit
         assert urlsplit(url).hostname=="127.0.0.1"
         page.goto(url,wait_until="domcontentloaded",timeout=90000);ready()
@@ -733,31 +734,92 @@ with sync_playwright() as p:
             action(220,498,"GET","friends")
             action(1100,379,"POST","friend")
             assert api("GET","friends")["rows"][0]["id"]==other["id"]
-            with page.expect_response(lambda r:r.url==url+'api/duel',timeout=12000) as join:
-                tap(1187,379,15)
-            first=join.value
-            assert first.ok and first.json()['waiting'],first.status
-            room=first.json()['room']
-            level=1  # A new sandbox player defaults to the first unlocked vault.
-            peer_heat=dict(id=me['id'],action='join',level=level)
-            rival=api('POST','duel',peer_heat,peer)
-            assert rival['room']==room and 0<rival['delay']<=6000
+            # Independent browser stores, Unity players and real API requests.
+            first_page=page
+            second=browser.new_context(**{**phone,"viewport":{"width":844,"height":390},"device_scale_factor":2,"locale":locale})
+            page=second.new_page()
+            page.on("console",console)
+            page.on("pageerror",lambda e:errors.append(str(e)))
+            page.goto(url,wait_until="domcontentloaded",timeout=90000);ready()
+            page.evaluate("t=>localStorage.setItem('echo.crew.1.'+location.origin+'.session',t)",other['token'])
+            page.reload(wait_until="domcontentloaded");ready()
+            tap(224,848,15,1600)
+            action(220,498,"GET","friends")
+            second_page=page
+            def join(x,y):
+                with page.expect_response(lambda r:r.url==url+'api/duel/play' and r.request.method=='POST',timeout=15000) as response:
+                    tap(x,y,15)
+                assert response.value.ok,response.value.status
+                return response.value.json()
+            first=join(1187,379)
+            assert first['waiting']
+            capture("arena-room")
+            page=first_page
+            paired=join(1187,379)
+            assert paired['room']==first['room'] and 0<paired['delay']<=6000
             expect("s.page===2",15000)
             page.wait_for_timeout(480);capture("live-race-countdown")
             assert state()['lives']==3
             page.wait_for_timeout(6100)
-            api('POST','duel',{**peer_heat,'action':'poll','room':room,'count':2},peer)
-            with page.expect_response(lambda r:r.url==url+'api/duel' and r.status==200,timeout=10000) as progress:
-                page.wait_for_timeout(250)
-            if progress.value.json()['peer']!=2:
-                with page.expect_response(lambda r:r.url==url+'api/duel',timeout=10000) as progress:
-                    page.wait_for_timeout(250)
-            assert progress.value.json()['peer']==2
-            page.wait_for_timeout(340);capture("live-race-progress")
-            assert state()['page']==2 and state()['level']==level
+            page.keyboard.down('ArrowRight')
+            page.wait_for_timeout(1200);page.keyboard.up('ArrowRight')
+            page.wait_for_timeout(800)
+            capture("arena-runner-a")
+            page=second_page
+            expect("s.page===2");capture("arena-runner-b")
+            with page.expect_response(lambda r:r.url==url+'api/duel/play' and r.status==200,timeout=10000) as progress:
+                page.wait_for_timeout(320)
+            assert progress.value.json()['offset']>0
             tap(1590,64,3);tap(1135,747,0,1000)
-            tap(224,848,15,800);action(220,498,"GET","friends")
-            print("PASS Unity live friend race countdown, peer activity, normal lives and clean exit")
+            page=first_page
+            expect("s.page===4",15000);page.wait_for_timeout(800);capture("arena-result")
+            results=api('GET','duel/history')
+            assert results['wins']==1 and results['rows'][0]['id']==other['id']
+            assert api('GET','duel/history',actor=peer)['losses']==1
+            tap(1130,720,25,900);capture("arena-history")
+            tap(637,419,25,800);capture("arena-ranks")
+            tap(208,422,25,800);tap(1440,516,25);capture("arena-details")
+            retry=join(1110,722)
+            assert retry['waiting'] and retry['room']!=first['room']
+            second.close()
+            import os,base64,time
+            if os.environ.get("ECHO_TEST_TAPES"):
+                encoded=base64.b64decode((Path(os.environ["ECHO_TEST_TAPES"])/"1.tape").read_text())
+                raw=b"".join((encoded[i+1:i+4]+bytes(1))*encoded[i] for i in range(0,len(encoded),4))
+                params={"id":me["id"],"level":1}
+                result=api("POST","duel/play",{**params,"action":"join"},peer)
+                assert result["room"]==retry["room"]
+                start=time.monotonic()+result["delay"]/1000
+                expect("s.page===2",15000)
+                page.wait_for_timeout(max(0,int(1000*(start-time.monotonic())))+200)
+                page.keyboard.down("ArrowRight")
+                page.wait_for_timeout(390)
+                page.keyboard.up("ArrowRight")
+                sent=cursor=0
+                while sent<len(raw)//4:
+                    page.wait_for_timeout(250)
+                    end=min(int((time.monotonic()-start)*60),len(raw)//4)
+                    packet={**params,"action":"finish" if end==len(raw)//4 else "poll","room":retry["room"],
+                            "offset":sent,"cursor":cursor,"delta":base64.b64encode(raw[sent*4:end*4]).decode()}
+                    result=api("POST","duel/play",packet,peer)
+                    if "result" in result:break
+                    cursor+=len(base64.b64decode(result["delta"]))//4
+                    assert result["ack"]==end
+                    if sent<200<=end:capture("arena-chase")
+                    sent=end
+                assert result["result"]["reason"]=="First escape" and result["result"]["outcome"]=="win",result.get("result")
+                expect("s.page===4",10000)
+                page.wait_for_timeout(780);capture("arena-defeat")
+                mine=api("GET","duel/history")["rows"][0]
+                assert mine["room"]==retry["room"] and mine["outcome"]=="loss"
+                assert mine["other"]==result["result"]["points"] and mine["points"]==result["result"]["other"]
+                tap(819,823,0,900)
+                tap(224,848,15,1300)
+                print("PASS valid rival escape stops the unfinished Unity client with mirrored scores")
+            else:
+                tap(836,730,15,800)
+            action(220,498,"GET","friends")
+            print("PASS two Unity clients, synced room, live runner motion, shared result, history, rankings and rematch")
             tap(700,377,15);tap(730,511,15)
             capture("safety-report")
             action(720,480,"POST","report")

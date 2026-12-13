@@ -16,7 +16,7 @@ if '--package' in sys.argv:
     pkg=Path(sys.argv[sys.argv.index('--package')+1]).resolve(strict=True)
     with zipfile.ZipFile(pkg) as artifact:
         assert artifact.testzip() is None
-        for f in ('server.js','schema.sql','accounts.mjs','db.mjs','server.mjs','endpoints.mjs','admin.mjs','competition.mjs',
+        for f in ('server.js','schema.sql','accounts.mjs','db.mjs','server.mjs','endpoints.mjs','admin.mjs','competition.mjs','arena.mjs',
                   'launch.mjs','eligibility.mjs','notices.mjs','email.mjs','operators.mjs','safety.mjs','sharing.mjs','providers.mjs','registration.mjs'):
             assert artifact.read(f).replace(b'\r\n',b'\n')==(root/'hosting'/f).read_bytes().replace(b'\r\n',b'\n'), f
     print('Testing deployment',hashlib.sha256(pkg.read_bytes()).hexdigest(),flush=True)
@@ -85,6 +85,14 @@ try:
         except OSError:pass
         time.sleep(1)
     else:raise RuntimeError(docker('exec',app,'tail','-c','450','/tmp/start.log').replace(pwd,'[redacted]'))
+    def check_regions():
+        docker('cp',str(root/'hosting/tests/region.mjs'),app+':/app/test-region.mjs')
+        docker('cp',str(tapes/'2.tape'),app+':/app/duel.tape')
+        print(docker('exec',app,'node','test-region.mjs','--closed'),flush=True)
+        print(docker('exec',app,'node','test-region.mjs'),flush=True)
+    if '--arena-only' in sys.argv:
+        check_regions()
+        sys.exit(0)
     if '--contention-only' in sys.argv:
         from concurrent_players import exercise
         exercise(req)
@@ -204,10 +212,7 @@ done'''
     exercise(req,h,account,auth,docker,app,key)
     docker('cp',str(root/'hosting/tests/access.mjs'),app+':/app/test-access.mjs')
     print(docker('exec',app,'node','test-access.mjs'),flush=True)
-    docker('cp',str(root/'hosting/tests/region.mjs'),app+':/app/test-region.mjs')
-    docker('cp',str(tapes/'2.tape'),app+':/app/duel.tape')
-    print(docker('exec',app,'node','test-region.mjs','--closed'),flush=True)
-    print(docker('exec',app,'node','test-region.mjs'),flush=True)
+    check_regions()
     print('PASS C# vs WASM score/time parity, rejection, deduplication and isolated database restore')
     print('PASS Linux package, HTTPS proxy checks, admin session, all 10 verified levels in %.2f seconds'%(time.perf_counter()-start))
     print(docker('stats','--no-stream','--format','{{.MemUsage}}',app))

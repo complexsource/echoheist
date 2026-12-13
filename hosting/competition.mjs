@@ -1,3 +1,4 @@
+import {arenaRoutes} from './arena.mjs';
 import {tournamentScore} from './tournaments.mjs';
 import {verifiedRewards} from './rewards.mjs';
 import { Router } from 'express';
@@ -46,6 +47,7 @@ export function competition(rules) {
   const api=Router(),version=rules.Version();
   api.use(sharingRoutes());
   api.use(safetyRoutes());
+  api.use(arenaRoutes(rules));
   // Ephemeral two-person heats. The clock and finished replay live on the server.
   // Telemetry during the run is cosmetic and never enters scores or the wallet.
   api.post('/duel',async(req,res)=>{
@@ -110,6 +112,7 @@ export function competition(rules) {
       check(players.length===2);
       if(action!=='remove'){await canInteract(q,id,other);await shared(q,id,other,req.audience);}
       if(action==='remove'){
+        await q('DELETE FROM arena_rooms WHERE '+friends,pair(id,other));
         await q('DELETE FROM friend_duels WHERE '+friends,pair(id,other));
         await q('DELETE FROM friends WHERE '+friends,pair(id,other));
         await q('DELETE FROM challenges WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)',pair(id,other));

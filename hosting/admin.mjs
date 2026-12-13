@@ -5,6 +5,7 @@ import {resolveReport} from './safety.mjs';
 import { check, now, today, hash, key, query, transaction } from './db.mjs';
 import { board } from './competition.mjs';
 import {healthDesk} from './health.mjs';
+import {arenaDesk,arenaPrize} from './arena.mjs';
 import {tournamentDesk,tournamentAction} from './tournaments.mjs';
 import {socialAudience,testPolicy} from './eligibility.mjs';
 import {economyDesk,configureEconomy,adjustWallet,supportWallet} from './rewards.mjs';
@@ -52,6 +53,7 @@ export function admin(rules,origin,limit,providers) {
     check(operator,401);
     req.operator=operator;
     const access={
+      '/arena':['security','publisher','support','moderator','analyst'],'/arena-prize':['security','publisher'],
       '/players':['support','moderator','security'], '/visibility':['moderator','security'],
       '/player-identity':['security'], '/player-change':['security'], '/player-history':['support','moderator','security'],
       '/reports':['moderator','security'], '/resolve':['moderator','security'], '/audit':['security','moderator'],
@@ -76,6 +78,8 @@ export function admin(rules,origin,limit,providers) {
       await q('INSERT INTO support_actions(player,actor,reason,occurred) VALUES(?,?,?,?)',[id,req.operator.id,reason.trim(),now()]);
     });res.sendStatus(204);
   });
+  api.get('/data/arena',async(req,res)=>res.json(await arenaDesk(req.query)));
+  api.post('/data/arena-prize',async(req,res)=>{await arenaPrize(req.body,req.operator.id);res.sendStatus(204);});
   api.get('/data/tournaments',async(req,res)=>res.json(await tournamentDesk(req.query.id,rules)));
   api.post('/data/tournaments',async(req,res)=>{
     const allowed=req.body?.action==='review'?['moderator','security']:['publisher','security'];

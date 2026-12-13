@@ -40,6 +40,20 @@ public static partial class EchoCheck
             });
         }catch(Exception e) when(e is JsonException || e is ArgumentException){return "";}
     }
+    // Reconstruct both a completed race and a rival frozen mid-run.
+    [JSExport] public static string Arena(int level,string raw){
+        if(level<1 || level>10 || raw==null || raw.Length>76800)return "";
+        byte[] stream;
+        try{stream=Convert.FromBase64String(raw);}catch(FormatException){return "";}
+        if(stream.Length%4!=0 || stream.Length>4*HeistRules.TapeLimit)return "";
+        var sim=new RunnerGame(level,1,false);
+        for(int i=0;i<stream.Length;i+=4){
+            if(sim.Failed || sim.Won || stream[i]==255 || stream[i+1]==255 || stream[i+2]>15 || stream[i+3]!=0)return "";
+            HeistRules.Apply(sim,BitConverter.ToInt32(stream,i));
+            if(!sim.Playing)return "";
+        }
+        return $"{sim.Score}|{sim.Count}|{(sim.Won && sim.Open?1:sim.Failed?2:0)}";
+    }
     [JSExport] public static string Review(int level,int mode,string tape){
         if(level<1 || level>10 || mode<0 || mode>2 || string.IsNullOrEmpty(tape) || tape.Length>86400)return "";
         return Simulate(new RunnerGame(level,mode),tape,true);

@@ -4,6 +4,7 @@
   "endpoints.mjs",
   "accounts.mjs",
   "competition.mjs",
+  "arena.mjs",
   "db.mjs",
   "admin.mjs",
   "player-admin.mjs",

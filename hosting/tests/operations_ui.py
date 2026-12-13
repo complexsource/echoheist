@@ -74,7 +74,7 @@ def exercise_ui(req, origin, key, empty_studio=False):
                 continue
             # Navigate all sections using both the rail and the native mobile selector.
             sections={"Overview":"overview","Gameplay analytics":"analytics","Content studio":"content","Coins & rewards":"economy",
-                      "Tournaments":"tournaments","Service health":"service-health","Rankings":"board","Players":"players",
+                      "Tournaments":"tournaments","Multiplayer arena":"arena","Service health":"service-health","Rankings":"board","Players":"players",
                       "Reports":"reports","Activity log":"audit","Launch policy":"launch"}
             for title,value in sections.items():
                 page.set_viewport_size({"width":1440,"height":820})
@@ -85,6 +85,9 @@ def exercise_ui(req, origin, key, empty_studio=False):
                     page.set_viewport_size({"width":width,"height":820})
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),(engine,title,width)
                     if width<=800:expect(page.get_by_label("Dashboard section")).to_have_value(value)
+                    if value=="arena":
+                        expect(page.get_by_role("heading",name="Match history")).to_be_visible()
+                        if width in (1180,390):page.screenshot(path=out/f"arena-{engine}-{width}.png")
                     if value=="content":
                         library=page.locator(".studio .content-index").bounding_box()
                         form=page.locator(".studio-form").bounding_box()
@@ -212,6 +215,22 @@ def exercise_ui(req, origin, key, empty_studio=False):
             button("Cancel tournament").click()
             button("Confirm cancellation").click()
             expect(page.locator(".library-item").filter(has_text="Review event "+engine)).to_contain_text("cancel")
+            button("Multiplayer arena").click()
+            page.get_by_label("Username, player ID or match ID").fill("Runner_test")
+            page.locator(".arena-tools select[name=level]").select_option("2")
+            button("Find matches").click()
+            expect(page.locator(".arena-tools select[name=level]")).to_have_value("2")
+            button("Clear filters").click()
+            expect(page.locator(".arena-tools select[name=level]")).to_have_value("0")
+            page.get_by_label("Event coins",exact=True).fill("9")
+            page.get_by_label("Change reason",exact=True).fill("Verify daily award")
+            button("Save arena reward").click()
+            expect(page.get_by_text("Arena reward saved.",exact=True)).to_be_visible()
+            expect(page.get_by_label("Event coins",exact=True)).to_have_value("9")
+            page.get_by_label("Event coins",exact=True).fill("5")
+            page.get_by_label("Change reason",exact=True).fill("Restore daily award")
+            button("Save arena reward").click()
+            expect(page.get_by_label("Change reason",exact=True)).to_have_value("")
             button("Coins & rewards").click()
             page.get_by_label("Reward ID").fill("review-"+engine)
             page.get_by_label("Callsign",exact=True).fill("Review "+engine)

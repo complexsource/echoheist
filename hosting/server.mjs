@@ -58,7 +58,9 @@ app.get('/health',async(req,res)=>{
 });
 app.use(['/api/email','/api/auth/start','/api/google/start','/api/google/finish'],limit(8));
 app.use(['/api/guest','/api/provider','/api/redeem','/signin','/callback'],limit(25));
-app.use('/api',limit(360),express.json({limit:110000,inflate:false}));
+// Two racers can share one network. Isolate stream traffic from account limits.
+const streamBudget=limit(720),apiBudget=limit(360);
+app.use('/api',(req,res,next)=>(req.path==='/duel/play'?streamBudget:apiBudget)(req,res,next),express.json({limit:110000,inflate:false}));
 app.use('/api/race',limit(90));
 app.use('/delete-account',privacy(origin,limit));
 app.use(notices(origin));

@@ -48,6 +48,7 @@ export async function healthDesk(){
     GROUP BY platform,build ORDER BY recent DESC LIMIT 30`,[now()-86400]);
   const [duels]=await query(`SELECT COUNT(*) rooms,COUNT(IF(starts=0,1,NULL)) waiting,
     COUNT(IF(starts>0 AND a_time>0 AND b_time>0,1,NULL)) finished
-    FROM friend_duels WHERE expires>?`,[now()]);
+    FROM (SELECT starts,a_time,b_time FROM friend_duels WHERE expires>?
+      UNION ALL SELECT starts,0,0 FROM arena_rooms WHERE expires>?) rooms`,[now(),now()]);
   return {since,at:now(),rows,alerts,faults,duels};
 }

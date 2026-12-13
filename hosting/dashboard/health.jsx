@@ -7,7 +7,7 @@ export function Health({data,Table}){
  <small>Server errors and requests taking at least one second are counted independently.</small></section></div>
  <section className="panel"><h2>Live friend races</h2>
  <p><strong>{data.duels.rooms-data.duels.waiting-data.duels.finished}</strong> racing · <strong>{data.duels.waiting}</strong> waiting for a friend · <strong>{data.duels.finished}</strong> showing results</p>
- <small>Open rooms at the last refresh. An invitation expires after 45 seconds. A race lasts up to five minutes.</small></section>
+ <small>Open rooms at the last refresh. An invitation expires after 45 seconds. An Arena race lasts up to four minutes. Older clients can race for five minutes.</small></section>
  <section className="panel"><h2>Service response times</h2><Table titles={['Service','Requests','Server errors','Rejected','Over 1s','Average','Peak']}>{data.rows.map(r=><tr key={r.area}><td>{r.area}</td><td>{r.requests}</td><td>{r.errors}</td><td>{r.rejected}</td><td>{r.slow}</td><td>{r.mean} ms</td><td>{r.peak} ms</td></tr>)}</Table></section>
  <section className="panel"><h2>Game reliability · last 24 hours</h2>
  <p>Optional gameplay reports. Interrupted sessions ended without a normal pause or exit. Closing a tab or losing power can cause this too.</p>

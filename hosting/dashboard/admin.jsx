@@ -1,5 +1,6 @@
 import React,{useState,useEffect,useRef} from 'react';
 import {Health} from './health.jsx';
+import Arena from './arena.jsx';
 import Tournaments from './tournaments.jsx';
 import {Economy} from './economy.jsx';
 import ContentDesk from './content.jsx';
@@ -7,10 +8,11 @@ import {Analytics,AnalyticsFilters,emptyFilters,Services,PlayerHistory} from './
 import {createRoot} from 'react-dom/client';
 
 const vaults=['Skyline Relay','Neon Junction','Central Station','Molten Vault','Frozen Circuit','Gearworks','Shadow District','Reactor Depths','Sky Fortress','Chrono Core'];
-const sections=[['Monitor',['overview','analytics','service-health']],['Manage',['content','tournaments','economy','board']],['Player support',['players','reports']],['Administration',['launch','audit']]];
-const links={overview:'Overview',analytics:'Gameplay analytics',content:'Content studio',economy:'Coins & rewards',tournaments:'Tournaments','service-health':'Service health',players:'Players',board:'Rankings',reports:'Reports',launch:'Launch policy',audit:'Activity log'};
+const sections=[['Monitor',['overview','analytics','service-health']],['Manage',['content','tournaments','arena','economy','board']],['Player support',['players','reports']],['Administration',['launch','audit']]];
+const links={overview:'Overview',analytics:'Gameplay analytics',content:'Content studio',economy:'Coins & rewards',tournaments:'Tournaments',arena:'Multiplayer arena','service-health':'Service health',players:'Players',board:'Rankings',reports:'Reports',launch:'Launch policy',audit:'Activity log'};
 const paths={
  'service-health':'M2 13h5l3-8 4 15 3-8h5',
+ arena:'M4 20 19 5 M13 5h6v6 M4 4l6 6 M14 14l6 6 M14 20h6v-6',
  tournaments:'M6 3h12v6a6 6 0 0 1-12 0z M11 15v5 M6 21h12',
  economy:'M12 2l8 6v8l-8 6-8-6V8z M8 12h8',
  content:'M3 5h7l2 2h9v13H3z M7 12h10 M7 16h7',
@@ -39,7 +41,7 @@ async function request(path,body){
  if(!r.ok)throw Object.assign(Error(messages[r.status]||(r.status===400&&path.startsWith('analytics')?'Check your filters and select up to 90 days through today.':'The request could not be completed. Please retry.')),{status:r.status});
  if(body){
    const feedback={content:body.action==='draft'?'Draft saved.':body.action==='withdraw'?'Content withdrawn.':'Revision published.',
-     tournaments:'Tournament updated.',economy:'Reward settings saved.',launch:'Launch policy saved.',visibility:'Ranking visibility updated.',resolve:'Report reviewed.'};
+     'arena-prize':'Arena reward saved.',tournaments:'Tournament updated.',economy:'Reward settings saved.',launch:'Launch policy saved.',visibility:'Ranking visibility updated.',resolve:'Report reviewed.'};
    if(feedback[path])window.dispatchEvent(new CustomEvent('echo-admin-status',{detail:feedback[path]}));
  }
  if(r.status!==204)return r.json();
@@ -135,7 +137,7 @@ function Moderation({p,close,done,expire}){
  <div className="row"><button type="button" onClick={close}>Cancel</button><button className="primary" disabled={busy}>{action}</button></div></form></dialog>
 }
 const markets={IN:'India',US:'United States',GB:'United Kingdom',CA:'Canada',AU:'Australia'};
-const allowed={'service-health':['analyst','security','publisher'],tournaments:['moderator','publisher','security'],economy:['publisher','security'],content:['publisher','security'],analytics:['analyst','publisher','security'],players:['support','moderator','security'],reports:['moderator','security'],audit:['moderator','security'],launch:['publisher','security']};
+const allowed={arena:['security','publisher','support','moderator','analyst'],'service-health':['analyst','security','publisher'],tournaments:['moderator','publisher','security'],economy:['publisher','security'],content:['publisher','security'],analytics:['analyst','publisher','security'],players:['support','moderator','security'],reports:['moderator','security'],audit:['moderator','security'],launch:['publisher','security']};
 function Launch({data,services,reload,expire}){
  const {revision,...start}=data.current;
  const [plan,update]=useState(start),[reason,why]=useState(''),[error,fail]=useState(''),[saving,set]=useState(false);
@@ -206,6 +208,7 @@ function App(){
  const [type,setType]=useState(''),[status,setStatus]=useState(''),[feedback,notice]=useState(''),[pending,loading]=useState(false);
  useEffect(()=>{const success=e=>notice(e.detail);window.addEventListener('echo-admin-status',success);return ()=>window.removeEventListener('echo-admin-status',success)},[]);
  useEffect(()=>{if(feedback){const timer=setTimeout(()=>notice(''),6000);return ()=>clearTimeout(timer)}},[feedback]);
+ const [arena,filterArena]=useState({q:'',level:0,offset:0});
  const [auditArea,setAuditArea]=useState('all');
  const [recordVersion,chooseVersion]=useState('');
  const [kind,category]=useState('campaign'),[level,stage]=useState(1),[mode,difficulty]=useState(1),[sort,order]=useState('points');
@@ -214,7 +217,7 @@ function App(){
  const [filters,setFilters]=useState(emptyFilters),[profile,inspect]=useState(null);
  const reload=()=>refresh(i=>i+1);
  useEffect(()=>{if(!['analytics','service-health'].includes(page)||!auth)return;const t=setInterval(()=>{if(!document.hidden)refresh(i=>i+1)},60000);return ()=>clearInterval(t)},[page,auth]);
- const route=page==='audit'?'audit?area='+auditArea:page==='tournaments'?'tournaments'+(tournament?'?id='+encodeURIComponent(tournament):''):page==='content'?'content'+(content?'?id='+encodeURIComponent(content):''):page==='analytics'?'analytics?'+new URLSearchParams(Object.entries(filters).filter(([,v])=>v!=='')):page==='players'?'players?'+new URLSearchParams({q:term,offset,type,status}):page==='board'?'board?'+new URLSearchParams({kind,version:recordVersion,level:kind==='daily'?data?.summary?.daily||1:level,mode:kind==='campaign'?mode:1,sort}):page;
+ const route=page==='arena'?'arena?'+new URLSearchParams(arena):page==='audit'?'audit?area='+auditArea:page==='tournaments'?'tournaments'+(tournament?'?id='+encodeURIComponent(tournament):''):page==='content'?'content'+(content?'?id='+encodeURIComponent(content):''):page==='analytics'?'analytics?'+new URLSearchParams(Object.entries(filters).filter(([,v])=>v!=='')):page==='players'?'players?'+new URLSearchParams({q:term,offset,type,status}):page==='board'?'board?'+new URLSearchParams({kind,version:recordVersion,level:kind==='daily'?data?.summary?.daily||1:level,mode:kind==='campaign'?mode:1,sort}):page;
  useEffect(()=>{
   if(auth===false)return;
   let live=true;
@@ -230,7 +233,7 @@ function App(){
   },page==='players'?180:0);
   return ()=>{live=false;clearTimeout(handle)};
  },[route,tick,auth===false]);
- function expire(){sign(false);put(null);select(null);inspect(null);nav('overview');search('');move(0);setType('');setStatus('');notice('')}
+ function expire(){filterArena({q:'',level:0,offset:0});sign(false);put(null);select(null);inspect(null);nav('overview');search('');move(0);setType('');setStatus('');notice('')}
  if(auth===false)return <Access onLogin={()=>{sign(true);reload()}}/>;
  const d=data?.route===route?data.result:null;
  const canModerate=data?.summary.operator.roles.some(role=>['moderator','security'].includes(role));
@@ -253,6 +256,7 @@ function App(){
  <select aria-label="Sort" value={sort} onChange={e=>order(e.target.value)}><option value="points">Best score</option><option value="time">Fastest time</option></select></div>}
  {!d&&!failure&&<p role="status">Loading…</p>}
  {d&&page==='overview'&&<Summary data={d}/>}
+ {d&&page==='arena'&&<Arena data={d} filters={arena} change={filterArena} request={request} reload={reload} expire={expire} roles={data.summary.operator.roles} vaults={vaults} Table={Table} stamp={stamp}/>}
  {d&&page==='tournaments'&&<Tournaments key={tournament+'-'+(d.events.find(e=>e.id===tournament)?.revision||0)} data={d} selected={tournament} select={selectTournament} request={request} reload={reload} expire={expire} roles={data.summary.operator.roles} vaults={vaults} Table={Table}/>}
  {d&&page==='service-health'&&<Health data={d} Table={Table}/>}
  {d&&page==='economy'&&<Economy data={d} request={request} reload={reload} expire={expire}/>}
