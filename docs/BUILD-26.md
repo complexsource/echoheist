@@ -34,3 +34,38 @@ The additive `friend_duels` table stores one short-lived room per sorted player 
 Use `tests/Runner.Tests` with `ECHO_TEST_TAPES` set to a disposable directory. Build the Unity platforms using `tools/export-candidate.ps1` with a fresh candidate directory and build number 26. Package the web export with `hosting/package.py --sync`. Check that the regenerated deployment and Git packs match using `tests/candidate.py`.
 
 Run `hosting/tests/linux.py --repo --upgrade-db` on a disposable host with dashboard QA enabled. It creates temporary MariaDB and Node containers, tests a schema upgrade and restore and verifies Google-only region gates, profile privacy, independent layouts and friend races. Separate runs use `--google-player`, `--ops-player`, `--player-only` and `--contention-only`. Concurrent jobs must reserve two adjacent ports each. Never point these fixtures at live player data.
+
+## Candidate evidence
+
+The final Unity 6000.3.18f1 player source is at `a42f785`. The packaged web player and verification runtime are at `e6085d3`. The same build number, application ID and semantic version are used on Android and iOS. Deployment, store signing and public campaign activation were not performed.
+
+| Area | Evidence | Limits |
+| --- | --- | --- |
+| Rules and campaign | All ten main routes and ten alternate exits. C# and WebAssembly agree on points and timing. The deterministic stress test ran 180,000 ticks without managed allocations inside its measured loops. | This measurement covers the simulation. It excludes graphics, sound and network activity. |
+| Deployment | [GitHub operations workflow](https://github.com/complexsource/echoheist/actions/runs/49145546432) and the isolated packaged service passed. Local qualification logged 34 PASS lines, including schema migration and backup restoration. | Temporary Node and MariaDB containers with synthetic players. No production changes. |
+| Dashboard | Chrome and WebKit covered role restrictions, MFA, audit, report filters, moderation, course authoring, responsive navigation, rewards, tournaments and service health. | No live player information used. |
+| Play and controls | Chrome and WebKit passed the map, previews, career, published custom course, Echo drill, two-thumb ladder input, settings, audio and checkpoint recovery. Both passed eight landscape layouts. Chrome first timed out while waiting for an airborne frame after resume at 960 × 432. Two isolated repeats passed all eight without a code change. | Browser layouts emulate cutouts and dimensions. Recheck the resume-to-jump gesture on a phone. |
+| Accounts and online | The simulated Google flow in both browsers retained guest ID and earned rewards across linking and restore. The two-session API tests checked mutual friendship, timers, replay verification, blocked access, invalid results and policy changes. Each browser played one side against a scripted peer and showed the rival’s updated count. | A real Google account and two independent physical devices were not used. |
+| Performance | A short local Chrome run at 1688 × 780 on Intel graphics measured a 16.7 ms median frame interval and 17.2 ms p95. Battery mode measured 33.3 ms median and 34.0 ms p95. | No phone thermal, power or sustained frame-rate claim. |
+| Service concurrency | Eight clients completed 128 reads on loopback with a 21.1 ms median and 49.7 ms p95. Concurrent save, consent, linking, check-in and block pagination checks passed. | This isolated sample does not predict live capacity. |
+| Native journeys | [Android emulator and iPhone Simulator](https://github.com/complexsource/echoheist/actions/runs/49145162105) both passed first launch, age entry, guest choice, remembered profile, inbox, settings, vault map, sound controls and campaign entry. The evidence archives contain 16 Android and 20 iOS screen captures. | The workflow isolates production hosts. These are simulated devices. |
+| Android | APK and test AAB passed package ID, build code, architecture, signature and adaptive icon checks. | Debug certificates only. Use a release key for distribution. |
+| iOS | [Hosted Mac device build](https://github.com/complexsource/echoheist/actions/runs/49145838793) produced the unsigned ARM64 archive after the original Mac job was cancelled in the queue. The IPA passed bundle identity, platform, icon and executable checks. | Requires signing before installation. No App Store or TestFlight upload. |
+
+### Internal handoff
+
+The local candidate is in `Builds/Release100/Final26`. Use this directory for the final player and server pair. Earlier local candidate folders include superseded builds with the same marketing version. The packaged app uses the configured public service when installed. Branch-only features require a matching service deployment. Testing this build does not promote the server.
+
+| Relative file | SHA-256 |
+| --- | --- |
+| `EchoHeist/Android/EchoHeist.apk` | `31347b8232d5f6f883927aea59bbe2c8fbc7e04a0ffef7ccd3feb25e14cf21de` |
+| `EchoHeist/AndroidBundle/EchoHeist-test.aab` | `896275a754057f0dc12439b8125484f34fce8da15f079246d0ffaba6b1e14454` |
+| `EchoHeist/iOS/EchoHeist-1.0.0-build26-unsigned.ipa` | `b636d93b98028fbbaae4bc0f862b8de0d3a71e50ffb1723ab0d26d9c8255e370` |
+| `EchoHeist-Build26.zip` | `f13800b5d31c9eef0a8eaea2801a74dd912aecbede0cb873ed965e6f06a802a4` |
+
+### Before a public rollout
+
+1. Review territory and age settings, data collection and moderation readiness with the publisher. Exercise the privacy, account deletion and region controls with the intended operator roles.
+2. Test a real Google sign-in, linking conflict and restore using approved credentials. Verify access withdrawal and a complete two-phone race under normal and slow connections.
+3. Validate iPhone and Android touch controls, recovery from backgrounding, device vibration, silent mode, thermal behavior and battery use. Complete human language review before describing the game as fully translated.
+4. Production promotion requires an explicit release decision. Confirm the database backup and rollback path, then check both web and service fingerprints and the administrative login. Use platform signing credentials for store submissions.
