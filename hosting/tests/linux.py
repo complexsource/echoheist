@@ -113,6 +113,9 @@ try:
         from player_ui import exercise
         exercise(req,root,mail_container=app if email_ui else None)
         sys.exit(0)
+    if os.environ.get('ECHO_DASHBOARD_QA')=='1':
+        from operations_ui import exercise_ui
+        exercise_ui(req,origin,key,empty_studio=True)
     status,body,meta=req('GET','/release.json')
     assert status==200 and meta['Cache-Control']=='no-store'
     release=json.loads(body)

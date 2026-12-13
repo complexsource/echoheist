@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 
-def exercise_ui(req, origin, key):
+def exercise_ui(req, origin, key, empty_studio=False):
     out = Path(__file__).resolve().parents[2] / "Builds/Release100"
     out.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
@@ -56,6 +56,22 @@ def exercise_ui(req, origin, key):
             except Exception:
                 print("Dashboard diagnostic",engine,errors,page.locator("body").inner_text()[:165],flush=True)
                 raise
+            if empty_studio:
+                button("Content studio").click()
+                expect(page.get_by_text("No content has been created yet.",exact=True)).to_be_visible()
+                expect(page.get_by_label("Find content")).to_have_count(0)
+                for width in (1180,390):
+                    page.set_viewport_size({"width":width,"height":900})
+                    library=page.locator(".content-index").bounding_box()
+                    form=page.locator(".studio-form").bounding_box()
+                    assert library["height"]<130 and form["y"]>=library["y"]+library["height"]
+                    assert form["width"]>.8*library["width"] and form["y"]<.55*900
+                    page.screenshot(path=out/f"studio-empty-{engine}-{width}.png")
+                context.unroute_all(behavior="wait")
+                assert not errors,errors
+                browser.close()
+                print("PASS empty Content Studio layout",engine,flush=True)
+                continue
             # Navigate all sections using both the rail and the native mobile selector.
             sections={"Overview":"overview","Gameplay analytics":"analytics","Content studio":"content","Coins & rewards":"economy",
                       "Tournaments":"tournaments","Service health":"service-health","Rankings":"board","Players":"players",
