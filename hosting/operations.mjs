@@ -22,9 +22,10 @@ export function dateRange(parameters,clock=now()){
   check(from<=to && to-from<90*secondsPerDay && to<=clock);
   return {from,to:to+secondsPerDay,first:date(from),last:date(to)};
 }
-export async function featureAvailability(){
+export async function featureAvailability(providers){
   const p=effective(await policy());
-  return {guest:registrationOpen(),google:registrationOpen()&&googleSavesOpen(),saves:p.accountAccess||registrationOpen()||googleSavesOpen(),
+  const google=providers.has('Google')&&googleSavesOpen();
+  return {guest:registrationOpen(),google:registrationOpen()&&google,saves:p.accountAccess||registrationOpen()||google,
     rankings:p.socialAccess,events:p.eventAccess,purchases:p.purchases,advertising:p.advertising};
 }
 

@@ -13,7 +13,7 @@ import {featureAvailability,gameplayReport,playerDetail} from './operations.mjs'
 import {accountActivity,changePlayer,directory,privateIdentity} from './player-admin.mjs';
 import {mailTestStatus,testMailDelivery} from './email.mjs';
 
-export function admin(rules,origin,limit) {
+export function admin(rules,origin,limit,providers) {
   const api=Router(),secure=origin.protocol==='https:';
   const cookie=secure?'__Host-echoAdmin':'echoAdmin';
   let operators=[];
@@ -150,7 +150,7 @@ export function admin(rules,origin,limit) {
     const vaults=await query('SELECT level,COUNT(DISTINCT id) runners FROM wins WHERE day BETWEEN ? AND ? GROUP BY level ORDER BY level',[day-6,day]);
     const access=await query('SELECT action,occurred FROM admin_activity WHERE operator_id=? ORDER BY seq DESC LIMIT 5',[req.operator.id]);
     res.json({...stats,...social,operator:{id:req.operator.id,roles:req.operator.roles,mfa:!!req.operator.totpHex,access},day,activity,vaults,daily:rules.Daily(day),weekly:[0,1,2].map(i=>rules.Weekly(week,i)),date,
-      version:rules.Version(),region:origin.hostname,services:await featureAvailability()});
+      version:rules.Version(),region:origin.hostname,services:await featureAvailability(providers)});
   });
   api.get('/data/launch',async(req,res)=>{
     const current=await policy();

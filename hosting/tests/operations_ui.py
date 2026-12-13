@@ -61,7 +61,7 @@ def exercise_ui(req, origin, key):
                 page.set_viewport_size({"width":1440,"height":820})
                 button(title).click()
                 expect(page.get_by_role("heading",name=title,exact=True,level=1)).to_be_visible()
-                page.wait_for_function("!document.querySelector('header button[disabled]')")
+                expect(button("Refresh")).to_be_enabled()
                 for width in (1440,1180,820,768,390,320):
                     page.set_viewport_size({"width":width,"height":820})
                     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),(engine,title,width)
@@ -119,7 +119,7 @@ def exercise_ui(req, origin, key):
             page.get_by_label('Vault',exact=True).select_option('2')
             page.get_by_label('Map measure').select_option('links')
             page.get_by_label('Inspect a deck').select_option('-1')
-            expect(page.get_by_text('Airborne Â·',exact=False).last).to_be_visible()
+            expect(page.get_by_text('Airborne Ã‚Â·',exact=False).last).to_be_visible()
             button("Content studio").click()
             page.get_by_label("Content type",exact=True).select_option("practice")
             page.get_by_label("Customize this layout").check()

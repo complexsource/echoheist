@@ -74,7 +74,7 @@ app.use(identity.routes);
 app.use('/api',rewardRoutes());
 app.use('/api',tournamentRoutes(rules,limit));
 app.use('/api',competition(rules));
-app.use('/admin',admin(rules,origin,limit));
+app.use('/admin',admin(rules,origin,limit,identity.enabled));
 app.use('/admin',express.static(fromHere('dist'),{index:'index.html'}));
 app.get(['/','/index.html'],(req,res)=>res.set('Cache-Control','no-cache').type('html').send(html));
 app.get('/hub.js',(req,res)=>res.type('js').send('window.echoHub=true;'));

@@ -30,7 +30,8 @@ def deployment(wait_seconds):
     def digest(parts):
         h=hashlib.sha256()
         for data in parts:
-            h.update(data.replace(b'\r\n',b'\n')+b'\0')
+            # Match Node's readFile(..., 'utf8') before normalizing line endings.
+            h.update(data.decode('utf8',errors='replace').replace('\r\n','\n').encode('utf8')+b'\0')
         return h.hexdigest()[:20]
     with zipfile.ZipFile(base/'release/player.zip') as pack:
         index=pack.read('web/index.html')

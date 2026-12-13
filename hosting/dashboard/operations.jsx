@@ -11,8 +11,8 @@ const services={guest:'Guest registration',google:'Google sign-in',saves:'Profil
 export function Services({states}){
  return <section className="panel"><h2>Game availability</h2>{Object.entries(services).map(([key,title])=><div className="kv" key={key}>{title}<b className={states[key]?'enabled':''}>{states[key]?'Enabled':'Paused'}</b></div>)}</section>;
 }
-function csv(report){
- const rows=[['Date (UTC)','Active players or devices','Starts','Clears'],...report.days.map(x=>[dateLabel(x.day),x.people,x.starts,x.clears])];
+function csv(report,days){
+ const rows=[['Date (UTC)','Active players or devices','Starts','Clears'],...days.map(x=>[dateLabel(x.day),x.people,x.starts,x.clears])];
  const file=new Blob([rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
  const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download='echo-heist-gameplay-'+report.from+'_'+report.to+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -53,7 +53,7 @@ export function Analytics({report:r,vaults,Table,request,level}){
  const max=Math.max(1,...days.map(x=>+x.starts),...days.map(x=>+x.clears));
  const line=k=>days.map((d,i)=>(days.length===1?50:100*i/(days.length-1))+','+(38-36*d[k]/max)).join(' ');
  const selected=days.find(d=>dateLabel(d.day)===openDay)||days.at(-1);
- return <div className="report-body"><div className="row"><small>{r.from} – {r.to} · UTC · Opted-in activity</small><button onClick={()=>csv(r)}>Export daily CSV</button></div>
+ return <div className="report-body"><div className="row"><small>{r.from} – {r.to} · UTC · Opted-in activity</small><button onClick={()=>csv(r,days)}>Export daily CSV</button></div>
  <div className="stats">{[['run_start','Run starts'],['clear','Vault clears'],['hit','Hits'],['echo_link','Echo links']].map(([k,label])=>{const prev=Number(r.previous.find(t=>t.kind===k)?.hits||0),delta=current(k)-prev;return <section className="panel stat" key={k}><span>{label}</span><strong>{current(k).toLocaleString()}</strong><small>{delta>0?'+':''}{delta} vs previous period</small></section>})}</div>
  <div className="grid"><section className="panel"><h2>Vault activity</h2>{r.days.length?<><svg className="trend" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="Run starts and clears by UTC day"><polyline points={line('starts')}/><polyline points={line('clears')}/></svg>
  <label>Inspect a day<select value={dateLabel(selected.day)} onChange={e=>pick(e.target.value)}>{days.map(d=><option key={d.day}>{dateLabel(d.day)}</option>)}</select></label><p>{selected.starts} starts · {selected.clears} clears · {selected.people} active players or devices</p></>:<p>No shared runs match these filters.</p>}</section>
