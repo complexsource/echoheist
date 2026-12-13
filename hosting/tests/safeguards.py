@@ -143,7 +143,7 @@ def exercise(req, headers, account, auth, docker, app, key):
     assert public("GET","/admin/data/overview",headers=analyst)[0]==200
     for path in ("player-change","player-identity"):
         assert public("POST","/admin/data/"+path,{"id":a},{**analyst,**hdr})[0]==403
-    for path in ["players","reports","audit","launch","LAUNCH/","Reports/","unlisted"]:
+    for path in ["players","player-history","reports","audit","launch","LAUNCH/","Reports/","unlisted"]:
         assert public("GET","/admin/data/"+path,headers=analyst)[0]==403
 
     assert public("POST",login,{"key":admin_secret,"code":"0"*20},hdr)[0]==401

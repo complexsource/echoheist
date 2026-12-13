@@ -45,7 +45,8 @@ export function AccountControls({data,manage,request,expire,refresh,removed,stam
   return <section className="account-section"><h3>Account details</h3>
     <dl className="facts">{[['Player ID',player.id],['Game username',player.name],['Account type',account.accountType],
       ['Account status',account.suspended?'Suspended':'Active'],['Registered',stamp(player.created)],
-      ['Last sign-in',account.authenticated?stamp(account.authenticated):'No recorded sign-in'],['Last active',stamp(player.lastSeen)]]
+      ['Last sign-in',account.authenticated?stamp(account.authenticated):'No recorded sign-in'],['Last active',stamp(player.lastSeen)],
+      ['Daily check-ins',account.loginTotal],['Check-in streak',account.streak]]
       .map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     {manage&&<>{identity?<><dl className="facts private-facts">{[['Full name',identity.fullName],['Registered email',identity.email],[identity.ageAtRegistration?'Age at registration':'Age',identity.age]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v??'Not recorded'}</dd></div>)}</dl>
       <button disabled={busy||!!action} onClick={()=>showIdentity(null)}>Hide private details</button></>:
@@ -70,9 +71,8 @@ export function PlayerProgress({data,Table,stamp}){
   const awards=progress?badges.filter((_,i)=>(progress.medals&(1<<i))!==0):[];
   const titles=wallet.items.filter(t=>t.owned).map(t=>t.title);
   return <section className="account-section"><h3>Campaign and rewards</h3>
-    {progress?<><dl className="facts">{[['Vaults unlocked',progress.unlocked],['Total clears',progress.clears],['Clean clears',progress.clean],['Stars',progress.stars.reduce((a,b)=>a+b,0)]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v??0}</dd></div>)}</dl>
+    {progress?<><dl className="facts">{[['Vaults unlocked',progress.unlocked],['Total clears',progress.clears],['Clean clears',progress.clean],['Stars',progress.stars.reduce((a,b)=>a+b,0)],['Daily clears',progress.dailyClears],['Campaign credits',progress.credits]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v??0}</dd></div>)}</dl>
       <p>Completed vaults · {progress.stars.map((stars,i)=>stars>0?String(i+1):null).filter(Boolean).join(', ')||'None recorded'}</p>
-      <p>Daily clears · {progress.dailyClears}</p>
       <p>Achievements · {awards.join(', ')||'None earned'}</p></>:<p>No cloud campaign save yet.</p>}
     <p>Owned callsigns · {titles.join(', ')||'None earned'}</p>
     <h3>Verified campaign records</h3><Table titles={['Vault','Difficulty','Score','Time','Board rank']}>{records.map(r=><tr key={r.level+'-'+r.mode}><td>{r.level}</td><td>{modes[r.mode]}</td><td>{r.points}</td><td>{(r.ms/1000).toFixed(3)} s</td><td>{r.position?'#'+r.position:'Unlisted'}</td></tr>)}</Table>

@@ -401,6 +401,20 @@ address=169;
   const previous=await detail();
   assert.equal(previous.timedRecords[0].points,70);assert.equal(previous.events[0].id,testEvent);
   assert.equal(previous.missions[0].days,1);assert.equal(previous.history[0].kind,'run_start');
+  // Simultaneous events from two device streams cross a page boundary.
+  const secondStream=bytes(32);
+  await query('INSERT INTO measurement_streams VALUES(?,?,?)',[secondStream,id,timestamp]);
+  const pageEvents=[];
+  for(let i=0;i<51;i++){
+    for(const digest of [stream,secondStream])pageEvents.push([digest,i.toString(16).padStart(32,'0'),eventId,'checkpoint','ios','campaign',24,1,1,i,timestamp-1]);
+  }
+  await query('INSERT INTO gameplay_events VALUES '+pageEvents.map(()=>'(?,?,?,?,?,?,?,?,?,?,?)').join(','),pageEvents.flat());
+  const firstPage=(await detail()),nextPath='/admin/data/player-history?id='+id+'&cursor=';
+  assert.equal(firstPage.history.length,100);assert(firstPage.nextHistory);
+  const rest=(await call(nextPath+firstPage.nextHistory,200,null,adminHeaders)).json();
+  assert.equal(rest.history.length,3);assert.equal(rest.nextHistory,null);
+  assert.deepEqual([...firstPage.history,...rest.history].slice(1).map(e=>e.zone),pageEvents.map(row=>row[9]));
+  await call(nextPath+'invalid',422,null,adminHeaders);
   await call(change,422,mutate('delete',3,{confirmId:direct.id}),adminHeaders);
   await call(change,204,mutate('delete',3,{confirmId:id}),adminHeaders);
   await call(playerUrl,404,null,adminHeaders);

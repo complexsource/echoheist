@@ -31,7 +31,7 @@ export async function accountActivity(id,version){
   const {save,...account}=row;
   const profile=save?JSON.parse(save):null;
   const progress=profile?{unlocked:profile.Unlocked,clears:profile.Clears,clean:profile.Clean,
-    medals:profile.Medals,stars:profile.Stars||[],dailyClears:profile.DailyClears||0}:null;
+    medals:profile.Medals,stars:profile.Stars||[],dailyClears:profile.DailyClears||0,credits:profile.Credits||0}:null;
   // Match the operations campaign board's sharing rules and stable tie break.
   const records=await query(`WITH categories AS (
       SELECT level,mode FROM scores WHERE id=? AND version=? AND kind='campaign' AND period=0 AND fast=0

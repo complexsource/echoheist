@@ -2,6 +2,8 @@
 import os
 import json
 import csv
+import secrets
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -74,13 +76,30 @@ def exercise_ui(req, origin, key):
                         if width in (1180,390):page.screenshot(path=out/f"studio-review-{engine}-{width}.png")
             code,body,_=req("POST","/api/guest",{})
             assert code==200,code
-            player_id=json.loads(body)["id"]
+            guest=json.loads(body)
+            player_id=guest["id"]
+            stream,run=secrets.token_hex(32),secrets.token_hex(16)
+            for count in (40,40,21):
+                rows=[dict(id=secrets.token_hex(16),run=run,kind="hit",platform="ios",activity="campaign",level=1,
+                           mode=1,build=24,zone=0,at=int(time.time())) for _ in range(count)]
+                status,_,_=req("POST","/api/measurement",dict(stream=stream,consent=1,events=rows),
+                               {"Authorization":"Bearer "+guest["token"],"X-Forwarded-For":"192.0.2.51" if engine=="chrome" else "192.0.2.52"})
+                assert status==204,status
             page.get_by_label("Dashboard section").select_option("players")
             page.get_by_label("Search players").fill(player_id)
             page.get_by_role("button",name=player_id,exact=False).click()
             dialog=page.get_by_role("dialog")
             expect(dialog.get_by_text("Account details",exact=True)).to_be_visible()
             assert dialog.evaluate("d=>d.scrollWidth<=d.clientWidth+1")
+            dialog.get_by_role("button",name="Show older activity").click()
+            expect(dialog.get_by_role("button",name="Show older activity")).to_have_count(0)
+            expect(dialog.get_by_role("region",name="Time, Event, Vault, Platform, Build").get_by_role("row")).to_have_count(102)
+            page.keyboard.press("Escape")
+            expect(dialog).to_have_count(0)
+            trigger=page.get_by_role("button",name=player_id,exact=False)
+            trigger.focus()
+            trigger.press("Enter")
+            expect(dialog.get_by_text("Account details",exact=True)).to_be_visible()
             dialog.get_by_role("button",name="View private details").click()
             expect(dialog.get_by_text("Registered email",exact=True)).to_be_visible()
             dialog.get_by_role("button",name="Edit profile").click()
@@ -214,6 +233,9 @@ def exercise_ui(req, origin, key):
                 expect(page.locator("h1")).to_have_count(1)
                 assert "CXSOURCE" in page.locator("body").inner_text()
                 assert page.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),(engine,path)
+            page.goto(origin+"/admin/")
+            button("Sign out").click()
+            expect(page.get_by_role("heading",name="Admin sign in")).to_be_visible()
             context.unroute_all(behavior="wait")
             assert not errors,errors
             browser.close()

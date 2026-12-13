@@ -9,7 +9,7 @@ import {tournamentDesk,tournamentAction} from './tournaments.mjs';
 import {socialAudience} from './eligibility.mjs';
 import {economyDesk,configureEconomy,adjustWallet,supportWallet} from './rewards.mjs';
 import {contentDesk,editContent} from './content.mjs';
-import {featureAvailability,gameplayReport,playerDetail} from './operations.mjs';
+import {featureAvailability,gameplayReport,playerDetail,playerHistory} from './operations.mjs';
 import {accountActivity,changePlayer,directory,privateIdentity} from './player-admin.mjs';
 import {mailTestStatus,testMailDelivery} from './email.mjs';
 
@@ -53,7 +53,7 @@ export function admin(rules,origin,limit,providers) {
     req.operator=operator;
     const access={
       '/players':['support','moderator','security'], '/visibility':['moderator','security'],
-      '/player-identity':['security'], '/player-change':['security'],
+      '/player-identity':['security'], '/player-change':['security'], '/player-history':['support','moderator','security'],
       '/reports':['moderator','security'], '/resolve':['moderator','security'], '/audit':['security','moderator'],
       '/launch':['publisher','security'], '/mail-test':['security'],
       '/service-health':['analyst','security','publisher'], '/lock-sessions':['security'], '/layout':['publisher','security','analyst'], '/recording':['moderator','security'], '/tournaments':['publisher','security','moderator'], '/economy':['publisher','security'], '/adjust-wallet':['security'], '/content':['publisher','security'], '/analytics':['analyst','publisher','security'], '/player':['support','moderator','security']
@@ -112,6 +112,7 @@ export function admin(rules,origin,limit,providers) {
     res.json({...detail,...await accountActivity(req.query.id,rules.Version()),wallet:await supportWallet(req.query.id)});
   });
   api.post('/data/player-identity',limit(30),async(req,res)=>res.json(await privateIdentity(req.body?.id,req.operator.id)));
+  api.get('/data/player-history',async(req,res)=>res.json(await playerHistory(req.query.id,req.query.cursor)));
   api.post('/data/player-change',limit(30),async(req,res)=>{
     await changePlayer(req.body,req.operator.id);res.sendStatus(204);
   });

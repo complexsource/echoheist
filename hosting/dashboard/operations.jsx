@@ -65,14 +65,27 @@ export function Analytics({report:r,vaults,Table,request,level}){
  <section className="panel"><h2>Vault and deck activity</h2>{level?<ActivityMap level={Number(level)} zones={r.zones} request={request}/>:<p>Select a vault above to inspect its deck map.</p>}<Table titles={['Vault','Deck','Hits','Exits','Checkpoints','Echo links']}>{r.zones.map(z=><tr key={z.level+'-'+z.zone}><td>{vaults[z.level-1]}</td><td>{z.zone<0?'Airborne':z.zone+1}</td><td>{z.hits}</td><td>{z.exits}</td><td>{z.visits}</td><td>{z.links}</td></tr>)}</Table></section></div>;
 }
 export function PlayerHistory({id,allowCoins,request,close,removed,changed,expire,Table,stamp}){
- const ref=useRef(null),[data,show]=useState(null),[error,fail]=useState('');
+ const ref=useRef(null),[data,show]=useState(null),[error,fail]=useState(''),[paging,page]=useState(false);
  const load=()=>request('player?id='+encodeURIComponent(id));
- async function refresh(){try{show(await load());changed();}catch(e){if(e.status===401)expire();else fail(e.message);}}
- useEffect(()=>{ref.current.showModal();let mounted=true;load().then(d=>{if(mounted)show(d)}).catch(e=>{if(mounted){if(e.status===401)expire();else fail(e.message)}});return ()=>{mounted=false}},[id]);
+ async function refresh(){fail('');try{show(await load());changed();}catch(e){if(e.status===401)expire();else fail(e.message);}}
+ async function older(){
+   const cursor=data?.nextHistory;if(!cursor||paging)return;
+   page(true);fail('');
+   try{
+     const result=await request('player-history?'+new URLSearchParams({id,cursor}));
+     show(current=>current?.nextHistory===cursor?{...current,history:[...current.history,...result.history],nextHistory:result.nextHistory}:current);
+   }catch(e){if(e.status===401)expire();else fail(e.message);}finally{page(false);}
+ }
+ useEffect(()=>{
+   const opener=document.activeElement,dialog=ref.current;dialog.showModal();let mounted=true;
+   load().then(d=>{if(mounted)show(d)}).catch(e=>{if(mounted){if(e.status===401)expire();else fail(e.message)}});
+   return ()=>{mounted=false;dialog.close();if(opener?.isConnected)opener.focus({preventScroll:true})};
+ },[id]);
  return <dialog ref={ref} className="player-detail" onCancel={close} aria-labelledby="player-heading"><div className="row"><h2 id="player-heading">{data?.player.name||'Player profile'}</h2><button autoFocus onClick={close}>Close</button></div>
- {error&&<p role="alert">{error}</p>}{!data&&!error&&<p role="status">Loading player activity…</p>}{data&&<>
+ {error&&<div><p role="alert">{error}</p><button onClick={refresh}>Reload profile</button></div>}{!data&&!error&&<p role="status">Loading player activity…</p>}{data&&<>
  <AccountControls data={data} manage={allowCoins} request={request} refresh={refresh} expire={expire} removed={removed} stamp={stamp}/>
  <PlayerProgress data={data} Table={Table} stamp={stamp}/>
- <h3>Gameplay timeline</h3><Table titles={['Time','Event','Vault','Platform','Build']}>{data.history.map((e,i)=><tr key={i}><td>{stamp(e.occurred)}</td><td>{names[e.kind]}</td><td>{e.level||'—'}</td><td>{e.platform}</td><td>{e.build}</td></tr>)}</Table>
+ <h3>Gameplay timeline</h3><p>Recorded activity from devices where the player enabled gameplay analytics.</p><Table titles={['Time','Event','Vault','Platform','Build']}>{data.history.map((e,i)=><tr key={i}><td>{stamp(e.occurred)}</td><td>{names[e.kind]}</td><td>{e.level||'—'}</td><td>{e.platform}</td><td>{e.build}</td></tr>)}</Table>
+ {data.nextHistory&&<button disabled={paging} onClick={older}>{paging?'Loading activity…':'Show older activity'}</button>}
  <SupportAccess id={id} history={data.support} request={request} expire={expire} allow={allowCoins && !!data.player.google}/><SupportCoins id={id} wallet={data.wallet} request={request} allow={allowCoins} expire={expire}/><h3>Moderation history</h3>{data.moderation.length?data.moderation.map((m,i)=><p key={i}>{stamp(m.atTime)} · {m.hidden?'Hidden':'Restored'} · {m.reason}</p>):<p>No moderation actions recorded.</p>}</>}</dialog>;
 }

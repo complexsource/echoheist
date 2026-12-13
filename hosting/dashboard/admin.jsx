@@ -122,7 +122,9 @@ function Table({titles,children}){return <div className="table" tabIndex="0" rol
 function Name({p}){return <div className="name"><b>{p.name||'Deleted player'}</b><code>{p.player||p.id}</code></div>}
 function Moderation({p,close,done,expire}){
  const el=useRef(null),[err,fail]=useState(''),[busy,set]=useState(false);
- useEffect(()=>{el.current.showModal()},[]);
+ useEffect(()=>{const opener=document.activeElement,dialog=el.current;dialog.showModal();
+   return ()=>{dialog.close();if(opener?.isConnected)opener.focus({preventScroll:true})};
+ },[]);
  const action=p.hidden?'Restore rankings':'Hide from rankings';
  return <dialog ref={el} onCancel={close} aria-labelledby="moderation-heading"><form onSubmit={async e=>{
   e.preventDefault();set(true);

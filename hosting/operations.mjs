@@ -115,6 +115,20 @@ async function gameplaySnapshot(args,query){
   const performance=await query('SELECT platform,build,target,COUNT(*) samples,ROUND(1000*SUM(frames)/SUM(elapsed_ms),1) fps,ROUND(100*SUM(late_frames)/SUM(frames),1) late FROM frame_samples WHERE '+where+' GROUP BY platform,build,target ORDER BY platform,build,target',values);
   return {from:range.first,to:range.last,asOf:now(),totals,previous,retention,performance,days,zones,builds:builds.map(b=>b.build)};
 }
+export async function playerHistory(id,cursor){
+  check(hex(id,16));
+  const after=cursor===undefined?null:typeof cursor==='string'&&/^(\d{1,12})\.([0-9a-f]{32})\.([0-9a-f]{64})$/i.exec(cursor);
+  check(cursor===undefined||after,422);
+  const boundary=after?` AND (e.occurred<? OR (e.occurred=? AND
+    (e.event_id>? OR (e.event_id=? AND SHA2(s.digest,256)>?))))`:'';
+  const args=after?[id,+after[1],+after[1],after[2],after[2],after[3]]:[id];
+  const rows=await query(`SELECT e.occurred,e.kind,e.level,e.zone,e.platform,e.build,e.event_id,
+    SHA2(s.digest,256) tie FROM gameplay_events e JOIN measurement_streams s ON s.digest=e.stream
+    WHERE s.player=?${boundary} ORDER BY e.occurred DESC,e.event_id,tie LIMIT 101`,args);
+  const last=rows[99];
+  return {history:rows.slice(0,100).map(({event_id,tie,...event})=>event),
+    nextHistory:rows.length>100?[last.occurred,last.event_id,last.tie].join('.'):null};
+}
 export async function playerDetail(id){
   check(hex(id,16));
   const [p]=await query(`SELECT p.id,COALESCE(r.username,p.name) name,p.created,p.lastSeen,p.rev,p.hidden,
@@ -122,9 +136,8 @@ export async function playerDetail(id){
     EXISTS(SELECT 1 FROM player_registration WHERE player_id=p.id) registered
     FROM players p LEFT JOIN player_registration r ON r.player_id=p.id WHERE p.id=?`,[id]);
   check(p,404);
-  const history=await query(`SELECT e.occurred,e.kind,e.level,e.zone,e.platform,e.build FROM gameplay_events e
-    JOIN measurement_streams s ON s.digest=e.stream WHERE s.player=? ORDER BY e.occurred DESC,e.event_id LIMIT 100`,[id]);
+  const timeline=await playerHistory(id);
   const moderation=await query('SELECT atTime,hidden,reason FROM moderation WHERE player=? ORDER BY seq DESC LIMIT 20',[id]);
   const support=await query('SELECT actor,reason,occurred FROM support_actions WHERE player=? ORDER BY seq DESC LIMIT 20',[id]);
-  return {player:p,history,moderation,support};
+  return {player:p,...timeline,moderation,support};
 }
