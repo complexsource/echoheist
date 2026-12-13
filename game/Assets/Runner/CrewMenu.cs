@@ -29,6 +29,7 @@ namespace EchoHeist
             if(Header("CREW",busy?"Connecting...":!OnlineAllowed?(banner!=""?banner:"Offline guest    /    Progress stays on this device."):clash?"Two saves found. Open Account to choose which progress to keep.":banner!=""?banner:
                 Ready?(IsLocal?"Local server":"Connected")+"    /    "+me.name+"    /    "+me.id:Joined?"Offline    /    Progress will sync when you reconnect":"Play offline or join a crew to back up your progress.",Page.Home))return;
             if(heat!=null){HeatPanel();return;}
+            if(FriendsEnabled && CanEnterEvents && Button(1000,60,330,84,"ARENA",true,32,6) && !busy){OpenArena();return;}
             Panel(88,222,322,666,Dim(Slate,.96f),28);
             for(int i=0;i<6;i++){
                 int y=246+i*104;
@@ -333,7 +334,7 @@ namespace EchoHeist
                     else if(row.status=="friend" && CanEnterEvents){
                         if(Button(942,y+14,162,71,"GHOST",false,27)&&!busy)Social("send",row.id);
                         if(Button(1112,y+14,160,71,"LIVE",true,28)&&!busy){
-                            heat=new Heat{id=row.id,level=filterVault};opponent=row.name;nextHeat=0;retries=0;return;
+                            QueueHeat(row.id,row.name,filterVault);return;
                         }
                     }
                     else if(Button(942,y+14,330,71,row.status=="invite"?"ACCEPT":"CHALLENGE",true,29)&&!busy)Social(row.status=="invite"?"accept":"send",row.id);

@@ -123,6 +123,7 @@ namespace EchoHeist
                 case Page.Home: Home();break;
                 case Page.Finale: Career();break;
                 case Page.Club: Club();break;
+                case Page.Arena: ArenaScreen();break;
                 case Page.Daily: case Page.Contracts: Contracts();break;
                 case Page.Controls: TouchSettings();break;
                 case Page.Sound: SoundSettings();break;
@@ -262,7 +263,7 @@ namespace EchoHeist
                     switch(i){
                         case 0:case 1:Master(i,!on);break;
                         case 2:profile.Mirror=!on;break;case 3:profile.Fixed=!on;break;
-                        case 4:profile.Assist=!on;if(game!=null){game.AutoJump=!guide && playingCup==null && !echoDrill && (Campaign || practice) && (game.Mode==0 || profile.Assist);if(game.AutoJump && game.Mode>0)eligible=false;}break;
+                        case 4:profile.Assist=!on;if(game!=null){game.AutoJump=!racing && !guide && playingCup==null && !echoDrill && (Campaign || practice) && (game.Mode==0 || profile.Assist);if(game.AutoJump && game.Mode>0)eligible=false;}break;
                         case 5:if(!profile.SetLarge(!on)){conflictUntil=Time.unscaledTime+2;Show(Page.Controls);return;}break;case 6:profile.Saver=!on;break;case 7:profile.Reduced=!on;break;
                     }
                     SavePrefs();art.Quiet=profile.Saver || profile.Reduced;

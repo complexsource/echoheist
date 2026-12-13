@@ -165,6 +165,20 @@ namespace EchoHeist
         }
         void Overlay()
         {
+            if(page==Page.Result && raceError!=null){
+                Panel(252,263,1168,415,Ink,36);
+                Mid(276,318,1120,82,"RACE INTERRUPTED",57,Ice);
+                Mid(276,417,1120,75,raceError,34,White);
+                if(Button(616,540,440,82,"HOME",true,33))Show(Page.Home);
+                return;
+            }
+            if(page==Page.Result && podium!=null){RaceOutcome(podium,false);return;}
+            if(page==Page.Result && verifying){
+                Panel(352,340,968,260,Ink,28);
+                Mid(366,378,940,88,"CHECKING BOTH RUNS",54,Gold);
+                Mid(366,476,940,62,"Waiting for the official result…",34,White);
+                return;
+            }
             bool pause=page==Page.Pause,replace=page==Page.Replace;
             if(receiptVisible){ScoreReceipt();return;}
             if(mapVisible){MapPanel();return;}
@@ -213,10 +227,10 @@ namespace EchoHeist
             Metric(384,"SCORE",(clear?RoundToInt(progress*game.Score):game.Score).ToString("N0"),Gold);
             Metric(693,"RUN TIME",game.Clock.ToString("F1")+"s",White);
             if(game.Map.Custom)Metric(1002,"DECKS",currentLayout.rows.Length.ToString(),Ice);
-            else if(racing)Metric(1002,"RIVAL",live==null?"…":live.theirs>0?(live.theirs*.001f).ToString("F1")+"s":live.peer+" / "+game.Gems.Length,Ice);
+            else if(racing)Metric(1002,"RIVAL",art.Rival==null?"…":art.Rival.Score+" PTS",Ice);
             else Metric(1002,"TARGET",Vault.Par[n-1]+"s",Ice);
             Mid(354,496,964,41,"Best chain  "+game.PeakChain+"/5       Hits  "+game.Hits+"       Stuns  "+game.Stuns+"       Cache  "+(game.Secret?"found":"hidden"),28,Grey);
-            string info=pause && racing?"The race clock keeps running. Restart switches to practice.":reward!=""?reward:pause?practice?"Your campaign save is safe.":!Campaign?"Returning home ends this attempt.":"Contract    /    "+HeistProfile.Brief[n-1]:
+            string info=pause && racing?"Clock runs during pause. Home or restart forfeits after GO.":reward!=""?reward:pause?practice?"Your campaign save is safe.":!Campaign?"Returning home ends this attempt.":"Contract    /    "+HeistProfile.Brief[n-1]:
                 !clear?HintsAfterLoss[game.DeathCause]:game.Weekly?"RELAY    /    "+profile.WeeklyPoints+" PTS":
                 Campaign && (profile.Contracts&(1<<(n-1)))==0?"Next goal    /    "+HeistProfile.Brief[n-1]:
                 game.Hits>0?"Escape without a hit for a clean star.":game.Clock>Vault.Par[n-1]?"Beat the target for a time star.":"ALL THREE STARS";
@@ -301,17 +315,24 @@ namespace EchoHeist
             if(game.Map.LinkDeck>=0){LinkMarker(game.Map.LinkA);LinkMarker(game.Map.LinkB);}
             var hudMatrix=GUI.matrix;
             GUI.matrix*=Matrix4x4.Translate(new Vector3(0,-extraY,0));
-            int seconds=CeilToInt(game.Daily?Max(0,game.Deadline-game.Clock):game.Clock);
+            int seconds=CeilToInt(racing?Clamp(240+goAt-Time.unscaledTime,0,240):game.Daily?Max(0,game.Deadline-game.Clock):game.Clock);
             if(shownSeconds!=seconds){shownSeconds=seconds;timeText=seconds+"s";}
             displayPoints=profile.Reduced || profile.Saver?game.Score:MoveTowards(displayPoints,game.Score,Time.unscaledDeltaTime*Max(980,Abs(game.Score-displayPoints)*11));
             int total=RoundToInt(displayPoints);
             if(shownPoints!=total){shownPoints=total;scoreText=total.ToString("N0");}
             if(shownCount!=game.Count){shownCount=game.Count;countText=game.Count+"/"+game.Gems.Length;}
-            float w=practice?271:activity<3.6f?421:86;
+            float w=racing?435:practice?271:activity<3.6f?421:86;
             GUI.matrix*=Matrix4x4.Translate(new Vector3(-extraX,0,0));
             Box(24,18,w,69,shade,22);
-            Mid(25,15,84,69,levelId,40,Ice);
-            if(w>90)Text(121,16,321,69,vaultName,35,White);
+            if(racing && art.Rival!=null){
+                Mid(29,15,196,69,Alias(opponent,11),29,Mint);
+                Mark(13,242,51,16,Mint);
+                Mid(257,15,68,69,art.Rival.Count.ToString(),31,White);
+                Mid(320,15,131,69,art.Rival.Score.ToString("N0"),34,Mint);
+            }else{
+                Mid(25,15,84,69,levelId,40,Ice);
+                if(w>90)Text(121,16,321,69,vaultName,35,White);
+            }
             GUI.matrix=hudMatrix*Matrix4x4.Translate(new Vector3(0,-extraY,0));
             Box(490,18,330,69,shade,22);Mark(13,525,51,22+(profile.Reduced?0:game.Pop*19),Gold);
             Box(516,80,274,5,Line,3);if(game.Count>0)Box(516,80,274f*game.Count/game.Gems.Length,5,game.All?Mint:Gold,3);
@@ -326,7 +347,7 @@ namespace EchoHeist
                     Icon(8,x,51,13,c);
                 }
             }
-            Mid(941,15,112,69,timeText,35,game.Daily?seconds<=10?RGB(0xff7989):Gold:Ice);
+            Mid(941,15,112,69,timeText,35,game.Daily || racing?seconds<=10?RGB(0xff7989):Gold:Ice);
             float sx=1073;
             if(game.Ascending){
                 Box(sx,18,257,69,shade,19);
@@ -341,10 +362,6 @@ namespace EchoHeist
             if(!game.Ascending && game.Map.LinkDeck>=0){
                 Box(sx,18,130,69,shade,19);
                 Mid(sx,15,130,69,game.Linked?"LINKED":game.Map.NeedsLink?"LINK 0/1":"BRIDGE",29,game.Linked?Ice:Lilac);
-            }
-            if(racing && live!=null && Time.unscaledTime>=goAt){
-                Box(sx,18,248,69,shade,19);
-                Mid(sx,15,248,69,live.theirs>0?"RIVAL FINISHED":"RIVAL  "+live.peer+" / "+game.Gems.Length,28,Lilac);
             }
             if(!game.Ascending && game.Level==10){
                 Color c=game.Phase==2?RGB(0xff7583):game.Phase==1?Gold:Ice;

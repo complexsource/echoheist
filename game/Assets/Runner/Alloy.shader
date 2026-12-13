@@ -47,7 +47,7 @@ Shader "Runner/Alloy"
     c=lerp(c,paint,v.info.x);
     if(_Ghost>.5)c=lerp(c,_Copy.rgb*half3(.7,.45,.94)+half3(.4,.46,.45)*(d*.58+rim*1.9+v.info.x)+.09*sin(v.info.y*1.15)+rim*_Copy.rgb*.14,_Ghost);
     c+=_Flash*.58;
-    return fixed4(c,1-.22*_Ghost-.37*_Rival);
+    return fixed4(c,1-.22*_Ghost-.09*_Rival);
    }
    ENDCG
   }

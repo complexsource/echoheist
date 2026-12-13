@@ -274,7 +274,7 @@ namespace EchoHeist
             props.SetColor("_Suit",enemy?Color.clear:RunnerMesh.RGB(suitColors[Suit]));
             float size=enemy?(variant==4?1.29f:1.02f):displayScale;
             var turn=enemy?Quaternion.identity:Quaternion.Euler(0,Lerp((1-Sin(Abs(turnFace)*PI*.5f))*sideView*90,-90*sideView,attachAmount)+previewAngle,0);
-            Draw(enemy?hunter:courier,Matrix4x4.TRS(new Vector3(x,-y,ghost?-130:enemy?-210:-320),
+            Draw(enemy?hunter:courier,Matrix4x4.TRS(new Vector3(x,-y,ghost?(rival?-265:-130):enemy?-210:-320),
                 turn,new Vector3(sideView*size,size,size)),ghost?projection:metal,props);
         }
 

@@ -16,7 +16,7 @@ namespace EchoHeist
         RunnerArt art;
         RunnerGame game;
         HeistProfile profile;
-        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club, Sound, Age, Google, Welcome, Registration, DataSettings, Inbox, WalletShop, Tournaments }
+        enum Page { Home, Levels, Play, Pause, Result, Settings, Training, Records, Medals, Daily, Replace, Collection, Contracts, Controls, Finale, Club, Sound, Age, Google, Welcome, Registration, DataSettings, Inbox, WalletShop, Tournaments, Arena }
         const string AgeKey="echo.device.age-band.1";
         enum AgeBand { Unknown, Under13, Teen, Adult }
         AgeBand ageBand;
@@ -199,6 +199,7 @@ namespace EchoHeist
                         game.Y+h*.5f+(view.yMin+extraY-102)*h/view.height-125);
             if(profile.Shake && !profile.Reduced && !profile.Saver && alert>0 && dt>0 && !snap)
                 cx+=Sin(alert*92)*Min(3,alert*8);
+            FrameBoth(ref cx,ref cy,ref w,ref h,dt);
             lens=new Rect(cx-w*.5f,cy-h*.5f,w,h);
             cam.orthographicSize=h*.5f;
             cam.transform.position=new Vector3(cx,-cy,-2000);
@@ -278,6 +279,7 @@ namespace EchoHeist
         void StartRun(int level,bool resume=false,bool timed=false,int relay=-1,bool training=false,bool watch=false,VaultLayout fieldLayout=null,Cup cup=null,bool liveRace=false)
         {
             if(!liveRace && heat!=null)LeaveHeat();
+            podium=null;raceError=null;
             echoDrill=demonstrating=false;currentLayout=fieldLayout;playingCup=cup;guide=watch;
             practice=training || watch;
             newMission=false;
@@ -362,8 +364,7 @@ namespace EchoHeist
             }
             if(racing && heat!=null){
                 earned=0;faster=false;
-                if(game.Won && eligible && frames>0){heat.tape=HeistRules.Encode(tape,frames);nextHeat=0;reward="VERIFYING FINISH…";}
-                else{LeaveHeat();reward="RACE ENDED    /    NO RECORD SAVED";}
+                verifying=true;nextHeat=0;reward="VERIFYING RESULT…";
                 Show(Page.Result);return;
             }
             if(practice){earned=0;faster=false;reward=guide?"GUIDE COMPLETE    /    TRY THIS ROUTE IN PRACTICE":"PRACTICE COMPLETE    /    NO RECORDS SAVED";Show(Page.Result);return;}
@@ -475,6 +476,7 @@ namespace EchoHeist
             if(Input.GetKeyDown(KeyCode.P) || Input.GetKeyDown(KeyCode.Escape)){
                 if(hintVisible || mapVisible || receiptVisible){hintVisible=mapVisible=receiptVisible=false;ReleaseMiniature();return;}
                 if(page==Page.Pause)Show(Page.Play);else if(page==Page.Play)Suspend();else if(page==Page.Settings || page==Page.Training)Show(back);
+                else if(page==Page.Arena){if(inspectRace!=null)inspectRace=null;else Show(Page.Club);}
                 else if(page==Page.WalletShop || page==Page.Tournaments)Show(Page.Inbox);else if(page==Page.DataSettings)Show(dataReturn);else if(page==Page.Controls || page==Page.Sound)Show(Page.Settings);else Show(Page.Home);
             }
             UpdateMiniature();
@@ -527,8 +529,10 @@ namespace EchoHeist
                     AdvancePlayer(input);
                     if(game.Playing){
                         if(frames<tape.Length)tape[frames++]=input;else eligible=false;
-                        if(raceFrame<raceSize)HeistRules.Apply(art.Rival,race[raceFrame++]);
-                        else art.Rival=null;
+                        if(!racing){
+                            if(raceFrame<raceSize)HeistRules.Apply(art.Rival,race[raceFrame++]);
+                            else art.Rival=null;
+                        }
                     }
                     pending=0;
                 }
@@ -542,6 +546,7 @@ namespace EchoHeist
                 else if(game.Playing && Campaign && game.Clock!=lastSaveClock && Time.unscaledTime-saved>6 &&
                     (game.Ground>=0 && Abs(game.Vx)<1 || Time.unscaledTime-saved>12))Store();
             }
+            AdvancePeer();
             Follow(dt);
             art.Render(game,page==Page.Result && game.Won?Time.unscaledDeltaTime:dt);
         }

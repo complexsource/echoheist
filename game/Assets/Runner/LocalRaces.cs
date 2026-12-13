@@ -288,7 +288,7 @@ namespace EchoHeist
         }
         IEnumerator Request(string path,string method,string body,Action<string,int> done,Action<long> fail){
             using(var req=new UnityWebRequest(origin+"/api/"+path,method)){
-                req.downloadHandler=new DownloadHandlerBuffer();req.timeout=12;req.redirectLimit=0;
+                req.downloadHandler=new DownloadHandlerBuffer();req.timeout=path==ArenaPath?4:12;req.redirectLimit=0;
                 if(body!=null){
                     req.uploadHandler=new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
                     req.SetRequestHeader("Content-Type","application/json");
