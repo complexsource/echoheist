@@ -62,7 +62,7 @@ namespace EchoHeist {
             var t=cups.events[index];long at=UtcSeconds();
             Panel(90,237,864,510,Slate,25);Panel(975,237,603,510,Slate,25);
             Text(135,268,768,84,t.title,48,White);
-            Text(135,361,768,67,Vault.Names[t.level-1]+"    /    "+new[]{"Relaxed","Normal","Expert"}[t.mode],34,Mint);
+            Text(135,361,768,67,Vault.Names[t.level-1]+"    /    "+Nav(HeistProfile.Modes[t.mode]),34,Mint);
             Text(135,445,768,58,"Winner earns "+t.coins+" event coins",30,Gold);
             Text(135,510,768,62,"Ends "+DateTimeOffset.FromUnixTimeSeconds(t.ends).UtcDateTime.ToString("dd MMM, HH:mm")+" UTC",28,Grey);
             bool open=t.status=="open" && at>=t.starts && at<t.ends;
@@ -70,7 +70,7 @@ namespace EchoHeist {
             if(open && !t.joined && Button(137,617,737,78,"JOIN TOURNAMENT",true,32))CupCommand("enter");
             if(open && t.joined && Button(137,617,737,78,t.layout!=null?"START FIELD TRIAL":"OPEN CAMPAIGN VAULTS",true,32)){
                 if(t.layout!=null){if(pendingTrial!=null){cupMessage="A previous result is awaiting delivery.";return;}StartRun(t.level,training:true,fieldLayout:t.layout,cup:t);}
-                else {Show(Page.Levels);focusVault=Mathf.Min(t.level-1,profile.Unlocked-1);}return;
+                else {Show(Page.Levels);FocusRoute(Mathf.Min(t.level-1,profile.Unlocked-1));}return;
             }
             if(!open && t.version==HeistRules.Version)Text(137,617,737,78,t.status=="final"?"FINAL RESULTS":t.status=="cancelled"?"CANCELLED":at<t.starts?"OPENS SOON":"ENTRY CLOSED",34,Lilac);
             Text(1010,263,520,72,"STANDINGS",38,Mint);

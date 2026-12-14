@@ -345,7 +345,7 @@ if(args.Length==0){
         Check((mode==0 || mode==2) && !exercised[mode,level-1],"Duplicate alternate route");
         exercised[mode,level-1]=true;routes++;
         Replay(level,parts[2],mode);
-        Check(g.Lives==(mode==2?1:-1) && career.Times[10*mode+level-1]>0,"Alternate difficulty record");
+        Check(g.Lives==(mode==2?1:5) && career.Times[10*mode+level-1]>0,"Alternate difficulty record");
     }
     Check(routes==20,"Missing difficulty routes");
     for(int day=20;day<30;day++)Replay(HeistRules.DailyVault(day),guides[day%10],1,day);
@@ -572,7 +572,7 @@ if(args.Length==0){
     long allocated=0;
     var timer=System.Diagnostics.Stopwatch.StartNew();
     for(int level=1;level<=10;level++){
-        g=new RunnerGame(level,0);
+        g=new RunnerGame(level,0){Lives=-1}; // Endurance run uses the explicit Practice override.
         long before=GC.GetAllocatedBytesForCurrentThread();
         for(int frame=0;frame<18000;frame++){
             float x=random.Next(-1,2),y=random.Next(-1,2);
@@ -639,6 +639,18 @@ if(args.Length==0){
 // The continue belongs to one saved attempt. A training copy is always unranked.
 if(args.Length==0){
     for(int n=1;n<=10;n++){
+        var easy=new RunnerGame(n,0);
+        Check(easy.Lives==5 && easy.AutoJump,"Easy starts with five lives and gap assistance");
+        for(int k=1;k<=5;k++){
+            easy.Ground=-1;easy.Y=easy.Map.Bottom+300;easy.Respawn=easy.Invincible=0;easy.Playing=true;
+            easy.Tick(0,0,false,false,false,false);
+            Check(easy.Lives==5-k && easy.Failed==(k==5) && !easy.CanContinue,"Easy failure threshold");
+        }
+        foreach(int hits in new[]{0,2,5,9}){
+            var saved=new RunnerGame(n,0){Lives=-1,Hits=hits,Score=730};
+            saved.Upgrade();saved.Upgrade();
+            Check(saved.Lives==Math.Max(1,5-hits) && saved.Score==730,"Upgrade old Easy save once");
+        }
         g=new RunnerGame(n);
         g.Count=1; g.Gems[0].Taken=true; g.Score=600;
         for(int k=0;k<3;k++){

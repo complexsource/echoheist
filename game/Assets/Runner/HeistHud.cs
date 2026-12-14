@@ -48,7 +48,7 @@ namespace EchoHeist
         void Mid(float x,float y,float w,float h,string s,int size,Color c)=>Text(x,y,w,h,s,size,c,true);
         void Stars(float x,float y,int count,float d)
         {
-            for(int i=0;i<3;i++) GUI.DrawTexture(new Rect(x+(i-1)*d*1.3f-d*.5f,y-d*.5f,d,d),star,ScaleMode.StretchToFill,true,0,i<count?Gold:Line,0,0);
+            for(int i=0;i<3;i++) GUI.DrawTexture(new Rect(x+(i-1)*d*1.3f-d*.5f,y-d*.5f,d,d),star,ScaleMode.StretchToFill,true,0,i<count?Gold:RGB(0x6381a2),0,0);
         }
         bool Hit(float x,float y,float w,float h,bool quiet=false)
         {
@@ -210,58 +210,124 @@ namespace EchoHeist
             Text(88,147,1496,48,Nav(info),30,Grey,false,true);
             if(Button(1355,51,229,84,"BACK")){Show(destination);return true;}return false;
         }
+        const int RouteTop=297;
+        static float NodeX(int i)=>i%2==0?157:196;
+        float NodeY(int i)=>RouteTop+(VisibleVaultRows-1-i)*VaultRowStep+vaultScroll;
+        void RouteList(){
+            var list=DistrictList;
+            Panel(list.x,list.y,list.width,list.height,RGB(0x10233d),24);
+            bool animated=!profile.Reduced && !profile.Saver;
+            float pulse=animated?.5f-.5f*Cos(Time.unscaledTime*3.4f):0;
+            int count=Vault.Names.Length,goal=profile.Pursuit-1;
+            // Rotate in canvas coordinates. IMGUI clips rotated rectangles in the
+            // wrong space inside a scrolling group, so clip the endpoints first.
+            list.y+=21;list.height-=42;
+            for(int i=0;i<count-1;i++){
+                float y=NodeY(i),x=NodeX(i),dx=NodeX(i+1)-x;
+                float first=Clamp01((y-list.yMax)/VaultRowStep),last=Clamp01((y-list.y)/VaultRowStep);
+                if(first>=last)continue;
+                bool charged=profile.Stars[i]>0;
+                float mid=(first+last)*.5f,span=(last-first)*Sqrt(dx*dx+VaultRowStep*VaultRowStep);
+                Bar(x+dx*mid,y-VaultRowStep*mid,charged?8:6,span,Atan2(dx,VaultRowStep)*Rad2Deg,charged?Mint:RGB(0x486688));
+                if(animated && (charged || i==goal || browsingPractice)){
+                    float u=Repeat(Time.unscaledTime*.72f-i*.19f,1);
+                    if(u<first || u>last)continue;
+                    float px=x+u*dx,py=y-u*VaultRowStep;
+                    Dot(px,py,11,Dim(Ice,.19f));Dot(px,py,5,charged?White:Ice);
+                }
+            }
+            GUI.BeginGroup(list);
+            for(int i=0;i<count;i++){
+                float cy=NodeY(i)-list.y,y=cy-VaultRowHeight*.5f;
+                if(y<=-VaultRowHeight || y>=list.height)continue;
+                bool selected=i==focusVault,open=browsingPractice || i<profile.Unlocked;
+                int stars=profile.Stars[i];
+                Color hue=selected?Gold:stars>0?Mint:open?Ice:Grey;
+                float x=NodeX(i)-list.x;
+                if(selected)Dot(x,cy,44+6*pulse,Dim(hue,.17f-pulse*.09f));
+                Dot(x,cy,39,Ink);Dot(x,cy,36,open || selected?hue:Line);
+                if(!selected)Dot(x,cy,32,Ink);
+                Mid(x-33,cy-32,66,61,(i+1).ToString("00"),37,selected?Ink:hue);
+                const int card=164,right=623;
+                Box(x+39,cy-2,card-x-39,4,selected?hue:Line);
+                Box(card,y,right-card,VaultRowHeight,selected?Color.Lerp(Gold,RGB(0xffeba5),pulse*.55f):open?Line:RGB(0x203957),18);
+                Panel(card+3,y+3,right-card-6,VaultRowHeight-6,selected?RGB(0x243d56):open?RGB(0x132945):Ink,16);
+                int room=open?282:340;
+                Text(card+21,y+9,room,47,Vault.Names[i].ToUpperInvariant(),34,open || selected?White:Grey);
+                string state=!open?Vault.Par[i]+"s "+Nav("TARGET"):Nav(stars>0?"CLEARED":i==goal?"CURRENT VAULT":"AVAILABLE");
+                Mark(!open?20:stars>0?11:i==goal?29:3,card+35,y+78,14,hue);
+                Text(card+58,y+58,room-32,40,state,25,hue);
+                if(open)Stars(right-83,cy,stars,35);
+                else Mark(12,right-50,cy,23,selected?Gold:Grey);
+                if(list.Contains(tap) && Hit(list.x+6,list.y+y,right-6,VaultRowHeight))focusVault=i;
+            }
+            GUI.EndGroup();
+            float thumb=list.height*VisibleVaultRows/count;
+            Box(list.xMax-19,list.y,7,list.height,Line,4);
+            Box(list.xMax-19,list.yMax-thumb-(list.height-thumb)*vaultScroll/VaultScrollLimit,7,thumb,Ice,4);
+        }
+        void RouteMetric(int x,int symbol,Color tint,string value){
+            Mark(symbol,x+20,562,19,tint);
+            Text(x+50,537,180,49,value,29,White);
+        }
         void Levels()
         {
             if(mapVisible){MapPanel();return;}
-            if(Header(browsingPractice?"PRACTICE":"VAULT NETWORK",browsingPractice?"Try any vault with unlimited lives or take over a route guide. Your save stays safe.":"Earn stars for escaping, beating the target and taking no damage. Contracts pay 50 credits.",Page.Home,1014))return;
-            if(Button(1014,51,317,84,browsingPractice?"CAMPAIGN":"PRACTICE",browsingPractice,33)){
-                browsingPractice=!browsingPractice;focusVault=Min(focusVault,profile.Unlocked-1);
+            if(Header(browsingPractice?"PRACTICE":"VAULT NETWORK",browsingPractice?"Try any vault with unlimited lives or take over a route guide. Your save stays safe.":"Earn stars for escaping, beating the target and taking no damage. Contracts pay 50 credits.",Page.Home,810))return;
+            GUI.DrawTexture(new Rect(838,71,42,42),star,ScaleMode.StretchToFill,true,0,Gold,0,0);
+            Text(891,58,111,65,profile.Total+" / 30",34,White);
+            if(Button(1014,51,317,84,browsingPractice?"CAMPAIGN":"PRACTICE",browsingPractice,33,browsingPractice?4:19)){
+                browsingPractice=!browsingPractice;
+                FocusRoute(browsingPractice?focusVault:Min(focusVault,profile.Unlocked-1));
             }
+            RouteList();
             int n=focusVault,id=profile.Mode*10+n;
-            Panel(DistrictList.x,DistrictList.y,DistrictList.width,DistrictList.height,Slate,24);
-            var list=DistrictList;
-            list.y+=14;list.height-=28;
-            GUI.BeginGroup(list);
-            float rowTop=(list.height-VaultRowHeight-(VisibleVaultRows-1)*VaultRowStep)*.5f;
-            for(int i=0;i<Vault.Names.Length;i++){
-                float y=rowTop+(VisibleVaultRows-1-i)*VaultRowStep+vaultScroll;
-                if(y<=-VaultRowHeight || y>=list.height)continue;
-                bool selected=i==n,open=browsingPractice || i<profile.Unlocked;
-                Color hue=profile.Stars[i]>0?Mint:open?Gold:Grey;
-                Box(47,y-10,5,VaultRowStep,Line);Dot(49,y+VaultRowHeight/2,selected?16:11,hue);
-                Panel(82,y,551,VaultRowHeight,selected?RGB(0x30465a):Ink,17);
-                Text(103,y,69,VaultRowHeight,(i+1).ToString("00"),40,hue);
-                Text(182,y+8,420,48,Vault.Names[i].ToUpperInvariant(),33,White);
-                string state=profile.Stars[i]>0?profile.Stars[i]+" / 3 STARS":i==profile.Pursuit-1?"CURRENT VAULT":open?"AVAILABLE":"LOCKED";
-                Text(182,y+58,420,37,state,24,hue);
-                if(list.Contains(tap) && Hit(list.x+82,list.y+y,551,VaultRowHeight)){focusVault=i;n=i;id=profile.Mode*10+n;}
-            }
-            GUI.EndGroup();
-            float thumb=list.height*VisibleVaultRows/Vault.Names.Length;
-            Box(list.xMax-14,list.yMax-thumb-(list.height-thumb)*vaultScroll/VaultScrollLimit,5,thumb,Line,3);
             var preview=PreviewVault(n);
-            Panel(766,212,818,537,Slate,24);
-            ShowMiniature(new Rect(783,226,784,169),preview,1);
-            Box(783,341,784,54,Dim(Ink,.82f));
-            Text(806,341,745,54,Vault.Names[n].ToUpperInvariant(),37,White);
-            bool playable=browsingPractice || n<profile.Unlocked;
-            Text(807,409,734,56,HeistProfile.Brief[n],34,White);
-            Text(807,470,735,48,preview.Gems.Length+" crystals    /    "+Vault.Par[n]+"s target    /    "+profile.Best[id]+" best pts",29,Ice,false,true);
-            Text(807,517,735,48,(n<3?"Introductory":n<7?"Advanced":"Expert route")+"    /    "+profile.Credits+" credits    /    "+((profile.Contracts&(1<<n))!=0?"Contract cleared":"+50 contract"),27,Gold,false,true);
-            if(Button(790,593,204,99,"MAP",false,34,4)){OpenAtlas(preview);return;}
+            bool playable=browsingPractice || n<profile.Unlocked,paid=(profile.Contracts&(1<<n))!=0;
+            Panel(766,212,818,554,Slate,24);
+            Text(797,220,337,58,Vault.Names[n].ToUpperInvariant(),41,White);
+            Mid(1146,224,185,51,Nav(n<3?"INTRODUCTORY":n<7?"ADVANCED":"EXPERT"),26,n<3?Mint:n<7?Ice:Lilac);
+            Box(1337,235,2,30,Line);
+            Mark(13,1363,250,18,Gold);
+            Text(1391,222,166,54,profile.Credits.ToString("N0")+" CR",29,Gold);
+            Box(787,282,776,248,Line,6);
+            ShowMiniature(ClipWindow,preview,1);
+            // The preview and its expand affordance open the same real guide.
+            // Locked vaults can be inspected on the map but never entered here.
+            Box(1487,295,62,55,Dim(Ink,.91f),12);
+            for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
+                Box(1512+i*11,321+j*14,12,4,White,1);
+                Box(1516+i*15,317+j*10,4,12,White,1);
+            }
+            bool expand=Hit(ClipWindow.x,ClipWindow.y,ClipWindow.width,ClipWindow.height);
+            RouteMetric(803,13,Gold,preview.Gems.Length+" "+Nav("CRYSTALS"));
+            RouteMetric(1051,20,Ice,Vault.Par[n]+"s "+Nav("TARGET"));
+            RouteMetric(1300,6,Mint,Nav("BEST")+"  "+(profile.Best[id]>0?profile.Best[id].ToString("N0"):"—"));
+            Box(1031,548,2,28,Line);Box(1280,548,2,28,Line);
+            Mark(paid?11:26,822,606,17,paid?Mint:Gold);
+            Text(853,582,565,47,HeistProfile.Brief[n],31,White);
+            Mid(1421,583,132,45,paid?Nav("CLEARED"):"+50 CR",27,paid?Mint:Gold);
+            if(Button(790,642,204,99,"MAP",false,34,4) || expand && !playable){OpenAtlas(preview);return;}
             if(playable){
-                if(Button(1009,593,225,99,"GUIDE",false,34,3)){pace=1;StartRun(n+1,watch:true);return;}
-                if(Button(1249,593,310,99,(browsingPractice?Nav("TRY"):Nav("PLAY"))+" "+(n+1).ToString("00"),true,40)){
+                if(Button(1009,642,225,99,"GUIDE",false,34,3) || expand){pace=1;StartRun(n+1,watch:true);return;}
+                if(Button(1249,642,310,99,"PLAY",true,40,3)){
                     if(browsingPractice)StartRun(n+1,training:true);else Select(n+1);return;
                 }
-            }else Mid(1005,592,546,99,"Clear vault "+n+" to unlock",31,Grey);
-            Modes(774);
+            }else{
+                Mark(12,1060,691,22,Grey);
+                Text(1101,644,448,95,"Clear vault "+n+" to unlock",32,Grey);
+            }
+            Modes(792);
         }
         void Modes(int y)
         {
             for(int i=0;i<3;i++){
-                string t=Nav(HeistProfile.Modes[i])+"    /    "+Nav(page==Page.Levels && browsingPractice || i==0?"UNLIMITED":i==1?"3 LIVES":"1 LIFE");
-                if(Button(88+i*506,y,484,86,t,profile.Mode==i,34)){profile.Mode=i;SavePrefs();}
+                string t=Nav(HeistProfile.Modes[i]);
+                if(page!=Page.Levels || !browsingPractice){
+                    int lives=RunnerGame.StartingLives(i);
+                    t+="    /    "+Nav(lives==1?"1 LIFE":lives+" LIVES");
+                }
+                if(Button(88+i*506,y,484,86,t,profile.Mode==i,34,15)){profile.Mode=i;SavePrefs();}
             }
         }
         void Settings()

@@ -22,7 +22,7 @@ export function AnalyticsFilters({filters,change,vaults}){
  const [feedback,tell]=useState('');
  function save(){try{localStorage.setItem(key,JSON.stringify(filters));setSaved(filters);tell('Report filters saved on this browser.')}catch{tell('Browser storage is unavailable.')}}
  const field=(k,v)=>change({...filters,[k]:v});
- const inputs=[['platform','Platform',[['ios','iOS app'],['android','Android app'],['web','Browser'],['desktop','Desktop']]],['level','Vault',vaults.map((v,i)=>[i+1,v])],['mode','Difficulty',[[0,'Relaxed'],[1,'Normal'],[2,'Expert']]]];
+ const inputs=[['platform','Platform',[['ios','iOS app'],['android','Android app'],['web','Browser'],['desktop','Desktop']]],['level','Vault',vaults.map((v,i)=>[i+1,v])],['mode','Difficulty',[[0,'Easy'],[1,'Normal'],[2,'Expert']]]];
  return <section className="panel report-controls"><form onSubmit={e=>{e.preventDefault();change({...filters,from:e.target.start.value,to:e.target.end.value,build:e.target.build.value})}}>
  <label>From (UTC)<input key={filters.from} name="start" type="date" defaultValue={filters.from} max={filters.to||new Date().toISOString().slice(0,10)}/></label>
  <label>Through (UTC)<input key={filters.to} name="end" type="date" defaultValue={filters.to} min={filters.from} max={new Date().toISOString().slice(0,10)}/></label>

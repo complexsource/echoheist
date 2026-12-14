@@ -218,7 +218,7 @@ namespace EchoHeist
             if(pause && !game.Daily && !game.Weekly && Button(1098,80,218,74,"MAP",false,32,4)){OpenAtlas(game);return;}
             if(clear && !game.Map.Custom && !racing && Button(1098,80,218,74,"RECEIPT",false,30,6)){receiptVisible=true;return;}
             string mode=replace?"NEW RUN":guide?"ROUTE GUIDE":racing?"LIVE RACE":practice?"PRACTICE":game.Weekly?"WEEKLY RELAY":game.Daily?"DAILY HEIST":HeistProfile.Modes[game.Mode];
-            string heading=mode+"    /    "+(!replace && game.Map.Custom?"FIELD COURSE":Vault.Names[n-1].ToUpperInvariant());
+            string heading=Nav(mode)+"    /    "+(!replace && game.Map.Custom?"FIELD COURSE":Vault.Names[n-1].ToUpperInvariant());
             int headerY=topY+60,headingSize=FitLabel(display,heading,31,428);
             float labelWidth=Min(428,LabelWidth(heading,headingSize));
             Mark(replace?27:pause?14:clear?11:27,Width/2-labelWidth/2-9,headerY,22,accent);
@@ -362,10 +362,15 @@ namespace EchoHeist
             Mid(550,15,98,69,countText,36,White);
             Box(665,35,2,34,Line);Mid(671,15,144,69,scoreText,39,Gold);
             Box(832,18,229,69,shade,22);
-            if(game.Lives<0 || game.Mode==0)Mid(837,15,101,69,"FREE",31,White);
+            if(game.Lives<0)Mid(837,15,101,69,"FREE",31,White);
+            else if(game.Mode==0){
+                Icon(8,864,51,19,RGB(0xff7989));
+                Mid(883,15,53,69,"×"+game.Lives,32,White);
+            }
             else {
-                for(int i=0;i<3;i++){
-                    float x=864+i*28;
+                int slots=RunnerGame.StartingLives(game.Mode);
+                for(int i=0;i<slots;i++){
+                    float x=892+(i-(slots-1)*.5f)*28;
                     Color c=i<game.Lives?RGB(0xff7989):Line;
                     Icon(8,x,51,13,c);
                 }

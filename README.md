@@ -29,15 +29,17 @@ In Neon Junction, step on the left violet pad, dash right past the patrol, stop 
 
 The stick keeps the current axis through a slight diagonal. Look for cyan lights on the ladder rails before moving vertically. Dash and Echo remember a press during the final 125 milliseconds of recharge. Jump takes priority if you swipe toward a ladder and tap Jump together.
 
+Open **Vaults** and drag the numbered path up or down to see all ten stops. You can also use the mouse wheel or arrow keys. Gold stars show your best campaign rating for each vault. Tap a stop to see its contract, target time and best score on the selected difficulty. **Play** starts that vault. **Map** opens the entire route. Zoom in and drag to inspect a section, then use **Full Route** to reset the view.
+
 Choose **Vaults → Practice** to try any of the ten vaults with unlimited lives. Difficulty still changes patrol speed and jump assistance. Practice keeps campaign saves, badges, stars, personal records and leaderboard scores untouched.
 
-Choose **Guide** on a vault to watch a three-star route. Tap the speed to cycle through half, normal, double and quadruple speed. Choose **Take Control** to play from the current position on Normal with unlimited lives. A guide uses the actual simulation with recorded inputs. It never grants rewards. The five remaining caches require detours from these routes.
+Tap an available vault's preview or choose **Guide** to watch a full-screen three-star route. The back arrow returns to the selected vault. Tap the speed to cycle through half, normal, double and quadruple speed. Choose **Take Control** to play from the current position on Normal with unlimited lives. A guide uses the actual simulation with recorded inputs. It never grants rewards. The five remaining caches require detours from these routes.
 
 A gold Sentinel scans a single platform in Frozen Circuit, Reactor Depths and Chrono Core. Dash across its beam or send your Echo through it for 350 points. Staying inside for 0.48 seconds loses the stealth bonus and costs no life. The Warden gains speed at seven and fourteen crystals.
 
 Ordinary drops onto a deck are safe. Missing the floor, contact with an active trap or touching an unstunned patrol costs a life and up to 100 points. Nonfatal hits return you to the last safe spot with two seconds of protection. Chain pickups within 2.25 seconds for increasing rewards. Each patrol pays one stun bonus per run.
 
-Normal has three lives. Relaxed provides unlimited retries, slower opponents and assisted gap jumps. Expert gives you one life. Settings include optional jump assistance, mirrored actions, larger buttons, a fixed joystick, a 30 fps battery mode, effects, haptics where supported and suit colors unlocked with stars. Daily runs use Normal rules with a time limit and no assisted jumps.
+Easy has five lives, slower opponents and assisted gap jumps. Normal has three lives. Expert gives you one life. Settings include optional jump assistance, mirrored actions, larger buttons, a fixed joystick, a 30 fps battery mode, effects, haptics where supported and suit colors unlocked with stars. Daily runs use Normal rules with a time limit and no assisted jumps.
 
 The campaign, personal top five per difficulty, achievements, daily best and settings live on the current device in the app or browser profile. Clearing site data removes web progress. A daily run leaves the campaign slot intact. The public game works without an account. No scores, saves or recordings are sent to an external service.
 

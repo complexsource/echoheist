@@ -7,7 +7,7 @@ namespace EchoHeist
     public sealed partial class RunnerView
     {
         static readonly string[] Panels={"EVENTS","RANKS","FRIENDS","RACES","OUTFITS","ACCOUNT"};
-        static readonly string[] Difficulties={"RELAXED","NORMAL","EXPERT"};
+        static readonly string[] Difficulties=HeistProfile.Modes;
         static readonly string[] Contests={"VAULT","DAILY","WEEKLY"};
         static readonly int[] Emblems={13,18,5,8,9,6};
         void OpenClub(int tab=0){

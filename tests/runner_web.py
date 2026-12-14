@@ -172,6 +172,15 @@ with sync_playwright() as p:
         tap(1241,137,4)
         tap(770,640,2,750);expect("s.level===2");capture("unlocked")
         tap(1596,49,3);tap(1139,743,0);tap(1045,90,14);tap(1015,292,7);capture("ranking")
+        if "--spacing" in sys.argv:
+            from PIL import Image
+            tap(1450,98,0);tap(216,734,1,720);capture("earned-stars")
+            pic=Image.open(out/"earned-stars.png").convert("RGB")
+            # At least the extraction star must light up on the completed vault.
+            region=pic.crop(tuple(round(v) for v in (*coords(565,658),*coords(604,704))))
+            colors=region.getcolors(maxcolors=region.width*region.height)
+            assert any(r>210 and g>145 and b<128 for _,(r,g,b) in colors),"Missing gold rating"
+            tap(1450,98,0);tap(1045,90,14);tap(1015,292,7)
         if "--hub" in sys.argv:
             tap(1450,98,0,1800)
             myself=page.request.get(url+'api/me',headers=crew_auth).json()
@@ -394,7 +403,67 @@ with sync_playwright() as p:
         steps=min(6,max(0,index-2))
         for _ in range(steps):page.keyboard.down("ArrowUp");page.wait_for_timeout(100);page.keyboard.up("ArrowUp");page.wait_for_timeout(65)
         page.wait_for_timeout(730)
-        tap(430,672-index*128+steps*128,1)
+        tap(430,681-index*128+steps*128,1)
+
+    def check_vault_rows():
+        from io import BytesIO
+        from PIL import Image
+        pic=Image.open(BytesIO(page.screenshot(scale="css"))).convert("RGB")
+        # The name and state need their own space. Exclude node halos and card rims.
+        for row in range(4):
+            y=297+row*128
+            for lo,hi,has_label in [(-63,-60,False),(-46,-3,True),(5,42,True),(60,63,False)]:
+                region=pic.crop(tuple(round(v) for v in (*coords(289,y+lo),*coords(529,y+hi))))
+                assert (max(peak for _,peak in region.getextrema())>140)==has_label,(row,lo,hi)
+            if row<3:
+                # Halfway between each pair, the diagonal should pass through x=176.5.
+                track=pic.crop(tuple(round(v) for v in (*coords(169,y+60),*coords(184,y+68))))
+                assert track.getextrema()[2][1]>104,("Disconnected route",row)
+
+    def vault_network():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready();tap(222,732,1,700)
+        for width,height in [(667,375),(932,430),(1024,768),(1366,768),(844,390)]:
+            page.set_viewport_size({"width":width,"height":height})
+            page.wait_for_timeout(680)
+            capture("network-"+str(width));check_vault_rows()
+        tap(430,297,1,520);capture("network-locked")
+        tap(1415,684,1) # A locked vault cannot be played.
+        tap(1210,420,1);tap(1355,115,1)
+        tap(1150,94,1,740)
+        if engine=="chrome":
+            session=page.context.new_cdp_session(page)
+            for step in range(9):
+                x,y=coords(433,311+step*32)
+                session.send("Input.dispatchTouchEvent",{"type":"touchMove" if step else "touchStart",
+                                                       "touchPoints":[{"x":x,"y":y,"id":5}]})
+                page.wait_for_timeout(55)
+            session.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+            page.wait_for_timeout(630);check_vault_rows()
+            tap(430,681,1,720)
+        else:select_vault(4)
+        capture("frozen-circuit")
+        tap(1200,406,2,770);expect("s.level===5 && s.lives===-1")
+        capture("full-guide");tap(165,855,1,680)
+        tap(890,690,1,680);capture("network-route")
+        tap(1380,551,1,650);capture("network-zoom")
+        tap(1380,551,1,560);page.keyboard.press("ArrowRight");page.wait_for_timeout(650)
+        capture("network-pan")
+        tap(1260,735,1,680);tap(1355,115,1)
+        tap(1410,685,2);expect("s.level===5 && s.lives===-1")
+        tap(1594,51,3);tap(1140,740,0);tap(222,732,1)
+        tap(1150,94,1);select_vault(9);check_vault_rows()
+        tap(895,680,1,680);capture("network-tallest")
+        tap(1355,115,1);tap(1150,94,1,700);check_vault_rows()
+        tap(307,829,1);capture("network-easy")
+        tap(1410,685,2,1230);expect("s.level===1 && s.lives===5")
+        capture("five-lives")
+        tap(1594,51,3);tap(1140,740,0)
+        page.reload(wait_until="domcontentloaded",timeout=90000);ready()
+        tap(1515,90,5);capture("network-settings");tap(1455,98,0)
+        tap(341,624,2);expect("s.level===1 && s.lives===5")
+        assert not errors,errors
+        print("PASS five layouts, lock, scroll, preview, route map, zoom, practice and five-life Easy after reload")
 
     def practice():
         import wave
@@ -623,9 +692,9 @@ with sync_playwright() as p:
         tap(1450,97,0);tap(1020,90,14);capture("career");tap(1330,295,8)
         capture("achievements");tap(836,830,8);tap(1450,97,0)
         tap(223,735,1);tap(1144,100,1);select_vault(9)
-        capture("vertical-vaults");tap(895,642,1);capture("vault-atlas")
+        capture("vertical-vaults");tap(895,691,1);capture("vault-atlas")
         tap(1380,552,1);tap(1280,744,1);tap(1280,651,1);tap(1355,115,1)
-        tap(1415,645,2);expect("s.level===10 && s.lives===-1")
+        tap(1415,691,2);expect("s.level===10 && s.lives===-1")
         tap(1595,56,3);capture("pause-metrics");tap(1215,137,3);capture("live-atlas")
         tap(1355,115,3);tap(1150,741,0)
         assert not errors,errors
@@ -1566,6 +1635,8 @@ with sync_playwright() as p:
         assert abs(state()["y"]-601)<4 and not errors
         print("PASS camera settings, pause map, descent and resume")
     try:
+        if "--vault-network" in sys.argv:
+            vault_network();sys.exit(0)
         if "--french" in sys.argv or "--spanish" in sys.argv:
             page.goto(url,wait_until="domcontentloaded",timeout=90000)
             ready();expect("s.page===0")
@@ -1669,16 +1740,6 @@ with sync_playwright() as p:
         capture("home")
         tap(280,739,1);capture("levels")
         if "--spacing" in sys.argv:
-            import io
-            from PIL import Image
-            # A fifth, cropped label used to peek into the top margin.
-            def check_vault_rows():
-                pic=Image.open(io.BytesIO(page.screenshot(scale="css"))).convert("RGB")
-                for row in range(4):
-                    y=288+row*128
-                    for lo,hi,has_label in [(-64,-55,False),(-46,-2,True),(5,42,True),(55,64,False)]:
-                        region=pic.crop(tuple(round(v) for v in (*coords(184,y+lo),*coords(708,y+hi))))
-                        assert (max(peak for _,peak in region.getextrema())>140)==has_label,(row,lo,hi)
             check_vault_rows()
             page.keyboard.press("ArrowUp")
             page.wait_for_timeout(680)
@@ -1686,7 +1747,6 @@ with sync_playwright() as p:
             page.keyboard.press("ArrowDown")
             page.wait_for_timeout(680)
             print("PASS four full vault rows with clear margins before and after scrolling")
-        tap(1227,341,1)
         tap(1468,88,0);tap(1512,91,5);capture("settings")
         tap(500,552,5);tap(500,552,5)
         tap(350,678,13);capture("controls")

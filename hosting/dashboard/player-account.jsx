@@ -1,7 +1,7 @@
 import React,{useState} from 'react';
 
 const badges=['First extraction','Clean getaway','Chain reaction','Misdirection','Quick hands','Against the clock','Master thief','Perfect score','Twin signal','Collector','Full manifest','Silent route','Ghost story','Diversion','Against the odds','Grounded','Under par','No shortcuts','Overtime','Seven mornings','Relay crew','Last light','Master of disguise','Perfect ten'];
-const modes=['Relaxed','Normal','Expert'];
+const modes=['Easy','Normal','Expert'];
 function recordPeriod(record){
   if(record.kind==='campaign')return 'All time';
   const day=record.kind==='relay'?record.period*7-2:record.period;

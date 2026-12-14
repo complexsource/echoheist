@@ -163,6 +163,11 @@ namespace EchoHeist
             float ar=cam.aspect;
             float h=Min((profile.Wide?913:758)*Max(1,view.height/1050f),(profile.Wide?1860:1688)/ar);
             float w=h*ar;
+            if(guide){
+                // Centre every demo on the entire runway. Only vertical travel needs following.
+                w=Max(w,PreviewSpan*view.width/(Width+2*extraX));
+                h=w/ar;
+            }
             if(game.Playing || click || stickId!=-1)overview=0;
             overview=Max(0,overview-dt);
             if(overview>0){
@@ -187,7 +192,7 @@ namespace EchoHeist
             float cx=Clamp(trackX,w*.5f-side,Width-w*.5f+side);
             float low=game.Ascending?game.Map.Top:-30;
             // Keep a stable runway above the thumbs. Chasing an active stick here causes camera oscillation.
-            float reserve=Clamp(Height-Pad.y+StickRadius+22,300,354);
+            float reserve=guide?176+extraY:Clamp(Height-Pad.y+StickRadius+22,300,354);
             float floorPad=(view.yMax-Height-extraY+reserve)*h/view.height;
             float high=game.Map.Bottom+floorPad;
             float cy=Clamp(trackY,Min((high+low)*.5f,low+h*.5f),Max((high+low)*.5f,high-h*.5f));
@@ -199,6 +204,7 @@ namespace EchoHeist
                         game.Y+h*.5f+(view.yMin+extraY-102)*h/view.height-125);
             if(profile.Shake && !profile.Reduced && !profile.Saver && alert>0 && dt>0 && !snap)
                 cx+=Sin(alert*92)*Min(3,alert*8);
+            if(guide)cx=Width*.5f+(view.center.x-Width*.5f)*w/view.width;
             FrameBoth(ref cx,ref cy,ref w,ref h,dt);
             lens=new Rect(cx-w*.5f,cy-h*.5f,w,h);
             cam.orthographicSize=h*.5f;
@@ -238,6 +244,7 @@ namespace EchoHeist
             else if(target==Page.Home && NeedChoice)target=Page.Welcome;
             mapVisible=hintVisible=receiptVisible=false;
             if(target==Page.Home || target==Page.Levels)guestTape=null;
+            if(target==Page.Home)browsingPractice=false;
             if(target==Page.Collection || target==Page.Home){
                 cam.orthographicSize=view.height*.5f;
                 cam.transform.position=new Vector3(view.center.x,-view.center.y,-2000);
@@ -253,7 +260,7 @@ namespace EchoHeist
             art.Quiet=profile.Saver || profile.Reduced; Look();
             dragId=atlasFinger=-1;
             if(target==Page.Collection){item=profile.Equipped(tab);turn=spin=0;}
-            if(target==Page.Levels){browsingPractice=false;focusVault=profile.Pursuit-1;vaultScroll=vaultTarget=Min(focusVault*VaultRowStep,VaultScrollLimit);}
+            if(target==Page.Levels){browsingPractice=false;FocusRoute(profile.Pursuit-1);}
             if(target==Page.Medals)badgePage=0;
         }
         void SavePrefs(){ PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile));if(CanPlay && !Joined)PlayerPrefs.SetInt(GuestProgress,1);DirtyClub(); PlayerPrefs.Save(); }
@@ -459,13 +466,13 @@ namespace EchoHeist
             bool stickPresent=false,jumpPresent=false;
             for(int i=0;i<touches;i++){
                 var t=Input.GetTouch(i);
-                if(t.phase==TouchPhase.Canceled && t.fingerId==atlasFinger){atlasFinger=-1;continue;}
+                if(t.phase==TouchPhase.Canceled && t.fingerId==atlasFinger){CancelRouteDrag();continue;}
                 if(t.phase==TouchPhase.Canceled && t.fingerId==layoutId){EndLayoutEdit();continue;}
                 bool ended=t.phase==TouchPhase.Ended || t.phase==TouchPhase.Canceled;
                 Finger(t.fingerId,Point(t.position),t.phase==TouchPhase.Began,ended);
                 if(!ended){stickPresent|=t.fingerId==stickId;jumpPresent|=t.fingerId==jumpId;}
             }
-            if(touches==0 && atlasFinger>=0)atlasFinger=-1;
+            if(touches==0 && atlasFinger>=0)CancelRouteDrag();
             if(touches==0 && layoutId>=0)EndLayoutEdit();
             if(stickId>=0 && !stickPresent)Finger(stickId,default,false,true);
             if(jumpId>=0 && !jumpPresent)jumpId=-1;

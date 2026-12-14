@@ -25,10 +25,10 @@ export default function Tournaments({data,selected,select,request,reload,expire,
  <label>Event ID<input name="id" readOnly={!!r} defaultValue={r?.id||''} required placeholder="neon-sprint"/></label><label>Title<input name="title" required minLength="2" maxLength="52" defaultValue={r?.title}/></label>
  {[['starts','Starts (UTC)',0],['ends','Ends (UTC)',86400]].map(([key,title,offset])=><label key={key}>{title}<input type="datetime-local" name={key} required defaultValue={utc(r?.[key]||Date.now()/1000+offset)}/></label>)}
  <label>Vault<select name="level" defaultValue={r?.level||1}>{vaults.map((v,i)=><option key={v} value={i+1}>{v}</option>)}</select></label>
- <label>Difficulty<select name="mode" defaultValue={r?.mode??1}>{['Relaxed','Normal','Expert'].map((v,i)=><option key={v} value={i}>{v}</option>)}</select></label>
+ <label>Difficulty<select name="mode" defaultValue={r?.mode??1}>{['Easy','Normal','Expert'].map((v,i)=><option key={v} value={i}>{v}</option>)}</select></label>
  <label>Layout revision<select name="variant" defaultValue={r?.variant||''}><option value="">Campaign layout</option>{data.layouts.map(l=><option key={l.id} value={l.id}>{l.id} · v{l.revision}</option>)}</select></label>
  <label>Winner's event coins<input type="number" name="coins" min="0" max="10000" required defaultValue={r?.coins??100}/></label><button disabled={blocked}>Save tournament draft</button></form>:
- r&&<p>{vaults[r.level-1]} · {['Relaxed','Normal','Expert'][r.mode]} · Rules v{r.version} · {r.coins} coins for first place. Ends {utc(r.ends).replace('T',' ')} UTC.</p>}
+ r&&<p>{vaults[r.level-1]} · {['Easy','Normal','Expert'][r.mode]} · Rules v{r.version} · {r.coins} coins for first place. Ends {utc(r.ends).replace('T',' ')} UTC.</p>}
  {canPublish&&r&&<div className="quick-actions">{r.status==='draft'&&<button disabled={blocked} onClick={()=>write('publish')}>Open tournament</button>}
  {r.status==='open'&&<button disabled={blocked||!!confirm||Date.now()/1000<r.ends+86400} onClick={()=>setConfirm('settle')}>Finalize and award coins</button>}
  {['open','draft'].includes(r.status)&&<button disabled={blocked||!!confirm} onClick={()=>setConfirm('cancel')}>Cancel tournament</button>}</div>}

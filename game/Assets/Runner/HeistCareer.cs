@@ -78,15 +78,19 @@ namespace EchoHeist
                 profile.Contracts==1023?"REACH 50 TO UNLOCK THE NOVA VICTORY POSE":HeistProfile.Bits(profile.Contracts)<5?"5 CONTRACTS UNLOCK THE JADE ECHO":"10 CONTRACTS UNLOCK THE SOLAR ECHO",30,Ice);
             if(Button(90,778,383,99,"VAULTS"))Show(Page.Levels);
             if(Button(494,778,365,99,"LOCKER"))Show(Page.Collection);
-            if(Button(881,778,701,99,done?"DAILY HEIST":HasSave?"RESUME HEIST":"PLAY VAULT "+(n+1).ToString("00"),true,41)){
+            if(Button(881,778,701,99,done?"DAILY HEIST":HasSave?"RESUME HEIST":"PLAY",true,41,done?5:3)){
                 if(done)Show(Page.Daily);else if(HasSave)Select(Clamp(PlayerPrefs.GetInt(Slot,1),1,10),true);else Select(n+1);
             }
         }
         void GuideControls(){
             Box(90,803,1492,112,Dim(Ink,.95f),23);
             float u=guideTick/(float)Max(1,guideSize);
-            Text(119,812,380,52,"ROUTE GUIDE    /    "+RoundToInt(u*100)+"%",32,White);
-            Box(121,873,365,7,Line,4);Box(121,873,365*u,7,Ice,4);
+            if(Button(108,818,110,79,"",false,32,10)){
+                bool training=browsingPractice || game.Level>profile.Unlocked;
+                Show(Page.Levels);browsingPractice=training;FocusRoute(game.Level-1);return;
+            }
+            Text(244,812,250,52,Nav("GUIDE")+"    /    "+RoundToInt(u*100)+"%",32,White);
+            Box(245,873,250,7,Line,4);Box(245,873,250*u,7,Ice,4);
             if(Button(523,818,187,79,SpeedNames[pace],false,36))pace=(pace+1)%4;
             if(Button(731,818,331,79,"REPLAY",false,34))StartRun(game.Level,watch:true);
             if(Button(1083,818,477,79,"TAKE CONTROL",true,35))TakeOver();

@@ -87,6 +87,9 @@ namespace EchoHeist
         }
         public int Row(int deck)=>deck<Map.Entry?0:1+(int)Math.Round((-34-Deck[deck].Y)/228f);
         public void Upgrade(){
+            // Old campaign saves used the practice sentinel for the first difficulty.
+            // Keep the checkpoint and past damage, allowing at least one last attempt.
+            if(Mode==0 && Lives<0)Lives=Math.Max(1,StartingLives(0)-Math.Max(0,Hits));
             if(Panels!=null && (Panels.Length==Map.BaseDecks || Level==2 && Panels.Length==5))
                 Array.Resize(ref Panels,Deck.Length);
             if(Bots!=null && Bots.Length==Map.BaseBots && Bots.Length<Map.Bots.Count){
@@ -158,10 +161,11 @@ namespace EchoHeist
         public Trace[] History=new Trace[216];
         public int Written, Read, ReplayEnd;
         readonly int[] queue, costs;
+        public static int StartingLives(int mode)=>mode==0?5:mode==1?3:1;
         public RunnerGame(int level,int mode=1,bool daily=false,VaultLayout layout=null)
         {
             if(mode<0 || mode>2) throw new ArgumentOutOfRangeException(nameof(mode));
-            Mode=mode; Daily=daily; Lives=mode==0?-1:mode==1?3:1; AutoJump=mode==0;
+            Mode=mode; Daily=daily; Lives=StartingLives(mode); AutoJump=mode==0;
             if(layout!=null && layout.format!=0 && level!=2)throw new ArgumentException("Field courses use the junction rules.");
             Level=level; Map=new Vault(level);layout?.Apply(Map);
             Deck=Map.Deck.ToArray(); Ladders=Map.Ladders.ToArray(); Gems=Map.Gems.ToArray(); Bots=Map.Bots.ToArray();

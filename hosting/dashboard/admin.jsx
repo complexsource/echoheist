@@ -252,7 +252,7 @@ function App(){
  <select aria-label="Rules version" value={recordVersion} onChange={e=>chooseVersion(e.target.value)}><option value="">Current rules</option>{(data?.result?.versions||[]).filter(v=>v!==data?.summary?.version).map(v=><option key={v} value={v}>Rules v{v}</option>)}</select>
  <select aria-label="Competition" value={kind} onChange={e=>category(e.target.value)}><option value="campaign">Campaign</option><option value="daily">Daily Heist</option><option value="weekly">Weekly relay</option></select>
  {kind==='campaign'&&<><select aria-label="Vault" value={level} onChange={e=>stage(+e.target.value)}>{vaults.map((v,i)=><option key={v} value={i+1}>{vault(i+1)}</option>)}</select>
- <select aria-label="Difficulty" value={mode} onChange={e=>difficulty(+e.target.value)}>{['Relaxed','Normal','Expert'].map((v,i)=><option key={v} value={i}>{v}</option>)}</select></>}
+ <select aria-label="Difficulty" value={mode} onChange={e=>difficulty(+e.target.value)}>{['Easy','Normal','Expert'].map((v,i)=><option key={v} value={i}>{v}</option>)}</select></>}
  <select aria-label="Sort" value={sort} onChange={e=>order(e.target.value)}><option value="points">Best score</option><option value="time">Fastest time</option></select></div>}
  {!d&&!failure&&<p role="status">Loading…</p>}
  {d&&page==='overview'&&<Summary data={d}/>}
