@@ -196,8 +196,8 @@ namespace EchoHeist {
         }
         void ArenaScreen(){
             if(inspectRace!=null){RaceOutcome(inspectRace,true);return;}
-            if(Header("MULTIPLAYER ARENA","Normal rules    /    First verified escape wins. Scores freeze when the race ends.",Page.Club))return;
-            if(Button(1060,61,269,84,"REFRESH",false,30)&&!busy)OpenArena(ladder,archiveOffset);
+            if(Header("MULTIPLAYER ARENA","Normal rules    /    First verified escape wins. Scores freeze when the race ends.",Page.Club,1060))return;
+            if(Button(1060,51,271,84,"REFRESH",false,30)&&!busy)OpenArena(ladder,archiveOffset);
             if(archive==null){Mid(100,400,1472,100,arenaMessage,38,Gold);return;}
             var a=archive;
             Panel(88,220,1490,144,Slate,22);
@@ -241,29 +241,29 @@ namespace EchoHeist {
             bool won=r.outcome=="win";
             Color accent=won?Mint:r.outcome=="loss"?Coral:Ice;
             float t=profile.Reduced||history?1:SmoothStep(0,1,Clamp01((Time.unscaledTime-changed-(game.Won?.65f:0))*2.7f));
-            Panel(169,58,1334,816,Dim(Ink,.98f),39);
-            Box(630,59,412,7,accent,4);
-            Mid(203,94,1266,55,"ARENA    /    "+Vault.Names[r.level-1].ToUpperInvariant()+"    /    "+(r.ms*.001f).ToString("F2")+" s",32,Ice);
-            Mid(198,144,1276,116,won?"VICTORY":r.outcome=="loss"?"DEFEAT":"DRAW",RoundToInt(72+17*t),accent);
+            Panel(169,48,1334,845,Dim(Ink,.98f),39);
+            Box(630,49,412,7,accent,4);
+            Mid(203,81,1266,52,"ARENA    /    "+Vault.Names[r.level-1].ToUpperInvariant()+"    /    "+(r.ms*.001f).ToString("F2")+" s",32,Ice);
+            Mid(198,147,1276,109,won?"VICTORY":r.outcome=="loss"?"DEFEAT":"DRAW",RoundToInt(72+17*t),accent);
             void Lane(int x,bool local){
                 int n=local?r.points:r.other,gems=local?r.crystals:r.oppCrystals;
                 bool first=local?won:r.outcome=="loss";
                 Color tone=local?Gold:Mint;
-                Panel(x,284,566,272,Slate,26);
-                Box(x+24,284,518,6,tone,4);
-                Mid(x,301,566,46,local?"YOU":"RIVAL",28,tone);
-                Mid(x,346,566,55,Alias(local?me?.name:r.name,20),37,White);
-                Mid(x,402,566,77,RoundToInt(n*t).ToString("N0")+" PTS",51,tone);
-                Mid(x,481,566,59,gems+" CRYSTALS"+(first?"     /     WINNER":""),28,White);
+                Panel(x,278,566,278,Slate,26);
+                Box(x+24,278,518,6,tone,4);
+                Mid(x,297,566,40,local?"YOU":"RIVAL",28,tone);
+                Mid(x+20,344,526,52,Alias(local?me?.name:r.name,20),37,White);
+                Mid(x+20,404,526,70,RoundToInt(n*t).ToString("N0")+" PTS",51,tone);
+                Mid(x,484,566,49,gems+" CRYSTALS"+(first?"     /     WINNER":""),28,White);
             }
             Lane(250,true);Lane(856,false);
-            Mid(211,580,1250,57,r.reason+(r.coins>0?"    /    +"+r.coins+" EVENT COINS":""),32,accent);
-            if(!history && !string.IsNullOrEmpty(r.id) && Button(252,676,562,98,"REMATCH",true,38)&&!busy){QueueHeat(r.id,r.name,r.level);return;}
+            Mid(211,580,1250,53,r.reason+(r.coins>0?"    /    +"+r.coins+" EVENT COINS":""),32,accent);
+            if(!history && !string.IsNullOrEmpty(r.id) && Button(250,659,566,98,"REMATCH",true,38)&&!busy){QueueHeat(r.id,r.name,r.level);return;}
             if(history){
-                if(Button(252,676,562,98,"BACK TO HISTORY",true,34))inspectRace=null;
-                if(!string.IsNullOrEmpty(r.id) && Button(856,676,562,98,"RACE AGAIN",false,34)&&!busy)QueueHeat(r.id,r.name,r.level);
-            }else if(Button(856,676,562,98,"MATCH HISTORY",false,34)&&!busy){OpenArena();}
-            if(Button(632,791,408,60,"HOME",false,28)){inspectRace=null;podium=null;Show(Page.Home);}
+                if(Button(250,659,566,98,"BACK TO HISTORY",true,34))inspectRace=null;
+                if(!string.IsNullOrEmpty(r.id) && Button(856,659,566,98,"RACE AGAIN",false,34)&&!busy)QueueHeat(r.id,r.name,r.level);
+            }else if(Button(856,659,566,98,"MATCH HISTORY",false,34)&&!busy){OpenArena();}
+            if(Button(632,787,408,72,"HOME",false,30)){inspectRace=null;podium=null;Show(Page.Home);}
         }
     }
 }

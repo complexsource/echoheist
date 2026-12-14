@@ -134,7 +134,7 @@ namespace EchoHeist {
             if(enteredAge<13){EnterFlow(GooglePlayer);return;}
             string name=(details.fullName??"").Trim(),handle=(details.username??"").Trim();
             if(name.Length==0 || name.Length>80 || !Regex.IsMatch(name,@"\p{L}") || Regex.IsMatch(name,@"[\p{C}<>]")){entryHint="Enter your full name using up to 80 characters.";return;}
-            if(!Regex.IsMatch(handle,"^[A-Za-z][A-Za-z0-9_]{2,19}$")){entryHint="Use 3–20 letters, numbers or underscores. Start with a letter.";return;}
+            if(!Regex.IsMatch(handle,"^[A-Za-z][A-Za-z0-9_]{2,19}$")){entryHint="Use 3â€“20 letters, numbers or underscores. Start with a letter.";return;}
             var k=GuestKey;
             if(k=="" && !GooglePlayer){
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -147,7 +147,7 @@ namespace EchoHeist {
                 WriteAccess(AccountKey+"guest-profile",k);
                 if(GuestKey!=k){entryHint="Allow storage on this device to keep your guest profile.";return;}
             }
-            details.guestKey=k;details.fullName=name;details.username=handle;details.age=enteredAge;entryHint="Saving your player profile…";
+            details.guestKey=k;details.fullName=name;details.username=handle;details.age=enteredAge;entryHint="Saving your player profileâ€¦";
             bool guest=!GooglePlayer;
             Call(guest?"registration/guest":"registration/complete","POST",JsonUtility.ToJson(details),(s,r)=>{
                 if(guest)GrantGuest(s);
@@ -163,19 +163,19 @@ namespace EchoHeist {
         }
         void RegistrationScreen(){
             Panel(225,103,1222,730,Slate,30);
-            Text(296,147,872,68,GooglePlayer?"Complete your player profile":"Create your guest profile",56,White);
-            if(Button(1167,150,207,59,"PRIVACY",false,26))OpenGamePage(config.publicGame.TrimEnd('/')+"/privacy");
+            Text(299,147,842,68,GooglePlayer?"Complete your player profile":"Create your guest profile",56,White);
+            if(Button(1164,146,207,68,"PRIVACY",false,26))OpenGamePage(config.publicGame.TrimEnd('/')+"/privacy");
             Text(299,237,1070,63,GooglePlayer?"Choose the name other players will see.":"Choose a username for your heists. Your full name stays private.",32,Grey);
             if(canRegister || checkingProfile && !GooglePlayer){
-                if(!nameFromGoogle)InputField(299,325,515,"Full name",details.fullName,"Enter your full name","fullName",canRegister);
+                if(!nameFromGoogle)InputField(299,325,520,"Full name",details.fullName,"Enter your full name","fullName",canRegister);
                 else{Text(299,325,515,45,"Google account",28,Mint);Text(299,375,515,65,details.fullName,35,White);}
-                InputField(845,325,526,"Game username",details.username,"Choose a username","username",canRegister);
-                Text(299,478,1080,78,checkingProfile?"Connecting to registration…":entryHint!=""?entryHint:handleFeedback!=""?handleFeedback:"Use 3–20 letters, numbers or underscores for your username.",30,entryHint!=""?Gold:Grey);
-                if(Button(299,594,1072,84,saveAfterCheck || busy && entryHint!=""?"SAVING…":"SAVE AND CONTINUE",canRegister,36) && canRegister){
+                InputField(851,325,520,"Game username",details.username,"Choose a username","username",canRegister);
+                Text(299,478,1072,78,checkingProfile?"Connecting to registrationâ€¦":entryHint!=""?entryHint:handleFeedback!=""?handleFeedback:"Use 3â€“20 letters, numbers or underscores for your username.",30,entryHint!=""?Gold:Grey);
+                if(Button(299,594,1072,84,saveAfterCheck || busy && entryHint!=""?"SAVINGâ€¦":"SAVE AND CONTINUE",canRegister,36) && canRegister){
                     if(checkingHandle)saveAfterCheck=true;else if(!busy)Register();
                 }
             }else{
-                Mid(296,362,1080,126,checkingProfile?"Opening your profile…":entryHint,35,Grey);
+                Mid(296,362,1080,126,checkingProfile?"Opening your profileâ€¦":entryHint,35,Grey);
                 if(!checkingProfile && Button(299,594,510,84,"RECHECK CONNECTION",false,31))OpenRegistration();
                 if(!checkingProfile && !FinishingProfile && Button(847,594,524,84,"CONTINUE SOLO",true,31)){RememberChoice();Show(Page.Home);}
             }
@@ -194,7 +194,7 @@ namespace EchoHeist {
                 case "username":
                     details.username=value.Trim();handleFeedback="";
                     handleToCheck=Regex.IsMatch(details.username,"^[A-Za-z][A-Za-z0-9_]{2,19}$")?details.username:"";
-                    if(handleToCheck=="")handleFeedback="Start with a letter and use 3–20 characters.";
+                    if(handleToCheck=="")handleFeedback="Start with a letter and use 3â€“20 characters.";
                     break;
             }
             entryHint="";

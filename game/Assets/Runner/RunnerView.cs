@@ -253,7 +253,7 @@ namespace EchoHeist
             art.Quiet=profile.Saver || profile.Reduced; Look();
             dragId=atlasFinger=-1;
             if(target==Page.Collection){item=profile.Equipped(tab);turn=spin=0;}
-            if(target==Page.Levels){browsingPractice=false;focusVault=profile.Pursuit-1;vaultScroll=vaultTarget=Clamp(focusVault*118,0,708);}
+            if(target==Page.Levels){browsingPractice=false;focusVault=profile.Pursuit-1;vaultScroll=vaultTarget=Min(focusVault*VaultRowStep,VaultScrollLimit);}
             if(target==Page.Medals)badgePage=0;
         }
         void SavePrefs(){ PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile));if(CanPlay && !Joined)PlayerPrefs.SetInt(GuestProgress,1);DirtyClub(); PlayerPrefs.Save(); }

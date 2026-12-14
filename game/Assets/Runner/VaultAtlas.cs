@@ -11,6 +11,9 @@ namespace EchoHeist
         int atlasFinger=-1;
         Vector2 dragOrigin,dragPrevious;
         bool atlasDragged;
+        // Four whole cards at rest, including the first and last vault.
+        const int VaultRowHeight=108,VaultRowStep=128,VisibleVaultRows=4;
+        static float VaultScrollLimit=>(Vault.Names.Length-VisibleVaultRows)*VaultRowStep;
         static readonly Rect DistrictList=new Rect(88,212,657,537);
         static readonly Rect MapWindow=new Rect(179,173,891,614);
 
@@ -32,7 +35,7 @@ namespace EchoHeist
         }
         void ScrollAtlas(float delta){
             if(mapVisible)mapTarget=CenterLimit(mapTarget-delta*MapSpan/(MapWindow.height*mapZoom));
-            else vaultTarget=Clamp(vaultTarget+delta,0,708);
+            else vaultTarget=Clamp(vaultTarget+delta,0,VaultScrollLimit);
         }
         bool AtlasTouch(int id,Vector2 p,bool start,bool end){
             bool list=page==Page.Levels && !mapVisible;
@@ -44,16 +47,17 @@ namespace EchoHeist
             if((p-dragOrigin).sqrMagnitude>100)atlasDragged=true;
             if(atlasDragged)ScrollAtlas(p.y-dragPrevious.y);
             if(end){
-                if(list && !atlasDragged){tap=p;click=true;}
+                if(list && atlasDragged)vaultTarget=Round(vaultTarget/VaultRowStep)*VaultRowStep;
+                else if(list){tap=p;click=true;}
                 atlasFinger=-1;
             }
             dragPrevious=p;return true;
         }
         void TickAtlas(){
             if(!mapVisible && page!=Page.Levels)return;
-            if(Input.mouseScrollDelta.y!=0)ScrollAtlas(Input.mouseScrollDelta.y*72);
-            if(Input.GetKeyDown(KeyCode.UpArrow))ScrollAtlas(118);
-            if(Input.GetKeyDown(KeyCode.DownArrow))ScrollAtlas(-118);
+            if(Input.mouseScrollDelta.y!=0)ScrollAtlas(mapVisible?Input.mouseScrollDelta.y*72:Sign(Input.mouseScrollDelta.y)*VaultRowStep);
+            if(Input.GetKeyDown(KeyCode.UpArrow))ScrollAtlas(mapVisible?118:VaultRowStep);
+            if(Input.GetKeyDown(KeyCode.DownArrow))ScrollAtlas(mapVisible?-118:-VaultRowStep);
             float blend=profile.Reduced?1:1-Exp(-15*Time.unscaledDeltaTime);
             vaultScroll=Lerp(vaultScroll,vaultTarget,blend);
             if(mapVisible){

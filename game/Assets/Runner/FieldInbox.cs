@@ -76,10 +76,11 @@ namespace EchoHeist {
             }
         }
         void InboxScreen(){
-            if(Header("FIELD INBOX",dispatchMessage.Length>0?dispatchMessage:"Heist briefings, vault tips and featured practice.",Page.Home))return;
-            if(Joined && CanEnterEvents && CanShare && Button(451,60,287,82,"EVENTS",false,28)){Show(Page.Tournaments);cups=null;ReadCups("");return;}
-            if(Joined && Button(748,60,302,82,"EVENT COINS",false,30)){Show(Page.WalletShop);walletIndex=0;LoadWallet();return;}
-            if(Button(1064,60,271,82,fetchingDispatches?"UPDATING":"REFRESH",false,30) && !fetchingDispatches)RefreshDispatches();
+            bool eventsVisible=Joined && CanEnterEvents && CanShare;
+            if(Header("FIELD INBOX",dispatchMessage.Length>0?dispatchMessage:"Heist briefings, vault tips and featured practice.",Page.Home,eventsVisible?584:Joined?814:1088))return;
+            if(eventsVisible && Button(584,51,206,84,"EVENTS",false,28)){Show(Page.Tournaments);cups=null;ReadCups("");return;}
+            if(Joined && Button(814,51,250,84,"EVENT COINS",false,30)){Show(Page.WalletShop);walletIndex=0;LoadWallet();return;}
+            if(Button(1088,51,243,84,fetchingDispatches?"UPDATING":"REFRESH",false,30) && !fetchingDispatches)RefreshDispatches();
             long at=UtcSeconds();int count=0;Dispatch chosen=null;
             foreach(var d in dispatches){
                 if(!VisibleDispatch(d,at))continue;

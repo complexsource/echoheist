@@ -38,6 +38,10 @@ namespace EchoHeist
         void Text(float x,float y,float w,float h,string s,int size,Color c,bool center=false,bool regular=false)
         {
             var style=regular?body:display;
+            // Menus share a safe-area canvas. Keep long translations, names and scores
+            // inside their own column, without measuring the live HUD each frame.
+            if(page!=Page.Play && !style.wordWrap && !string.IsNullOrEmpty(s))
+                size=FitLabel(style,s,size,w);
             style.fontSize=size;style.alignment=center?TextAnchor.MiddleCenter:TextAnchor.MiddleLeft;
             style.normal.textColor=c;GUI.Label(new Rect(x,y,w,h),s,style);
         }
@@ -72,21 +76,32 @@ namespace EchoHeist
             Box(x,y+6-dip,w,h,hot?RGB(0xac5a25):Dim(Ink,.85f),curve);
             Box(x,y,w,h,hot?RGB(0xffdf8a):Color.Lerp(Line,Ice,press),curve);
             Panel(x+2,y+2,w-4,h-4,hot?Color.Lerp(Gold,White,press*.56f):Color.Lerp(RGB(0x10203b),Slate,press),curve-2);
-            float pad=symbol<0?0:Min(61,h*.59f);
-            string translated=title==activeCallsign?title:Nav(title);
-            if(translated!=title){
-                title=translated;
-                size=Min(size,Max(18,FloorToInt(size*(w-pad-22)/Max(1,LabelWidth(title,size)))));
+            if(title!=activeCallsign)title=Nav(title);
+            if(title.Length==0){
+                if(symbol>=0)Mark(symbol,x+w*.5f,y+h*.5f,Min(w,h)*.32f,hot?Ink:Ice);
+            }else{
+                // Centre the complete icon + gap + label as one unit.
+                float inset=Min(22,w*.075f),diameter=Min(48,h*.48f);
+                float lead=symbol<0?0:diameter+Min(18,h*.20f);
+                float available=w-inset*2-lead;
+                size=FitLabel(display,title,size,available);
+                if(symbol>=0){
+                    float start=x+(w-lead-Min(available,LabelWidth(title,size)))*.5f;
+                    Mark(symbol,start+diameter*.5f,y+h*.5f,diameter*.5f,hot?Ink:Ice);
+                }
+                display.fontSize=size;display.alignment=TextAnchor.MiddleCenter;
+                display.normal.textColor=hot?Ink:White;
+                GUI.Label(new Rect(x+inset+lead,y-2,available,h),title,display);
             }
-            if(symbol>=0){
-                float tw=Min(w-pad-15,LabelWidth(title,size));
-                Mark(symbol,title.Length==0?x+w*.5f:x+w*.5f-tw*.5f-pad*.5f,y+h*.5f,
-                    title.Length==0?Min(w,h)*.32f:pad*.402f,hot?Ink:Ice);
-            }
-            Mid(x+pad,y-2,w-pad,h,title,size,hot?Ink:White);
             return Hit(hitbox.x,hitbox.y,w,h,quiet);
         }
         readonly GUIContent measure=new GUIContent();
+        int FitLabel(GUIStyle style,string text,int size,float width){
+            style.fontSize=size;measure.text=text;
+            float natural=style.CalcSize(measure).x;
+            if(natural<=width)return size;
+            return Min(size,Max(18,FloorToInt(size*(width-4)/natural)));
+        }
         float LabelWidth(string s,int size){display.fontSize=size;measure.text=s;return display.CalcSize(measure).x;}
         void OnGUI()
         {
@@ -175,50 +190,55 @@ namespace EchoHeist
             }
             if(Button(107,704,263,88,"VAULTS",false,37,4))Show(Page.Levels);
             if(Button(391,704,265,88,"DAILY HEIST",false,34,5))Show(Page.Daily);
-            if(Button(107,813,263,86,"CREW",false,36,18))OpenClub();
-            if(Button(391,813,265,86,"LOCKER",false,36,8))Show(Page.Collection);
+            if(Button(107,813,263,88,"CREW",false,36,18))OpenClub();
+            if(Button(391,813,265,88,"LOCKER",false,36,8))Show(Page.Collection);
             if(profile.Total>0 && (profile.LastPaid<Today || profile.GoalRewardDay<Today)){Dot(645,711,14,Ink);Dot(645,711,9,Gold);}
             if(Button(857,49,344,83,activeCallsign.Length>0?activeCallsign:profile.Title,false,activeCallsign.Length>15 || profile.Title.Length>15?25:32,18))Show(Page.Finale);
-            if(Button(1040,697,480,86,"FIELD INBOX",false,30,5)){dispatchIndex=0;Show(Page.Inbox);}
-            if(GooglePlayer?Button(1040,813,480,86,"MY ACCOUNT",false,32,17):GoogleButton(1040,813,480,86)){
+            if(Button(1040,704,480,88,"FIELD INBOX",false,30,5)){dispatchIndex=0;Show(Page.Inbox);}
+            if(GooglePlayer?Button(1040,813,480,88,"MY ACCOUNT",false,32,17):GoogleButton(1040,813,480,88)){
                 if(GooglePlayer)OpenClub(5);else EnterFlow(true);
             }
             if(Button(1217,49,214,83,profile.Total+" / 30",false,34,13))Show(Page.Medals);
             Panel(1448,49,135,83,Dim(Ink,.93f),22);Mark(7,1516,90,29,Ice);
             if(Hit(1448,49,135,83)){back=Page.Home;Show(Page.Settings);}
         }
-        bool Header(string name,string info,Page destination)
+        bool Header(string name,string info,Page destination,int actionsStart=1355)
         {
             int id=page==Page.Levels?4:page==Page.Daily?5:page==Page.Contracts?9:page==Page.Medals?18:page==Page.Records?6:page==Page.Collection?8:page==Page.Finale?13:page==Page.Controls?17:7;
-            Panel(88,51,90,90,Slate,24);Mark(id,133,96,31,Mint);
-            Text(206,40,1118,103,Nav(name),75,White);
-            Text(91,153,1492,48,Nav(info),30,Grey,false,true);
-            if(Button(1355,61,222,84,"BACK")){Show(destination);return true;}return false;
+            Panel(88,48,90,90,Slate,24);Mark(id,133,93,31,Mint);
+            Text(206,39,actionsStart-230,103,Nav(name),75,White);
+            Text(88,147,1496,48,Nav(info),30,Grey,false,true);
+            if(Button(1355,51,229,84,"BACK")){Show(destination);return true;}return false;
         }
         void Levels()
         {
             if(mapVisible){MapPanel();return;}
-            if(Header(browsingPractice?"PRACTICE":"VAULT NETWORK",browsingPractice?"Try any vault with unlimited lives or take over a route guide. Your save stays safe.":"Earn stars for escaping, beating the target and taking no damage. Contracts pay 50 credits.",Page.Home))return;
-            if(Button(1014,61,315,84,browsingPractice?"CAMPAIGN":"PRACTICE",browsingPractice,33)){
+            if(Header(browsingPractice?"PRACTICE":"VAULT NETWORK",browsingPractice?"Try any vault with unlimited lives or take over a route guide. Your save stays safe.":"Earn stars for escaping, beating the target and taking no damage. Contracts pay 50 credits.",Page.Home,1014))return;
+            if(Button(1014,51,317,84,browsingPractice?"CAMPAIGN":"PRACTICE",browsingPractice,33)){
                 browsingPractice=!browsingPractice;focusVault=Min(focusVault,profile.Unlocked-1);
             }
             int n=focusVault,id=profile.Mode*10+n;
-            Panel(88,212,657,537,Slate,24);
-            GUI.BeginGroup(DistrictList);
-            for(int i=0;i<10;i++){
-                float y=418-i*118+vaultScroll;
-                if(y< -99 || y>537)continue;
+            Panel(DistrictList.x,DistrictList.y,DistrictList.width,DistrictList.height,Slate,24);
+            var list=DistrictList;
+            list.y+=14;list.height-=28;
+            GUI.BeginGroup(list);
+            float rowTop=(list.height-VaultRowHeight-(VisibleVaultRows-1)*VaultRowStep)*.5f;
+            for(int i=0;i<Vault.Names.Length;i++){
+                float y=rowTop+(VisibleVaultRows-1-i)*VaultRowStep+vaultScroll;
+                if(y<=-VaultRowHeight || y>=list.height)continue;
                 bool selected=i==n,open=browsingPractice || i<profile.Unlocked;
                 Color hue=profile.Stars[i]>0?Mint:open?Gold:Grey;
-                Box(47,y-12,5,118,Line);Dot(49,y+47,selected?16:11,hue);
-                Panel(82,y,551,98,selected?RGB(0x30465a):Ink,17);
-                Text(103,y,69,96,(i+1).ToString("00"),40,hue);
-                Text(182,y+3,420,48,Vault.Names[i].ToUpperInvariant(),33,White);
+                Box(47,y-10,5,VaultRowStep,Line);Dot(49,y+VaultRowHeight/2,selected?16:11,hue);
+                Panel(82,y,551,VaultRowHeight,selected?RGB(0x30465a):Ink,17);
+                Text(103,y,69,VaultRowHeight,(i+1).ToString("00"),40,hue);
+                Text(182,y+8,420,48,Vault.Names[i].ToUpperInvariant(),33,White);
                 string state=profile.Stars[i]>0?profile.Stars[i]+" / 3 STARS":i==profile.Pursuit-1?"CURRENT VAULT":open?"AVAILABLE":"LOCKED";
-                Text(183,y+50,415,37,state,24,hue);
-                if(DistrictList.Contains(tap) && Hit(170,y+212,551,98)){focusVault=i;n=i;id=profile.Mode*10+n;}
+                Text(182,y+58,420,37,state,24,hue);
+                if(list.Contains(tap) && Hit(list.x+82,list.y+y,551,VaultRowHeight)){focusVault=i;n=i;id=profile.Mode*10+n;}
             }
             GUI.EndGroup();
+            float thumb=list.height*VisibleVaultRows/Vault.Names.Length;
+            Box(list.xMax-14,list.yMax-thumb-(list.height-thumb)*vaultScroll/VaultScrollLimit,5,thumb,Line,3);
             var preview=PreviewVault(n);
             Panel(766,212,818,537,Slate,24);
             ShowMiniature(new Rect(783,226,784,169),preview,1);
@@ -241,17 +261,17 @@ namespace EchoHeist
         {
             for(int i=0;i<3;i++){
                 string t=Nav(HeistProfile.Modes[i])+"    /    "+Nav(page==Page.Levels && browsingPractice || i==0?"UNLIMITED":i==1?"3 LIVES":"1 LIFE");
-                if(Button(85+i*511,y,480,94,t,profile.Mode==i,34)){profile.Mode=i;SavePrefs();}
+                if(Button(88+i*506,y,484,86,t,profile.Mode==i,34)){profile.Mode=i;SavePrefs();}
             }
         }
         void Settings()
         {
-            if(Header("SETTINGS","Changes save on this device. Difficulty applies to the next heist.",back))return;
-            if(AdultSampling && Button(1002,61,330,84,"DATA SETTINGS",false,29,7)){dataReturn=Page.Settings;Show(Page.DataSettings);}
+            if(Header("SETTINGS","Changes save on this device. Difficulty applies to the next heist.",back,1002))return;
+            if(AdultSampling && Button(1002,51,329,84,"DATA SETTINGS",false,29,7)){dataReturn=Page.Settings;Show(Page.DataSettings);}
             for(int i=0;i<8;i++){
                 bool on=i==0?profile.Audio:i==1?profile.Buzz:i==2?profile.Mirror:i==3?profile.Fixed:i==4?profile.Assist:i==5?profile.Large:i==6?profile.Saver:profile.Reduced;
                 string t=i==0?"Game audio":i==1?(hasMotor?"Haptics":"Haptics unavailable"):i==2?"Left-handed actions":i==3?"Fixed joystick":i==4?"Auto-jump assist":i==5?"Larger buttons":i==6?"Battery saver  /  30 fps":"Reduce effects";
-                int x=88+(i%2)*762,y=220+(i/2)*100;
+                int x=88+(i%2)*765,y=215+(i/2)*98;
                 Panel(x,y,731,86,Dim(Slate,.92f),19);
                 Mark(i==0?22:i==1?23:i==2?9:i==3?17:i==4?0:i==5?30:i==6?1:2,x+44,y+43,23,on?Mint:Grey);
                 Text(x+89,y,485,86,Nav(t),32,White,false,true);
@@ -269,13 +289,13 @@ namespace EchoHeist
                     SavePrefs();art.Quiet=profile.Saver || profile.Reduced;
                 }
             }
-            if(Button(88,635,486,89,"TOUCH LAYOUT",false,34,17))Show(Page.Controls);
-            if(Button(593,635,486,89,profile.Race?"BEST GHOST   /   ON":"BEST GHOST   /   OFF",profile.Race,32)){profile.Race=!profile.Race;if(back==Page.Pause && !guide && !racing && currentLayout==null)ResetRival();SavePrefs();}
-            if(Button(1098,635,483,89,"HOW TO PLAY")) {requested=0;Show(Page.Training);}
-            Modes(742);
-            if(Button(88,847,486,76,profile.Wide?"WIDE CAMERA":"STANDARD CAMERA",profile.Wide,27)){profile.Wide=!profile.Wide;snap=true;SavePrefs();}
-            if(Button(593,847,486,76,profile.Shake?"SHAKE   /   ON":"SHAKE   /   OFF",profile.Shake,27)){profile.Shake=!profile.Shake;SavePrefs();}
-            if(Button(1098,847,483,76,"SOUND & HAPTICS",false,26,22))Show(Page.Sound);
+            if(Button(88,619,484,86,"TOUCH LAYOUT",false,34,17))Show(Page.Controls);
+            if(Button(594,619,484,86,profile.Race?"BEST GHOST   /   ON":"BEST GHOST   /   OFF",profile.Race,32)){profile.Race=!profile.Race;if(back==Page.Pause && !guide && !racing && currentLayout==null)ResetRival();SavePrefs();}
+            if(Button(1100,619,484,86,"HOW TO PLAY")) {requested=0;Show(Page.Training);}
+            Modes(725);
+            if(Button(88,831,484,78,profile.Wide?"WIDE CAMERA":"STANDARD CAMERA",profile.Wide,29)){profile.Wide=!profile.Wide;snap=true;SavePrefs();}
+            if(Button(594,831,484,78,profile.Shake?"SHAKE   /   ON":"SHAKE   /   OFF",profile.Shake,29)){profile.Shake=!profile.Shake;SavePrefs();}
+            if(Button(1100,831,484,78,"SOUND & HAPTICS",false,29,22))Show(Page.Sound);
         }
         void Training()
         {
@@ -292,8 +312,8 @@ namespace EchoHeist
                 Text(x+182,y,539,140,tips[i],29,White,false,true);
             }
             if(!Input.touchSupported)Mid(90,714,1492,58,"KEYBOARD     /     WASD OR ARROWS     •     SPACE  JUMP     •     SHIFT  DASH     •     E  ECHO     •     P  PAUSE",29,Grey);
-            if(requested==0 && Button(135,790,530,99,"WATCH ECHO DRILL",false,35)){StartEchoDrill(true);return;}
-            if(Button(requested>0?502:725,790,667,99,requested>0?"ENTER VAULT":"GOT IT",true,42)){
+            if(requested==0 && Button(92,790,620,99,"WATCH ECHO DRILL",false,35)){StartEchoDrill(true);return;}
+            if(Button(requested>0?472:736,790,requested>0?728:841,99,requested>0?"ENTER VAULT":"GOT IT",true,42)){
                 profile.Trained=true;SavePrefs();
                 if(requested>0)StartRun(requested,restoring);else Show(Page.Settings);
             }
@@ -302,7 +322,7 @@ namespace EchoHeist
         void Records()
         {
             if(Header("PERSONAL LEADERBOARD","Top five campaign scores on this device. Ties go to the faster escape.",Page.Home))return;
-            for(int i=0;i<3;i++)if(Button(89+i*505,223,478,81,HeistProfile.Modes[i],aim==i))aim=i;
+            for(int i=0;i<3;i++)if(Button(88+i*506,223,484,82,HeistProfile.Modes[i],aim==i))aim=i;
             if(profile.LegacyRuns?.Length==15 && profile.LegacyRoutes?.Length==15 && profile.LegacyMillis?.Length==15){
                 if(Button(89,790,353,91,legacy?"CURRENT":"1.4 ARCHIVE",legacy,29))legacy=!legacy;
             }else legacy=false;
@@ -335,14 +355,14 @@ namespace EchoHeist
                 int goal=i==7?30:i==10 || i==23?10:i==19?7:1;
                 int count=yes?goal:i==7?profile.Total:i==10?HeistProfile.Bits(profile.Caches):i==19?profile.DailyClears:i==23?profile.Clean:0;
                 string state=yes?(profile.Pin==i+1?"PINNED":"EARNED"):count>0?count+" / "+goal:"LOCKED";
-                Text(x+116,y+5,460,52,HeistProfile.Badges[i].ToUpperInvariant(),34,yes?Gold:White);
-                Mid(x+568,y+10,143,42,state,22,yes?Mint:Grey);
-                Box(x+128,y+108,541,4,Line);
-                if(count>0)Box(x+128,y+108,541*Clamp01(count/(float)goal),4,yes?Mint:Gold);
-                Text(x+117,y+57,439,48,HeistProfile.Goals[i],27,Grey,false,true);
-                Mid(x+557,y+57,161,48,yes?"15 CR":"+15 CR",23,yes?Mint:Gold);
+                Text(x+124,y+5,424,52,HeistProfile.Badges[i].ToUpperInvariant(),34,yes?Gold:White);
+                Mid(x+558,y+10,150,42,state,22,yes?Mint:Grey);
+                Box(x+124,y+108,551,4,Line);
+                if(count>0)Box(x+124,y+108,551*Clamp01(count/(float)goal),4,yes?Mint:Gold);
+                Text(x+124,y+57,424,48,HeistProfile.Goals[i],27,Grey,false,true);
+                Mid(x+558,y+57,150,48,yes?"15 CR":"+15 CR",23,yes?Mint:Gold);
             }
-            for(int i=0;i<3;i++)if(Button(126+i*482,795,448,84,i==0?"BASICS":i==1?"MASTERY":"CHALLENGES",badgePage==i,34))badgePage=i;
+            for(int i=0;i<3;i++)if(Button(88+i*506,795,484,86,i==0?"BASICS":i==1?"MASTERY":"CHALLENGES",badgePage==i,34))badgePage=i;
         }
     }
 }

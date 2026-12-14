@@ -55,8 +55,8 @@ namespace EchoHeist {
             },status=>{cupLoading=false;cupMessage=status==409?"The event is closed or full. Refresh the calendar.":"This entry could not be saved.";});
         }
         void TournamentScreen(){
-            if(Header("TOURNAMENTS","Enter a vault competition and submit a verified campaign run.",Page.Inbox))return;
-            if(Button(1064,60,271,82,"REFRESH",false,30))ReadCups("");
+            if(Header("TOURNAMENTS","Enter a vault competition and submit a verified campaign run.",Page.Inbox,1064))return;
+            if(Button(1064,51,267,84,"REFRESH",false,30))ReadCups("");
             int index=cups?.events==null?-1:Array.FindIndex(cups.events,t=>t.id==cupId);
             if(index<0){Mid(215,377,1240,128,cupMessage.Length>0?cupMessage:"No tournaments scheduled.",37,Grey);return;}
             var t=cups.events[index];long at=UtcSeconds();

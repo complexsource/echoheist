@@ -27,9 +27,9 @@ namespace EchoHeist
         }
         void Club(){
             if(Header("CREW",busy?"Connecting...":!OnlineAllowed?(banner!=""?banner:"Offline guest    /    Progress stays on this device."):clash?"Two saves found. Open Account to choose which progress to keep.":banner!=""?banner:
-                Ready?(IsLocal?"Local server":"Connected")+"    /    "+me.name+"    /    "+me.id:Joined?"Offline    /    Progress will sync when you reconnect":"Play offline or join a crew to back up your progress.",Page.Home))return;
+                Ready?(IsLocal?"Local server":"Connected")+"    /    "+me.name+"    /    "+me.id:Joined?"Offline    /    Progress will sync when you reconnect":"Play offline or join a crew to back up your progress.",Page.Home,1000))return;
             if(heat!=null){HeatPanel();return;}
-            if(FriendsEnabled && CanEnterEvents && Button(1000,60,330,84,"ARENA",true,32,6) && !busy){OpenArena();return;}
+            if(FriendsEnabled && CanEnterEvents && Button(1000,51,331,84,"ARENA",true,32,6) && !busy){OpenArena();return;}
             Panel(88,222,322,666,Dim(Slate,.96f),28);
             for(int i=0;i<6;i++){
                 int y=246+i*104;

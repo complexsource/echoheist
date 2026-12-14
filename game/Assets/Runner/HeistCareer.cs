@@ -60,7 +60,7 @@ namespace EchoHeist
             if(Header(ending,story,Page.Home))return;
             Motes();
             Panel(90,235,1492,238,Dim(Slate,.92f),29);
-            Text(130,262,890,74,profile.Rank+"    /    "+profile.Progress+" OF 50",56,White);
+            Text(130,262,728,74,profile.Rank+"    /    "+profile.Progress+" OF 50",56,White);
             if(Button(884,261,260,77,"RECORDS",false,32,6)){aim=profile.Mode;Show(Page.Records);}
             if(Button(1165,261,366,77,"ACHIEVEMENTS",false,32))Show(Page.Medals);
             Box(134,373,1400,12,Line,6);

@@ -26,8 +26,8 @@ namespace EchoHeist {
             },status=>{walletWaiting=false;walletNotice=status==409?"The balance or price changed. Refresh your wallet.":"Could not load your wallet. Reconnect and retry.";});
         }
         void WalletScreen(){
-            if(Header("EVENT COINS","Earn coins from verified vault clears and event rewards.",Page.Inbox))return;
-            if(Button(1064,60,271,82,"REFRESH",false,30) && !walletWaiting)LoadWallet();
+            if(Header("EVENT COINS","Earn coins from verified vault clears and event rewards.",Page.Inbox,1064))return;
+            if(Button(1064,51,267,84,"REFRESH",false,30) && !walletWaiting)LoadWallet();
             if(wallet==null){Mid(260,373,1150,130,walletNotice,38,Grey);return;}
             Panel(195,227,1280,530,Slate,28);
             Text(255,272,630,92,wallet.balance+" EVENT COINS",56,Gold);

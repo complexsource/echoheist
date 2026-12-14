@@ -128,6 +128,37 @@ with sync_playwright() as p:
             if state()['page']==4 or abs(state()['y']-y)<5:break
         print("Ladder",x,y,state(),flush=True)
         assert abs(state()['y']-y)<5 or state()['page']==4
+    def check_result_spacing():
+        """Check rendered ink, including small phones where a one-pixel gap can vanish."""
+        from PIL import Image
+        from io import BytesIO
+        for width,height in [(667,375),(932,430),(1024,768),(1366,768),(844,390)]:
+            page.set_viewport_size({"width":width,"height":height})
+            page.wait_for_timeout(800)
+            expect("s.page===4")
+            raw=page.screenshot(scale="css")
+            (out/f"result-{width}.png").write_bytes(raw)
+            pic=Image.open(BytesIO(raw)).convert("RGB")
+            left,top=coords(0,0)
+            scale=(coords(1672,0)[0]-left)/1672
+            def ink(y1,y2,x1=365,x2=1307):
+                x0=round(left+x1*scale)
+                xend=round(left+x2*scale)
+                return [y for y in range(round(top+y1*scale),round(top+y2*scale))
+                        if any(max(pic.getpixel((x,y)))>130 for x in range(x0,xend))]
+            # The title, animated awards, captions, cards and lower text each have
+            # a reserved row. Check both presence and the gutters between rows.
+            for start,end in [(155,236),(248,322),(328,358),(384,416),(418,470),
+                              (494,536),(545,586),(609,697),(731,809)]:
+                assert ink(start,end), (width,"missing row",start,end)
+            for start,end in [(234,245),(359,373),(479,493),(536,545),(587,603),(714,725)]:
+                assert not ink(start,end), (width,"crowded rows",start,end)
+            for i in range(3):
+                x=356+i*328
+                assert ink(384,416,x,x+304) and ink(418,470,x,x+304), (width,"metric",i)
+                if i<2:
+                    assert not ink(731,810,x+308,x+324), (width,"buttons touch",i)
+            print("PASS result spacing",width,height,flush=True)
     def first_clear():
         walk(310);climb(427,601,"s");climb(650,802,"s")
         walk(390);page.keyboard.press("e");walk(1190);walk(649)
@@ -136,6 +167,7 @@ with sync_playwright() as p:
         capture("roof-01");walk(742)
         expect("s.page===4");page.wait_for_timeout(1300);capture("extraction")
         assert state()["count"]==8 and state()["lives"]>0
+        if "--spacing" in sys.argv:check_result_spacing()
         tap(1190,134,4);capture("score-receipt")
         tap(1241,137,4)
         tap(770,640,2,750);expect("s.level===2");capture("unlocked")
@@ -362,7 +394,7 @@ with sync_playwright() as p:
         steps=min(6,max(0,index-2))
         for _ in range(steps):page.keyboard.down("ArrowUp");page.wait_for_timeout(100);page.keyboard.up("ArrowUp");page.wait_for_timeout(65)
         page.wait_for_timeout(730)
-        tap(430,676-index*118+steps*118,1)
+        tap(430,672-index*128+steps*128,1)
 
     def practice():
         import wave
@@ -1636,6 +1668,24 @@ with sync_playwright() as p:
             tap(1452,89,0,460)
         capture("home")
         tap(280,739,1);capture("levels")
+        if "--spacing" in sys.argv:
+            import io
+            from PIL import Image
+            # A fifth, cropped label used to peek into the top margin.
+            def check_vault_rows():
+                pic=Image.open(io.BytesIO(page.screenshot(scale="css"))).convert("RGB")
+                for row in range(4):
+                    y=288+row*128
+                    for lo,hi,has_label in [(-64,-55,False),(-46,-2,True),(5,42,True),(55,64,False)]:
+                        region=pic.crop(tuple(round(v) for v in (*coords(184,y+lo),*coords(708,y+hi))))
+                        assert (max(peak for _,peak in region.getextrema())>140)==has_label,(row,lo,hi)
+            check_vault_rows()
+            page.keyboard.press("ArrowUp")
+            page.wait_for_timeout(680)
+            check_vault_rows()
+            page.keyboard.press("ArrowDown")
+            page.wait_for_timeout(680)
+            print("PASS four full vault rows with clear margins before and after scrolling")
         tap(1227,341,1)
         tap(1468,88,0);tap(1512,91,5);capture("settings")
         tap(500,552,5);tap(500,552,5)
@@ -1651,7 +1701,7 @@ with sync_playwright() as p:
         tap(1450,100,0);tap(1512,91,5);tap(1300,679,6);capture("training")
         tap(845,827,5);tap(1467,96,0);tap(338,623,2,650);capture("start")
         assert state()["lives"]==3 and state()["x"]==498
-        if "--route" in sys.argv or "--hub" in sys.argv:
+        if "--route" in sys.argv or "--hub" in sys.argv or "--spacing" in sys.argv:
             first_clear()
             sys.exit(0)
         tap(1540,810,wait=20,anchor="right-bottom")

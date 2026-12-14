@@ -135,16 +135,16 @@ namespace EchoHeist
         int goalPrize,weekPrize;
         void ScoreReceipt(){
             Panel(254,64,1164,812,Dim(Ink,.985f),36);
-            Text(316,105,812,77,"HEIST RECEIPT",65,White);
-            if(Button(1130,105,220,75,"BACK",false,32)){receiptVisible=false;return;}
+            Text(332,105,770,77,"HEIST RECEIPT",65,White);
+            if(Button(1118,105,222,75,"BACK",false,32)){receiptVisible=false;return;}
             string route=game.SideExit?"BLUE SHORTCUT":"MAIN GATE";
-            Text(320,190,1040,51,Vault.Names[game.Level-1].ToUpperInvariant()+"    /    "+route,31,Ice);
+            Text(332,190,1008,51,Vault.Names[game.Level-1].ToUpperInvariant()+"    /    "+route,31,Ice);
             int row=0;
             void Item(string name,int value,Color tone){
-                float y=266+row++*61;
-                Text(334,y,760,57,name,34,White,false,true);
-                Mid(1118,y,218,57,value.ToString("N0"),37,tone);
-                Box(334,y+59,995,2,Line);
+                float y=254+row++*(game.RuleSet>=7?64:77);
+                Text(332,y,760,60,name,34,White,false,true);
+                Mid(1100,y,240,60,value.ToString("N0"),37,tone);
+                Box(332,y+62,1008,2,Line);
             }
             if(game.RuleSet<7)Item("Crystals and earlier hits",game.Score-game.RoutePoints-game.PatrolPoints-game.TreasurePoints-game.ClearPoints,Gold);
             else Item("Crystals and chains",game.CrystalPoints,Gold);
@@ -154,14 +154,35 @@ namespace EchoHeist
             Item("Escape, time and bonuses",game.ClearPoints,Mint);
             if(game.RuleSet>=7)Item("Damage",-game.LostPoints,game.LostPoints>0?Coral:Grey);
             Text(332,654,720,85,"TOTAL",53,White);
-            Mid(1096,654,270,85,game.Score.ToString("N0"),56,Gold);
+            Mid(1100,654,240,85,game.Score.ToString("N0"),56,Gold);
             string note=practice?"Training runs never spend or earn credits.":game.Continued?"Clear only. Ranking and bonus goals are off.":
                 goalPrize+weekPrize>0?"Mission rewards  +"+(goalPrize+weekPrize)+" CR     /     Total  +"+earned+" CR":"Credits earned this escape    /    +"+earned;
-            Text(335,755,980,63,note,31,Mint,false,true);
+            Text(332,755,1008,63,note,31,Mint,false,true);
         }
-        void Metric(int x,string label,string value,Color color){
-            Panel(x,404,287,89,Slate,15);
-            Mid(x,408,287,29,label,24,Grey);Mid(x,435,287,51,value,42,color);
+        // The award strip, metric cards and lower actions use the same three columns.
+        const int ResultLeft=356,ResultWidth=960,ResultGap=24;
+        const int ResultCell=(ResultWidth-2*ResultGap)/3;
+        const int PrimaryY=606,SecondaryY=728;
+        static int ResultX(int i)=>ResultLeft+i*(ResultCell+ResultGap);
+        void Metric(int column,string label,string value,Color color){
+            int x=ResultX(column);
+            Panel(x,375,ResultCell,105,Slate,18);
+            Mid(x+12,383,ResultCell-24,32,label,25,Grey);
+            Mid(x+12,418,ResultCell-24,53,value,43,color);
+        }
+        void RunDetail(int column,string value){
+            int x=ResultLeft+column*ResultWidth/4;
+            if(column>0)Box(x-1,503,2,24,Line);
+            Mid(x+6,494,ResultWidth/4-12,42,value,29,Grey);
+        }
+        void AwardStar(int column,string caption,bool achieved,float progress){
+            float phase=Clamp01(progress*3-column);
+            // Even at maximum scale (78), the star clears the title and the caption.
+            float size=64+(profile.Reduced?0:Sin(phase*PI)*14);
+            float x=Width/2+(column-1)*104;
+            bool lit=achieved && phase>0;
+            GUI.DrawTexture(new Rect(x-size/2,285-size/2,size,size),star,ScaleMode.StretchToFill,true,0,lit?Gold:Line,0,0);
+            Mid(x-50,328,100,30,caption,23,lit?Gold:Grey);
         }
         void Overlay()
         {
@@ -188,72 +209,74 @@ namespace EchoHeist
             bool final=clear && !next && (guide || Campaign);
             int n=replace?requested:game.Level;
             Color accent=replace?Gold:pause?Ice:clear?Mint:Coral;
-            Box(300,80,1072,778,Line,40);Panel(303,83,1066,772,Dim(Ink,.97f),38);
-            Box(728,80,216,7,accent,4);
-            if(!replace && Campaign && (pause || game.Failed) && Button(349,101,206,72,"HINT",false,32,4)){hintVisible=true;return;}
-            if(pause && !game.Daily && !game.Weekly && Button(1117,101,202,72,"MAP",false,32,4)){OpenAtlas(game);return;}
-            if(clear && !game.Map.Custom && !racing && Button(1084,98,234,74,"RECEIPT",false,30,6)){receiptVisible=true;return;}
-            Mark(replace?27:pause?14:clear?11:27,836,126,27,accent);
-            Mid(355,152,962,47,(replace?"NEW RUN":guide?"ROUTE GUIDE":racing?"LIVE RACE":practice?"PRACTICE":game.Weekly?"WEEKLY RELAY":game.Daily?"DAILY HEIST":HeistProfile.Modes[game.Mode])+"    /    "+(!replace && game.Map.Custom?"FIELD COURSE":Vault.Names[n-1].ToUpperInvariant()),32,accent);
+            bool canContinue=!pause && !replace && game.CanContinue && Campaign;
+            int topY=replace?185:56,frameHeight=replace?571:canContinue?836:814;
+            Box(300,topY,1072,frameHeight,Line,40);
+            Panel(303,topY+3,1066,frameHeight-6,Dim(Ink,.97f),38);
+            Box(728,topY,216,7,accent,4);
+            if(!replace && Campaign && (pause || game.Failed) && Button(ResultLeft,80,218,74,"HINT",false,32,4)){hintVisible=true;return;}
+            if(pause && !game.Daily && !game.Weekly && Button(1098,80,218,74,"MAP",false,32,4)){OpenAtlas(game);return;}
+            if(clear && !game.Map.Custom && !racing && Button(1098,80,218,74,"RECEIPT",false,30,6)){receiptVisible=true;return;}
+            string mode=replace?"NEW RUN":guide?"ROUTE GUIDE":racing?"LIVE RACE":practice?"PRACTICE":game.Weekly?"WEEKLY RELAY":game.Daily?"DAILY HEIST":HeistProfile.Modes[game.Mode];
+            string heading=mode+"    /    "+(!replace && game.Map.Custom?"FIELD COURSE":Vault.Names[n-1].ToUpperInvariant());
+            int headerY=topY+60,headingSize=FitLabel(display,heading,31,428);
+            float labelWidth=Min(428,LabelWidth(heading,headingSize));
+            Mark(replace?27:pause?14:clear?11:27,Width/2-labelWidth/2-9,headerY,22,accent);
+            Mid(652,headerY-24,428,48,heading,headingSize,accent);
             string title=replace?"REPLACE SAVE?":pause?"PAUSED":clear?(final && Campaign?"CAMPAIGN CLEAR":guide?"ROUTE COMPLETE":"VAULT CLEAR"):Causes[game.DeathCause];
-            Mid(346,197,980,110,Nav(title),86,White);
+            Mid(ResultLeft,topY+93,ResultWidth,89,Nav(title),74,White);
             if(replace)
             {
-                Mid(373,344,926,66,"Starting this vault will replace your saved run.",38,Gold);
-                Mid(361,428,950,69,"Choose Back to keep your current progress.",33,White);
-                if(Button(414,645,518,108,"REPLACE & PLAY",true,39))StartRun(n);
-                if(Button(957,645,301,108,"BACK"))Show(Page.Levels);
+                Mid(373,409,926,66,"Starting this vault will replace your saved run.",38,Gold);
+                Mid(361,486,950,69,"Choose Back to keep your current progress.",33,White);
+                if(Button(414,601,518,100,"REPLACE & PLAY",true,39))StartRun(n);
+                if(Button(957,601,301,100,"BACK"))Show(Page.Levels);
                 return;
             }
             float progress=profile.Reduced?1:Clamp01((Time.unscaledTime-changed-.65f)*2.4f);
             if(clear && (game.Map.Custom || racing)){
-                Mid(365,331,942,65,game.Count+" / "+game.Gems.Length+" CRYSTALS   /   "+(game.Hits==0?"CLEAN ESCAPE":game.Hits+" HITS"),39,Gold);
+                Mid(365,268,942,65,game.Count+" / "+game.Gems.Length+" CRYSTALS   /   "+(game.Hits==0?"CLEAN ESCAPE":game.Hits+" HITS"),39,Gold);
             }else if(clear){
-                for(int starIndex=0;starIndex<3;starIndex++){
-                    float a=Clamp01(progress*3-starIndex);
-                    float size=67+(profile.Reduced?0:Sin(a*PI)*18);
-                    bool got=a>0 && (starIndex==0 || !game.Continued && (starIndex==1?game.Hits==0:game.Clock<=Vault.Par[n-1]));
-                    GUI.DrawTexture(new Rect(836+(starIndex-1)*100-size*.5f,340-size*.5f,size,size),star,ScaleMode.StretchToFill,true,0,got?Gold:Line,0,0);
-                }
-                if(!game.Continued){
-                    Mid(671,377,130,31,"CLEAR",21,Gold);
-                    Mid(780,377,110,31,"CLEAN",21,game.Hits==0?Gold:Grey);
-                    Mid(876,377,120,31,"TIME",21,game.Clock<=Vault.Par[n-1]?Gold:Grey);
-                }
-                Mid(373,332,292,64,faster?"PERSONAL BEST":game.Hits==0?"CLEAN":"",34,Ice);
-                Mid(1027,332,265,64,earned>0?"+"+RoundToInt(earned*progress)+" CREDITS":"",34,Gold);
+                AwardStar(0,"CLEAR",true,progress);
+                AwardStar(1,"CLEAN",!game.Continued && game.Hits==0,progress);
+                AwardStar(2,"TIME",!game.Continued && game.Clock<=Vault.Par[n-1],progress);
+                Mid(ResultX(0),269,ResultCell,64,faster?"PERSONAL BEST":game.Hits==0?"CLEAN":"",34,Ice);
+                Mid(ResultX(2),269,ResultCell,64,earned>0?"+"+RoundToInt(earned*progress)+" CREDITS":"",34,Gold);
             }
-            else Mid(367,326,938,67,game.Count+" / "+game.Gems.Length+" CRYSTALS COLLECTED",40,Gold);
-            Metric(384,"SCORE",(clear?RoundToInt(progress*game.Score):game.Score).ToString("N0"),Gold);
-            Metric(693,"RUN TIME",game.Clock.ToString("F1")+"s",White);
-            if(game.Map.Custom)Metric(1002,"DECKS",currentLayout.rows.Length.ToString(),Ice);
-            else if(racing)Metric(1002,"RIVAL",art.Rival==null?"…":art.Rival.Score+" PTS",Ice);
-            else Metric(1002,"TARGET",Vault.Par[n-1]+"s",Ice);
-            Mid(354,496,964,41,"Best chain  "+game.PeakChain+"/5       Hits  "+game.Hits+"       Stuns  "+game.Stuns+"       Cache  "+(game.Secret?"found":"hidden"),28,Grey);
+            else Mid(ResultLeft,268,ResultWidth,65,game.Count+" / "+game.Gems.Length+" CRYSTALS COLLECTED",40,Gold);
+            Metric(0,"SCORE",(clear?RoundToInt(progress*game.Score):game.Score).ToString("N0"),Gold);
+            Metric(1,"RUN TIME",game.Clock.ToString("F1")+"s",White);
+            if(game.Map.Custom)Metric(2,"DECKS",currentLayout.rows.Length.ToString(),Ice);
+            else if(racing)Metric(2,"RIVAL",art.Rival==null?"…":art.Rival.Score+" PTS",Ice);
+            else Metric(2,"TARGET",Vault.Par[n-1]+"s",Ice);
+            RunDetail(0,"Best chain  "+game.PeakChain+"/5");
+            RunDetail(1,"Hits  "+game.Hits);
+            RunDetail(2,"Stuns  "+game.Stuns);
+            RunDetail(3,"Cache  "+(game.Secret?"found":"hidden"));
             string info=pause && racing?"Clock runs during pause. Home or restart forfeits after GO.":reward!=""?reward:pause?practice?"Your campaign save is safe.":!Campaign?"Returning home ends this attempt.":"Contract    /    "+HeistProfile.Brief[n-1]:
                 !clear?HintsAfterLoss[game.DeathCause]:game.Weekly?"RELAY    /    "+profile.WeeklyPoints+" PTS":
                 Campaign && (profile.Contracts&(1<<(n-1)))==0?"Next goal    /    "+HeistProfile.Brief[n-1]:
                 game.Hits>0?"Escape without a hit for a clean star.":game.Clock>Vault.Par[n-1]?"Beat the target for a time star.":"ALL THREE STARS";
-            Mid(343,536,986,40,info,29,accent);
-            if(!pause && game.CanContinue && Campaign){
-                if(Button(409,581,854,98,"FREE CONTINUE    /    1 LIFE",true,39,3)){RecoverRun(false);return;}
-                if(Button(409,707,263,82,"RESTART",false,33,19)){StartRun(n);return;}
-                if(Button(693,707,287,82,"PRACTICE",false,33,4)){RecoverRun(true);return;}
-                if(Button(1001,707,262,82,"HOME",false,34))Show(Page.Home);
-                Mid(372,799,930,39,"One free checkpoint per run. Clear only, no ranking.",27,Grey);
+            Mid(ResultLeft,545,ResultWidth,41,info,30,accent);
+            if(canContinue){
+                if(Button(ResultLeft,PrimaryY,ResultWidth,98,"FREE CONTINUE    /    1 LIFE",true,39,3)){RecoverRun(false);return;}
+                if(Button(ResultX(0),SecondaryY,ResultCell,86,"RESTART",false,33,19)){StartRun(n);return;}
+                if(Button(ResultX(1),SecondaryY,ResultCell,86,"PRACTICE",false,33,4)){RecoverRun(true);return;}
+                if(Button(ResultX(2),SecondaryY,ResultCell,86,"HOME",false,34))Show(Page.Home);
+                Mid(372,833,930,39,"One free checkpoint per run. Clear only, no ranking.",27,Grey);
                 return;
             }
-            if(Button(409,581,854,98,pause?"RESUME":next?guide?"NEXT GUIDE":"NEXT VAULT":final?guide?"VIEW PROGRESS":"MISSION DEBRIEF":clear?"RETURN HOME":"TRY AGAIN",true,44)){
+            if(Button(ResultLeft,PrimaryY,ResultWidth,98,pause?"RESUME":next?guide?"NEXT GUIDE":"NEXT VAULT":final?guide?"VIEW PROGRESS":"MISSION DEBRIEF":clear?"RETURN HOME":"TRY AGAIN",true,44)){
                 if(pause)Show(Page.Play);else if(final)Show(Page.Finale);else if(next && guide)StartRun(n+1,watch:true);else if(next && game.Weekly)Relay();else if(next)StartRun(n+1);else if(clear)Show(Page.Home);else StartRun(n,false,game.Daily,game.Weekly?game.Leg:-1,practice,guide,currentLayout,playingCup);
                 return;
             }
             bool learn=!pause && !clear && Campaign;
-            if(Button(409,707,263,82,learn?"SEE GUIDE":"RESTART",false,33,learn?3:19)){
+            if(Button(ResultX(0),SecondaryY,ResultCell,86,learn?"SEE GUIDE":"RESTART",false,33,learn?3:19)){
                 if(learn){pace=1;StartRun(n,watch:true);}else StartRun(n,false,game.Daily,game.Weekly?game.Leg:-1,practice,guide,currentLayout,playingCup);
                 return;
             }
-            if(Button(693,707,287,82,pause?"SETTINGS":"VAULTS",false,34)){if(pause){back=Page.Pause;Show(Page.Settings);}else Show(Page.Levels);}
-            if(Button(1001,707,262,82,"HOME",false,34))Show(Page.Home);
+            if(Button(ResultX(1),SecondaryY,ResultCell,86,pause?"SETTINGS":"VAULTS",false,34)){if(pause){back=Page.Pause;Show(Page.Settings);}else Show(Page.Levels);}
+            if(Button(ResultX(2),SecondaryY,ResultCell,86,"HOME",false,34))Show(Page.Home);
         }
         bool FirstSplit=>Campaign && game.Level==1 && profile.Stars[0]==0 && game.Ground==RunnerGame.LessonFloor && !game.LessonSolved;
         void LinkMarker(int x,bool lesson=false)
