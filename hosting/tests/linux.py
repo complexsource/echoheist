@@ -16,8 +16,9 @@ if '--package' in sys.argv:
     pkg=Path(sys.argv[sys.argv.index('--package')+1]).resolve(strict=True)
     with zipfile.ZipFile(pkg) as artifact:
         assert artifact.testzip() is None
+        assert artifact.read('release/country.mmdb.gz')==(root/'hosting/release/country.mmdb.gz').read_bytes()
         for f in ('server.js','schema.sql','accounts.mjs','db.mjs','server.mjs','endpoints.mjs','admin.mjs','competition.mjs','arena.mjs',
-                  'launch.mjs','eligibility.mjs','notices.mjs','email.mjs','operators.mjs','safety.mjs','sharing.mjs','providers.mjs','registration.mjs'):
+                  'launch.mjs','eligibility.mjs','region.mjs','notices.mjs','email.mjs','operators.mjs','safety.mjs','sharing.mjs','providers.mjs','registration.mjs'):
             assert artifact.read(f).replace(b'\r\n',b'\n')==(root/'hosting'/f).read_bytes().replace(b'\r\n',b'\n'), f
     print('Testing deployment',hashlib.sha256(pkg.read_bytes()).hexdigest(),flush=True)
 if repo:
@@ -43,7 +44,9 @@ def req(method,path,body=None,headers=None,port=port):
     result=r.status,r.read(),r.headers
     c.close()
     return result
-docker('network','create',net)
+# Busy development machines can exhaust Docker's automatic network pool.
+subnet=os.environ.get('ECHO_TEST_SUBNET')
+docker('network','create',*(['--subnet',subnet] if subnet else []),net)
 try:
     docker('run','--rm','--network',net,'--name',db,'-e','MARIADB_ROOT_PASSWORD','-e','MARIADB_USER=echo','-e','MARIADB_DATABASE=echoheist','-e','MARIADB_PASSWORD','-d','mariadb:11.4')
     docker('run','--rm','--network',net,'--name',app,'-p',f'127.0.0.1:{port}:3000','-p',f'127.0.0.1:{port+1}:3001','--cpus=1','--memory=1g',

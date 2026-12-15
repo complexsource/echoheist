@@ -27,7 +27,7 @@ const web=fromHere(process.env.ECHO_WEB||'web');
 const runtime=fromHere(process.env.ECHO_RUNTIME||'runtime','wwwroot','main.mjs');
 const {origin,backend,local,routes}=endpoints(required('ECHO_ORIGIN'));
 const {default:rules}=await import(pathToFileURL(runtime).href);
-const html=(await readFile(resolve(web,'index.html'),'utf8')).replace('</body>',"<script src='/hub.js'></script></body>");
+const html=(await readFile(resolve(web,'index.html'),'utf8')).replace('</body>',"<script src='/hub.js'></script><a class='geo-credit' href='https://db-ip.com/' rel='noreferrer'>IP Geolocation by DB-IP</a></body>");
 // Only public release files enter these fingerprints. No environment values or customer data.
 const fingerprint=async files=>{
   const digest=createHash('sha256');

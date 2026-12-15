@@ -1,8 +1,12 @@
 # Echo Heist 1.0.0 release record
 
-The current candidate is [Build 26](BUILD-26.md) on `codex/build-26`. Production promotion and distribution signing are separate decisions. The sections below preserve earlier release history.
+The current candidate is [Build 28](BUILD-28.md) on `codex/username-first-regions`. Production promotion and distribution signing are separate decisions. The sections below preserve earlier release history.
 
 1.0.0 is the public release line following internal 1.6.0 builds. Preserve the application ID, storage keys and competitive rules independently of the marketing label. Advance platform build counters beyond Android 12 and iOS 11. Do not use a lexicographic version comparison to decide whether a save can load.
+
+## Build 28 player registration
+
+Solo play keeps the one-time 13+ check. New registered guests enter a unique username only. Private account and competition restrictions are evaluated separately using the connection country. Read the [region and release notes](BUILD-28.md) before rollout. Earlier build descriptions below refer to their original forms and rollout conditions.
 
 ## Build 23 player registration
 

@@ -67,7 +67,7 @@ namespace EchoHeist
             public int minimumAge,revision;
             public string[] countries;
             public int[] floors;
-            public bool profileAccess;
+            public bool profileAccess,regionRestricted;
         }
         Admission admission;
         string proofSecret="",proofLink="",signInLink="";
@@ -313,7 +313,7 @@ namespace EchoHeist
                         string response=req.downloadHandler.text;
                         if(!IsLocal && privateGoogle && (response.Contains("private_account") || response.Contains("verification_required") || response.Contains("private_play"))){
                             admission=new Admission{active=true,accountAccess=true};ClearSafety();rows=Array.Empty<Row>();
-                            banner="Online access has changed. Check your region in Crew.";nextSync=Time.unscaledTime+30;
+                            banner="Online access has changed. Reopen Crew to check access.";nextSync=Time.unscaledTime+30;
                             fail?.Invoke(status);yield break;
                         }
                         if(!IsLocal && (response.Contains("verification_required") || response.Contains("private_play"))){

@@ -31,11 +31,11 @@ export function AccountControls({data,manage,request,expire,refresh,removed,stam
     e.preventDefault();if(busy)return;wait(true);fail('');
     try{
       await request('player-change',{id:player.id,action,reason,revision:account.revision,
-        ...(action==='edit'?{username:username.trim(),...(identity&&player.registered?{fullName:fullName.trim()}:{})}:{}),
+        ...(action==='edit'?{username:username.trim(),...(identity?.fullName&&player.registered?{fullName:fullName.trim()}:{})}:{}),
         ...(testing?{confirmId:player.id,username:player.name}:{}),
         ...(action==='delete'?{confirmId}: {})});
       if(action==='delete'){removed();return;}
-      if(action==='edit'&&identity)showIdentity({...identity,fullName:fullName.trim()});
+      if(action==='edit'&&identity?.fullName)showIdentity({...identity,fullName:fullName.trim()});
       choose('');notify(testing?(action==='enroll'?'Online test enabled. Reopen Crew in the game.':'Online test revoked.'):action==='edit'?'Profile updated.':action==='suspend'?'Account suspended. Existing sessions were closed.':'Account reactivated.');
       await refresh();
     }catch(e){
@@ -51,7 +51,7 @@ export function AccountControls({data,manage,request,expire,refresh,removed,stam
       ['Last sign-in',account.authenticated?stamp(account.authenticated):'No recorded sign-in'],['Last active',stamp(player.lastSeen)],
       ['Daily check-ins',account.loginTotal],['Check-in streak',account.streak]]
       .map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-    {manage&&<>{identity?<><dl className="facts private-facts">{[['Full name',identity.fullName],['Registered email',identity.email],[identity.ageAtRegistration?'Age at registration':'Age',identity.age]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v??'Not recorded'}</dd></div>)}</dl>
+    {manage&&<>{identity?<><dl className="facts private-facts">{[['Full name',identity.fullName],['Registered email',identity.email],[identity.ageAtRegistration?'Age at registration':'Age',identity.ageCapped?'21+':identity.age]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v??'Not recorded'}</dd></div>)}</dl>
       <button disabled={busy||!!action} onClick={()=>showIdentity(null)}>Hide private details</button></>:
       <button disabled={busy||!!action} onClick={reveal}>View private details</button>}
       {(!!account.testUntil || (!!player.registered && account.canEnroll))&&<div className="test-access">
@@ -63,7 +63,7 @@ export function AccountControls({data,manage,request,expire,refresh,removed,stam
       <div className="account-actions">{['edit',account.suspended?'reactivate':'suspend','delete'].map(k=><button className={k==='delete'?'danger':''} key={k} disabled={busy||!!action} onClick={()=>begin(k)}>{actions[k]}</button>)}</div></>}
     {action&&<form className="action-form" onSubmit={save}><h4>{actions[action]}</h4>
       {action==='edit'&&<><label>Game username<input autoFocus required minLength="3" maxLength={player.registered?20:16} pattern={player.registered?'[A-Za-z][A-Za-z0-9_]{2,19}':undefined} value={username} onChange={e=>setUsername(e.target.value)}/></label>
-        {!!player.registered&&(identity?<label>Full name<input required maxLength="80" value={fullName} onChange={e=>setName(e.target.value)}/></label>:<p>To edit the full name, cancel and select View private details first.</p>)}</>}
+        {!!player.registered&&(identity?identity.fullName&&<label>Full name<input required maxLength="80" value={fullName} onChange={e=>setName(e.target.value)}/></label>:<p>View private details first to edit a name already on file.</p>)}</>}
       {action==='suspend'&&<p>Current sessions will close. The player can sign in again after reactivation. Their progress and rewards are kept.</p>}
       {action==='reactivate'&&<p>The player can sign in again using their existing account.</p>}
       {action==='delete'&&<><p>This permanently removes this account’s private profile, sign-ins, cloud save, scores, coins, rewards, entries, social links and linked gameplay history. Staff audit and safety records retain anonymised entries. Offline copies on devices and existing backups follow their own lifecycle.</p>

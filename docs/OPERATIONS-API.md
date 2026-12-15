@@ -26,8 +26,10 @@ The game connection pool allows four connections. Heavy gameplay reports have a 
 
 | Method and path | Contract |
 |---|---|
-| GET /api/access/status | Report effective access and regional choices for the current session. Profile mode reports the effective age minimum for each available country. |
-| POST /api/access/region | Submit country, accept=true and the current policy revision. Requires a registered, unsuspended Google session. The encrypted registration supplies the self-declared age. A grant expires after 30 days or earlier on policy change or revocation. |
+| GET /api/registration/status | Profile availability, Google readiness and the current connection’s minimum profile age. The server checks again on submission. |
+| POST /api/registration/guest | Send username, capped age and a secret guestKey. A known guestKey alone restores the same guest. Guest names and email are discarded. Duplicate usernames return 409. |
+| GET /api/access/status | Profile mode returns at most one eligible competition market with its age floor. A region restriction leaves private progress available. |
+| POST /api/access/region | Submit accept=true and the current policy revision. Any submitted country must match the connection. Requires a registered, unsuspended Google session. The encrypted registration supplies the self-declared age. A grant expires after 30 days or earlier on policy change or revocation. |
 | POST /api/duel | Two eligible friends join the same vault on Normal. Send id, level and action. Include the room for poll, finish and leave. Poll sends count, finish sends a replay tape. See [race timing and privacy](BUILD-26.md). |
 | GET /api/content | Requires platform and build. Locale defaults to en. Returns scheduled, published revisions visible at server time. Translation fallback tries exact locale, base language and English. No registration needed |
 | POST /api/measurement | The client opts in and sends a private stream, consent value 1 and up to 40 typed events. Unique event IDs deduplicate retries. A valid session can link the stream to a player. Known registered minors cannot link gameplay activity |
@@ -49,7 +51,7 @@ All paths below start with `/admin/data/`. Reads require an active operator sess
 | players | GET the player directory. Search by username or player ID with `q`, filter by `type` and `status`, and page with `offset`. Each response includes up to 20 rows and a `more` flag |
 | player | GET a support profile by ID. Returns account state, latest recorded login, campaign progress, achievements, verified records, operational campaign ranking, tournament entries, challenge participation, gameplay timeline and wallet. Covers available cloud data and opted-in measurements |
 | player-history | GET older retained gameplay events for one player. Pass the player ID and the opaque `nextHistory` cursor supplied by the profile or preceding page. Pages hold up to 100 events in stable order across devices |
-| player-identity | POST `{id}` as a security operator to reveal registered full name, email and age where held. Each successful reveal creates an audit entry. An age supplied at signup is explicitly labeled as age at registration |
+| player-identity | POST `{id}` as a security operator to reveal registered full name, email and age where held. Each successful reveal creates an audit entry. Age is labeled at registration, capped at 21+ for new profiles |
 | player-change | POST `id`, `action`, expected `revision` and a listed `reason` as a security operator. Supported actions are edit, suspend, reactivate and delete. Edit accepts the public username and optionally the registered full name. Permanent deletion requires a matching `confirmId`. A conflict returns 409 and requires refreshing the profile |
 | lock-sessions | POST a Google-linked player ID and a support reason. Closes sessions and expires outstanding recovery codes. The player signs in through their linked provider |
 | service-health | GET the last hour of aggregate service statistics and current alerts |

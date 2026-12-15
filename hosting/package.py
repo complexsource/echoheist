@@ -53,7 +53,7 @@ dest.parent.mkdir(parents=True,exist_ok=True)
 with zipfile.ZipFile(dest.with_suffix('.zip.tmp'),'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     z.writestr('package.json',json.dumps(manifest,indent=2))
     z.writestr('package-lock.json',json.dumps(lock,indent=2))
-    for name in ['runtime-files.json',*json.loads((base/'runtime-files.json').read_text())]:
+    for name in ['runtime-files.json','release/country.mmdb.gz',*json.loads((base/'runtime-files.json').read_text())]:
         z.write(base/name,name)
     for path in (runtime/'wwwroot/_framework').iterdir():
         if path.suffix in ['.js','.wasm']:z.write(path,'runtime/wwwroot/_framework/'+path.name)

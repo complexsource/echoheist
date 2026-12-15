@@ -41,3 +41,7 @@ button{border:0;border-radius:10px;background:#ffc34c;color:#071329;font:26px Di
 #crew-entry button[type=button]{background:#203959;color:#eaf4ff}
 #crew-entry :focus-visible{outline:2px solid #6ff2dc;outline-offset:2px}
 #crew-entry a{display:block;color:#6ff2dc;overflow-wrap:anywhere;padding:12px 0}
+
+/* Keyboard-accessible data credit. The privacy page also carries the license. */
+.geo-credit{position:fixed;top:-10rem;left:1rem;z-index:99;padding:12px;background:#061328;color:#75ead7}
+.geo-credit:focus{top:max(12px,env(safe-area-inset-top))}

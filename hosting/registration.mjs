@@ -1,3 +1,4 @@
+import {minimumFor} from './region.mjs';
 import {erasePlayer} from './player-erasure.mjs';
 import {Router} from 'express';
 import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
@@ -11,7 +12,7 @@ export async function permitsMeasurement(q,id){
   if(!r)return true;
   if(!registrationOpen())return false;
   const info=open(r.details);
-  return (Number.isInteger(info.age)?info.age:ageOn(info.dob))>=18;
+  return profileAge(info)>=18;
 }
 function seal(data){
   const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',Buffer.from(secret(),'hex'),iv);
@@ -31,6 +32,13 @@ export function ageOn(birth,date=new Date()){
   const today=date.toISOString().slice(0,10);
   return date.getUTCFullYear()-day.getUTCFullYear()-Number(today.slice(5)<birth.slice(5));
 }
+// Keep only the highest supported policy threshold, never a new exact adult age above it.
+const profileAge=p=>p.ageFloor??p.age??(p.dob?ageOn(p.dob):null);
+export function declaredFloor(req,age){
+  check(Number.isInteger(age) && age>=13 && age<=120,422);
+  check(age>=minimumFor(req),403);
+  return Math.min(21,age);
+}
 export function validName(name){
   return name.length>=1 && name.length<=80 && /\p{L}/u.test(name) && !/[\p{C}<>]/u.test(name);
 }
@@ -38,32 +46,35 @@ export function staffProfile(details,defaults){
   check(/^[0-9a-f]{64}$/i.test(secret()),503);
   const profile=details?open(details):{}, google=defaults?open(defaults):{};
   return {fullName:profile.fullName||google.fullName||null,email:google.email||profile.email||null,
-    age:profile.age??(profile.dob?ageOn(profile.dob):null),ageAtRegistration:profile.age!==undefined};
+    age:profileAge(profile),ageAtRegistration:profile.age!==undefined || profile.ageFloor!==undefined,ageCapped:profile.ageFloor===21};
 }
 export function renameProfile(details,fullName){
   check(/^[0-9a-f]{64}$/i.test(secret()),503);
   check(typeof fullName==='string'&&validName(fullName),422);
   return seal({...open(details),fullName});
 }
-function validate(fields,identity){
+function validate(req,fields,identity){
   const name=fields.age!==undefined && identity?.fullName?identity.fullName:fields.fullName;
   const fullName=typeof name==='string'?name.normalize('NFC').trim():'';
   const username=typeof fields.username==='string'?fields.username.trim():'';
   const legacy=fields.age===undefined,age=legacy?ageOn(fields.dob):fields.age;
-  check(validName(fullName),422);
+  if(identity || legacy)check(validName(fullName),422);
   check(/^[a-zA-Z][a-zA-Z0-9_]{2,19}$/.test(username),422);
-  check(Number.isInteger(age) && age>=13 && age<=120,422);
+  const ageFloor=declaredFloor(req,age);
+  if(identity?.ageFloor!==undefined)check(ageFloor===identity.ageFloor,422);
   const email=identity?.email || (typeof fields.email==='string'?fields.email.trim():'');
   if(identity)check(email.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),422);
   if(identity && !legacy)check(identity.email,422);
-  return {username,privateData:{fullName,...(legacy?{dob:fields.dob}:{age}),...(identity?{email,emailVerified:!!identity.email}: {})}};
+  // Older apps still send guest names and email. Never persist them in a new guest profile.
+  return {username,privateData:{...(legacy?{dob:fields.dob}:{ageFloor}),...(identity?{fullName,email,emailVerified:!!identity.email}: {})}};
 }
 export async function captureClaims(q,id,payload){
   if(!registrationOpen())return;
-  const data={email:payload.email_verified===true && typeof payload.email==='string'?payload.email.slice(0,254):'',
+  const data={ageFloor:payload.ageFloor,email:payload.email_verified===true && typeof payload.email==='string'?payload.email.slice(0,254):'',
     fullName:typeof payload.name==='string' && validName(payload.name.trim())?payload.name.trim():''};
   await q('INSERT INTO google_profile_defaults(player_id,details) VALUES(?,?) ON DUPLICATE KEY UPDATE details=VALUES(details)',[id,seal(data)]);
 }
+export const encodeAge=ageFloor=>seal({ageFloor});
 export const encodeClaims=payload=>registrationOpen()?seal({name:payload.name,email:payload.email,email_verified:payload.email_verified}):null;
 export const readClaims=value=>value?open(value):{};
 async function googlePlayer(req,q){
@@ -83,6 +94,7 @@ export async function attachGuest(q,id,proof,claims){
   const [record]=await q('SELECT details FROM player_registration WHERE player_id=? AND guest_digest=? FOR UPDATE',[id,proof]);
   check(record && claims?.email_verified===true && typeof claims.email==='string',422);
   const details={...open(record.details),email:claims.email,emailVerified:true};
+  if(!details.fullName && typeof claims.name==='string' && validName(claims.name.trim()))details.fullName=claims.name.trim();
   await q('UPDATE player_registration SET guest_digest=NULL,details=? WHERE player_id=?',[seal(details),id]);
   await q('DELETE s FROM sessions s JOIN guest_save_sessions g ON g.session_hash=s.hash WHERE s.id=?',[id]);
 }
@@ -94,7 +106,7 @@ export async function guestSaveSession(req){
 }
 export function registration(limit,googleAvailable){
   const r=Router();
-  r.get('/api/registration/status',(_req,res)=>res.json({open:registrationOpen(),google:registrationOpen() && googleAvailable(),flowVersion:2}));
+  r.get('/api/registration/status',(req,res)=>res.json({open:registrationOpen(),google:registrationOpen() && googleAvailable(),flowVersion:3,minimumAge:minimumFor(req)}));
   r.use('/api/registration',limit(24));
   r.delete('/api/registration/guest',async(req,res)=>{
     const proof=guestProof(req.body||{});check(proof);
@@ -109,11 +121,12 @@ export function registration(limit,googleAvailable){
   r.post('/api/registration/guest',async(req,res)=>{
     const data=req.body||{},proof=guestProof(data);check(proof,401);
     const create=()=>transaction(async q=>{
-      const [old]=await q('SELECT player_id,username FROM player_registration WHERE guest_digest=? FOR UPDATE',[proof]);
+      const [old]=await q('SELECT player_id,username,details FROM player_registration WHERE guest_digest=? FOR UPDATE',[proof]);
       let id=old?.player_id;
+      if(old)check(profileAge(open(old.details))>=minimumFor(req),403);
       if(!id){
         check(data.age!==undefined,422);
-        const {username,privateData}=validate(data,null);
+        const {username,privateData}=validate(req,data,null);
         id=key(8);
         await q('INSERT INTO players(id,name,created,lastSeen) VALUES(?,?,?,?)',[id,username.slice(0,16),now(),now()]);
         if(old)await q('UPDATE player_registration SET player_id=?,username=?,details=? WHERE guest_digest=?',[id,username,seal(privateData),proof]);
@@ -145,6 +158,7 @@ export function registration(limit,googleAvailable){
     const [claims]=id?await query('SELECT details FROM google_profile_defaults WHERE player_id=?',[id]):[];
     const preferred=claims?open(claims.details):{};
     const record=account||guest;
+    if(record)check(profileAge(open(record.details))>=minimumFor(req),403);
     res.json({...preferred,...(record?{...open(record.details),username:record.username}:{}),...(preferred.email?{email:preferred.email,emailVerified:true}:{}),complete:id?!!account:!!guest});
   });
   r.post('/api/registration/complete',async(req,res)=>{
@@ -152,11 +166,12 @@ export function registration(limit,googleAvailable){
     const save=()=>transaction(async q=>{
       const id=await googlePlayer(req,q);check(id||proof,401);
       const [linked]=id?await q('SELECT username FROM player_registration WHERE player_id=? FOR UPDATE',[id]):[];
-      const [guest]=proof?await q('SELECT username FROM player_registration WHERE guest_digest=? AND player_id IS NULL FOR UPDATE',[proof]):[];
+      const [guest]=proof?await q('SELECT username,details FROM player_registration WHERE guest_digest=? AND player_id IS NULL FOR UPDATE',[proof]):[];
+      if(guest)check(profileAge(open(guest.details))>=minimumFor(req),403);
       if(linked)return;
       const [claims]=id?await q('SELECT details FROM google_profile_defaults WHERE player_id=?',[id]):[];
       const identity=id?(claims?open(claims.details):{}):null;
-      const {username,privateData}=validate(data,identity);
+      const {username,privateData}=validate(req,data,identity);
       if(guest)await q('UPDATE player_registration SET username=?,details=?,player_id=?,guest_digest=? WHERE guest_digest=?',
         [username,seal(privateData),id,id?null:proof,proof]);
       else await q('INSERT INTO player_registration(username,details,player_id,guest_digest) VALUES(?,?,?,?)',

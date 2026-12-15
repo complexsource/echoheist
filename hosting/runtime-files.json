@@ -16,6 +16,7 @@
   "health.mjs",
   "providers.mjs",
   "registration.mjs",
+  "region.mjs",
   "schema.sql",
   "launch.mjs",
   "eligibility.mjs",

@@ -1,4 +1,5 @@
 """Run the Unity touch client against the isolated database and deployed server."""
+import json
 import os
 import subprocess
 import sys
@@ -19,8 +20,14 @@ def exercise(req, root, mail_container=None,google=False):
                 return self.send_error(413)
             headers = {k: self.headers[k] for k in ('Authorization','Content-Type','If-Match') if k in self.headers}
             if google:
-                headers['X-Forwarded-For']='192.0.2.41' if engine=='chrome' else '192.0.2.42'
-            status, data, meta = req(self.command, self.path, self.rfile.read(size) if size else None, headers)
+                restricted='echo-qa-market=IN' in self.headers.get('cookie','').split('; ')
+                headers['X-Forwarded-For']=('49.36.0.' if restricted else '86.0.0.')+('41' if engine=='chrome' else '42')
+            body=self.rfile.read(size) if size else None
+            # Unity uploads binary request bodies. Inspect the exact body at the HTTP boundary.
+            if google and self.command=='POST' and self.path=='/api/registration/guest':
+                fields=json.loads(body)
+                assert set(fields)=={'age','username','guestKey'} and fields['age']==16
+            status, data, meta = req(self.command, self.path, body, headers)
             if google and self.path.startswith('/signin/Google?') and status==302:
                 # Only Google's consent UI is simulated. The hosted callback still verifies
                 # the signed fixture ID token, nonce, state, browser cookie and device code.

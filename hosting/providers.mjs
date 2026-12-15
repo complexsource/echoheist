@@ -1,7 +1,8 @@
+import {minimumFor} from './region.mjs';
 import {bindSession,googleSaveSession,googleSavesOpen} from './eligibility.mjs';
 import {mailSettings,sendCode} from './email.mjs';
 import { Router } from 'express';
-import {registrationOpen,encodeClaims,readClaims,captureClaims,guestProof,attachGuest} from './registration.mjs';
+import {registrationOpen,declaredFloor,encodeAge,staffProfile,encodeClaims,readClaims,captureClaims,guestProof,attachGuest} from './registration.mjs';
 import { createRemoteJWKSet,jwtVerify } from 'jose';
 import { check, hash, key, login, now, query, transaction } from './db.mjs';
 
@@ -24,12 +25,12 @@ export function providers(origin,gameOrigin=origin) {
     check(req.body?.eligible===true,403);
     const code=key(),verifier=key();
     const {platform,age}=req.body;
-    if(platform!==undefined){
-      check(registrationOpen(),503);
-      check(['web','native'].includes(platform) && Number.isInteger(age) && age>=13 && age<=120,422);
-    }
+    check(registrationOpen(),503);
+    if(platform!==undefined)check(['web','native'].includes(platform),422);
+    const floor=declaredFloor(req,age);
     await transaction(async q=>{
       await q('INSERT INTO google_signin_attempts(digest,device,expires) VALUES(?,?,?)',[hash(code),hash(verifier),now()+300]);
+      await q('INSERT INTO google_attempt_policy(device,details,expires) VALUES(?,?,?)',[hash(verifier),encodeAge(floor),now()+900]);
       if(platform)await q('INSERT INTO google_return_flow(device,platform,expires) VALUES(?,?,?)',[hash(verifier),platform,now()+900]);
     });
     res.json({code,verifier,flowVersion:2});
@@ -44,16 +45,24 @@ export function providers(origin,gameOrigin=origin) {
       check(attempt?.subject);
       const [linked]=await q("SELECT id FROM providers WHERE provider='Google' AND sub=? FOR UPDATE",[attempt.subject]);
       const device=hash(verifier);
+      check(registrationOpen(),503);
+      const [challenge]=await q('SELECT details FROM google_attempt_policy WHERE device=? AND expires>?',[device,now()]);
+      check(challenge,403);
+      const {ageFloor}=readClaims(challenge.details);
+      check(ageFloor>=minimumFor(req),403);
       const [flow]=await q('SELECT platform FROM google_return_flow WHERE device=? AND expires>?',[device,now()]);
       const proof=guestProof(req.body);
       const [guest]=flow && proof?await q('SELECT player_id FROM player_registration WHERE guest_digest=? FOR UPDATE',[proof]):[];
-      if(flow)check(registrationOpen(),503);
       if(req.body.guestId){
         check(flow && typeof req.body.guestId==='string' && /^[A-F0-9]{16}$/.test(req.body.guestId),422);
         check(req.body.guestId===guest?.player_id || req.body.guestId===linked?.id,409);
       }
       if(guest?.player_id && linked && guest.player_id!==linked.id)check(false,409);
       const id=linked?.id||guest?.player_id||key(8);
+      if(linked||guest?.player_id){
+        const [profile]=await q('SELECT details FROM player_registration WHERE player_id=? FOR UPDATE',[id]);
+        if(profile)check(staffProfile(profile.details).age>=minimumFor(req),403);
+      }
       const [defaults]=registrationOpen()?await q('SELECT details FROM google_pending_defaults WHERE digest=?',[digest]):[];
       const claims=defaults?readClaims(defaults.details):{};
       if(flow)check(claims.email_verified===true && typeof claims.email==='string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(claims.email) && claims.email.length<=254,422);
@@ -65,11 +74,12 @@ export function providers(origin,gameOrigin=origin) {
       const session=await login(q,id);
       if(registrationOpen()){
         const [complete]=await q('SELECT username FROM player_registration WHERE player_id=?',[id]);
-        if(defaults && !complete)await captureClaims(q,id,readClaims(defaults.details));
+        if(!complete)await captureClaims(q,id,{...claims,ageFloor});
         await q('DELETE FROM google_pending_defaults WHERE digest=?',[digest]);
       }
       await q('INSERT INTO google_save_sessions(session_hash) VALUES(?)',[hash(session.token)]);
       await q('DELETE FROM google_signin_attempts WHERE digest=?',[digest]);
+      await q('DELETE FROM google_attempt_policy WHERE device=?',[device]);
       await q('DELETE FROM google_return_flow WHERE device=?',[device]);
       return {...session,created:!linked && !guest?.player_id};
     });

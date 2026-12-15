@@ -79,7 +79,7 @@ function call(path,status=200,body=null,extra={},method=body?'POST':'GET'){
  return new Promise((resolve,reject)=>{
   const content=body==null?null:typeof body==='string'?body:JSON.stringify(body);
   const req=http.request({hostname:'127.0.0.1',port:3002,path,method,headers:{
-   Host:host,Origin:origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.'+address,'Content-Type':'application/json',
+   Host:host,Origin:origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'86.0.0.'+address,'Content-Type':'application/json',
    ...(content===null?{}:{'Content-Length':Buffer.byteLength(content)}),...extra}},res=>{
    let raw='';res.on('data',chunk=>raw+=chunk);res.on('end',()=>{
     try{assert.equal(res.statusCode,status,path+' returned '+res.statusCode+' expected '+status);
@@ -280,7 +280,7 @@ await call('/api/google/start',503,{eligible:true});
 process.env.ECHO_GOOGLE_PRIVATE_SAVES='1';
 await call('/api/google/start',403,{eligible:false});
 async function googleSaveLogin(){
- const start=(await call('/api/google/start',200,{eligible:true})).json();
+ const start=(await call('/api/google/start',200,{eligible:true,age:21})).json();
  const redirect=await call('/signin/Google?start='+start.code,302);
  const params=new URL(redirect.h.location).searchParams;
  assert.equal(params.get('scope'),'openid email profile');
@@ -311,7 +311,20 @@ await call('/api/save',409,savedProfile,{...privateBack,'If-Match':'0'},'PUT');
 for(const endpoint of ['/api/board','/api/friends','/api/challenges'])await call(endpoint,403,null,privateBack);
 await call('/api/guest',403,{},privateBack);
 address=104;
-const proof=bytes(32),profile={guestKey:proof,username:'Heist_Ace',age:13,fullName:'Asha Rao'};
+const proof=bytes(32),profile={guestKey:proof,username:'Heist_Ace',age:13};
+const header=ip=>({'X-Forwarded-For':ip,'CF-IPCountry':'GB','X-Country':'US'});
+for(const [ip,age] of [['49.36.0.1',18],['24.48.0.1',14],['203.0.178.191',13],['86.0.0.3',13],['8.8.8.8',13],['192.0.2.1',18],['2001:4860:4860::8888',14]]){
+  const h=header(ip);
+  assert.equal((await call('/api/registration/status',200,null,h)).json().minimumAge,age);
+  if(age>13){
+    await call('/api/registration/guest',403,{...profile,age:age-1,country:'GB'},h);
+    await call('/api/google/start',403,{eligible:true,platform:'native',age:age-1},h);
+    await call('/api/registration/complete',403,{...profile,age:age-1},h);
+  }
+}
+await call('/api/google/start',422,{eligible:true});
+for(const username of ['', 'a1','1bad','no spaces','x'.repeat(21)])await call('/api/registration/guest',422,{...profile,username});
+
 for(const age of [0,12,121,16.5,'16'])await call('/api/registration/guest',422,{...profile,age});
 const [attemptA,attemptB]=await Promise.all([call('/api/registration/guest',200,profile),call('/api/registration/guest',200,profile)]);
 const member=attemptA.json(),memberAuth={Authorization:'Bearer '+member.token};
@@ -326,7 +339,7 @@ await call('/api/save',204,savedProfile,{...memberAuth,'If-Match':'0'},'PUT');
 await call('/api/board',403,null,memberAuth);
 assert.equal((await call('/api/me',200,null,memberAuth)).json().name,'Heist_Ace');
 async function browserTicket(subject,platform='web',denied=false,claims={}){
-  const start=(await call('/api/google/start',200,{eligible:true,age:13,platform})).json();
+  const start=(await call('/api/google/start',200,{eligible:true,age:subject==='fresh-courier'?32:13,platform})).json();
   const jump=await call('/signin/Google?start='+start.code,302);
   const params=new URL(jump.h.location).searchParams;
   assert.equal(params.get('prompt'),'select_account');
@@ -341,13 +354,14 @@ const otherTicket=await browserTicket('personal-save-test');
 await call('/api/google/finish',409,{...otherTicket,guestKey:proof});
 await call('/api/me',200,null,memberAuth);
 const nativeTicket=await browserTicket('same-courier','native');
+await call('/api/google/finish',403,{...nativeTicket,guestKey:proof},header('49.36.0.3'));
 const upgraded=(await call('/api/google/finish',200,{...nativeTicket,guestKey:proof})).json();
 assert.equal(upgraded.id,member.id);
 await call('/api/google/finish',400,nativeTicket);
 const upgradeAuth={Authorization:'Bearer '+upgraded.token};
 assert.deepEqual((await call('/api/save',200,null,upgradeAuth)).json(),savedProfile);
 const record=(await call('/api/registration/lookup',200,{},upgradeAuth)).json();
-assert.equal(record.age,13);assert.equal(record.username,profile.username);assert.equal(record.fullName,profile.fullName);
+assert.equal(record.ageFloor,13);assert.equal(record.username,profile.username);assert.equal(record.fullName,'Verified Courier');
 assert(record.emailVerified && !Object.hasOwn(record,'dob'));
 assert.equal((await query('SELECT COUNT(*) AS n FROM sessions WHERE hash=?',[hash(member.token)]))[0].n,0);
 address=105;
@@ -355,7 +369,7 @@ const direct=(await call('/api/google/finish',200,await browserTicket('fresh-cou
 const directAuth={Authorization:'Bearer '+direct.token};
 await call('/api/registration/complete',204,{age:32,username:'SkyAgent',fullName:'Edited',email:'changed@example.invalid'},directAuth);
 const created=(await call('/api/registration/lookup',200,{},directAuth)).json();
-assert.equal(created.fullName,'Verified Courier');assert.equal(created.email,'fixture@example.invalid');assert.equal(created.age,32);
+assert.equal(created.fullName,'Verified Courier');assert.equal(created.email,'fixture@example.invalid');assert.equal(created.ageFloor,21);assert(!('age' in created));
 // A disposable guest exercises identity access, repair, session invalidation and erasure.
 address=169;
 {
@@ -368,7 +382,9 @@ address=169;
   const first=await detail();
   assert(first.account.authenticated>0 && first.account.accountType==='Guest'&&!first.account.suspended);
   assert(!JSON.stringify(first).includes(guestBody.fullName));
-  assert.equal((await identity()).age,31);
+  assert.equal((await identity()).age,21);
+  assert.equal((await identity()).ageCapped,true);
+  assert.equal((await identity()).fullName,null); // Older app supplied a guest name. It was dropped.
   assert.equal((await call(who,200,{id:direct.id},adminHeaders)).json().email,created.email);
   await call(change,403,mutate('suspend',0),{Cookie:adminHeaders.Cookie});
   await call(change,409,mutate('edit',0,{username:'SkyAgent'}),adminHeaders);
@@ -434,6 +450,7 @@ address=169;
 address=106;
 const unnamed=(await call('/api/google/finish',200,await browserTicket('missing-name','web',false,{name:''}))).json();
 const unnamedAuth={Authorization:'Bearer '+unnamed.token};
+await call('/api/registration/complete',422,{age:18,username:'NewMember',fullName:'Altered'},unnamedAuth);
 await call('/api/registration/complete',422,{age:13,username:'NewMember',fullName:''},unnamedAuth);
 await call('/api/registration/complete',409,{age:13,username:'skyagent',fullName:'New Member'},unnamedAuth);
 await call('/api/registration/complete',204,{age:13,username:'NewMember',fullName:'New Member'},unnamedAuth);

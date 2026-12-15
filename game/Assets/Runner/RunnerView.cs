@@ -123,9 +123,7 @@ namespace EchoHeist
             QualitySettings.vSyncCount=0;QualitySettings.antiAliasing=2;
             art=new RunnerArt(cam,this); cover=Decode(Cover);
             Input.multiTouchEnabled=true;
-            enteredAge=PlayerPrefs.GetInt(ExactAge,-1);
-            ageBand=(AgeBand)PlayerPrefs.GetInt(AgeKey);
-            if(!Enum.IsDefined(typeof(AgeBand),ageBand))ageBand=AgeBand.Unknown;
+            LoadEligibility();
             InitSounds(); Fit();
             if(CanPlay)InitEligiblePlayer();
             Show(Page.Home);

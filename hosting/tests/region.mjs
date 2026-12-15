@@ -21,12 +21,14 @@ const settings={accounts:true,social:true,events:true,minimumAge:13,countries:['
 async function apply(){return changePolicy({settings,revision:(await policy()).revision,reason:'Isolated policy review'},'regional-qa')}
 const {revision}=preview?{revision:26}:await apply();
 await import('./server.mjs');
-let ip=50,cookie='';
+// Synthetic ingress addresses, looked up locally, never contacted.
+const ips={IN:'49.36.0.',US:'8.8.8.',CA:'24.48.0.',GB:'86.0.0.',AU:'203.0.178.',unknown:'192.0.2.'};
+let ip=50,cookie='',market='GB';
 async function call(path,expected,token,body,method=body?'POST':'GET'){
   const result=await new Promise((resolve,reject)=>{
     const req=http.request({hostname:'127.0.0.1',port:3003,path:path.startsWith('/')?path:'/api/'+path,method,headers:{
       ...(path.startsWith('/admin/')?{'X-Echo-Admin':'1',Cookie:cookie}:{}),
-      Host:host,Origin:origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.'+(ip++),
+      Host:host,Origin:origin,'X-Forwarded-Proto':'https','X-Forwarded-For':ips[market]+(ip++%250+1),'CF-IPCountry':'GB',
       'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})}},res=>{
         if(res.headers['set-cookie'])cookie=res.headers['set-cookie'][0].split(';')[0];
         let data='';res.on('data',c=>data+=c);res.on('end',()=>resolve({status:res.statusCode,data}));
@@ -50,7 +52,7 @@ if(preview){
 async function register(age){
   const username='Agent_'+rand(4);
   const guestKey=rand(32);
-  const {token,id}=await call('registration/guest',200,null,{guestKey,age,username,fullName:'Test Courier'});
+  const {token,id}=await call('registration/guest',200,null,{guestKey,age,username});
   await call('access/region',403,token,choice);
   // Isolated provider identity. Full Google exchange and device binding are tested in access.mjs.
   const google=rand(32);
@@ -77,12 +79,17 @@ async function register(age){
     assert(account.testUntil>0 && !account.canEnroll);
     const status=await call('access/status',200,google);
     assert(status.competitionReview && !status.socialAccess);
-    assert.deepEqual(status.countries,['IN','US','GB','CA','AU']);
-    assert.deepEqual(status.floors,[18,18,18,18,18]);
+    assert.deepEqual(status.countries,['GB']);
+    assert.deepEqual(status.floors,[18]);
     await call('access/region',403,google,{...choice,accept:false});
     await call('access/region',403,google,{...choice,country:'NZ'});
     await call('access/region',403,google,{...choice,revision:0});
-    for(const country of status.countries){
+    for(const country of ['IN','US','CA','AU','GB']){
+      market=country;
+      const detected=await call('access/status',200,google);
+      assert.deepEqual(detected.countries,[country]);
+      assert(!detected.profileAccess); // Previous location cannot authorize this one.
+      if(country!=='GB')await call('access/region',403,google,choice);
       const grant=await call('access/region',200,google,{...choice,country});
       assert(grant.profileAccess&&grant.socialAccess&&grant.eventAccess);
       assert.equal((await call('access/status',200,google)).profileAccess,true);
@@ -94,7 +101,13 @@ async function register(age){
     return {id,username,token:google};
   }
   const status=await call('access/status',200,google);
-  assert.deepEqual(status.countries,['GB','IN']);assert.deepEqual(status.floors,[13,18]);
+  assert.deepEqual(status.countries,['GB']);assert.deepEqual(status.floors,[13]);
+  if(age<18){
+    market='IN';
+    assert((await call('access/status',200,google)).regionRestricted);
+    await call('access/region',403,google,choice);
+    market='GB';
+  }
   await call('access/region',403,google,{...choice,accept:false});
   await call('access/region',403,google,{...choice,country:'US'});
   if(age<18)await call('access/region',403,google,{...choice,country:'IN',age:28});
@@ -109,6 +122,12 @@ async function register(age){
 }
 if(preview)await register(17);
 const a=await register(preview?18:13),b=await register(29);
+market='unknown';
+assert((await call('access/status',200,a.token)).regionRestricted);
+await call('friends',403,a.token);
+await call('access/region',403,a.token,choice);
+await call('me',200,a.token);
+market='GB';
 await call('friend',204,a.token,{id:b.id,action:'request'});
 const duel=(who,other,action,room='',expected=200,extra={})=>call('duel',expected,who.token,{id:other.id,action,level:2,count:3,room,...extra});
 await duel(a,b,'join','',403);

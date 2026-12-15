@@ -1,3 +1,4 @@
+import {countryFor,profileMinimum} from './region.mjs';
 import {guestSaveSession,registrationOpen,staffProfile} from './registration.mjs';
 // Public admission and the closed Google playtest have separate authorities.
 // Never admit by username, request age, IP or a client-supplied tester flag.
@@ -80,7 +81,7 @@ export function effective(p){
   const eventMarkets=(process.env.ECHO_EVENT_MARKETS||'').split(',');
   const rules=Object.fromEntries(countries.map(c=>{
     const region=p.overrides?.[c];
-    return [c,{minimumAge:Math.max(p.minimumAge,region?.minimumAge||rolloutFloor,config.floors?.[c]||rolloutFloor),
+    return [c,{minimumAge:Math.max(p.minimumAge,region?.minimumAge||rolloutFloor,config.floors?.[c]||rolloutFloor,profileMinimum(c)),
       social:accountAccess&&p.social&&region?.social!==false&&socialMarkets.includes(c),
       events:accountAccess&&p.events&&region?.events!==false&&eventMarkets.includes(c)}];
   }));
@@ -95,6 +96,8 @@ export async function admission(req,p){
   const bearer=req.get('authorization')?.match(/^Bearer ([A-F0-9]{64})$/)?.[1];
   if(!bearer||!p.accountAccess)return null;
   const [grant]=await query('SELECT a.* FROM online_access a JOIN sessions s ON s.hash=a.session_hash WHERE a.session_hash=? AND s.expires>?',[hash(bearer),now()]);
+  // Recheck the connection on each restricted request, including a network change.
+  if((p.tester||p.profileRelease) && (!grant || grant.country!==countryFor(req)))return null;
   return valid(grant,p)?grant:null;
 }
 // Only players with a current social grant may appear to another player.
@@ -148,7 +151,9 @@ export function accessRoutes(backend,policy,limit){
   const form=urlencoded({extended:false,limit:1024,parameterLimit:5});
   const unavailable=res=>screen(res,'Play as a guest','<p>Online access is unavailable. Your campaign and rewards stay on this device. Return to the game to keep playing.</p>');
   r.post('/api/access/region',limit(8),async(req,res)=>{
-    const {country,accept,revision}=req.body||{};
+    const {accept,revision}=req.body||{};
+    const country=countryFor(req);
+    check(country && (!Object.hasOwn(req.body||{},'country') || req.body.country===country),403);
     check(((profileRelease&&config)||testPolicy)&&googleSavesOpen()&&registrationOpen()&&accept===true,403);
     const token=req.get('authorization')?.match(/^Bearer ([A-F0-9]{64})$/)?.[1];check(token,401);
     res.json(await transaction(async q=>{
@@ -180,12 +185,13 @@ export function accessRoutes(backend,policy,limit){
     if(await googleSaveSession(req)){
       const active=googleSavesOpen();
       const p=await closedTest(req) || await status();
-      const [profile]=await query('SELECT 1 FROM sessions s JOIN player_registration r ON r.player_id=s.id WHERE s.hash=?',[hash(req.get('authorization').slice(7))]);
+      const [profile]=await query('SELECT r.details FROM sessions s JOIN player_registration r ON r.player_id=s.id WHERE s.hash=?',[hash(req.get('authorization').slice(7))]);
       if((p.tester||profileRelease) && active && profile && p.accountAccess){
         const grant=await admission(req,p);
         const rule=grant&&p.rules[grant.country];
-        const regions=p.countries.filter(c=>p.rules[c].social||p.rules[c].events);
-        return res.json({active,accountAccess:active,profileAccess:!!grant,competitionReview:!grant&&regions.length>0,
+        const country=countryFor(req),local=p.rules[country];
+        const regions=local && (local.social||local.events) && staffProfile(profile.details).age>=local.minimumAge?[country]:[];
+        return res.json({active,accountAccess:active,profileAccess:!!grant,competitionReview:!grant&&regions.length>0,regionRestricted:!regions.length,
           revision:p.revision,minimumAge:13,countries:regions,floors:regions.map(c=>p.rules[c].minimumAge),
           socialAccess:!!rule?.social,eventAccess:!!rule?.events});
       }

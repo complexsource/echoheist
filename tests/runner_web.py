@@ -1034,12 +1034,31 @@ with sync_playwright() as p:
         page.reload(wait_until='domcontentloaded');expect('s.page===17',60000)
         assert not account_calls
         minor.close()
+        local_only=fresh()
+        local_only.add_cookies([{'name':'echo-qa-market','value':'IN','url':url}])
+        boot(local_only);age(17,19)
+        with page.expect_response(lambda r:r.url.endswith('/api/registration/status')) as status:
+            tap(556,648,20)
+        assert status.value.json()['minimumAge']==18
+        page.wait_for_timeout(700);capture('restricted-solo')
+        tap(1100,637,0);page.reload(wait_until='domcontentloaded');home()
+        local_only.close()
+        restricted=fresh()
+        restricted.add_cookies([{'name':'echo-qa-market','value':'IN','url':url}])
+        boot(restricted);age(17,19)
+        with page.expect_response(lambda r:r.url.endswith('/api/google/start')) as denied:
+            tap(1080,652)
+        assert denied.value.status==403 and page.url.startswith(url)
+        page.wait_for_timeout(750);tap(805,601,0);restricted.close()
         teen=fresh();boot(teen);tap(836,686,17);age(16,19)
         with page.expect_response(lambda r:r.url.endswith('/api/registration/status'),timeout=20000) as availability:
             tap(556,648,20)
         assert availability.value.ok and availability.value.json()['open'], 'Guest registration should be enabled in this isolated fixture'
         page.wait_for_timeout(650)
-        type_field(530,402,'Test Runner');type_field(1100,402,'Runner_'+engine)
+        capture('username-only')
+        type_field(530,402,'1bad')
+        tap(740,637,20)
+        type_field(735,402,'Runner_'+engine)
         with page.expect_response(lambda r:r.url.endswith('/api/registration/guest')) as registered:
             tap(740,637,0)
         guest=registered.value.json()
@@ -1071,7 +1090,7 @@ with sync_playwright() as p:
         def lookup(session):
             return page.request.post(url+'api/registration/lookup',data={},headers={'Authorization':'Bearer '+session['token']}).json()
         stored=lookup(first)
-        assert stored['complete'] and stored['username']=='Runner_'+engine and stored['age']==16 and 'dob' not in stored
+        assert stored['complete'] and stored['username']=='Runner_'+engine and stored['ageFloor']==16 and 'dob' not in stored
         assert stored['email']==engine+'@example.invalid' and stored['emailVerified']
         assert page.request.get(url+'api/me',headers={'Authorization':'Bearer '+guest['token']}).status==401
         tap(1230,854,15)
@@ -1088,7 +1107,7 @@ with sync_playwright() as p:
         tap(740,637,0)
         record=lookup(result)
         assert record['complete'] and record['username']=='Direct_'+engine and record['fullName']=='Test Courier'
-        assert record['age']==26 and record['email']==engine+'-direct@example.invalid'
+        assert record['ageFloor']==21 and 'age' not in record and record['email']==engine+'-direct@example.invalid'
         direct.close()
         print('PASS',engine,'age gate, persistent guest ID and earned reward, one-tap Google return, same-ID upgrade, fresh profile and restore')
     def crew_email():

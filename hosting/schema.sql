@@ -182,6 +182,9 @@ CREATE TABLE IF NOT EXISTS guest_save_sessions (
 CREATE TABLE IF NOT EXISTS google_return_flow (
  device CHAR(64) PRIMARY KEY, platform VARCHAR(8) NOT NULL, expires BIGINT NOT NULL, INDEX expired(expires)
 ) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS google_attempt_policy (
+ device CHAR(64) PRIMARY KEY, details TEXT NOT NULL, expires BIGINT NOT NULL, INDEX expired(expires)
+) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS google_profile_defaults (
  player_id CHAR(16) PRIMARY KEY,details TEXT NOT NULL,
  FOREIGN KEY(player_id) REFERENCES players(id) ON DELETE CASCADE

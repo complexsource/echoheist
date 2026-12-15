@@ -55,30 +55,23 @@ namespace EchoHeist
             }else Table();
         }
         [Serializable] sealed class RegionChoice {public string country;public bool accept;public int revision;}
-        int regionIndex=-1;
-        string selectedRegion="";
         void RegionPanel(){
-            var markets=admission.countries;
-            Mid(470,272,1070,74,"ONLINE COMPETITION",47,Mint);
-            Mid(470,354,1070,55,"Choose your country of residence. We check your saved age.",30,White);
-            bool chosen=regionIndex>=0 && regionIndex<markets.Length && markets[regionIndex]==selectedRegion;
-            int shift=Button(552,445,128,74,"<",false,38)?-1:Button(1336,445,128,74,">",false,38)?1:0;
-            if(shift!=0 && !busy){
-                regionIndex=chosen?(regionIndex+markets.Length+shift)%markets.Length:shift<0?markets.Length-1:0;
-                selectedRegion=markets[regionIndex];chosen=true;
-            }
-            string country=selectedRegion=="IN"?"India":selectedRegion=="GB"?"United Kingdom":selectedRegion=="US"?"United States":
-                selectedRegion=="CA"?"Canada":selectedRegion=="AU"?"Australia":selectedRegion;
-            Mid(690,445,634,74,chosen?country+"    /    "+admission.floors[regionIndex]+"+":"Select a country",39,Gold);
-            Mid(457,539,1101,58,"Only listed regions qualify. Rankings and friends need your permission.",28,Grey);
+            // Terms and sharing remain explicit. The server only offers the current eligible market.
+            string code=admission.countries[0];
+            string country=code=="IN"?"India":code=="GB"?"United Kingdom":code=="US"?"United States":
+                code=="CA"?"Canada":code=="AU"?"Australia":code;
+            Mid(470,273,1070,74,"ONLINE COMPETITION",47,Mint);
+            Mid(470,361,1070,62,"Your connection places you in",31,Grey);
+            Mid(465,434,1082,74,country+"    /    "+admission.floors[0]+"+",41,Gold);
+            Mid(457,529,1101,58,"Accept the terms to compete. Friends and rankings are optional.",30,White);
             if(Button(528,616,446,69,"PRIVACY NOTICE",false,27))OpenGamePage(config.publicGame.TrimEnd('/')+"/privacy");
             if(Button(1040,616,446,69,"TERMS",false,27))OpenGamePage(config.publicGame.TrimEnd('/')+"/terms");
-            if(chosen && Button(529,725,956,85,busy?"CHECKING...":"CONFIRM REGION AND ACCEPT TERMS",true,32) && !busy){
-                var choice=new RegionChoice{country=selectedRegion,revision=admission.revision,accept=true};
+            if(Button(529,725,956,85,busy?"CHECKING...":"ACCEPT TERMS AND CONTINUE",true,32) && !busy){
+                var choice=new RegionChoice{country=code,revision=admission.revision,accept=true};
                 Call("access/region","POST",JsonUtility.ToJson(choice),(s,r)=>{
-                    admission=JsonUtility.FromJson<Admission>(s);selectedRegion="";regionIndex=-1;
-                    banner="Region confirmed. Choose what you share.";if(Ready)OpenPrivacy();else Sync();
-                },status=>{if(status==403)banner="Profile or region ineligible. Your private save is safe.";});
+                    admission=JsonUtility.FromJson<Admission>(s);
+                    banner="Choose what you share.";if(Ready)OpenPrivacy();else Sync();
+                },status=>{if(status==403){admission.competitionReview=false;admission.regionRestricted=true;}});
             }
         }
         void PrivateOnlinePanel(){
@@ -90,27 +83,27 @@ namespace EchoHeist
                 return;
             }
             if(admission!=null && admission.competitionReview){
-                if(admission.countries!=null && admission.countries.Length>0 && admission.floors?.Length==admission.countries.Length){RegionPanel();return;}
+                if(admission.countries!=null && admission.countries.Length==1 && admission.floors?.Length==1){RegionPanel();return;}
                 Mid(462,346,1095,92,"ONLINE COMPETITION",48,White);
                 Mid(467,454,1080,75,"Confirm your eligibility to enter events in an approved region.",31,Grey);
                 if(Button(566,622,439,86,"CHECK ELIGIBILITY",true,31) && !busy)VerifyAge();
                 if(proofSecret!="" && Button(1044,622,420,86,"ENTER CODE",false,31))Ask("admit","Private verification code");
                 return;
             }
-            Mid(462,391,1095,92,"ONLINE COMPETITION IS PAUSED",43,White);
+            Mid(462,391,1095,92,admission?.regionRestricted==true?"UNAVAILABLE FOR YOUR AGE OR REGION":"ONLINE COMPETITION IS PAUSED",43,White);
             Mid(467,501,1080,70,"Play solo and keep your saves backed up with Google.",32,Grey);
             if(Button(1030,661,421,91,"CHECK ACCESS",false,29) && !busy)CheckAccess();
             if(Button(558,661,421,91,"MY RECORDS",true,34)){aim=profile.Mode;Show(Page.Records);}
         }
         string returnCode="",retryGoogleCode="";
-        bool requestGoogle;
+        bool requestGoogle,googleRestricted;
         void ClearGoogleAttempt(){
             requestGoogle=false;retryGoogleCode=returnCode=googleVerifier=googleStart="";WriteAccess(AccountKey+"pending-google","");
             WriteAccess(AccountKey+"google-return","");
         }
         void BeginGoogle(){
             if(enteredAge<13){EnterFlow(true);return;}
-            ClearGoogleAttempt();googlePaused=false;Show(Page.Google);
+            ClearGoogleAttempt();googleRestricted=googlePaused=false;Show(Page.Google);
             googleMessage="Opening Google account selection...";requestGoogle=origin!="";
             if(!requestGoogle){googlePaused=true;googleMessage="Google sign-in needs a connection to the game service.";}
         }
@@ -135,7 +128,8 @@ namespace EchoHeist
                 googleMessage="Choose your Google account in the browser.";
                 OpenGamePage(origin+"/signin/Google?start="+googleStart);
             },status=>{
-                googlePaused=status==403 || status==503;
+                googleRestricted=status==403;googlePaused=status==503;
+                if(googleRestricted){googleMessage="Sign-in is unavailable for your age or region. Your progress is safe.";return;}
                 googleMessage=googlePaused?"Google sign-in is paused for this release.":status==429?"Too many attempts. Please wait a minute.":"Could not reach Google sign-in. Check your connection.";
             });
         }
@@ -163,6 +157,7 @@ namespace EchoHeist
                 PlayerPrefs.DeleteKey(GuestProgress);PlayerPrefs.Save();
             },status=>{
                 if(status!=0 && status!=429 && status<500)ClearGoogleAttempt();else retryGoogleCode=code;
+                if(status==403){googleRestricted=true;googleMessage="Account access is restricted. Your solo progress is safe.";return;}
                 googleMessage=status==409?"This Google account already has a player. Choose another account to link this guest.":status==422?"Choose a Google account with a verified email address.":status==400?"This sign-in expired. Choose your account again.":status==429?"Please wait a minute before retrying.":"Could not finish sign-in. Your progress is safe.";
             });
         }
@@ -175,6 +170,8 @@ namespace EchoHeist
                 string saved=retryGoogleCode;
                 if(!string.IsNullOrEmpty(saved) && googleVerifier!=""){
                     if(Button(571,558,530,92,"FINISH SIGN-IN",true,32))returnCode=saved;
+                }else if(googleRestricted){
+                    if(Button(571,558,530,92,RegisteredGuest?"BACK TO GAME":"CONTINUE SOLO",true,32)){RememberChoice();Show(Page.Home);}
                 }else if(googlePaused){
                     if(Button(571,558,530,92,RegisteredGuest?"BACK TO GAME":"GUEST PROFILE",true,32)){if(RegisteredGuest)Show(Page.Home);else EnterFlow(false);}
                 }else if(GoogleButton(571,558,530,92))BeginGoogle();

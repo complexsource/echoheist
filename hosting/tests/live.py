@@ -52,7 +52,7 @@ def deployment(wait_seconds):
                 raise RuntimeError('Expected release not confirmed on '+host) from error
             print('Waiting for rollout on',host,flush=True)
             time.sleep(15)
-    assert check('/')[1].replace(b'\r\n',b'\n')==index.replace(b'</body>',b"<script src='/hub.js'></script></body>").replace(b'\r\n',b'\n')
+    assert check('/')[1].replace(b'\r\n',b'\n')==index.replace(b'</body>',b"<script src='/hub.js'></script><a class='geo-credit' href='https://db-ip.com/' rel='noreferrer'>IP Geolocation by DB-IP</a></body>").replace(b'\r\n',b'\n')
     with zipfile.ZipFile(base/'release/player.zip') as pack:
         shell=re.findall(rb'runner\.(?:js|css)\?v=[0-9.]+',index)
         assert len(shell)==2 and shell[0].split(b'=')[1]==shell[1].split(b'=')[1]
@@ -102,7 +102,7 @@ if __name__ == '__main__':
     for path in ['/admin/data/overview', '/admin/data/players']:
         headers, _ = check(path, 401)
         assert 'no-store' in headers.get('Cache-Control', ''), path
-    for path in ['/schema.sql', '/server.mjs', '/package.json']:
+    for path in ['/schema.sql', '/server.mjs', '/package.json', '/release/country.mmdb.gz']:
         # Hostinger may deny these before Express sees the request.
         check(path, (403, 404), 'HEAD')
     print('PASS login required for private endpoints and internal files inaccessible')
