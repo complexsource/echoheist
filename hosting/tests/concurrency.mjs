@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const origin='http://127.0.0.1:18770';
-const call=(path,method='GET',body,token='',headers={})=>fetch(origin+'/api/'+path,{method,headers:{'X-Echo-Rules':'8',
+const call=(path,method='GET',body,token='',headers={})=>fetch(origin+'/api/'+path,{method,headers:{'X-Echo-Rules':'9',
   'Content-Type':'application/json',Authorization:'Bearer '+token,...headers},body:JSON.stringify(body)});
 const guest=await (await call('guest','POST',{})).json();
 let owner=guest.token;

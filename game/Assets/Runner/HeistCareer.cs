@@ -99,6 +99,7 @@ namespace EchoHeist
             if(game.District)return game.Prompt();
             if(game.Hidden)return "Cloaked. Keep holding Down to stay hidden.";
             if(game.InCover)return "Hold Down and tap Echo to hide inside the neon shelter.";
+            if(game.ZipTicks>0)return "Jump to release the cable early.";
             if(game.CanRide)return "Hold Up and tap Dash to ride the skyline cable.";
             if(game.Ascending){
                 if(game.Y>10 && game.Climbing<0)return game.SideExit?"Climb the blue ladder to the rooftops.":"Climb the glowing gate ladder to the rooftops.";

@@ -6,7 +6,7 @@ pkg=root/'Builds/Hosting17/EchoHeist-Hostinger.zip'
 if not __debug__: raise RuntimeError('Run this test without Python optimization')
 pkg.parent.mkdir(parents=True,exist_ok=True)
 tapes=Path(os.environ.get('ECHO_TEST_TAPES',root/'Builds/Link16'))
-expected=json.loads((root/'tests/Runner.Tests/legacy-v6.json').read_text())
+expected=json.loads((root/'tests/Runner.Tests/routes-v9.json').read_text())
 port=int(os.environ.get('ECHO_TEST_PORT',18772))
 if not 1024<=port<=65534:raise ValueError('Invalid loopback test port')
 repo='--repo' in sys.argv
@@ -38,7 +38,7 @@ def docker(*args,check=True):
     return p.stdout.strip()
 def req(method,path,body=None,headers=None,port=port):
     c=http.client.HTTPConnection('127.0.0.1',port,timeout=10)
-    h={'X-Echo-Rules':'8','Host':'staging.echo.invalid','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
+    h={'X-Echo-Rules':'9','Host':'staging.echo.invalid','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
     if h.get('X-Echo-Rules') is None:h.pop('X-Echo-Rules')
     c.request(method,path,body if isinstance(body,bytes) else json.dumps(body) if body is not None else None,h)
     r=c.getresponse()
@@ -135,7 +135,7 @@ try:
     status,body,meta=req('GET','/release.json')
     assert status==200 and meta['Cache-Control']=='no-store'
     release=json.loads(body)
-    assert set(release)=={'version','rules','server','player'} and release['rules']==8
+    assert set(release)=={'version','rules','server','player'} and release['rules']==9
     assert release['version']=='1.0.0' and len(release['server'])==len(release['player'])==20
     print('PASS release fingerprints',release,flush=True)
     assert req('GET','/health',headers={'Host':'other.example'})[0]==403
@@ -235,13 +235,13 @@ done'''
         status,_,tag=req('PUT','/api/save',profile,{**peer,'If-Match':'"0"'})
         assert status==204,status
         assert req('PUT','/api/save',profile,{**peer,'If-Match':'"0"'})[0]==409
-        for version in (None,'7','9'):
+        for version in (None,'7','8','10'):
             old={**peer,'X-Echo-Rules':version,'If-Match':tag['ETag']}
             for method,path,packet in [('GET','save',None),('PUT','save',{'Unlocked':1}),
                 ('GET','ghost/example',None),('POST','duel/play',{}),('POST','race',doc),
                 ('GET','tournaments',None),('GET','board',None),('GET','challenges',None)]:
                 code,data,_=req(method,'/api/'+path,packet,old)
-                assert code==426 and json.loads(data)=={'code':'update_required','rules':8},(path,code)
+                assert code==426 and json.loads(data)=={'code':'update_required','rules':9},(path,code)
         assert req('POST','/api/race',{**doc,'version':7},peer)[0]==400
         print('PASS absent, older and future protocol checks and stale replay rejection')
         status,body,headers=req('GET','/api/save',headers=peer)

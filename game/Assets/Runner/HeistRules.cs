@@ -5,7 +5,7 @@ namespace EchoHeist
 {
     public static class HeistRules
     {
-        public const int TapeLimit=60*240, Version=8;
+        public const int TapeLimit=60*240, Version=9;
         public static readonly string[] Tasks={"Escape with no hits","Leave Dash unused","Distract a patrol","Chain five crystals","Beat the target time","Find the hidden cache","Use two echoes","Stun two different patrols","Escape at least 20% under par","Use no more than one dash","Chain four crystals with no hits"};
         public static readonly string[] Titles={"One chance","Quiet feet","Double agent","Gold rush","Fast exit","Hidden cargo","Seeing double","Short circuit","Lightning run","One boost","Diamond cut"};
         public static int Today => (int)(DateTime.UtcNow-new DateTime(2025,1,1)).TotalDays;
@@ -175,19 +175,19 @@ namespace EchoHeist
         public struct ActionQueue
         {
             int dash,echo;
-            static bool Ready(int requested,float cooldown,ref int ticks)
+            static bool Ready(int requested,float cooldown,ref int ticks,bool bell=false)
             {
-                if(requested!=0 && cooldown<=.125f)ticks=9;
+                if(requested!=0 && cooldown<=(bell?.28f:.125f))ticks=bell?18:9;
                 if(ticks<=0)return false;
                 ticks--;
                 if(cooldown>RunnerGame.Step)return false;
                 ticks=0;return true;
             }
-            public int Consume(int pressed,float dashCooldown,float echoCooldown)
+            public int Consume(int pressed,float dashCooldown,float echoCooldown,bool bell=false)
             {
                 int result=pressed&1;
                 if(Ready(pressed&2,dashCooldown,ref dash))result|=2;
-                if(Ready(pressed&4,echoCooldown,ref echo))result|=4;
+                if(Ready(pressed&4,echoCooldown,ref echo,bell))result|=4;
                 return result;
             }
         }

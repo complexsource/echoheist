@@ -5,10 +5,10 @@ import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 const root=resolve(process.argv[2]||'Builds/Hosting17/wasm/wwwroot');
 const {default:rules}=await import(pathToFileURL(resolve(root,'main.mjs')));
-const scores=[4524,4351,5750,5147,5521,5841,7055,6477,7133,8205,
+const scores=[4524,4376,5750,5122,5521,5916,7055,6977,7033,8255,
     ...JSON.parse(await readFile('tests/Runner.Tests/district-scores.json','utf8'))];
 const guides=(await readFile('game/Assets/Runner/Resources/HeistRoutes.txt','utf8')).trim().split(/\r?\n/);
-assert.equal(rules.Version(),8);
+assert.equal(rules.Version(),9);
 assert.equal(new Set(Array.from({length:50},(_,i)=>rules.Daily(i))).size,50);
 for(let leg=0;leg<3;leg++)assert.equal(new Set(Array.from({length:50},(_,i)=>rules.Weekly(i,leg))).size,50);
 assert.equal(scores.length,50);

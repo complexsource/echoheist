@@ -220,6 +220,23 @@ namespace EchoHeist
                 lastEchoX=game.EchoX;lastEchoY=game.EchoY;
             }
             int mask=0,index=1;
+            if(game.District && !game.InBay && game.Transfer==0){
+                var room=game.Room;
+                float dx=room.At(room.World==4?game.Pendulum:room.HazardX)-game.X;
+                if(room.Pulse && game.PulseWarning && Abs(dx)<356 && Abs(room.HazardY-game.Y)<205){
+                    mask|=8;
+                    if((trapState&8)==0)PlayCue(room.World==2?Crusher:Electric,.29f,pan:dx/490,rate:1.18f);
+                }
+                if(game.Grabbed && room.VineU(game.LocalTime)>1170){
+                    mask|=16;
+                    if((trapState&16)==0)PlayCue(Tap,.31f,rate:1.32f);
+                }
+                if(room.Beast && game.Awake && game.StunTime<=0 && Abs(game.EnemyX-game.X)<253 &&
+                    Abs(game.EnemyY-game.Y)<142 && game.Clock>=nextBot){
+                    PlayCue(room.World==2?PatrolFoot:TrailAir,.26f,pan:(game.EnemyX-game.X)/415,rate:room.World==3?1.26f:.82f);
+                    nextBot=game.Clock+(room.World==2?.33f:.67f);
+                }
+            }
             if(game.InBay && game.Transfer==0){
                 var c=game.Room;
                 float dx=c.At(c.HazardX)-game.X;
@@ -255,7 +272,10 @@ namespace EchoHeist
             bool descending=game.Ground<0 && game.Climbing<0 && game.Vy>135;
             heavyContact=false;
             bool lesson=FirstSplit;
+            bool sliding=game.Slide>.1f,riding=game.ZipTicks>0;
             HeistRules.Apply(game,input);
+            if((!sliding && game.Slide>.1f || !riding && game.ZipTicks>0) && (!guide || pace<=1))
+                PlayCue(TrailAir,.37f,rate:game.ZipTicks>0?.79f:1.12f);
             if(game.Daily && !game.Failed && game.Clock>=game.Deadline-5 && CeilToInt(game.Clock)!=previousSecond)
                 PlayCue(Tap,.46f,rate:1.15f+(5-Max(0,game.Deadline-game.Clock))*.07f);
             if(oldLadder<0 && game.Climbing>=0 && (!guide || pace<=1))
@@ -274,7 +294,7 @@ namespace EchoHeist
             float gain=.72f,rate=1,now=Time.unscaledTime;
             switch(effect){
                 case RunnerGame.Effect.Step:
-                    if(now-lastFoot<.067f)return;
+                    if(game.Slide>.15f || now-lastFoot<.067f)return;
                     if(Abs(game.TravelSpeed)>245)id=RunFoot;
                     gain=id==RunFoot?.31f:.23f;rate=game.FootSide==0?.96f:1.04f;
                     if(game.Ground>=0){
@@ -286,13 +306,13 @@ namespace EchoHeist
                     lastFoot=now;break;
                 case RunnerGame.Effect.Rung:gain=.31f;rate=game.LastClimb<0?1.05f:.94f;break;
                 case RunnerGame.Effect.Echo:lastEchoX=game.X;lastEchoY=game.Y;echoTravel=0;break;
-                case RunnerGame.Effect.Land:heavyContact=true;gain=Clamp(game.Vy/1200f,.4f,.8f);lastFoot=now;break;
+                case RunnerGame.Effect.Land:heavyContact=true;gain=Clamp(Abs(game.Vy)/1200f,.4f,.8f);lastFoot=now;break;
                 case RunnerGame.Effect.Hurt:
                     if(game.DeathCause==1)id=Drop;
                     else if(game.DeathCause>=3)id=game.DeathCause==4?Crusher:Electric;
                     gain=.92f;break;
                 case RunnerGame.Effect.Turn:gain=.24f;break;
-                case RunnerGame.Effect.Pickup:gain=.62f;break;
+                case RunnerGame.Effect.Pickup:gain=.62f;rate=1+.047f*(game.Chain-1);break;
             }
             PlayCue(id,gain,pulse,0,Clamp((x-game.X)/700,-.65f,.65f),rate);
         }

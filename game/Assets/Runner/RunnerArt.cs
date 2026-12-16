@@ -166,6 +166,8 @@ namespace EchoHeist
                 h=Lerp(Lerp(walk,52+run*2,leap),51,attachAmount)-compression*10-brake*4;
             }
             h=Lerp(h,38,thrust);
+            float slide=timed?SmoothStep(0,1,motion.Slide):0;
+            h=Lerp(h,38,slide);
             float wind=timed?motion.Lean:0;
             float load=run*swingWeight;
             if(!enemy && !Quiet)h+=win*(4+4*Sin(time*7));
@@ -177,6 +179,7 @@ namespace EchoHeist
                 h+=pull*2.3f-Abs(air)*leap*1.6f-brace*4;
                 lean+=(1-attachAmount)*(3.2f*leap*air-brace*5);
             }
+            lean=Lerp(lean,-14,slide);
             if(stun) h=20;
             // Pitch from the chest, keeping the diver centred on the pickup and contact point.
             // Vertical travel straightens a climb or rolls the nose down into a dive.
@@ -280,9 +283,25 @@ namespace EchoHeist
                         arm=Lerp(Lerp(4+sign*26+stroke*33,58+pull*108,run),-12+sign*8,thrust);
                         fore=Lerp(32+sign*Sin(phase)*19,13+55*Max(0,sign*Sin(phase)),run)*(1-thrust);
                     }
-                    arm=Lerp(arm,158*sign,motion.Hang);fore=Lerp(fore,sign*23,motion.Hang);
-                    thigh=Lerp(thigh,-25+stroke*20,motion.Hang);calf=Lerp(calf,-31,motion.Hang);
-                    arm=Lerp(arm,105*sign,motion.Glide);fore=Lerp(fore,-sign*17,motion.Glide);
+                    // The grip takes priority over glide. Keep the trailing leg bent
+                    // as the second arm reaches for the handle.
+                    float reachHang=SmoothStep(0,1,motion.Hang);
+                    float sail=motion.Glide*(1-reachHang);
+                    arm=Lerp(arm,sign*(102+4*Sin(beat*4)),sail);
+                    fore=Lerp(fore,-sign*17,sail);
+                    thigh=Lerp(thigh,-21+sign*15,sail);calf=Lerp(calf,-37,sail);
+                    arm=Lerp(arm,sign*157+7*Sin(beat*3),reachHang);
+                    fore=Lerp(fore,sign*26,reachHang);
+                    thigh=Lerp(thigh,4+sign*26+10*Sin(beat*4),reachHang);
+                    calf=Lerp(calf,-52+sign*9,reachHang);toe=Lerp(toe,-19,reachHang);
+                    if(slide>0){
+                        float dx=sign*29,dy=h-13;
+                        float knee=Acos(Clamp01(Sqrt(dx*dx+dy*dy)/(2*a)))*Rad2Deg;
+                        thigh=Lerp(thigh,Atan2(dx,dy)*Rad2Deg+knee,slide);
+                        calf=Lerp(calf,-2*knee,slide);toe=Lerp(toe,0,slide);
+                        arm=Lerp(arm,sign*68+5*Sin(beat*5),slide);
+                        fore=Lerp(fore,20-sign*12,slide);
+                    }
                 }
                 if(stun){thigh=sign*76;calf=-10;}
                 pose[i]=Joint(0,h,sign*(enemy?15:9),thigh);
@@ -616,13 +635,13 @@ namespace EchoHeist
                     // A short attraction inside the pickup radius's outer edge gives
                     // the gem a direction while the simulation still owns the pickup.
                     float dx=g.X-x,dy=g.Y-55-y;
-                    float pull=.39f*Clamp01(1-(dx*dx+dy*dy)/12544f);
+                    float pull=.25f*Clamp01(1-(dx*dx+dy*dy)/16384f);
                     x+=dx*pull;y+=dy*pull;
                 }
                 gemPose[gemCount++]=Matrix4x4.TRS(new Vector3(x,-y,-82),Quaternion.Euler(0,time*107+i*73,0),Vector3.one);
                 if(gemCount==GemBatch){DrawCrystals(gemCount);gemCount=0;}
                 Light(x,y,48,56,0xffae13,.42f,-45);
-                Light(x,y+54,47,8,0xffb10c,.46f,-53);
+                if(!g.InBay)Light(x,g.Deck[g.Gems[i].Floor].Y,47,8,0xffb10c,.46f,-53);
                 float glint=Pow(Max(0,Sin(time*3.1f+i*3)),7);
                 Light(x-8,y-13,23,3,0xfffdd7,glint); Light(x-8,y-13,3,24,0xffffff,glint);
             }
@@ -724,6 +743,13 @@ namespace EchoHeist
             float air=g.Ground<0 && g.Climbing<0?Clamp((g.Vy==0?1:g.Vy)/530,-1,1):0;
             Rig(false,g.X+g.AlignX,g.Y,g.Facing,g.Stride,g.TravelSpeed,air,g.Climbing>=0,g.Dash>0,g.Landing/.16f,false,
                 g.Hidden?.61f:g.Invincible>0?.32f+.29f*Sin(time*32):0,false,0,Max(40,g.Span),g.LadderBlend,motion:g.Capture());
+            if(!Quiet && g.Slide>.08f){
+                int tint=g.Level==5?0xbbeaff:0xffb947;
+                for(int i=0;i<4;i++){
+                    float f=Repeat(time*3.6f+i*.25f,1);
+                    Light(g.X-Sign(g.Vx)*(22+f*81),g.Y-3-Sin(f*PI)*(6+i*3),11,3,tint,g.Slide*(1-f),-300);
+                }
+            }
             if(!Quiet && g.BoostBlend>0){
                 for(int i=0;i<6;i++){
                     float d=Repeat(time*4.2f+i*.39f,1);

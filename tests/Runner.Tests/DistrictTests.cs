@@ -45,7 +45,12 @@ static class DistrictTests
                 if(g.Hidden)throw new Exception("Stuck in shelter "+n);
                 covers++;
             }
-            g=new RunnerGame(n){Ascending=true};g.X=g.Exit;g.Ground=g.Map.Entry;g.Y=g.Deck[g.Ground].Y;
+            g=new RunnerGame(n){Ascending=true};
+            if(!g.HasCable){
+                if(n!=1 && n!=2 && n!=8 && n!=10)throw new Exception("Lost skyline cable "+n);
+                continue;
+            }
+            g.X=g.Exit;g.Ground=g.Map.Entry;g.Y=g.Deck[g.Ground].Y;
             for(int j=0;j<48;j++)g.Tick(0,-1,false,j==0,false);
             if(g.ZipTicks!=0 || g.X!=g.Map.Spine[0] || g.Ground!=g.Map.Entry || g.Dashes!=1)
                 throw new Exception("Skyline cable "+n);
@@ -74,6 +79,7 @@ static class DistrictTests
     static string Trace(RunnerGame g)=>$"v{g.Level} r{g.Section} floor {g.Ground} u{g.U:F0} y{g.Y-g.Room.Y:F0} missing {g.Missing} t{g.Clock:F1} hit {g.DeathCause} {g.Prompt()}";
     public static void Validate(string[] guides){
         TideglassTests.Run();
+        FlowTests.Run(guides);
         var sparse=new HeistProfile{Best=new int[30],Unlocked=2};
         sparse.Best[10]=3456;
         if(!sparse.Valid || sparse.Best.Length!=150 || sparse.Best[10]!=3456 || sparse.Unlocked!=2)
