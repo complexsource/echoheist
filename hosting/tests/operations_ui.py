@@ -68,7 +68,7 @@ def exercise_ui(req, origin, key, empty_studio=False):
                     assert form["width"]>.8*library["width"] and form["y"]<.55*900
                     page.screenshot(path=out/f"studio-empty-{engine}-{width}.png")
                 page.get_by_label('Content type').select_option('practice')
-                page.get_by_label('Vault',exact=True).select_option('50')
+                page.get_by_role('combobox',name='Vault',exact=True).select_option('50')
                 page.get_by_label('Customize this layout').check()
                 first=page.locator('.crossing').first
                 expect(first).to_be_visible()
@@ -81,7 +81,7 @@ def exercise_ui(req, origin, key, empty_studio=False):
                 page.get_by_label('Pendulum on crossing 1').click()
                 page.get_by_label('Reflection on crossing 1').click()
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
-                page.get_by_label('Vault',exact=True).select_option('11')
+                page.get_by_role('combobox',name='Vault',exact=True).select_option('11')
                 page.get_by_label('Customize this layout').check()
                 expect(page.locator('.crossing')).to_have_count(2)
                 page.get_by_label('Right to left on crossing 1').click()
