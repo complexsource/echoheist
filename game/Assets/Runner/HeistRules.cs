@@ -129,6 +129,49 @@ namespace EchoHeist
                 return a<=0?0:Min(1,.18f+.82f*a*(.7f+.30f*a));
             }
         }
+        // Process at the fixed tick BEFORE recording. Guides, Arena and the score
+        // verifier all receive ordinary two-axis inputs, including the upward kick.
+        public struct SwimControl
+        {
+            int kick;
+            float coastX,coastY;
+            public static float Pressure(float reach){
+                // A small dead zone and a long precision band for lining up with bells.
+                float f=Max(0,Min(1,(reach-.105f)/.78f));
+                return f*(.69f+.31f*f);
+            }
+            public int Sample(RunnerGame g,float x,float y,int actions,bool held){
+                if(g.Transfer>0 || g.Respawn>0){
+                    this=default;
+                    return Pack(0,0,0,false);
+                }
+                if((actions&1)!=0)kick=10;
+                if(y>.22f)kick=0; // Deliberate dive always wins.
+                else if(held || kick>0)y=-1;
+                if(kick>0)kick--;
+                var c=g.Room;
+                float u=g.U;
+                if(x==0 && y==0){
+                    // Short, bounded glide on release. Do not coast into a lock or through a dash.
+                    float drag=g.BellInReach || g.Dash>0?0:.86f;
+                    x=coastX*drag;y=coastY*drag;
+                    if(x*x+y*y<.0025f)x=y=0;
+                }
+                if(c.Form!=0 && Abs(u-514)<95){
+                    float open=c.LowReef?-1:1;
+                    float clearance=(g.Y-c.ReefLip)*open;
+                    // Slide along the stone when pushing into it. Never override a deliberate dive or climb.
+                    if(clearance<10 && x*c.Dir*(514-u)>0 && Abs(y)<.15f && Abs(x)>.2f)
+                        y=open*Abs(x)*.82f;
+                    // Skim the edge when crossing instead of diving into the slab and being ejected sideways.
+                    if(Abs(u-514)<57 && clearance<39 && y*open<0)y=0;
+                }
+                if(g.Y>=c.Y && y>0 || g.Y<=c.Y-482 && y<0)y=0;
+                float length=Max(1,(float)Sqrt(x*x+y*y));
+                coastX=x/length;coastY=y/length;
+                return Pack(coastX,coastY,actions,held);
+            }
+        }
         public struct ActionQueue
         {
             int dash,echo;

@@ -73,6 +73,7 @@ static class DistrictTests
     }
     static string Trace(RunnerGame g)=>$"v{g.Level} r{g.Section} floor {g.Ground} u{g.U:F0} y{g.Y-g.Room.Y:F0} missing {g.Missing} t{g.Clock:F1} hit {g.DeathCause} {g.Prompt()}";
     public static void Validate(string[] guides){
+        TideglassTests.Run();
         var sparse=new HeistProfile{Best=new int[30],Unlocked=2};
         sparse.Best[10]=3456;
         if(!sparse.Valid || sparse.Best.Length!=150 || sparse.Best[10]!=3456 || sparse.Unlocked!=2)

@@ -110,6 +110,13 @@ namespace EchoHeist
             public int Dock=>566+Offset;
             public int HazardX=>World==1?1100+Offset:World==2?817+Offset:World==3?1245-Offset:1108-Offset;
             public int HazardY=>World==1?Y-(Depth(1)+Depth(2))/2:World==2?Y-Rise:World==3?Y-Rise-110:Y-Rise+60;
+            // Share the exact current field and reef geometry with the controller and water effects.
+            public bool LowReef=>Depth(0)>Depth(1);
+            public int ReefLip=>Y-(LowReef?210:247);
+            public bool BehindReef(float y)=>Form!=0 && (LowReef?y>ReefLip:y<ReefLip);
+            public float Tide(float u,float clock)=>Form==0 || u<350 || u>1310 || Abs(u-Mid)<85?0:
+                Form==2 || Form==7?-111:Form==4?97:50*(float)Sin(clock*2);
+            public float VerticalTide(float u)=>Form==6 && u>480 && u<690?-150:Form==7 && u>900 && u<1200?110:0;
         }
         public Chamber[] Rooms;
         void BuildDistrict(int level,VaultLayout district){
@@ -208,19 +215,25 @@ namespace EchoHeist
             return true;
         }
         public bool District=>Map.Rooms!=null;
+        public bool InBay=>District && Room.World==1;
         public Vault.Chamber Room=>Map.Rooms[Section];
         public int Section,Transfer,Inverted,RungBells,Defeated;
         public float LocalTime,Roll,Swim,Hang,Glide,HoistY,StunTime,VineTime,EnemyX,EnemyY,GateTime;
         public bool Cooled,Powered,Grabbed,Turned,Over,Released,Awake;
         public float U=>Room.At(X);
         public bool Bell(int k)=>k==1 || k==0 && Room.Twin;
+        public int NextBell=>Room.Twin && (RungBells&1)==0?0:(RungBells&2)==0?1:-1;
+        public bool BellInReach=>InBay && Transfer==0 && NextBell>=0 && Abs(U-Room.Node(NextBell))<=108 &&
+            Abs(Y-(Room.Y-Room.Depth(NextBell)))<107;
         public int Missing {
             get{for(int j=Section*3;j<Section*3+3;j++)if(!Gems[j].Taken)return j;return -1;}
         }
         public bool CompletedRoom=>Missing<0 && (Room.World==1?RungBells==(Room.Twin?3:2):
             Room.World==2?Cooled:Room.World==3?!Room.Vine || Released:!Room.Flip || Over);
         public bool PulseLive=>PulsePhase<.86f;
-        public float PulsePhase=>(LocalTime+Room.Form*.37f)%(Mode==0?4.4f:Mode==2?2.8f:3.45f);
+        public float PulsePeriod=>Mode==0?4.4f:Mode==2?2.8f:3.45f;
+        public float PulsePhase=>(LocalTime+Room.Form*.37f)%PulsePeriod;
+        public bool PulseWarning=>PulsePhase>PulsePeriod-.8f;
         public float Pendulum=>Room.HazardX+132*(float)Sin(LocalTime*2.9);
         public string Prompt(){
             var c=Room;
@@ -231,6 +244,12 @@ namespace EchoHeist
             if(U>1480 && miss>=0)return c.Dir>0?"Return left for the marked crystal.":"Return right for the marked crystal.";
             switch(c.World){
                 case 1:
+                    if(BellInReach)return EchoCooldown>0?"Hold here while Echo recharges.":"Tap Echo now to open the violet lock.";
+                    if(c.BehindReef(Y) && Abs(U-514)<118)return c.LowReef?"Swim up over the coral.":"Dive below the hanging coral.";
+                    if(NextBell>=0 && U>c.Node(NextBell)+108)return c.Dir>0?"Swim left to the violet bell.":"Swim right to the violet bell.";
+                    if(Level==11 && Section==0 && U<352)return "Steer in any direction. Hold Jump to rise.";
+                    if(c.Pulse && Abs(U-c.HazardX)<186 && (PulseLive || PulseWarning))
+                        return "Avoid the sting or dash through it.";
                     if(c.Twin && (RungBells&1)==0)return "Swim to the first violet bell. Tap Echo nearby.";
                     if((RungBells&2)==0)return "Swim to the violet bell and tap Echo to open the lock.";
                     return c.Beast?"Dash through the ray or draw it away with Echo.":"Swim around the coral and collect the pearls.";
@@ -258,6 +277,7 @@ namespace EchoHeist
             Array.Clear(Panels,c.Floor,4);
             checkpoint=c.Floor;safeX=c.At(92);Powered=Grabbed=Awake=false;
             LocalTime=Roll=Swim=Hang=Glide=HoistY=VineTime=GateTime=StunTime=0;
+            if(c.World==1)Swim=1;
             EchoCooldown=DashCooldown=0;Inverted=Transfer=0;Facing=c.Dir;Turned=false;
             EnemyX=c.At(1340);EnemyY=c.Y-245;
             RestoreChambers();
@@ -305,14 +325,30 @@ namespace EchoHeist
                 X=c.At(1570)+(next.At(92)-c.At(1570))*v;
                 Y=c.ExitHeight+(next.Y-c.ExitHeight)*v;
                 AirBlend=(float)Sin(v*PI);
+                if(c.World==1 && Written>0){
+                    // Enter from the diver's actual approach rather than snapping to the floor.
+                    // This is a non-interactive 45-tick transfer with no pickups or contacts.
+                    var start=History[(Written-1)%History.Length];
+                    float blend=Max(0,1-(45-Transfer)/18f);
+                    blend=blend*blend*(3-2*blend);
+                    X+=(start.X-c.At(1570))*blend;
+                    Y+=(start.Y-c.ExitHeight)*blend;
+                    RunBlend=Approach(RunBlend,AirBlend*.77f,.1f);
+                    Lean=Approach(Lean,-AirBlend*.81f,.11f);
+                    TurnFace=Approach(TurnFace,next.Dir,.075f);
+                    BoostBlend=Approach(BoostBlend,0,Step*10);
+                    Stride=(Stride+Step*(2.55f+6.45f*RunBlend))%(float)(2*PI);
+                }
                 if(Transfer==0){
                     Section++;RungBells=0;Over=Cooled=Released=false;
+                    float carriedPhase=Stride;
                     ReturnToCheckpoint();Invincible=.75f;Respawn=0;SavedRow=Section;Burst(Effect.Secure);
+                    if(c.World==1)Stride=carriedPhase;
                 }
                 return;
             }
             LocalTime+=Step;
-            float u=U,wasX=X;int d=c.Dir;
+            float u=U,wasX=X,wasY=Y;int d=c.Dir;
             if(!Awake){Awake=true;EnemyX=c.At(1340);EnemyY=c.Y-245;}
             Invincible=Dec(Invincible);Echo=Dec(Echo);EchoCooldown=Dec(EchoCooldown);
             Dash=Dec(Dash);DashCooldown=Dec(DashCooldown);Landing=Dec(Landing);Pop=Dec(Pop);
@@ -342,9 +378,7 @@ namespace EchoHeist
             }
             float speed=Mode==0?.76f:Mode==2?1.12f:1;
             if(c.World==1){
-                float flow=c.Form==0?0:c.Form==2||c.Form==7?-111:c.Form==4?97:50*(float)Sin(LocalTime*2);
-                if(u<350 || u>1310 || Abs(u-c.Mid)<85)flow=0;
-                float current=c.Form==6 && u>480 && u<690?-150:c.Form==7 && u>900 && u<1200?110:0;
+                float flow=c.Tide(u,LocalTime),current=c.VerticalTide(u);
                 float mag=Max(1,(float)Sqrt(dx*dx+dy*dy));
                 Vx=Dash>0?Facing*820:Approach(Vx,dx*396/mag+flow*d,Step*2200);
                 Vy=Approach(Vy,dy*376/mag+current,Step*2200);
@@ -356,10 +390,10 @@ namespace EchoHeist
                     }
                     if((RungBells&(1<<k))==0)u=Min(u,c.Node(k)+153);
                 }
-                if(c.Form>0 && Abs(u-514)<57 && (c.Depth(0)>c.Depth(1)?Y>c.Y-210:Y<c.Y-247)){
+                if(Abs(u-514)<57 && c.BehindReef(Y)){
                     u=U<=514?457:571; Vx=0;
                 }
-                Swim=Approach(Swim,1,Step*6);Stride+=Step*(3+Abs(Vx)*.014f);
+                Swim=1;
             }else{
                 float dir=dx*d;
                 coyote=Ground>=0?.12f:Dec(coyote);jumpBuffer=jump?.14f:Dec(jumpBuffer);
@@ -453,7 +487,15 @@ namespace EchoHeist
             TurnFace=Approach(TurnFace,Facing,18*Step);
             AirBlend=Approach(AirBlend,Ground<0?1:0,13*Step);
             Gait=Approach(Gait,Abs(TravelSpeed)>12?1:0,14*Step);
-            RunBlend=Approach(RunBlend,Min(1,Abs(TravelSpeed)/420),9*Step);
+            if(c.World==1){
+                // Use actual displacement for strokes, including currents and stops at a wall.
+                // These pose channels are recorded on the Echo and never drive physics.
+                float vx=(X-wasX)/Step,vy=(Y-wasY)/Step;
+                float effort=Min(1,(float)Sqrt(vx*vx+vy*vy)/382);
+                RunBlend+=(effort-RunBlend)*.19f;
+                Lean+=(Max(-1,Min(1,vy/376))-Lean)*.17f;
+                Stride=(Stride+Step*(2.55f+6.45f*RunBlend))%(float)(2*PI);
+            }else RunBlend=Approach(RunBlend,Min(1,Abs(TravelSpeed)/420),9*Step);
             BoostBlend=Approach(BoostBlend,Dash>0?1:0,18*Step);
             FootLoad=Approach(FootLoad,Landing>0?Impact:0,16*Step);
             if(DistrictDanger(c,u,speed))return;

@@ -220,6 +220,23 @@ namespace EchoHeist
                 lastEchoX=game.EchoX;lastEchoY=game.EchoY;
             }
             int mask=0,index=1;
+            if(game.InBay && game.Transfer==0){
+                var c=game.Room;
+                float dx=c.At(c.HazardX)-game.X;
+                if(c.Pulse && game.PulseWarning && Abs(dx)<374 && Abs(c.HazardY-game.Y)<220){
+                    mask|=1;
+                    if((trapState&1)==0)PlayCue(Electric,.29f,pan:dx/515,rate:1.19f);
+                }
+                if(game.BellInReach && game.EchoCooldown<=0){
+                    mask|=2;
+                    if((trapState&2)==0)PlayCue(Tap,.25f,rate:1.29f);
+                }
+                if(c.Beast && game.StunTime<=0 && game.Echo<=0 && Abs(game.X-game.EnemyX)<225 &&
+                    Abs(game.Y-game.EnemyY)<131){
+                    mask|=4;
+                    if((trapState&4)==0)PlayCue(TrailAir,.42f,pan:(game.EnemyX-game.X)/350,rate:.72f);
+                }
+            }
             foreach(var t in game.Map.Traps){
                 if(game.Danger(t)==2 && Abs(game.X-t.X)<290 && Abs(game.Y-game.Deck[t.Deck].Y)<130){
                     mask|=index;

@@ -783,6 +783,65 @@ with sync_playwright() as p:
         assert not errors,errors
         print("PASS all district tabs, route previews, full maps, guides and back navigation")
 
+    def tideglass():
+        import json
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        def enter(button):
+            tap(222,732,1,530)
+            tap(1150,90,1,450)
+            tap(518,170,1,590)
+            tap(button,684,2,700)
+            expect("s.level===11")
+        enter(1390)
+        capture("bay-float")
+        original=state()
+        tap(1528,797,wait=800,anchor="right-bottom")
+        expect(f"s.y<{original['y']-25}")
+        capture("bay-kick")
+        if engine=="chrome":
+            session=context.new_cdp_session(page)
+            def finger(x,y):
+                return dict(zip(("x","y"),coords(x,y,"left-bottom")),id=1)
+            def send(kind,*pts):
+                session.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":list(pts)})
+            send("touchStart",finger(168,773))
+            page.wait_for_timeout(120)
+            send("touchMove",finger(295,646))
+        else:
+            page.keyboard.down("w");page.keyboard.down("d")
+        expect(f"s.x>{original['x']+78} && s.y<{original['y']-126}")
+        capture("bay-rise")
+        if engine=="chrome":send("touchEnd")
+        else:
+            page.keyboard.up("w");page.keyboard.up("d")
+        page.wait_for_timeout(870)
+        float_y=state()['y']
+        page.wait_for_timeout(510)
+        assert abs(state()['y']-float_y)<3,state()
+        page.keyboard.down("s")
+        expect(f"s.y>{float_y+70}")
+        capture("bay-dive")
+        page.keyboard.up("s")
+        tap(1597,54,3)
+        tap(1140,740,0)
+        enter(1120)
+        tap(602,853,wait=175);tap(602,853,wait=175)
+        scores=json.loads((Path(__file__).parent/"Runner.Tests"/"district-scores.json").read_text())
+        for n in range(11,21):
+            expect(f"s.page===2 && s.level==={n} && s.count>=1",30000)
+            capture(f"bay-guide-{n}")
+            if n in (12,16,18,20):
+                expect("s.count>=2")
+                capture(f"bay-hazard-{n}")
+            expect("s.page===4",90000)
+            page.wait_for_timeout(1200)
+            s=state()
+            assert (s["score"],s["level"],s["lives"])==(scores[n-11],n,-1),s
+            if n<20:tap(787,620,2,wait=180)
+        assert not errors,errors
+        print("PASS Tideglass kick, diagonal rise, buoyancy, dive and all 10 guide scores")
+
     def district_input():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
@@ -1790,6 +1849,8 @@ with sync_playwright() as p:
             campaign_hub();sys.exit(0)
         if "--cache-route" in sys.argv:
             cache_route();sys.exit(0)
+        if "--tideglass" in sys.argv:
+            tideglass();sys.exit(0)
         if "--district-input" in sys.argv:
             district_input();sys.exit(0)
         if "--districts" in sys.argv:
