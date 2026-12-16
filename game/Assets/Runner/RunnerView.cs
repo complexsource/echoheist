@@ -30,6 +30,7 @@ namespace EchoHeist
         Vector2 tap, baseAt, axis;
         HeistRules.Stick stick;
         HeistRules.ActionQueue queued;
+        HeistRules.SwimControl swimmer;
         bool practice, browsingPractice, guide, newMission;
         int pace=1, dragId=-1, guideSize, guideTick;
         string[] guides;
@@ -178,15 +179,16 @@ namespace EchoHeist
             bool climbing=game.Climbing>=0;
             float ahead=profile.Reduced?0:Clamp(game.Vx/440,-1,1)*w*.065f;
             float x=game.X+ahead;
-            float y=game.Y-57+(climbing?Sign(game.LastClimb)*h*.142f:game.Vy>360?h*.128f:0);
+            float y=game.Y-57+(game.InBay?(profile.Reduced?0:game.Lean*h*.09f):
+                climbing?Sign(game.LastClimb)*h*.142f:game.Vy>360?h*.128f:0);
             if(still && (snap || game.Respawn>.25f)){trackX=game.X;trackY=game.Y-82;vCamX=vCamY=0;}
             // Do not ride a one-storey hop up and down.
-            float dead=climbing?.035f:game.Ground<0 && game.Vy<300?.29f:.12f;
+            float dead=game.InBay?.077f:climbing?.035f:game.Ground<0 && game.Vy<300?.29f:.12f;
             float tx=Clamp(trackX,x-w*.113f,x+w*.113f);
             float ty=Clamp(trackY,y-h*dead,y+h*dead);
             if(!still){
                 trackX=SmoothDamp(trackX,tx,ref vCamX,.18f,2400,dt);
-                trackY=SmoothDamp(trackY,ty,ref vCamY,game.Vy>330?.084f:climbing?.128f:.17f,2850,dt);
+                trackY=SmoothDamp(trackY,ty,ref vCamY,game.InBay?.135f:game.Vy>330?.084f:climbing?.128f:.17f,2850,dt);
             }
             float side=Max(0,(w-Width)*.5f);
             float cx=Clamp(trackX,w*.5f-side,Width-w*.5f+side);
@@ -233,7 +235,7 @@ namespace EchoHeist
             cam.orthographicSize=view.height*.5f;cam.aspect=w/h;
             cam.transform.position=new Vector3(view.center.x,-view.center.y,-2000);
             snap=true;
-            stickId=jumpId=-1;stick=default;axis=rawStick=knobVector=Vector2.zero;pending=0;queued=default;
+            stickId=jumpId=-1;stick=default;axis=rawStick=knobVector=Vector2.zero;pending=0;queued=default;swimmer=default;
             EndLayoutEdit();
         }
         void Show(Page target)
@@ -255,7 +257,7 @@ namespace EchoHeist
             if(CanPlay && (page==Page.Home || page==Page.Inbox))RefreshDispatches();
             if(previous!=target && target!=Page.Result && target!=Page.Pause)NavigateSound();
             changed=Time.unscaledTime; click=down=false;pending=0;stickId=jumpId=-1;
-            EndLayoutEdit();axis=rawStick=knobVector=Vector2.zero;stick=default;queued=default;elapsed=0;
+            EndLayoutEdit();axis=rawStick=knobVector=Vector2.zero;stick=default;queued=default;swimmer=default;elapsed=0;
             Application.targetFrameRate=profile.Saver || page!=Page.Play ? 30:60;
             art.Quiet=profile.Saver || profile.Reduced; Look();
             dragId=atlasFinger=-1;
@@ -453,7 +455,7 @@ namespace EchoHeist
             }
             rawStick=Vector2.ClampMagnitude(input,1);
             stick.Move(input.x,input.y,game.Climbing>=0);
-            axis=game.District && game.Room.World==1 ? (rawStick.magnitude<.12f?Vector2.zero:Vector2.ClampMagnitude(rawStick*1.25f,1)) : new Vector2(stick.X,stick.Y);
+            axis=game.InBay?rawStick.normalized*HeistRules.SwimControl.Pressure(rawStick.magnitude):new Vector2(stick.X,stick.Y);
         }
         void Update()
         {
@@ -511,7 +513,7 @@ namespace EchoHeist
                 if(game.Playing)activity+=dt;
                 if(game.Respawn>0){queued=default;pending=0;}
                 // Prioritize an intentional jump on a simultaneous two-finger press.
-                if((pending&3)==3 && game.DashCooldown<=0)pending&=~2;
+                if(!game.InBay && (pending&3)==3 && game.DashCooldown<=0)pending&=~2;
                 while(elapsed>=RunnerGame.Step && !game.Won && !game.Failed){
                     elapsed-=RunnerGame.Step;
                     if(echoDrill && demonstrating){
@@ -532,7 +534,8 @@ namespace EchoHeist
                     // Jump wins over a simultaneous ladder swipe, including when leaving a rung.
                     float steer=x;
                     if(game.Climbing>=0 && (actions&1)!=0 && Abs(steer)<.17f && Abs(rawStick.x)>.32f)steer=rawStick.x;
-                    int input=HeistRules.Pack(steer,(actions&1)!=0?0:y,actions,down);
+                    int input=game.InBay?swimmer.Sample(game,x,y,actions,down):
+                        HeistRules.Pack(steer,(actions&1)!=0?0:y,actions,down);
                     AdvancePlayer(input);
                     if(game.Playing){
                         if(frames<tape.Length)tape[frames++]=input;else eligible=false;

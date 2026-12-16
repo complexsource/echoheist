@@ -179,6 +179,7 @@ namespace EchoHeist
             queue=new int[Map.BaseDecks];costs=new int[Map.BaseDecks];
             Exit=Map.Exit; ExitDeck=Map.ExitDeck; Lift=Map.Lift; Ground=Map.Ground; X=Map.Start;
             if(District)TurnFace=Facing=Room.Dir;
+            if(InBay)Swim=1;
             Y=Deck[Ground].Y; safeX=X; checkpoint=Ground;
             Panels=new float[Deck.Length];
             foreach(Bot b in Bots) b.Y=Deck[b.Deck].Y;

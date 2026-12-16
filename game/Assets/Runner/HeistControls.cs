@@ -91,9 +91,22 @@ namespace EchoHeist
         }
         // Project the animated body, not only the feet. Never move a captured touch or its hit area.
         float Clearance(Vector2 p,float r,Vector2 feet,float zoom){
-            float dx=Max(0,Abs(p.x-feet.x)-45*zoom);
-            float dy=Max(0,Abs(p.y-feet.y+58*zoom)-67*zoom);
-            return SmoothStep(.065f,1,(Sqrt(dx*dx+dy*dy)-r)/76);
+            bool bay=game.InBay;
+            float dx=Max(0,Abs(p.x-feet.x)-(bay?78:45)*zoom);
+            float dy=Max(0,Abs(p.y-feet.y+(bay?75:58)*zoom)-(bay?76:67)*zoom);
+            float clear=SmoothStep(.065f,1,(Sqrt(dx*dx+dy*dy)-r)/76);
+            if(!bay)return clear;
+            var c=game.Room;
+            // Fade the bezel, never move the hit area under a held finger.
+            float Cover(float x,float y,float radius){
+                float space=Vector2.Distance(p,Project(x,y))-r-radius*zoom;
+                return SmoothStep(.28f,1,(space+40)/86);
+            }
+            clear=Min(clear,Cover(c.At(1570),c.Y-70,65));
+            if(c.Pulse)clear=Min(clear,Cover(c.At(c.HazardX),c.HazardY-54,65));
+            if(c.Beast && game.Awake)clear=Min(clear,Cover(game.EnemyX,game.EnemyY-54,68));
+            if(game.NextBell>=0)clear=Min(clear,Cover(c.At(c.Node(game.NextBell)),c.Y-c.Depth(game.NextBell)-54,56));
+            return clear;
         }
         void ControlDot(float x,float y,float radius,Color color){
             Dot(x,y,radius,Dim(color,color.a*GUI.color.a));
@@ -127,7 +140,8 @@ namespace EchoHeist
                 float ready=profile.Reduced || preview?0:Clamp01(1-(Time.unscaledTime-readyAt[i])*3.6f);
                 float flash=Max(pulse,ready*.85f);
                 if(i==0 && jumpId!=-1 && !preview)flash=Max(.42f,flash);
-                if(i==2 && !preview && (game.CanCastLink || FirstSplit && game.LessonReady))
+                if(i==2 && !preview && (game.CanCastLink || FirstSplit && game.LessonReady ||
+                    game.BellInReach && game.EchoCooldown<=0))
                     flash=Max(flash,profile.Reduced || profile.Saver?.56f:.68f+.22f*Sin(Time.unscaledTime*6));
                 if(flash>0){
                     ControlDot(p.x,p.y,r+17*(1-flash),Dim(accent,flash*.66f));

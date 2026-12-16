@@ -231,11 +231,17 @@ namespace EchoHeist
                 foreach(var c in m.Rooms){
                     Pin(c.At(1570),c.ExitHeight,11,c.Id<g.Section?Mint:Ice,14);
                     if(c.Pulse)Pin(c.At(c.HazardX),c.HazardY,27,Coral,11);
+                    if(c.World==1){
+                        for(int k=c.Twin?0:1;k<2;k++)
+                            if(c.Id>g.Section || c==g.Room && (g.RungBells&(1<<k))==0)
+                                Pin(c.At(c.Node(k)),c.Y-c.Depth(k),2,Lilac,13);
+                        if(c.Beast && (c!=g.Room || !g.Awake))Pin(c.At(1340),c.Y-245,27,Coral,12);
+                    }
                     if(c.World==2)Pin(c.At(c.Wheel),c.Y-c.Rise,20,Gold,11);
                     if(c.World==3)Pin(c.At(c.Spring),c.Y,2,Lilac,11);
                     if(c.World==4 && c.Flip)Pin(c.At(c.Mid),c.Y-68,2,Lilac,11);
                 }
-                if(g.Room.Beast && g.Awake)Pin(g.EnemyX,g.EnemyY,27,Coral,11);
+                if(g.Room.Beast && g.Awake)Pin(g.EnemyX,g.EnemyY,27,g.StunTime>0?Grey:Coral,11);
             }else{Pin(g.Exit,g.ExitY,11,Ice,14);Pin(m.Beacon,g.Deck[m.Roof].Y,11,Mint,18);}
             if(g.SavedRow>0)Pin(g.safeX,g.Deck[g.checkpoint].Y,24,Mint,15);
             if(g.Echo>0)Pin(g.EchoX,g.EchoY,2,Lilac,13);

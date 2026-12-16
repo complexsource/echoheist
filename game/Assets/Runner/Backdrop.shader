@@ -38,8 +38,14 @@ Shader "Runner/Stage"
       float rim=smoothstep(.18,.66,length(uv-.5));
       paint*=lerp(.72,.42,rim)*(.65+.4*_Grade.rgb);
       if(n<.5){
+        // Let the distant domes recede behind the luminous robot silhouettes.
+        float depth=saturate(1.-uv.y);
+        paint=paint*half3(.68,.78,.92)+half3(.007,.026,.058)*depth;
         float shaft=sin(uv.x*37+uv.y*7+t*.5)+sin(uv.x*53+uv.y*13-t*.6);
-        paint+=half3(.012,.064,.071)*max(0.,shaft)*uv.y;
+        paint+=half3(.021,.10,.12)*max(0.,shaft)*uv.y;
+        float2 ripples=uv*float2(43.,94.);
+        float lace=sin(ripples.x+t*.68+sin(ripples.y*.43-t*.5))+cos(ripples.y+shaft*1.55-t);
+        paint+=half3(.045,.136,.14)*smoothstep(1.40,1.97,lace)*smoothstep(.62,.96,uv.y);
       }else if(n<1.5){
         paint+=half3(.14,.039,.011)*pow(saturate(1.-uv.y),3.)*(1.+.26*sin(t*3+p.x*.012));
       }else if(n<2.5){

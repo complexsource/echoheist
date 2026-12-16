@@ -7,7 +7,7 @@ namespace EchoHeist
     {
         // Unit scenery reused by both the live camera and route cameras. Only
         // moving parts need an individual transform. Static decks batch per room.
-        enum Prop { Beam,Wire,Metal,Glow,Hot,Eye,Petal,Feather,Root,Halo,Valve,Flower,Slab,Coral,Ray,Owl,Beetle,Wisp,Hound,Leg,Fin,Shell,Lift,Reed,Count }
+        enum Prop { Beam,Wire,Metal,Glow,Hot,Eye,Petal,Feather,Root,Halo,Valve,Flower,Slab,Coral,Ray,Owl,Beetle,Wisp,Hound,Leg,Fin,Shell,Lift,Reed,Fluke,Tendril,Reef,Count }
         Mesh[] pieces;
         void DisposeDistrict(){
             if(pieces==null)return;
@@ -30,11 +30,31 @@ namespace EchoHeist
                         Orb(0,0,0,14,14,12,ice,0,.94f);break;
                     case Prop.Petal:
                         Orb(0,0,0,24,11,8,0xff87c4,0,.18f);Orb(3,3,-4,17,6,5,0xffbcce);break;
-                    case Prop.Feather:case Prop.Fin:
+                    case Prop.Feather:
                         for(int j=0;j<4;j++){
-                            Orb(43-j*3,12-j*7,1+j,50-j*5,10,7,type==Prop.Fin?0x3092be:0x553578,23-j*7);
-                            Orb(70-j*5,21-j*10,-4,18-j,5,5,type==Prop.Fin?0x5efaff:0xff8a44,23-j*7,.32f);
+                            Orb(43-j*3,12-j*7,1+j,50-j*5,10,7,0x553578,23-j*7);
+                            Orb(70-j*5,21-j*10,-4,18-j,5,5,0xff8a44,23-j*7,.32f);
                         }break;
+                    case Prop.Fin:
+                        Orb(21,0,0,36,23,12,0x31254f,9);
+                        Orb(26,5,-5,31,16,10,0xb12a62,13);
+                        Orb(30,16,-12,28,4,3,0xffbd69,13,.89f);
+                        Orb(28,1,-15,13,3,2,coral,13,1);break;
+                    case Prop.Fluke:
+                        Orb(13,1,0,29,11,7,0x452446,16);
+                        Orb(16,6,-4,27,6,4,0xff7060,16,.68f);
+                        Orb(34,13,-6,12,3,2,0xffeca5,19,1);break;
+                    case Prop.Tendril:
+                        Orb(0,-13,0,4,17,4,0xfa5184,0,.72f);
+                        Orb(0,-29,0,5,6,5,0xffe2a0,0,1);break;
+                    case Prop.Reef:
+                        m.Bar(0,0,0,108,100,46,0x112338);
+                        m.Bar(0,0,-18,88,99,22,0x275273);
+                        for(int s=-1;s<=1;s+=2){
+                            m.Bar(s*49,0,-25,6,98,6,0x57bbc2,0,.46f);
+                            for(int k=-2;k<=2;k++)m.Bar(s*24,k*20,-32,28,7,5,0x142f4d,s*17);
+                        }
+                        break;
                     case Prop.Root:
                         for(int j=0;j<5;j++)Orb(j*14,Sin(j*1.1f)*8,0,16,7,7,j%2==0?0x48c67a:0xa5dd5b,j%2==0?34:-34);
                         break;
@@ -65,11 +85,23 @@ namespace EchoHeist
                         }break;
                     case Prop.Reed:
                         for(int j=0;j<6;j++)Orb(j*11,10+j%2*8,0,8,27,10,j%2==0?0x2ca285:0x208691,22-j*8);break;
-                    case Prop.Ray:case Prop.Owl:case Prop.Beetle:case Prop.Wisp:
-                        bool owl=type==Prop.Owl,ray=type==Prop.Ray,bug=type==Prop.Beetle;
-                        int hue=owl?0x5f337e:ray?0x35529c:bug?0xcd4526:0x5b449e;
-                        Orb(0,0,0,ray?55:43,owl?47:bug?29:35,29,hue);
-                        Orb(0,-8,-13,ray?42:31,owl?34:21,19,owl?0xdba279:ray?0x8ddce9:0x242040);
+                    case Prop.Ray:
+                        Orb(0,0,0,57,40,32,0x40183a);
+                        Orb(0,5,-7,53,36,31,0xd53d56);
+                        Orb(0,24,-22,42,15,14,0xff7957);
+                        Orb(0,-11,-18,47,25,22,0xffda98);
+                        m.Form(0,0,-32,47,23,15,coal,.59f);
+                        for(int s=-1;s<=1;s+=2){
+                            Orb(s*20,2,-47,14,7,4,0xff345f,s*23,1);
+                            Orb(s*20,2,-51,9,4,2,0xfff9bd,s*23,1);
+                            Orb(s*42,21,-30,6,6,5,brass,0,.87f);
+                        }
+                        Orb(0,34,-27,9,6,4,0xffea96,0,1);break;
+                    case Prop.Owl:case Prop.Beetle:case Prop.Wisp:
+                        bool owl=type==Prop.Owl,bug=type==Prop.Beetle;
+                        int hue=owl?0x5f337e:bug?0xcd4526:0x5b449e;
+                        Orb(0,0,0,43,owl?47:bug?29:35,29,hue);
+                        Orb(0,-8,-13,31,owl?34:21,19,owl?0xdba279:0x242040);
                         for(int s=-1;s<=1;s+=2){
                             if(owl || bug)Orb(s*28,25,0,11,27,8,hue,-s*34);
                             Orb(s*18,5,-26,19,18,12,coal);
@@ -78,7 +110,6 @@ namespace EchoHeist
                             if(bug)for(int k=0;k<3;k++)m.Bar(s*(22+k*11),-24+k*3,3,8,29,8,0x54243b,s*27);
                         }
                         if(owl)Orb(0,-7,-34,6,11,7,brass);
-                        if(ray)Orb(-63,9,10,55,5,7,0x48aff8,-15,.33f);
                         if(type==Prop.Wisp)for(int j=-2;j<=2;j++)Orb(j*13,-30,2,8,25-j*j*2,12,0x9e61ea,-16,.32f);
                         break;
                     case Prop.Hound:
@@ -94,9 +125,12 @@ namespace EchoHeist
                         Orb(0,-10,0,9,16,9,0x361e37,10);m.Bar(3,-24,0,9,19,11,0x9e3b4b,14);
                         m.Bar(7,-33,-2,19,9,15,0xf25553);break;
                     case Prop.Shell:
-                        Orb(0,0,0,37,28,21,0xb53397);Orb(0,6,-4,32,23,19,0xfa6cac,0,.24f);
-                        for(int j=-2;j<=2;j++)m.Bar(j*14,-28,-4,5,33-j*j*2,6,coral,7*j,.72f);
-                        for(int j=-1;j<=1;j+=2)Orb(j*10,1,-24,4,7,3,0xfff7e1,0,.96f);
+                        Orb(0,2,0,46,34,26,0x421938);
+                        Orb(0,9,-6,43,31,25,0xde3876,0,.23f);
+                        Orb(-9,27,-21,22,8,6,0xffb0a5,12,.61f);
+                        Orb(0,-10,-18,49,12,17,0x291536);
+                        Orb(0,-14,-24,44,6,13,0xff597f,0,.86f);
+                        for(int j=-1;j<=1;j+=2)Orb(j*13,2,-34,6,9,5,0xfff7e1,0,1);
                         break;
                     case Prop.Lift:
                         m.Bar(0,-17,0,204,35,42,0x522e32);m.Bar(0,-4,-7,204,9,55,0xffb450);
@@ -121,15 +155,83 @@ namespace EchoHeist
             }
             Part(Prop.Hound,b.X,b.Y+(b.Stun>0?18:3*Cos(b.Stride*2)),-216,dir,1,dir*Sin(b.Stride*2)*3);
         }
+        void Manta(RunnerGame g,Vault.Chamber c,bool live){
+            float x=live && g.Awake?g.EnemyX:c.At(1340);
+            float y=(live && g.Awake?g.EnemyY:c.Y-245)-54;
+            if(!Visible(y))return;
+            bool stunned=live && g.StunTime>0;
+            bool lure=live && g.Echo>0 && !stunned;
+            float target=live?(lure?g.EchoX:g.X):c.At(92);
+            float turn=Clamp((target-x)/155,-1,1);
+            float fade=stunned?SmoothStep(0,1,Min(g.StunTime,2.55f-g.StunTime)*5):0;
+            float t=Quiet?0:time;
+            float wave=t*4.7f;
+            float bank=-turn*9+Sin(t*2.2f)*3;
+            int hue=stunned?Cyan:lure?Violet:0xff485c;
+            // Tapered two-joint wings. Only the armoured core can make contact.
+            Light(x,y,142,104,0x130d31,.89f,-103);
+            Light(x,y,121,88,hue,.47f,-111);
+            for(int s=-1;s<=1;s+=2){
+                float flap=bank*.58f+s*Lerp(23*Sin(wave+s*turn*.31f),-33,fade);
+                Part(Prop.Fin,x+34*s,y,-149,s,1,flap);
+                Part(Prop.Fluke,x+s*(34+44*Cos(flap*Deg2Rad)),y-s*44*Sin(flap*Deg2Rad),-145,s,1,
+                    flap+s*(17*Sin(wave-.88f)-10));
+            }
+            Part(Prop.Ray,x,y,-202,1,1,bank+fade*154);
+            if(stunned){
+                for(int k=0;k<3;k++)Light(x+39*Cos(t*4+k*2.094f),y-57+6*Sin(t*4+k*2.094f),11,11,0xffe166,1,-272);
+                Light(x,y,68,54,Cyan,.46f,-269,true);
+            }else{
+                float beat=Quiet?.5f:.5f+.5f*Sin(time*6);
+                Light(x,y,70,52,hue,.45f+beat*.29f,-266,true);
+                if(lure && !Quiet){
+                    for(int k=0;k<5;k++){
+                        float f=Repeat(time*1.7f+k*.2f,1);
+                        Light(Lerp(x,g.EchoX,f),Lerp(y,g.EchoY-54,f),10,10,Violet,Sin(f*PI)*.88f,-121);
+                    }
+                }
+            }
+        }
+        void Jelly(RunnerGame g,float x,float y,bool live){
+            bool hot=live && g.PulseLive,charge=live && g.PulseWarning;
+            float t=Quiet?0:time;
+            float warning=charge?1-(g.PulsePeriod-g.PulsePhase)/.8f:0;
+            float power=hot?1:warning;
+            float bob=(1-power)*5*Sin(t*3);
+            float head=y-13-power*15+bob;
+            int hue=hot?0xff3852:charge?0xffbd44:0x6bffdc;
+            Light(x,y,94,115,0x0d1334,.87f,-20);
+            Light(x,y,84,103,hue,.32f+power*.34f,-25);
+            // The bright moving rim reaches the damage footprint when the pulse fires.
+            if(hot || charge){
+                float r=Quiet?1:.68f+.32f*power;
+                Light(x,y,60*r,92*r,hue,.96f,-140,true);
+                if(hot && !Quiet){
+                    float f=Repeat(g.PulsePhase*3,1);
+                    Light(x,y,60+21*f,92+23*f,0xffb490,.86f*(1-f),-137,true);
+                }
+            }
+            for(int k=-2;k<=2;k++){
+                float sway=Sin(t*3+k*.8f);
+                float length=.69f+power*(1.74f-Abs(k)*.21f);
+                Part(Prop.Tendril,x+k*15,head+19,-65,1,length,k*6+sway*(14-power*8));
+            }
+            Part(Prop.Shell,x,head,-84,.84f+.16f*power+.06f*Sin(t*3),.74f+.25f*power-.07f*Sin(t*3),Sin(t*2)*5);
+            Light(x,head+13,49,8,hue,.98f,-130);
+            if(charge){
+                Part(Prop.Hot,x,y-88,-92,7,19,0,6);
+                Light(x,y-70,9,9,0xffe18e,1,-130);
+            }
+        }
         void Beast(RunnerGame g){
             var c=g.Room;
             if(!c.Beast || !g.Awake || c.World==4 && g.Written<88)return;
             float x=g.EnemyX,y=g.EnemyY-(c.World==2?37:54),t=g.LocalTime;
             bool down=g.StunTime>0;
-            float flap=down?-23:Sin(t*(c.World==1?4.8f:8))*30;
-            if(c.World==1||c.World==3)for(int i=-1;i<=1;i+=2)
-                Part(c.World==1?Prop.Fin:Prop.Feather,x+i*28,y,-154,i,1,i*flap);
-            Part(c.World==1?Prop.Ray:c.World==2?Prop.Beetle:c.World==3?Prop.Owl:Prop.Wisp,x,y,-204,1,1,down?155:Sin(t*3)*6);
+            float flap=down?-23:Sin(t*8)*30;
+            if(c.World==3)for(int i=-1;i<=1;i+=2)
+                Part(Prop.Feather,x+i*28,y,-154,i,1,i*flap);
+            Part(c.World==2?Prop.Beetle:c.World==3?Prop.Owl:Prop.Wisp,x,y,-204,1,1,down?155:Sin(t*3)*6);
             Light(x,y,112,75,down?Cyan:0xff3077,.42f,-141);
             if(c.World==4 && !Quiet)for(int j=0;j<6;j++){
                 var p=g.History[(g.Written-88-j*4+216)%216];
@@ -165,6 +267,52 @@ namespace EchoHeist
                 Part(Prop.Halo,g.ZipTicks>0?g.X:a,g.ZipTicks>0?g.Y-137:h,3,.51f,.51f);
             }
         }
+        void Bubble(float x,float y,float r,float a,float z){
+            Light(x,y,r,r,0x94f5ff,a,z,true);
+            Light(x-r*.34f,y-r*.56f,r*.43f,r*.39f,0xeeffff,a*1.7f,z-1);
+        }
+        void Water(RunnerGame g,Vault.Chamber c){
+            float t=time;
+            // Flow ribbons move in world space. Sheltered bell pockets have no stream.
+            for(int j=0;j<20;j++){
+                float u=350+Repeat(j*197,960);
+                float flow=c.Tide(u,g.LocalTime);
+                if(Abs(flow)<6 || c.VerticalTide(u)!=0)continue;
+                float f=Repeat(t*.68f+j*.21f,1);
+                float x=c.At(u+(f-.5f)*flow),y=c.Y-83-j*83%390+5*Sin(t*2+j);
+                float a=Sin(f*PI)*Min(.86f,Abs(flow)*.012f);
+                Light(x,y,25,3,0x8cefff,a,-32);
+                Light(x+Sign(flow)*c.Dir*14,y,6,5,0xe2ffff,a,-32);
+            }
+            float vent=c.VerticalTide(c.Form==6?600:1040);
+            if(vent!=0)for(int j=0;j<19;j++){
+                float f=Repeat(j*.41f+t*Abs(vent)/500,1);
+                float x=c.At((vent<0?536:926)+j*51%(vent<0?144:230)+Sin(f*15+j)*7);
+                float y=c.Y-42-500*(vent<0?f:1-f);
+                Light(x,y,6,36,Cyan,.44f*Sin(f*PI),-21);
+                Bubble(x,y+Sign(vent)*15,6+j%5,.8f*Sin(f*PI),-22);
+            }
+            for(int j=0;j<14;j++){
+                float f=Repeat(j*.38f+t*(.106f+.032f*(j%3)),1);
+                float u=86+j*487%1500;
+                Bubble(c.At(u+10*Sin(j+f*13)),c.Y-560*f,5+j%5,.55f*Sin(f*PI),-85);
+            }
+            if(g.Respawn>0 || g.Transfer>0)return;
+            // Sample actual travel, so the wake bends on turns and rises away after braking.
+            for(int j=0;j<11;j++){
+                float f=Repeat(j*.37f+t*1.6f,1);
+                int age=1+(int)(f*33);
+                if(g.Written<age)continue;
+                var p=g.History[(g.Written-age)%g.History.Length];
+                float a=(p.Dashing?1:p.Run)*Sin(f*PI);
+                if(a<.06f)continue;
+                Bubble(p.X-20*p.Turn+10*Sin(j*3+t*3),p.Y-55-f*51+j%4*6,5+f*5,a*.91f,-236);
+            }
+            if(g.Echo>0){
+                float r=Repeat((3.6f-g.Echo)*.88f,1);
+                Light(g.X,g.Y-59,72+215*r,72+215*r,0xadcdff,(1-r)*.5f,-44,true);
+            }
+        }
         void DrawDistrict(RunnerGame g,bool overview){
             var room=g.Room;float t=g.LocalTime;
             foreach(var c in g.Map.Rooms){
@@ -176,7 +324,8 @@ namespace EchoHeist
                 bool ready=c.Id<g.Section || live && g.CompletedRoom;
                 Light(end,c.ExitHeight-70,125,126,ready?Cyan:0xff735f,.55f,-52);
                 for(int k=0;k<3;k++)Light(end+(k-1)*25,c.ExitHeight-146,11,11,g.Gems[c.Id*3+k].Taken?Cyan:0xffac3e,.94f);
-                if(live)Beast(g);
+                if(c.World==1){if(c.Beast)Manta(g,c,live);}
+                else if(live)Beast(g);
                 if(c.Id==g.Map.Rooms.Length-1 && !g.Bounty && (g.Secret || !overview)){
                     float bx=c.At(58),by=y-169+5*Sin(time*4);
                     for(int j=-1;j<=1;j++)Solid(crystal,bx+j*22,by+Abs(j)*18,-74,time*93+j*25);
@@ -184,23 +333,43 @@ namespace EchoHeist
                 }
                 if(c.World==1){
                     if(c.Form>0){
-                        bool low=c.Depth(0)>c.Depth(1);int top=low?y-210:y-247;
-                        Part(Prop.Metal,c.At(514),top+(low?110:-150),34,108,low?220:300,0,42);
-                        Part(Prop.Coral,c.At(514),top+(low?37:-39),-9,1,low?.62f:-.62f);
-                        Part(Prop.Glow,c.At(514),top,-2,119,6,0,51);
+                        int s=c.LowReef?1:-1;
+                        float rx=c.At(514),lip=c.ReefLip-s*54;
+                        float len=c.LowReef?264:289;
+                        Part(Prop.Reef,rx,lip+s*len*.5f,34,1,len/100);
+                        Part(Prop.Coral,rx,lip+s*49,-9,1,s*.61f);
+                        Part(Prop.Glow,rx,lip,-2,114,6,0,23);
+                        if(live && c.BehindReef(g.Y) && Abs(g.U-514)<310){
+                            float tip=lip-s*(35+(Quiet?0:7*Sin(time*4)));
+                            for(int i=-1;i<=1;i+=2)Rope(Prop.Glow,rx+i*17,tip+s*14,rx,tip,6,-32);
+                        }
                     }
                     for(int j=0;j<2;j++)if(j==1 || c.Twin){
-                        bool shut=live && (g.RungBells&(1<<j))==0;
+                        bool shut=c.Id>g.Section || live && (g.RungBells&(1<<j))==0;
                         int x=c.At(c.Node(j)),h=y-c.Depth(j)-52;
-                        Part(Prop.Halo,x,h,14,1.64f,1.64f,time*18);
-                        Light(x,h,104,104,shut?Violet:Cyan,.63f,-54);
+                        bool near=shut && live && g.BellInReach && j==g.NextBell;
+                        float scale=near?1.89f:1.64f;
+                        Part(Prop.Halo,x,h,14,scale,scale,Quiet?0:time*18);
+                        Light(x,h,104,104,shut?Violet:Cyan,.55f,-54);
+                        if(near || !shut)Light(x,h,82,82,near?0xffefff:Cyan,.95f,-39,true);
                         if(!shut)continue;
-                        for(int k=0;k<=10;k++)Light(x+d*153,y-k*48-25,12,46,Violet,.65f,-45);
-                        Part(Prop.Metal,x+d*153,y-533,35,26,67,0,33);
+                        float wall=x+d*153;
+                        for(int k=0;k<12;k++){
+                            float fy=y-29-k*46;
+                            Light(wall,fy,17,60,Violet,.59f,-45);
+                            Light(wall,fy,5,44,0xffdcff,.91f,-48);
+                            Light(wall,fy+(Quiet?0:Repeat(time*75,46)),9,13,0xffeeff,.93f,-49);
+                        }
+                        Part(Prop.Metal,wall,y-553,35,26,48,0,33);
                     }
-                    if(live && g.Echo>0){
-                        float radius=Repeat(t*215,260);
-                        for(int j=0;j<42;j++)Light(g.X+radius*Cos(j*PI/21),g.Y-56+radius*Sin(j*PI/21),7,7,0x7bdfff,1-radius/270);
+                    if(live && !overview){
+                        if(!Quiet)Water(g,c);
+                        if(c.Form==6 || c.Form==7){
+                            float vx=c.At(c.Form==6?604:1040),s=c.Form==6?-1:1;
+                            float vy=y-331+(Quiet?0:8*s*Sin(time*3));
+                            for(int i=-1;i<=1;i+=2)
+                                Rope(Prop.Glow,vx+i*14,vy-s*11,vx,vy,5,18);
+                        }
                     }
                 }else if(c.World==2){
                     if(c.Hoist){
@@ -262,9 +431,9 @@ namespace EchoHeist
                 }
                 if(c.Pulse){
                     bool on=live && g.PulseLive;
-                    int tone=on?0xff254d:live && g.PulsePhase>(g.Mode==0?3.6f:g.Mode==2?2:2.65f)?0xffb934:0x6bffe0;
+                    int tone=on?0xff254d:live && g.PulseWarning?0xffb934:0x6bffe0;
                     float x=c.At(c.HazardX),h=c.HazardY;
-                    if(c.World==1)Part(Prop.Shell,x,h-59,-48,1,on?1:.69f,Sin(t*2)*15);
+                    if(c.World==1){Jelly(g,x,h-54,live);continue;}
                     if(c.World==2)Solid(piston,x,h-(on?1:165+Sin(t*4)*10),-29);
                     if(c.World==3)Part(Prop.Coral,x,h-23,-89,.91f,on?1:.35f);
                     if(c.World==4){
@@ -275,7 +444,7 @@ namespace EchoHeist
                     for(int i=-1;i<=1;i++)Light(x+20*i,h-6,9,11,tone,.95f,-135);
                 }
             }
-            if(Quiet)return;
+            if(Quiet || room.World==1)return;
             for(int j=0;j<23;j++){
                 float f=Repeat(j*.31f+time*.083f,1),x=bounds.x+Repeat(j*253+time*21,bounds.width);
                 float y=bounds.y+bounds.height*(room.World==3?f:1-f);

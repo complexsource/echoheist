@@ -148,6 +148,8 @@ namespace EchoHeist
             float thrust=timed?SmoothStep(0,1,motion.Boost):dash?1:0;
             if(timed)compression=motion.Load;
             float run=timed?motion.Run:Clamp01(Abs(speed)/(enemy?120:415));
+            bool swimming=timed && motion.Swim>.5f;
+            if(swimming && motion.Beat==0 && !ghost){beat=time;phase=Sin(time*2.55f)*.73f;}
             float swingWeight=timed?SmoothStep(0,1,motion.Gait):SmoothStep(0,1,Clamp01(Abs(speed)/78f));
             float brake=timed?motion.Brake:0;
             float brace=timed?SmoothStep(0,1,motion.Brace):0;
@@ -176,10 +178,19 @@ namespace EchoHeist
                 lean+=(1-attachAmount)*(3.2f*leap*air-brace*5);
             }
             if(stun) h=20;
+            // Pitch from the chest, keeping the diver centred on the pickup and contact point.
+            // Vertical travel straightens a climb or rolls the nose down into a dive.
+            float swimPitch=0;
+            if(swimming){
+                swimPitch=Lerp(12+run*61+motion.Lean*61,86,thrust);
+                h=52;
+                lean=(2+3*run)*Sin(phase*2-.38f)*(1-thrust);
+            }
             pose[1]=Joint(0,h,0,lean);
             if(!enemy)
             {
                 pose[2]=pose[1]*Joint(5,61,0,-lean*.68f+Sin(beat*3)*1.5f+compression*5-air*5*leap+Sin(phase*2)*load*2-attachAmount*2+thrust*5);
+                if(swimming)pose[2]=pose[1]*Joint(4,60,0,swimPitch*.69f-lean*.72f+Sin(phase)*2);
                 float blink=Lerp(.14f,1,SmoothStep(0,1,Abs(Repeat(beat+.63f,4.3f)-.073f)/.073f));
                 blink=Lerp(blink,.79f,Clamp01(brace+thrust*.78f));
                 pose[20]=pose[2]*Matrix4x4.Scale(new Vector3(1,blink,1));
@@ -188,6 +199,7 @@ namespace EchoHeist
                 {
                     float wave=Sin(beat*(4+run*3)-j*.78f)*(.32f+.68f*j/6f)+.22f*Sin(phase*2-j*.52f)*load;
                     float angle=8+wave*Lerp(7,16,run)*(Quiet?.45f:1)-run*12-thrust*14+j*(1-run)*4.7f+air*leap*(18+j*2.6f)+brake*j*4+compression*(j-3)*4+brace*j*1.5f+wind*(j-2)*2+brake*Sin(j*.52f)*14+attachAmount*(11+Sin(beat*4-j*.58f)*5);
+                    if(swimming)angle=swimPitch-10-motion.Lean*40+Sin(phase*1.52f-j*.76f)*(5+j*1.65f)*(Quiet?.38f:1)*(1-thrust*.72f);
                     pose[13+j]=Joint(end.m03,end.m13,end.m23,angle);
                     end=pose[13+j]*Joint(-15,0,0);
                 }
@@ -258,8 +270,16 @@ namespace EchoHeist
                 }
                 if(timed){
                     float stroke=Sin(phase+sign*PI*.5f);
-                    thigh=Lerp(thigh,stroke*26,motion.Swim); calf=Lerp(calf,-23+stroke*19,motion.Swim);
-                    arm=Lerp(arm,sign*90+78*Sin(phase),motion.Swim);fore=Lerp(fore,42+27*stroke,motion.Swim);
+                    if(swimming){
+                        // Opposed flutter kicks with knee and ankle delay. Hands scull at rest,
+                        // reach on recovery and pull back close to the suit during a boost.
+                        float kick=sign*Sin(phase*2),pull=sign*Cos(phase);
+                        thigh=Lerp(16+stroke*17,8+kick*24,run)*(1-thrust);
+                        calf=Lerp(-32+sign*Cos(phase-.6f)*12,-17-16*sign*Sin(phase*2-.77f),run)*(1-thrust);
+                        toe=-23-run*28+sign*Sin(phase*2-1.2f)*12-thrust*18;
+                        arm=Lerp(Lerp(4+sign*26+stroke*33,58+pull*108,run),-12+sign*8,thrust);
+                        fore=Lerp(32+sign*Sin(phase)*19,13+55*Max(0,sign*Sin(phase)),run)*(1-thrust);
+                    }
                     arm=Lerp(arm,158*sign,motion.Hang);fore=Lerp(fore,sign*23,motion.Hang);
                     thigh=Lerp(thigh,-25+stroke*20,motion.Hang);calf=Lerp(calf,-31,motion.Hang);
                     arm=Lerp(arm,105*sign,motion.Glide);fore=Lerp(fore,-sign*17,motion.Glide);
@@ -270,7 +290,7 @@ namespace EchoHeist
                 pose[i+2]=pose[i+1]*Joint(0,-a,0,-thigh-calf+toe);
                 if(!enemy)
                 {
-                    pose[i+3]=pose[1]*Joint(3,21,sign*15,arm);
+                    pose[i+3]=pose[1]*Joint(3,21,sign*(swimming?20:15),arm);
                     pose[i+4]=pose[i+3]*Joint(0,-17,0,fore);
                 }
             }
@@ -285,9 +305,14 @@ namespace EchoHeist
             float size=enemy?(variant==4?1.29f:1.02f):displayScale;
             var turn=enemy?Quaternion.identity:Quaternion.Euler(0,Lerp((1-Sin(Abs(turnFace)*PI*.5f))*sideView*90,-90*sideView,attachAmount)+previewAngle,0);
             if(timed){
-                float tilt=motion.Roll*sideView-sideView*(motion.Swim*59+motion.Glide*21+motion.Hang*Sin(beat*2.6f)*16);
+                float tilt=motion.Roll*sideView-sideView*(motion.Glide*21+motion.Hang*Sin(beat*2.6f)*16);
+                if(swimming){
+                    tilt=-swimPitch*turnFace;
+                    float bob=Quiet?0:Lerp(5.8f*Sin(phase),1.9f*Sin(phase*2),run);
+                    x+=Sin(tilt*Deg2Rad)*67;
+                    y+=Cos(tilt*Deg2Rad)*67-66-16*(1-run)-bob;
+                }
                 turn=Quaternion.Euler(0,0,tilt)*turn;
-                y-=motion.Swim*31;
                 if(motion.Roll>90)sideView=-sideView;
             }
             Draw(enemy?hunter:courier,Matrix4x4.TRS(new Vector3(x,-y,ghost?(rival?-265:-130):enemy?-210:-320),
@@ -305,7 +330,7 @@ namespace EchoHeist
             float air=Clamp(p.Vertical/530,-1,1);
             Rig(false,p.X+p.Offset,p.Y,p.Facing,p.Stride,p.Speed,air,p.Climb>.45f,p.Dashing,p.Compression,true,0,false,0,Max(38,p.Span),p.Climb,rival,motion:p);
         }
-        void Light(float x,float y,float w,float h,int rgb,float alpha,float z=-460)
+        void Light(float x,float y,float w,float h,int rgb,float alpha,float z=-460,bool ring=false)
         {
             if(alpha<=0 || y+h<bounds.yMin || y-h>bounds.yMax || x+w<bounds.xMin || x-w>bounds.xMax) return;
             Color32 c=RunnerMesh.RGB(rgb); c.a=(byte)(Clamp01(alpha)*255);
@@ -313,7 +338,7 @@ namespace EchoHeist
             for(int j=0;j<4;j++)
             {
                 float u=j%2==0?-1:1, v=j<2?-1:1;
-                vertices.Add(new Vector3(x+u*w,-y+v*h,z)); colors.Add(c); coords.Add(new Vector2(u,v));
+                vertices.Add(new Vector3(x+u*w,-y+v*h,z)); colors.Add(c); coords.Add(new Vector2(ring?u+4:u,v));
             }
             triangles.Add(start);triangles.Add(start+1);triangles.Add(start+2);
             triangles.Add(start+2);triangles.Add(start+1);triangles.Add(start+3);
@@ -705,7 +730,7 @@ namespace EchoHeist
                     Light(g.X-g.Facing*(56+d*137),g.Y-17-i*13,29+d*47,3,trails[Trail],g.BoostBlend*.84f*(1-d),-286);
                 }
             }
-            if(!Quiet && (g.Dash>0 || air!=0 && Abs(g.Vx)>320))
+            if(!Quiet && !g.InBay && (g.Dash>0 || air!=0 && Abs(g.Vx)>320))
             {
                 for(int i=0;i<4;i++)
                     Light(g.X-g.Facing*(68+i*23),g.Y-34+i*4,81+i*8,10-i,trails[Trail],(g.Dash>0?.78f:.36f)-i*.074f,-240);
