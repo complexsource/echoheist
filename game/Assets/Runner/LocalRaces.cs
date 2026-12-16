@@ -163,7 +163,7 @@ namespace EchoHeist
             if(!Ready)return;
             if(mail.items.Count>0 && !PrivatePlay){
                 var run=mail.items[0];
-                if(!CanEnterEvents && run.kind!="campaign"){mail.items.RemoveAt(0);SaveMail();return;}
+                if(run.version!=HeistRules.Version || !CanEnterEvents && run.kind!="campaign"){mail.items.RemoveAt(0);SaveMail();return;}
                 Call("race","POST",JsonUtility.ToJson(run),(s,r)=>{
                     mail.items.RemoveAt(0);SaveMail();banner="Finish verified";refresh=mail.items.Count==0;
                 },status=>{if(status==400 || status==413){mail.items.RemoveAt(0);SaveMail();banner="Expired or invalid run skipped";}else nextSync=Time.unscaledTime+60;});
@@ -288,6 +288,7 @@ namespace EchoHeist
         }
         IEnumerator Request(string path,string method,string body,Action<string,int> done,Action<long> fail){
             using(var req=new UnityWebRequest(origin+"/api/"+path,method)){
+                req.SetRequestHeader("X-Echo-Rules",HeistRules.Version.ToString());
                 req.downloadHandler=new DownloadHandlerBuffer();req.timeout=path==ArenaPath?4:12;req.redirectLimit=0;
                 if(body!=null){
                     req.uploadHandler=new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
@@ -299,7 +300,10 @@ namespace EchoHeist
                 busy=false;
                 long status=req.responseCode;
                 if(req.result!=UnityWebRequest.Result.Success){
-                    if(status==429){
+                    if(status==426){
+                        banner="Update Echo Heist to sync or race. Your local progress is safe.";
+                        nextSync=Time.unscaledTime+300;
+                    }else if(status==429){
                         refresh=true;nextSync=Time.unscaledTime+60;
                         banner="Please wait a minute before trying again.";
                     }else if(status==0 || status>=500){

@@ -294,7 +294,7 @@ namespace EchoHeist
             if(effect==RunnerGame.Effect.Hurt) {alert=.42f;caption=Causes[game.DeathCause]+"    /    2s SHIELD";toast=1.65f;}
             if(effect==RunnerGame.Effect.Strike){caption="PATROL STUNNED";toast=.85f;}
             if(effect==RunnerGame.Effect.Sync){caption=game.Ascending?"RELAY ONLINE    +200":game.Map.NeedsLink?"PADS LINKED    +300":"BRIDGE ACTIVE    +300";toast=1.5f;}
-            if(effect==RunnerGame.Effect.Cache){caption=game.RuleSet>=7?"CACHE +500    /    BLUE EXIT WHEN CLEAR":"HIDDEN CACHE    +500";toast=2f;}
+            if(effect==RunnerGame.Effect.Cache){caption=!game.District && game.RuleSet>=7?"CACHE +500    /    BLUE EXIT WHEN CLEAR":"HIDDEN CACHE    +500";toast=2f;}
             if(effect==RunnerGame.Effect.Alarm){caption=game.Phase==2?"WARDEN    /    FINAL PURSUIT":"WARDEN    /    SPEED INCREASED";toast=1.4f;}
             if(effect==RunnerGame.Effect.Scan){caption=game.ScanResult>0?"SCANNER JAMMED    +350":"SCANNED    /    STEALTH LOST";toast=1.5f;}
             if(effect==RunnerGame.Effect.Open){caption=game.District?game.Transfer>0 || game.Won?"SECTOR CLEAR   +150":game.Room.World==1?"BELL RESONATING":"SLAG COOLED":game.Open?game.CacheReady?"GATE + BLUE SHORTCUT OPEN":"ASCENT GATE READY":"SWITCH ACTIVE";toast=1.25f;}

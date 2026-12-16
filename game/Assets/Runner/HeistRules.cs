@@ -5,13 +5,31 @@ namespace EchoHeist
 {
     public static class HeistRules
     {
-        public const int TapeLimit=60*240, Version=7;
+        public const int TapeLimit=60*240, Version=8;
         public static readonly string[] Tasks={"Escape with no hits","Leave Dash unused","Distract a patrol","Chain five crystals","Beat the target time","Find the hidden cache","Use two echoes","Stun two different patrols","Escape at least 20% under par","Use no more than one dash","Chain four crystals with no hits"};
         public static readonly string[] Titles={"One chance","Quiet feet","Double agent","Gold rush","Fast exit","Hidden cargo","Seeing double","Short circuit","Lightning run","One boost","Diamond cut"};
         public static int Today => (int)(DateTime.UtcNow-new DateTime(2025,1,1)).TotalDays;
-        public static int DailyVault(int day)=>day%10+1;
-        public static int WeeklyVault(int week,int leg)=>(week*3+leg*3)%10+1;
-        public static int Challenge(int day)=>day%Tasks.Length==7 && DailyVault(day)==1?2:day%Tasks.Length;
+        // Each block visits all five districts. Offset the route within each one
+        // so five consecutive days do not all land on the same difficulty.
+        static int Cycle(int period)=>(period%Vault.Count+Vault.Count)%Vault.Count;
+        public static int DailyVault(int day){
+            int d=Cycle(day), district=d%5;
+            return 1+district*10+(d/5+district*3)%10;
+        }
+        public static int WeeklyVault(int week,int leg){
+            int w=Cycle(week);
+            return 1+(w+leg*2)%5*10+(w/5+leg*3)%10;
+        }
+        public static int Challenge(int day){
+            int level=DailyVault(day),task=(day%Tasks.Length+Tasks.Length)%Tasks.Length;
+            if(level<=10)return task==7 && level==1?2:task;
+            // Crossings have no patrol stun counter. Use only objectives with
+            // a verified route, including a dash-free variant where supported.
+            if(task==0 || task==4 || task==5 || task==8)return task;
+            if((task==6 || task==2) && level<=20)return 6;
+            if(level==11 || level==18 || level==21 || level==31 || level==41)return task%2==0?1:9;
+            return task%3==0?0:task%3==1?4:5;
+        }
         public static bool Meets(RunnerGame g,int task)
         {
             switch(task){

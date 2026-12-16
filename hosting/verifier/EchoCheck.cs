@@ -33,6 +33,8 @@ public static partial class EchoCheck
         try{
             var map=new RunnerGame(level,1,false,JsonSerializer.Deserialize<VaultLayout>(raw,options)).Map;
             return JsonSerializer.Serialize(new {
+                rooms=map.Rooms?.Select(c=>new {form=c.Form,reverse=c.Dir<0,pulse=c.Pulse,beast=c.Beast,
+                    x=c.At(c.HazardX),y=c.HazardY,floor=c.Floor,spawn=c.At(1340),altitude=c.Y-245}),
                 decks=map.Deck.Select(d=>new {left=d.L,right=d.R,y=d.Y}),
                 ladders=map.Ladders.Select(l=>new {x=l.X,top=l.Top,bottom=l.Bottom}),
                 crystals=map.Gems.Select(g=>new {x=g.X,deck=g.Floor}),
@@ -61,8 +63,10 @@ public static partial class EchoCheck
     [JSExport] public static string FieldReplay(int level,string raw,string tape,bool trace){
         if(level<1 || level>Vault.Count || raw.Length>8192 || tape.Length>86400)return "";
         try{
-            var sim=new RunnerGame(level,1,false,JsonSerializer.Deserialize<VaultLayout>(raw,options));
-            if(tape.Length==0)tape=sim.Map.Custom?CourseGuide(level,raw):guides.Value[level-1];
+            var layout=JsonSerializer.Deserialize<VaultLayout>(raw,options);
+            var sim=new RunnerGame(level,1,false,layout);
+            if(tape.Length==0)tape=layout?.format==2?DistrictGuide.Record(level,1,layout):
+                sim.Map.Custom?CourseGuide(level,raw):guides.Value[level-1];
             return Simulate(sim,tape,trace);
         }catch(Exception e) when(e is JsonException || e is ArgumentException){return "";}
     }

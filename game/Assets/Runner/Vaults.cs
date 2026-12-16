@@ -25,6 +25,9 @@ namespace EchoHeist
         // Format 1 creates an independent practice or tournament course. The base
         // campaign, its saved progress and the competitive rules stay untouched.
         public int format,theme,start,gate,dashMs,echoMs;
+        // Format 2 specifies ordered district crossings. One bit per crossing.
+        public string plan;
+        public int pulses,patrols;
         public CourseRow[] rows;
         public LayoutEdit[] edits=Array.Empty<LayoutEdit>();
         public void Apply(Vault map){
@@ -230,9 +233,10 @@ namespace EchoHeist
             CacheDeck=0;CacheX=Start<836?1550:122;
             CacheLadder=Ladders.Count;L( (int)(Deck[ExitDeck].L+Deck[ExitDeck].R)/2,Entry,ExitDeck);
         }
-        public Vault(int n)
+        public Vault(int n,VaultLayout district=null)
         {
-            if(n>10){BuildDistrict(n);return;}
+            if(n>10){BuildDistrict(n,district);return;}
+            if(district!=null)throw new ArgumentException("District route requires vault 11-50.");
             Start=235; Exit=1490; ExitDeck=3;
             // Floor numbers are local to a vault. Each climb connects two explicit surfaces.
             switch(n)

@@ -88,8 +88,9 @@ namespace EchoHeist
             public bool LowerBridge=>Form!=1 && Form!=3 && Form!=5;
             public bool UpperBridge=>Flip && Form!=1;
             public bool Twin=>Form==3 || Form>=8;
-            public bool Beast=>World==1?Form>=5:World==2?Form==4 || Form>=7:World==3?Form==4 || Form>=6:Form==3 || Form>=6;
-            public bool Pulse=>World==1?Form!=0 && Form!=2 && Form!=3:World==2?Form==2 || Form==5 || Form>=7:World==3?Form==5 || Form>=7:Form==4 || Form>=7;
+            internal bool Edited,UseBeast,UsePulse;
+            public bool Beast=>Edited?UseBeast:World==1?Form>=5:World==2?Form==4 || Form>=7:World==3?Form==4 || Form>=6:Form==3 || Form>=6;
+            public bool Pulse=>Edited?UsePulse:World==1?Form!=0 && Form!=2 && Form!=3:World==2?Form==2 || Form==5 || Form>=7:World==3?Form==5 || Form>=7:Form==4 || Form>=7;
             public bool Gap=>World==2 && Form==1;
             public bool Pit(float u)=>Gap && u>322 && u<442;
             public int Spring=>282+Offset;
@@ -111,16 +112,28 @@ namespace EchoHeist
             public int HazardY=>World==1?Y-(Depth(1)+Depth(2))/2:World==2?Y-Rise:World==3?Y-Rise-110:Y-Rise+60;
         }
         public Chamber[] Rooms;
-        void BuildDistrict(int level){
+        void BuildDistrict(int level,VaultLayout district){
             if(level>Count)throw new ArgumentOutOfRangeException(nameof(level));
-            var route=Routes[level-11];
+            string plan=Routes[level-11].Plan;
+            if(district!=null){
+                plan=district.plan;
+                if(district.format!=2 || district.edits?.Length!=0 || district.rows!=null && district.rows.Length>0 ||
+                   string.IsNullOrEmpty(plan) || plan.Length>7 || district.pulses<0 || district.patrols<0 ||
+                   (district.pulses|district.patrols)>=(1<<plan.Length))
+                    throw new ArgumentException("Invalid crossing plan.");
+                foreach(char code in plan)if(!(code>='a' && code<='j' || code>='A' && code<='J'))
+                    throw new ArgumentException("Unknown crossing.");
+            }
             Theme=4+(level-1)/10;
             EchoDelay=Theme==5?1.6f:3.6f;
-            Rooms=new Chamber[route.Plan.Length];
+            Rooms=new Chamber[plan.Length];
             for(int j=0;j<Rooms.Length;j++){
-                char code=route.Plan[j];
+                char code=plan[j];
                 var c=Rooms[j]=new Chamber{Id=j,Form=char.ToLowerInvariant(code)-'a',World=Theme-4,
                     Dir=char.IsUpper(code)?-1:1,Floor=Deck.Count,Y=755-j*800};
+                if(district!=null){
+                    c.Edited=true;c.UsePulse=(district.pulses&(1<<j))!=0;c.UseBeast=(district.patrols&(1<<j))!=0;
+                }
                 int y=c.Y,o=c.Offset,m=c.Mid,h=c.Rise;
                 void DeckAt(int left,int right,int height,Surface s=Surface.Steel){
                     if(c.Dir<0)F(1672-right,1672-left,height,s);else F(left,right,height,s);

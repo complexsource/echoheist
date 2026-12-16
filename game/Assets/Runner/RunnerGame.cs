@@ -167,8 +167,10 @@ namespace EchoHeist
         {
             if(mode<0 || mode>2) throw new ArgumentOutOfRangeException(nameof(mode));
             Mode=mode; Daily=daily; Lives=StartingLives(mode); AutoJump=mode==0;
-            if(layout!=null && layout.format!=0 && level!=2)throw new ArgumentException("Field courses use the junction rules.");
-            Level=level; Map=new Vault(level);layout?.Apply(Map);
+            if(layout!=null && layout.format!=0 && layout.format!=2 && level!=2)throw new ArgumentException("Field courses use the junction rules.");
+            Level=level;
+            if(layout?.format==2)Map=new Vault(level,layout);
+            else {Map=new Vault(level);layout?.Apply(Map);}
             Deck=Map.Deck.ToArray(); Ladders=Map.Ladders.ToArray(); Gems=Map.Gems.ToArray(); Bots=Map.Bots.ToArray();
             // Fill only the perimeter outside the foundation. Keep the lift shaft and all interior gaps.
             var lf=Deck[Map.LeftFloor];var rf=Deck[Map.RightFloor];
@@ -270,7 +272,7 @@ namespace EchoHeist
                 Double=p; EchoX=p.X; EchoY=p.Y; EchoDir=p.Facing; EchoDeck=p.Floor;
             }
             History[Written++%History.Length]=Capture();
-            if(Skyline(dy,dash,echo,jump))return;
+            if(RuleSet>=8 && Skyline(dy,dash,echo,jump))return;
             if(Hidden)dx=dy=0;
             if(dash && DashCooldown<=0)
             {

@@ -38,7 +38,8 @@ def docker(*args,check=True):
     return p.stdout.strip()
 def req(method,path,body=None,headers=None,port=port):
     c=http.client.HTTPConnection('127.0.0.1',port,timeout=10)
-    h={'Host':'staging.echo.invalid','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
+    h={'X-Echo-Rules':'8','Host':'staging.echo.invalid','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
+    if h.get('X-Echo-Rules') is None:h.pop('X-Echo-Rules')
     c.request(method,path,body if isinstance(body,bytes) else json.dumps(body) if body is not None else None,h)
     r=c.getresponse()
     result=r.status,r.read(),r.headers
@@ -134,7 +135,7 @@ try:
     status,body,meta=req('GET','/release.json')
     assert status==200 and meta['Cache-Control']=='no-store'
     release=json.loads(body)
-    assert set(release)=={'version','rules','server','player'} and release['rules']==7
+    assert set(release)=={'version','rules','server','player'} and release['rules']==8
     assert release['version']=='1.0.0' and len(release['server'])==len(release['player'])==20
     print('PASS release fingerprints',release,flush=True)
     assert req('GET','/health',headers={'Host':'other.example'})[0]==403
@@ -163,7 +164,8 @@ try:
     from gameplay_measurement import exercise as measure
     measure(req,{'Cookie':h['Set-Cookie'].split(';')[0]},account,auth)
     from content_studio import exercise as publish
-    publish(req,{'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'})
+    # Run Content Studio from its own isolated dashboard client, as in operations_ui.
+    publish(req,{'X-Forwarded-For':'192.0.2.33','Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'})
     start=time.perf_counter()
     for level in range(1,11):
         tape=(tapes/f'{level}.tape').read_text()
@@ -233,6 +235,15 @@ done'''
         status,_,tag=req('PUT','/api/save',profile,{**peer,'If-Match':'"0"'})
         assert status==204,status
         assert req('PUT','/api/save',profile,{**peer,'If-Match':'"0"'})[0]==409
+        for version in (None,'7','9'):
+            old={**peer,'X-Echo-Rules':version,'If-Match':tag['ETag']}
+            for method,path,packet in [('GET','save',None),('PUT','save',{'Unlocked':1}),
+                ('GET','ghost/example',None),('POST','duel/play',{}),('POST','race',doc),
+                ('GET','tournaments',None),('GET','board',None),('GET','challenges',None)]:
+                code,data,_=req(method,'/api/'+path,packet,old)
+                assert code==426 and json.loads(data)=={'code':'update_required','rules':8},(path,code)
+        assert req('POST','/api/race',{**doc,'version':7},peer)[0]==400
+        print('PASS absent, older and future protocol checks and stale replay rejection')
         status,body,headers=req('GET','/api/save',headers=peer)
         assert status==200 and tag['ETag']==headers['ETag'] and json.loads(body)==profile
         prefs=json.loads(req('GET','/api/privacy',headers=peer)[1])

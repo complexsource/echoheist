@@ -1,5 +1,5 @@
 import {Course,Outfit,newCourse} from './course.jsx';
-import {LayoutEditor} from './layout.jsx';
+import {DistrictEditor,LayoutEditor} from './layout.jsx';
 import React,{useState} from 'react';
 
 const seconds=()=>Math.floor(Date.now()/1000);
@@ -34,8 +34,9 @@ export default function ContentDesk({data,selected,select,request,reload,expire,
  }}><option value="news">Inbox announcement</option><option value="mission">Reward challenge</option><option value="hint">Vault hint</option><option value="practice">Featured practice</option><option value="course">New field course</option><option value="outfit">Featured courier</option></select></label>
  {doc.kind==='outfit'?<Outfit doc={doc} write={write}/>:doc.layout?.format===1?<Course layout={doc.layout} change={l=>write('layout',l)} request={request}/>:<>
  {doc.kind!=='news'&&<label>Vault<select value={doc.level} onChange={e=>set({...doc,level:+e.target.value,minBuild:doc.kind==='mission'?(+e.target.value>10?29:24):Math.max(doc.minBuild,+e.target.value>10?29:24),layout:+e.target.value<=10 && doc.layout?{edits:[]}:undefined,proof:''})}>{vaults.map((v,i)=><option key={v} value={i+1}>{v}</option>)}</select></label>}
- {doc.kind==='practice'&&doc.level<=10&&<label className="wide"><input type="checkbox" checked={!!doc.layout} onChange={e=>set({...doc,layout:e.target.checked?{edits:[]}:undefined,proof:''})}/>Customize this layout</label>}
- {doc.kind==='practice'&&doc.layout&&<LayoutEditor level={doc.level} layout={doc.layout} proof={doc.proof||''} request={request} change={(layout,proof)=>set({...doc,layout,proof})}/>}
+ {doc.kind==='practice'&&<label className="wide"><input type="checkbox" checked={!!doc.layout} onChange={e=>set({...doc,layout:e.target.checked?(doc.level>10?{format:2,edits:[]}:{edits:[]}):undefined,proof:''})}/>Customize this layout</label>}
+ {doc.kind==='practice'&&doc.layout&&doc.level>10&&<DistrictEditor key={doc.level} level={doc.level} layout={doc.layout} proof={doc.proof||''} request={request} change={(layout,proof)=>set(old=>({...old,layout,proof}))}/>}
+ {doc.kind==='practice'&&doc.layout&&doc.level<=10&&<LayoutEditor level={doc.level} layout={doc.layout} proof={doc.proof||''} request={request} change={(layout,proof)=>set({...doc,layout,proof})}/>}
  </>}
  <label>Platform<select disabled={doc.kind==='mission'} value={doc.platform} onChange={e=>write('platform',e.target.value)}>{['all','ios','android','web','desktop'].map(v=><option key={v}>{v}</option>)}</select></label>
  {doc.kind==='mission'&&<><label>Achievement condition<select value={doc.goal} onChange={e=>write('goal',e.target.value)}><option value="clear">Clear the vault</option><option value="clean">Clear without a hit</option><option value="echo">Clear using Echo</option></select></label><label>Distinct UTC days<input type="number" min="1" max="31" required value={doc.days} onChange={e=>write('days',+e.target.value)}/></label><label>Event coins<input type="number" min="1" max="1000" required value={doc.coins} onChange={e=>write('coins',+e.target.value)}/></label></>}
@@ -48,7 +49,7 @@ export default function ContentDesk({data,selected,select,request,reload,expire,
  <label className="wide">Message<textarea value={copy.body} onChange={e=>edit('body',e.target.value)} minLength="3" maxLength="220" required rows="3"/></label>
  {(copy.title||copy.body||doc.kind==='practice')&&<div className="content-preview wide"><small>Mobile preview · {lang}</small><h3>{copy.title}</h3><p>{copy.body}</p>{doc.kind==='practice'&&<b>{doc.layout?.format===1?'Custom field course':'Practice '+vaults[doc.level-1]}</b>}</div>}</fieldset>
  <label className="wide">Change reason<input value={reason} required minLength="3" maxLength="140" onChange={e=>note(e.target.value)}/></label>
- <button className="primary" disabled={busy}>{busy?'Saving…':'Save draft'}</button></form>
+ <button className="primary" disabled={busy||doc.layout?.format===2&&!doc.layout.plan}>{busy?'Saving…':'Save draft'}</button></form>
  {row&&<div className="publish-actions"><label>Saved revision<select value={target} disabled={busy||!!confirm} onChange={e=>version(+e.target.value)}>{data.history.map(h=><option key={h.revision} value={h.revision}>v{h.revision} · {h.payload.copy.en.title}</option>)}</select></label>
  <p>Publishing serves the selected revision during its schedule. Pick an earlier saved revision to roll back.</p>
  <div className="quick-actions"><button disabled={busy||!!confirm||reason.trim().length<3||row.live===target} onClick={()=>setConfirm('publish')}>Publish revision</button>

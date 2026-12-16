@@ -67,6 +67,33 @@ def exercise_ui(req, origin, key, empty_studio=False):
                     assert library["height"]<130 and form["y"]>=library["y"]+library["height"]
                     assert form["width"]>.8*library["width"] and form["y"]<.55*900
                     page.screenshot(path=out/f"studio-empty-{engine}-{width}.png")
+                page.get_by_label('Content type').select_option('practice')
+                page.get_by_label('Vault',exact=True).select_option('50')
+                page.get_by_label('Customize this layout').check()
+                first=page.locator('.crossing').first
+                expect(first).to_be_visible()
+                expect(page.locator('.crossing')).to_have_count(7)
+                expect(button('Add crossing')).to_be_disabled()
+                first.get_by_role('button',name='Remove').click()
+                button('Add crossing').click()
+                page.locator('.crossing').last.get_by_role('button',name='Move up').click()
+                page.get_by_label('Right to left on crossing 1').click()
+                page.get_by_label('Pendulum on crossing 1').click()
+                page.get_by_label('Reflection on crossing 1').click()
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+                page.get_by_label('Vault',exact=True).select_option('11')
+                page.get_by_label('Customize this layout').check()
+                expect(page.locator('.crossing')).to_have_count(2)
+                page.get_by_label('Right to left on crossing 1').click()
+                button('Verify route and preview').click()
+                expect(page.get_by_text('verified points',exact=False)).to_be_visible(timeout=15000)
+                for width in (390,1180):
+                    page.set_viewport_size({"width":width,"height":900})
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+                    page.screenshot(path=out/f"studio-crossing-{engine}-{width}.png")
+                page.get_by_label('Manta on crossing 1').check()
+                expect(page.get_by_text('verified points',exact=False)).to_have_count(0)
+                print('PASS district editing, preview and evidence invalidation',engine,flush=True)
                 context.unroute_all(behavior="wait")
                 assert not errors,errors
                 browser.close()

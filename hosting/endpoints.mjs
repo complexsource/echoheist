@@ -2,7 +2,7 @@
 const game = new URL('https://echoheist.cxsource.tech');
 const api = new URL('https://apiechoheist.cxsource.tech');
 const methods = new Set(['GET','POST','PUT','DELETE']);
-const headers = new Set(['authorization','content-type','if-match','if-none-match','x-unity-version']);
+const headers = new Set(['authorization','content-type','if-match','if-none-match','x-unity-version','x-echo-rules']);
 
 export function endpoints(configured) {
   const source = new URL(configured);

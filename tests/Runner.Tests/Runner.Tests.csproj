@@ -10,6 +10,7 @@
     <Compile Include="../../game/Assets/Runner/Vaults.cs" Link="Vaults.cs" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../hosting/verifier/DistrictGuide.cs" Link="DistrictGuide.cs" />
     <Compile Include="../../game/Assets/Runner/Districts.cs" Link="Districts.cs" />
   </ItemGroup>
 </Project>

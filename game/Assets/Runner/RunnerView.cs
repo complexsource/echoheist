@@ -53,16 +53,18 @@ namespace EchoHeist
         string guestTape;
         float turn;
         static readonly string[] Causes={"RESET","LOST IN THE PIT","CAUGHT BY PATROL","ELECTRIC ARC","CAUGHT IN PRESS","LASER GRID","TIME UP"};
-        string BestTape=>"echo.fast.7."+game.Mode+"."+game.Level;
+        string BestTape=>"echo.fast."+HeistRules.Version+"."+game.Mode+"."+game.Level;
+        string PriorTape=>"echo.fast.7."+game.Mode+"."+game.Level;
         string OldBestTape=>"echo.fast.6."+game.Mode+"."+game.Level;
         bool Campaign=>!practice && !game.Daily && !game.Weekly;
         void ResetRival(){
             raceFrame=0;art.Rival=null;
-            bool legacy=guestTape==null && !PlayerPrefs.HasKey(BestTape) && PlayerPrefs.HasKey(OldBestTape);
-            raceSize=!game.Continued && !guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(legacy?OldBestTape:BestTape,""),race):0;
+            int rules=HeistRules.Version;
+            if(guestTape==null && !PlayerPrefs.HasKey(BestTape))rules=PlayerPrefs.HasKey(PriorTape)?7:6;
+            raceSize=!game.Continued && !guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(rules==6?OldBestTape:rules==7?PriorTape:BestTape,""),race):0;
             guestTape=null;
             if(raceSize>0){
-                art.Rival=new RunnerGame(game.Level,game.Mode){RuleSet=legacy?6:HeistRules.Version};
+                art.Rival=new RunnerGame(game.Level,game.Mode){RuleSet=rules};
                 while(raceFrame<frames && raceFrame<raceSize)HeistRules.Apply(art.Rival,race[raceFrame++]);
             }
         }
@@ -299,7 +301,7 @@ namespace EchoHeist
                 try {
                     game.RuleSet=6; // absent in builds before 15
                     JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(Run),game);
-                    if(game.RuleSet!=6 && game.RuleSet!=HeistRules.Version)throw new ArgumentException();
+                    if(game.RuleSet!=6 && game.RuleSet!=7 && game.RuleSet!=HeistRules.Version)throw new ArgumentException();
                     game.Upgrade();
                     if(game.Level!=level || game.District && (game.Section<0 || game.Section>=game.Map.Rooms.Length) || game.Weekly || game.Won || game.Failed && !game.CanContinue || game.Daily || game.checkpoint<0 || game.checkpoint>=game.Deck.Length ||
                       game.Written<0 || game.Read<0 || game.Read>game.ReplayEnd || game.ReplayEnd>game.Written ||

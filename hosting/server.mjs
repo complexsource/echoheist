@@ -69,7 +69,15 @@ const identity=providers(backend,origin);
 app.use(registration(limit,()=>identity.enabled.has('Google') && googleSavesOpen()));
 app.use(identity.entry);
 app.use(measurementRoutes(limit));
-app.use(contentRoutes(limit));
+app.use(contentRoutes(limit,rules.Version()));
+// The header identifies a wire format, never a player or an access grant.
+// Refuse even GETs so an older app cannot truncate a 50-vault save on restore.
+app.use(['/api/save','/api/duel','/api/ghost','/api/board','/api/race',
+         '/api/challenge','/api/challenges','/api/tournaments'],(req,res,next)=>{
+  if(req.get('X-Echo-Rules')!==String(rules.Version()))
+    return res.status(426).json({code:'update_required',rules:rules.Version()});
+  next();
+});
 app.use(['/api','/signin','/callback'],releaseGuard(origin));
 app.use('/api',accounts(rules,identity.enabled));
 app.use(identity.routes);

@@ -174,7 +174,11 @@ namespace EchoHeist
                 return true;
             }
         }
+        public int RelayVersion;
         bool ExpandProgress(){
+            // An unfinished relay cannot mix legs from different schedules.
+            // Completed weeks stay claimed. Never change earned balances.
+            if(RelayVersion<8 && Leg>0 && Leg<3)Leg=WeeklyPoints=0;
             // Early cloud clients omitted untouched arrays. Deserialization then
             // supplies current-sized empty defaults beside the old 30 scores.
             if(Best?.Length==30 && Unlocked>=1 && Unlocked<=10 &&
@@ -304,7 +308,7 @@ namespace EchoHeist
                 int week=WeekOf(g.Day);
                 if(week<Week || g.Level!=HeistRules.WeeklyVault(week,g.Leg) || g.Leg!=(Week==week?Leg:0) || g.Leg>=3)return;
                 if(Week!=week){ Leg=WeeklyPoints=0; Week=week; }
-                WeeklyPoints+=g.Score;
+                RelayVersion=HeistRules.Version;WeeklyPoints+=g.Score;
                 if(++Leg==3){Credits+=150;Medals|=1<<20;}
             }
             else if(g.Daily)

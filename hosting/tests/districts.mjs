@@ -8,10 +8,30 @@ const {default:rules}=await import(pathToFileURL(resolve(root,'main.mjs')));
 const scores=[4524,4351,5750,5147,5521,5841,7055,6477,7133,8205,
     ...JSON.parse(await readFile('tests/Runner.Tests/district-scores.json','utf8'))];
 const guides=(await readFile('game/Assets/Runner/Resources/HeistRoutes.txt','utf8')).trim().split(/\r?\n/);
+assert.equal(rules.Version(),8);
+assert.equal(new Set(Array.from({length:50},(_,i)=>rules.Daily(i))).size,50);
+for(let leg=0;leg<3;leg++)assert.equal(new Set(Array.from({length:50},(_,i)=>rules.Weekly(i,leg))).size,50);
 assert.equal(scores.length,50);
 assert.equal(guides.length,50);
 for(const [i,tape] of guides.entries()){
     const n=i+1;
+    if(n>10){
+        const base=JSON.parse(rules.Geometry(n,'{"edits":[]}'));
+        const plan=base.rooms.map(c=>String.fromCharCode((c.reverse?97:65)+c.form)).join('');
+        const bits=key=>base.rooms.reduce((s,c,i)=>s+(c[key]?1<<i:0),0);
+        const raw=JSON.stringify({format:2,edits:[],plan,pulses:bits('pulse'),patrols:bits('beast')});
+        const map=JSON.parse(rules.Geometry(n,raw));
+        assert.equal(map.rooms.length,plan.length);
+        assert.equal(map.rooms[0].reverse,!base.rooms[0].reverse);
+        assert.equal(map.crystals.length,3*plan.length);
+        const proof=rules.FieldReplay(n,raw,'',true);
+        assert.ok(proof,'no district proof for '+n);
+        const verified=rules.FieldReplay(n,raw,'',false).split('|');
+        assert.equal(JSON.parse(proof).points,+verified[0]);
+        assert.equal(rules.FieldReplay(n,raw,verified[4],false),verified.join('|'));
+        assert.equal(rules.FieldReplay(n,raw,tape,false),'');
+        assert.equal(rules.Geometry(n,JSON.stringify({format:2,edits:[],plan:'Q',pulses:0,patrols:0})),'');
+    }
     const receipt=rules.Verify(n,1,'campaign',0,tape).split('|');
     assert.equal(+receipt[0],scores[i],'score '+n);
     assert.equal(receipt[2],'1','clean '+n);
@@ -36,4 +56,4 @@ for(const n of [0,51]){
     assert.equal(rules.Arena(n,''),'');
     assert.equal(rules.Verify(n,1,'campaign',0,guides[0]),'');
 }
-console.log('PASS 50 WASM scores, clean finishes, review traces, Arena finishes, partial and invalid replays');
+console.log('PASS 40 custom district routes, 50 WASM scores, clean finishes, review traces, Arena finishes, partial and invalid replays');

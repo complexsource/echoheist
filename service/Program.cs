@@ -41,6 +41,13 @@ app.Use(async (c,next)=>{
     c.Response.Headers["X-Frame-Options"]="DENY";
     if(req.Path.StartsWithSegments("/api")){
         c.Response.Headers.CacheControl="no-store";
+        if(req.Path.Value?.Split('/').ElementAtOrDefault(2)?.ToLowerInvariant() is
+           "save" or "ghost" or "board" or "race" or "challenge" or "challenges"){
+            if(req.Headers["X-Echo-Rules"].ToString()!=HeistRules.Version.ToString()){
+                c.Response.StatusCode=426;
+                await c.Response.WriteAsJsonAsync(new {code="update_required",rules=HeistRules.Version});return;
+            }
+        }
         if(req.Headers.TryGetValue("Origin",out var o) && o!=req.Scheme+"://"+req.Host){c.Response.StatusCode=403;return;}
     }
     await next();
