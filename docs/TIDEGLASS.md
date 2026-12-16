@@ -1,6 +1,6 @@
-# Tideglass Bay playtest
+# Echo Heist 1.0.0 · Build 30 · Tideglass Bay
 
-This Unity candidate covers vaults 11–20. The branch uses the Build 29 campaign and rules 8. For this playtest the Unity export number is 30. Deployment is separate.
+Build 30 updates vaults 11–20 of the [50-vault campaign](BUILD-29.md). It keeps rules 8 and the existing save format. No database reset or profile migration is needed.
 
 ## Playing the route
 
@@ -23,4 +23,6 @@ Open **Vaults → Practice → Tideglass Bay**. Choose **Play** for direct contr
 
 Run the simulation suite from the repository root with `dotnet run --project tests/Runner.Tests -c Release`. The Tideglass tests cover the kick, rise and dive, idle buoyancy, mirrored reefs, approach from both sides, lock behaviour, sting timing, dash stun, room transfers, checkpoint poses and recorded-input playback.
 
-Serve the local Unity WebGL export over HTTP. Run `python tests/runner_web.py http://127.0.0.1:8729/ chrome --tideglass` and repeat with `webkit`. Both check touch activation of the upward kick, movement, release, diving and all ten guide scores. Chrome uses a diagonal touch drag and WebKit uses movement keys for the diagonal. Also use Chrome `--district-input` and WebKit `--districts` to check the other districts. Browser emulation does not measure actual phone performance or haptic feel.
+For offline gameplay checks, serve the local Unity WebGL export over HTTP. Run `python tests/runner_web.py http://127.0.0.1:8729/ chrome --tideglass` and repeat with `webkit`. Both check touch activation of the upward kick, movement, release, diving and all ten guide scores. Chrome uses a diagonal touch drag and WebKit uses movement keys for the diagonal. Also use Chrome `--district-input` and WebKit `--districts` to check the other districts. Browser emulation does not measure actual phone performance or haptic feel.
+
+For guest registration, use the hosted game or the Node service with an isolated development database. A static server has no registration API. Verify that the service supplies `/hub.js` and `/api/registration/status`, then reload the whole page. A loopback address has no country, so the default registration minimum is 18. Solo play starts at 13.
