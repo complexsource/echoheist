@@ -35,7 +35,7 @@ namespace EchoHeist
             public int Ladder=-1, Target, Route=-1;
             public Bot(float x,int deck,int dir,Kind kind=Kind.Hunter) { Kind=kind; X=x; Deck=deck; Dir=dir; }
         }
-        public enum Effect { Pickup, Jump, Dash, Echo, Strike, Hurt, Win, Land, Open, Step, Rung, Sync, Cache, Alert, Turn, Lift, Alarm, Scan, Ascent, Secure, Bounty, Express }
+        public enum Effect { Pickup, Jump, Dash, Echo, Strike, Hurt, Win, Land, Open, Step, Rung, Sync, Cache, Alert, Turn, Lift, Alarm, Scan, Ascent, Secure, Bounty, Express, Shutter, Quench, Vent, Clank, Skid, Charge }
         [NonSerialized] public Action<Effect,float,float> Emit;
         public readonly Floor[] Deck;
         public readonly Ladder[] Ladders;
@@ -222,7 +222,7 @@ namespace EchoHeist
         bool TouchGem(int i,float fromX,float fromY,float liftChange=0){
             float x=Gems[i].X,y=GemY(i),offset=InBay?69:Inverted!=0?-64:64;
             return Contact(fromX-x,fromY-offset-y+liftChange,X-x,Y-offset-y,
-                InBay?92:66,InBay?97:89);
+                InBay?92:66,InBay?97:InForge && Dash>0?121:89);
         }
         public float ExitY => Deck[ExitDeck].Y;
         public bool All => Count==Gems.Length;
@@ -523,7 +523,7 @@ namespace EchoHeist
         }
         public Trace Capture()=>new Trace{X=X,Y=Y,Roll=Roll,Swim=Swim,Hang=Hang,Glide=Glide,Slide=Slide,Brace=BraceForLanding(),Facing=Facing,Floor=Ground,Stride=Stride,Speed=TravelSpeed,
             Gait=Gait,Air=AirBlend,Offset=AlignX,Turn=TurnFace,Run=RunBlend,Brake=Brake,Boost=BoostBlend,Lean=Lean,Load=FootLoad,Beat=Clock,
-            Span=Span,Vertical=Ground<0 && Climbing<0?Vy==0?1:Vy:0,Climb=LadderBlend,Compression=Landing/.16f,Dashing=Dash>0};
+            Span=Span,Vertical=Ground<0 && Climbing<0 && !OnRungs?Vy==0?1:Vy:0,Climb=LadderBlend,Compression=Landing/.16f,Dashing=Dash>0};
         bool AutoLeap()
         {
             float flightSpeed=Vx;

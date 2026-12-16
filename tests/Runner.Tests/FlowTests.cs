@@ -36,6 +36,7 @@ static class FlowTests
 
         var tape=new int[HeistRules.TapeLimit];
         int total=0,locks=0,vines=0,slides=0;
+        var before=System.IO.File.ReadAllLines("tests/Runner.Tests/ember-v9.txt");
         int[] legacy={4524,4351,5750,5147,5521,5841,7055,6477,7133,8205,
             4743,4844,5336,5170,5933,5961,6863,6568,7346,8288,4888,4888,5584,5452,6379,6012,6489,6198,7054,7278,
             4880,4880,5560,5563,6387,6248,7016,6942,7909,9031,4876,4876,5567,5557,6242,6233,6932,6923,7603,8288};
@@ -58,10 +59,11 @@ static class FlowTests
                 Check(g.Deck[g.Map.LinkDeck].Covers(g.Map.LinkA) && g.Deck[g.Map.LinkDeck].Covers(g.Map.LinkB),"Linked pads "+n);
             for(int i=0;i<length;i++){
                 HeistRules.Apply(g,tape[i]);
-                HeistRules.Apply(old,tape[i]);
                 Check(g.Count==hits,"Duplicate/missed pickup "+n);
             }
             Check(g.Won && g.All && g.Gems.All(p=>p.Taken),"Incomplete path "+n);
+            length=HeistRules.Decode(n>=21 && n<=30?before[n-21]:guides[n-1],tape);
+            for(int i=0;i<length;i++)HeistRules.Apply(old,tape[i]);
             Check(old.Won && old.Score==legacy[n-1],"Legacy score "+n+" = "+old.Score);
             total+=hits;
             Console.WriteLine($"AUDIT {n} | {Vault.Names[n-1]} | {hits} | {g.Ladders.Length} | {g.Map.Rooms?.Length??0} | {g.Score} | {g.Clock:F2}");

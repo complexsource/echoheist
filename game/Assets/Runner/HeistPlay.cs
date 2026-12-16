@@ -149,7 +149,11 @@ namespace EchoHeist
                 if(game.InBay && game.NextBell>=0 && (game.AtLock || i<0 || i%3>=game.NextBell)){
                     SonarMarker();return;
                 }
-                if(i>=0)Direction(game.Gems[i].X,game.GemY(i),Gold,13);
+                if(game.InForge && game.NeedsFuse && !game.Fuse && game.Cooled)
+                    Direction(game.EnemyX,game.EnemyY-79,Coral,27);
+                else if(game.InForge && !game.Cooled && !game.NeedsInlet && (game.HasValve || game.HasDrone || game.LowDuct || game.Room.Form==6) && (!game.Room.Hoist || game.Powered))
+                    Direction(game.Room.At(game.Station),game.Room.Y-game.Room.Rise-65,Ice,game.HasDrone?2:20);
+                else if(i>=0)Direction(game.Gems[i].X,game.GemY(i),Gold,13);
                 else Direction(game.Room.At(1570),game.Room.ExitHeight-65,Mint,11);
                 return;
             }
@@ -356,6 +360,7 @@ namespace EchoHeist
                 Mid(x+2,y+3,152,46,p.Text,36,Dim(Ink,a));Mid(x,y,152,46,p.Text,36,Dim(p.Tint,a));
             }
         }
+        static readonly string[] MachineNames={"DRONE","SLIDE","VALVE","CLIMB","FUSE","PRESS","COIL","RAM","DUCT","FORGE"};
         int shownRoom;
         string roomText,levelId,vaultName,scoreText,countText,timeText,padText;
         static readonly string[] ChainLabels={"","1 / 5    +125","2 / 5    +150","3 / 5    +175","4 / 5    +200","5 / 5    +200"};
@@ -421,7 +426,9 @@ namespace EchoHeist
             if(game.District){
                 if(shownRoom!=game.Section){
                     shownRoom=game.Section;
-                    roomText=Vault.Powers[game.Room.World].ToUpperInvariant()+"   "+(shownRoom+1)+" / "+game.Map.Rooms.Length;
+                    string label=game.InForge?(game.Core?"CORE":game.Level==21 && game.Room.Form==1?"BELT":MachineNames[game.Room.Form]):
+                        Vault.Powers[game.Room.World].ToUpperInvariant();
+                    roomText=label+"   "+(shownRoom+1)+" / "+game.Map.Rooms.Length;
                 }
                 Box(sx,18,257,69,shade,19);
                 Mid(sx,15,257,69,roomText,30,game.CompletedRoom?Mint:Ice);
@@ -458,6 +465,14 @@ namespace EchoHeist
             if(alert>0 && !profile.Reduced){
                 Box(view.x,view.y,view.width,12,Dim(Coral,alert*2));Box(view.x,view.yMax-12,view.width,12,Dim(Coral,alert*2));
             }
+            if(game.InForge && game.Coolant>0){
+                float charge=Clamp01(game.Coolant/game.CoolingWindow);
+                Color meter=game.Coolant<.65f?Gold:Ice;
+                Box(832,93-extraY,369,50,shade,15);
+                Mid(837,92-extraY,149,49,"COOLANT",28,meter);
+                Box(989,113-extraY,188,10,Line,5);
+                Box(989,113-extraY,188*charge,10,meter,5);
+            }
             if(game.Echo>0 && !guide){
                 Box(31-extraX,93-extraY,176,13,shade,6);Box(34-extraX,96-extraY,170*Clamp01(game.Echo/3.6f),7,Lilac,4);
             }
@@ -466,7 +481,7 @@ namespace EchoHeist
             if(Hit(1535+extraX,-extraY,137,108)){Suspend();return;}
             if(guide){GuideControls();return;}
             // Do not let a points toast mask the only instruction at a closed gate.
-            string note=game.AtLock || game.Grabbed?game.Prompt():toast>0?caption:Coach();
+            string note=game.InForge || game.AtLock || game.Grabbed?game.Prompt():toast>0?caption:Coach();
             if(note!=null){
                 float width=note.Length>24?808:466;
                 Box(836-width/2,853+extraY,width,65,shade,21);

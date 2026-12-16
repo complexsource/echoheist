@@ -446,7 +446,7 @@ namespace EchoHeist
             if(g.District){
                 for(int i=0;i<floors.Length;i++){
                     var f=g.Deck[i];
-                    if(floors[i]!=null && (overview || i/4==g.Section || g.Transfer>0 && i/4==g.Section+1) && g.Solid(i) && Visible(f.Y))
+                    if(floors[i]!=null && (overview || i/4==g.Section || !g.InForge && g.Transfer>0 && i/4==g.Section+1) && g.Solid(i) && Visible(f.Y))
                         Solid(floors[i],(f.L+f.R)/2,f.Y+(g.Panels[i]>0?Sin(time*45)*2:0),34);
                 }
                 DrawDistrict(g,overview);
@@ -708,7 +708,7 @@ namespace EchoHeist
                     Light(bot.X+Cos(time*7+j*2.1f)*38,y-99+Sin(time*7+j*2.1f)*8,9,9,0xffce48,1);
                 else Light(bot.X+bot.Dir*44,y-76,36,16,0xff3732,.52f,-275);
             }
-            if(Rival!=null && !Rival.Won && !Rival.Failed && Rival.Respawn<=0)Replay(Rival.Capture(),true);
+            if(Rival!=null && !Rival.Won && !Rival.Failed && Rival.Respawn<=0 && (!g.InForge || Rival.Section==g.Section))Replay(Rival.Capture(),true);
             if(!Quiet && g.EchoCooldown<=0)
                 for(int j=6;j<=Min(g.Written,216);j+=6){
                     var p=g.History[(g.Written-j)%216];
@@ -740,8 +740,8 @@ namespace EchoHeist
                     Light(g.X+Cos(a)*48,g.Y-63+Sin(a)*76,5,6,Cyan,Min(.8f,g.Invincible*2),-362);
                 }
             }
-            float air=g.Ground<0 && g.Climbing<0?Clamp((g.Vy==0?1:g.Vy)/530,-1,1):0;
-            Rig(false,g.X+g.AlignX,g.Y,g.Facing,g.Stride,g.TravelSpeed,air,g.Climbing>=0,g.Dash>0,g.Landing/.16f,false,
+            float air=g.Ground<0 && g.Climbing<0 && !g.OnRungs?Clamp((g.Vy==0?1:g.Vy)/530,-1,1):0;
+            Rig(false,g.X+g.AlignX,g.Y,g.Facing,g.Stride,g.TravelSpeed,air,g.Climbing>=0 || g.OnRungs,g.Dash>0,g.Landing/.16f,false,
                 g.Hidden?.61f:g.Invincible>0?.32f+.29f*Sin(time*32):0,false,0,Max(40,g.Span),g.LadderBlend,motion:g.Capture());
             if(!Quiet && g.Slide>.08f){
                 int tint=g.Level==5?0xbbeaff:0xffb947;

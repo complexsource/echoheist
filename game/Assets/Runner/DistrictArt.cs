@@ -7,7 +7,7 @@ namespace EchoHeist
     {
         // Unit scenery reused by both the live camera and route cameras. Only
         // moving parts need an individual transform. Static decks batch per room.
-        enum Prop { Beam,Wire,Metal,Glow,Hot,Eye,Petal,Feather,Root,Halo,Valve,Flower,Slab,Coral,Ray,Owl,Beetle,Wisp,Hound,Leg,Fin,Shell,Lift,Reed,Fluke,Tendril,Reef,Count }
+        enum Prop { Beam,Wire,Metal,Glow,Hot,Eye,Petal,Feather,Root,Halo,Valve,Flower,Slab,Coral,Ray,Owl,Beetle,Wisp,Hound,Leg,Fin,Shell,Lift,Reed,Fluke,Tendril,Reef,Cooler,Burner,Torch,Shield,Steps,Ram,Count }
         Mesh[] pieces;
         void DisposeDistrict(){
             if(pieces==null)return;
@@ -97,6 +97,61 @@ namespace EchoHeist
                             Orb(s*42,21,-30,6,6,5,brass,0,.87f);
                         }
                         Orb(0,34,-27,9,6,4,0xffea96,0,1);break;
+                    case Prop.Cooler:
+                        // Ceramic hull, recessed visor and two independent impellers.
+                        Orb(0,2,0,38,23,23,0x1c5373);
+                        Orb(0,9,-3,35,22,24,0xc8efff);
+                        Orb(0,6,-13,29,15,19,coal);
+                        for(int s=-1;s<=1;s+=2){
+                            Orb(s*11,6,-31,4,8,4,ice,0,.98f);
+                            m.Bar(s*38,2,2,24,8,9,0x3680a0);
+                            Orb(s*46,4,-4,11,12,11,0x408ad9);
+                            m.Bar(s*46,12,0,5,18,6,ice,0,.67f);
+                            Orb(s*46,-8,-3,7,6,6,ice,0,.95f);
+                        }
+                        m.Bar(0,-17,0,22,14,17,coal);
+                        m.Bar(0,-25,0,25,6,19,ice,0,1);
+                        break;
+                    case Prop.Burner:
+                        for(int j=-2;j<=2;j++){
+                            m.Bar(j*25,0,-5,24,21,24,coal);
+                            m.Bar(j*25,6,-6,20,9,26,0x909ab0);
+                            m.Bar(j*25,11,-4,13,4,16,brass,0,.84f);
+                        }
+                        m.Bar(0,-8,-19,132,10,10,0x474661);
+                        break;
+                    case Prop.Torch:
+                        Orb(0,29,0,13,32,10,0xff390a,-5,.85f);
+                        Orb(2,47,-6,8,35,7,0xff950e,5,.92f);
+                        Orb(0,21,-12,8,24,6,0xffed7a,-4,1);
+                        break;
+                    case Prop.Shield:
+                        m.Bar(0,25,0,144,45,44,coal);
+                        m.Bar(0,49,0,151,12,48,0x696c83);
+                        m.Bar(0,4,0,150,9,48,0xff7e1c,0,.79f);
+                        for(int k=-2;k<=2;k++)m.Bar(k*25,26,-24,12,32,6,brass,-32,.55f);
+                        m.Bar(0,91,8,45,78,35,0x405573);
+                        for(int k=0;k<4;k++)m.Bar(0,62+k*17,-13,54,6,9,0x1b2336);
+                        break;
+                    case Prop.Steps:
+                        for(int s=-1;s<=1;s+=2){
+                            m.Bar(s*37,100,5,14,216,18,0x23273b);
+                            m.Bar(s*37,100,-5,9,214,12,brass,0,.36f);
+                        }
+                        for(int k=1;k<=6;k++)m.Bar(0,k*29,-3,69,8,11,0xffd875,0,.41f);
+                        break;
+                    case Prop.Ram:
+                        m.Bar(0,-12,0,90,34,43,0x2c1c35);
+                        Orb(0,8,0,51,30,26,0xc63620);
+                        m.Bar(0,6,-25,69,22,12,coal);
+                        m.Bar(0,6,-34,54,7,8,0xff3831,0,1);
+                        for(int s=-1;s<=1;s+=2){
+                            m.Bar(s*41,28,0,16,46,21,brass,-s*31,.26f);
+                            m.Bar(s*41,-6,-12,11,31,26,0xa4a0b5,s*12);
+                            Orb(s*27,-23,-21,16,16,8,0x171426);
+                            Orb(s*27,-23,-29,10,10,4,0xde622a,0,.6f);
+                        }
+                        break;
                     case Prop.Owl:case Prop.Beetle:case Prop.Wisp:
                         bool owl=type==Prop.Owl,bug=type==Prop.Beetle;
                         int hue=owl?0x5f337e:bug?0xcd4526:0x5b449e;
@@ -247,7 +302,15 @@ namespace EchoHeist
             }
             if(c.World==3)for(int i=-1;i<=1;i+=2)
                 Part(Prop.Feather,x+i*28,y,-154,i,1,i*flap);
-            Part(c.World==2?Prop.Beetle:c.World==3?Prop.Owl:Prop.Wisp,x,y,-204,1,1,down?155:Sin(t*3)*6);
+            bool ram=g.InForge && (c.Form==7 || c.Form==9);
+            if(ram && g.GuardAlert){
+                float target=c.At(1200);
+                Rope(Prop.Hot,x,y+13,target,y+13,3,-133);
+                Light(x,y-34,64,46,0xff3824,Quiet?.8f:.69f+.3f*Sin(t*24),-250);
+            }
+            if(g.InForge && c.Form==8 && !down)
+                for(int j=-1;j<=1;j+=2)Light(x+j*26,y+39,12,21+6*beat,0xffb330,.97f,-223);
+            Part(c.World==2?(ram?Prop.Ram:Prop.Beetle):c.World==3?Prop.Owl:Prop.Wisp,x,y,-204,1,1,down?155:Sin(t*3)*6);
             Light(x,y,112,75,down?Cyan:0xff3077,.42f,-141);
             if(c.World==4 && !Quiet)for(int j=0;j<6;j++){
                 var p=g.History[(g.Written-88-j*4+216)%216];
@@ -339,7 +402,7 @@ namespace EchoHeist
         void DrawDistrict(RunnerGame g,bool overview){
             var room=g.Room;float t=g.LocalTime;
             foreach(var c in g.Map.Rooms){
-                if(!overview && c!=room && !(g.Transfer>0 && c.Id==g.Section+1))continue;
+                if(!overview && c!=room && !(!g.InForge && g.Transfer>0 && c.Id==g.Section+1))continue;
                 bool live=c==room;
                 int y=c.Y,d=c.Dir;
                 float end=c.At(1570);
@@ -395,6 +458,11 @@ namespace EchoHeist
                         }
                     }
                 }else if(c.World==2){
+                    if(g.InForge){
+                        if(live)DrawFoundry(g,c);
+                        else FoundryMap(g,c);
+                        continue;
+                    }
                     if(c.Hoist){
                         int x=c.At(c.Dock);
                         float h=g.Deck[c.Floor+1].Y;

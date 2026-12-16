@@ -19,5 +19,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../game/Assets/Runner/Districts.cs" Link="Districts.cs" />
+    <Compile Include="../../game/Assets/Runner/Foundry.cs" Link="Foundry.cs" />
   </ItemGroup>
 </Project>

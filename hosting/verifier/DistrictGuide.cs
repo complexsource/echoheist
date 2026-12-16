@@ -28,6 +28,25 @@ internal static class DistrictGuide
             if(c.Beast && active && c.Form!=7 && Abs(g.X-g.EnemyX)<140 && Abs(g.Y-g.EnemyY)<142 && dx>.7f)cmd=2;
             break;
         case 2:
+            if(g.InForge){
+                if(c.Gap && u>=234 && u<321 && g.Ground==c.Floor){cmd=1;hold=true;}
+                if(c.Hoist && g.HoistY<c.Rise){
+                    dx=brake(c.Dock);
+                    if(g.HasRungs){if(Abs(u-c.Dock)<65)dy=-1;}
+                    else if(g.Ground==c.Floor+1 && !g.Powered && Abs(u-c.Dock)<28 && g.EchoCooldown<=0)cmd=4;
+                }else if(!g.Cooled && g.HasValve && g.Valve<1){
+                    dx=brake(g.Station);if(Abs(u-g.Station)<79)dy=1;
+                }else if(!g.Cooled && g.HasDrone){
+                    dx=brake(g.Station);if(g.DroneRange && g.EchoCooldown<=0)cmd=4;
+                }else if(!g.Cooled && g.LowDuct && u>=g.Station-96)dy=1;
+                else if(!g.Cooled && c.Form==6 && u>=g.Station-107 && active)cmd=2;
+                if(c.Beast && u>1080 && active && g.StunTime<=0){
+                    float gap=c.At(g.EnemyX)-u;
+                    if(g.NeedsFuse && gap<0)dx=-1;
+                    if(Abs(gap)<147 && Abs(g.Y-g.EnemyY)<108)cmd=2;
+                }
+                break;
+            }
             if(c.Gap && u>=234 && u<321 && g.Ground==c.Floor){cmd=1;hold=true;}
             if(c.Hoist && g.HoistY<c.Rise){
                 dx=brake(c.Dock);if(g.Ground==c.Floor+1 && !g.Powered && Abs(u-c.Dock)<28 && g.EchoCooldown<=0)cmd=4;
