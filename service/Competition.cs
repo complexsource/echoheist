@@ -51,7 +51,7 @@ app.MapGet("/api/challenges",(HttpContext c)=>{
 });
 app.MapPost("/api/race",(HttpContext c,Submission run)=>{
     bool day=run.Kind=="daily",relay=run.Kind=="relay";
-    if(run.Version!=version || run.Level<1 || run.Level>10 || run.Mode<0 || run.Mode>2 || !day && !relay && run.Kind!="campaign")return Results.BadRequest();
+    if(run.Version!=version || run.Level<1 || run.Level>Vault.Count || run.Mode<0 || run.Mode>2 || !day && !relay && run.Kind!="campaign")return Results.BadRequest();
     int today=HeistRules.Today,week=HeistProfile.WeekOf(today);
     if((day || relay) && (run.Day!=today || run.Mode!=1) ||
         day && run.Level!=HeistRules.DailyVault(today) ||

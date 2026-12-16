@@ -266,6 +266,52 @@ namespace EchoHeist
             }
             return m.Finish(bridge?"Shortcut ladder":"Fixed decks and ladders");
         }
+        public static Mesh DistrictFloor(Vault.Chamber c,int k,RunnerGame.Floor f){
+            if(c.World==2 && k==1 && c.Hoist || c.World==3 && k==3 && c.Vine ||
+               c.World==4 && (k==1 && c.LowerBridge || k==3 && !c.Flip))return null;
+            var m=new RunnerMesh();
+            float width=f.R-f.L;
+            void Tile(float x,float w,bool ceiling=false){
+                int side=ceiling?1:-1;
+                int iron=c.World==1?0x10495c:c.World==2?0x63383b:c.World==3?0x395452:0x333460;
+                int light=c.World==1?0x60eddf:c.World==2?0xffaa4f:c.World==3?0xa2eb85:0xcaa0ff;
+                m.Bar(x,side*22,8,w,44,55,iron);
+                m.Bar(x,side*3,-9,w,8,57,light,0,.52f);
+                m.Bar(x,side*40,-7,w,8,33,0x17243b);
+                int n=Mathf.Max(1,Mathf.RoundToInt(w/107));
+                for(int j=0;j<n;j++){
+                    float a=x+(j+.5f)*w/n-w/2,b=w/n;
+                    if(c.World==1 || c.World==3){
+                        int stone=c.World==1?0x20767b:0x4f656e;
+                        m.Form(a,-25,0,b*.56f,23,34,stone,.48f,6);
+                        m.Form(a,-46,3,b*.33f,23+12*Mathf.Sin(j*7),29,iron,.61f,19);
+                        for(int t=-1;t<=1;t++)m.Form(a+t*b*.33f,-10,-26,b*.23f,10+j%2*5,15,t==0?light:c.World==3?0x61af64:0x257f99,.8f,t*21);
+                        if(j%2==0)m.Form(a,-21,-36,6,7,6,0xffbb76,1,0,0,.78f);
+                    }else{
+                        m.Bar(a,side*21,-21,b-6,29,11,c.World==2?0x945c42:0x494078);
+                        m.Bar(a,side*21,-28,b*.63f,9,8,0x172337);
+                        m.Bar(a,side*21,-33,b*.45f,4,5,light,0,1);
+                        if(c.World==2)for(int s=-1;s<=1;s+=2)
+                            m.Bar(a+s*b*.37f,-21,-31,8,22,7,0xffb246,-28);
+                        else m.Bar(a,side*21,-37,14,14,5,0xffb451,45,.6f);
+                    }
+                }
+                if(c.World==2)for(int s=-1;s<=1;s+=2){
+                    m.Bar(x+s*(w*.5f-32),-78,6,26,95,34,iron);
+                    m.Bar(x+s*(w*.5f-55),-67,2,21,82,28,0x9d663e,45*s);
+                }
+            }
+            if(c.Gap && k==0){
+                float mid=(f.L+f.R)/2;
+                Tile(c.At(161)-mid,322);
+                Tile(c.At((442+width)/2)-mid,width-442);
+            }else if(c.World==4 && k==3 && c.UpperBridge){
+                float mid=(f.L+f.R)/2;
+                void Above(int a,int b)=>Tile((c.At(a)+c.At(b))*.5f-mid,b-a,true);
+                Above(625+c.Offset,926);Above(1244,1500);
+            }else Tile(0,width,c.World==4 && k==3);
+            return m.Finish("District terrace");
+        }
         public static Mesh Platform(RunnerGame.Floor f,int theme)
         {
             var m=new RunnerMesh();

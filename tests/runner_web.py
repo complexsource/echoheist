@@ -763,6 +763,55 @@ with sync_playwright() as p:
         assert not errors,errors
         print("PASS hidden cache, all 8 crystals, alternate exit, roof, receipt and return home")
 
+    def districts():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        tap(222,732,1,600)
+        tap(1150,90,1,450)
+        for district in range(5):
+            tap(217+301*district,170,1,800)
+            capture("district-card-"+str(district+1))
+            tap(891,684,1,580)
+            capture("district-map-"+str(district+1))
+            tap(1430,100,1,400)
+            tap(1120,680,2,300)
+            expect("s.level==="+str(10*district+1))
+            capture("district-run-"+str(district+1))
+            tap(180,851,1,550)
+        assert not errors,errors
+        print("PASS all district tabs, route previews, full maps, guides and back navigation")
+
+    def district_input():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        session=context.new_cdp_session(page)
+        def point(x,y,id,edge):
+            return dict(zip(("x","y"),coords(x,y,edge)),id=id)
+        def send(kind,*pts):
+            session.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":list(pts)})
+            page.wait_for_timeout(105)
+        for district in range(5):
+            n=district*10+1
+            tap(222,732,1,520)
+            tap(1150,90,1,430)
+            tap(217+301*district,170,1,520)
+            tap(1390,684,2,1250)
+            expect(f"s.level==={n} && s.lives===-1")
+            origin=state()["x"]
+            capture(f"entry-{n:02d}")
+            send("touchStart",point(168,773,1,"left-bottom"))
+            right=point(327,773,1,"left-bottom")
+            send("touchMove",right)
+            expect(f"s.x>{origin+43}")
+            send("touchStart",right,point(1443,568,2,"right-bottom"))
+            expect("s.flags&1")
+            send("touchEnd")
+            capture(f"movement-{n:02d}")
+            tap(1597,54,3)
+            tap(1140,740,0)
+        assert not errors,errors
+        print("PASS all five district entries in Practice, joystick motion, simultaneous Echo, pause and return home")
+
     def tour():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
@@ -772,7 +821,15 @@ with sync_playwright() as p:
         tap(602,853,wait=120);tap(602,853,wait=150)
         capture("watch")
         expected=[4524,4351,5750,5147,5521,5841,7055,6477,7133,8205]
+        import json
+        extra=json.loads((Path(__file__).parent/"Runner.Tests"/"district-scores.json").read_text())
+        expected.extend(extra)
+        assert len(expected)==50
         for i,score in enumerate(expected):
+            if i+1 in (16,20,24,30,33,40,44,50):
+                expect(f"s.page===2 && s.level==={i+1} && s.count>=1")
+                page.wait_for_timeout(440)
+                capture("crossing-%02d"%(i+1))
             if i==9:
                 expect("s.y<-1400 && s.level===10",90000);capture("upper-10")
             expect("s.page===4",90000)
@@ -780,7 +837,7 @@ with sync_playwright() as p:
             s=state()
             assert (s["score"],s["level"],s["lives"])==(score,i+1,-1),s
             capture("guide-%02d"%(i+1))
-            tap(787,620,2 if i<9 else 14)
+            tap(787,620,2 if i<49 else 14,wait=200)
         capture("guide-end")
         tap(1460,100,0);tap(207,737,1)
         tap(1175,670,2);tap(620,862);tap(620,862);tap(620,862)
@@ -788,7 +845,7 @@ with sync_playwright() as p:
         tap(1597,56,3);tap(1125,738,0)
         tap(354,625,2);expect("s.level===1 && s.count===0") # guides leave campaign untouched
         assert not errors,errors
-        print("PASS 10 Unity route guides with exact scores, changing playback speed and taking control without campaign rewards")
+        print("PASS 50 Unity route guides with exact scores, changing playback speed and taking control without campaign rewards")
 
     def join_crew():
         # Existing-account regression fixture. Public guest play never provisions a server account.
@@ -1731,6 +1788,10 @@ with sync_playwright() as p:
             campaign_hub();sys.exit(0)
         if "--cache-route" in sys.argv:
             cache_route();sys.exit(0)
+        if "--district-input" in sys.argv:
+            district_input();sys.exit(0)
+        if "--districts" in sys.argv:
+            districts();sys.exit(0)
         if "--tour" in sys.argv:
             tour()
             sys.exit(0)

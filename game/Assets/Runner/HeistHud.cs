@@ -181,10 +181,10 @@ namespace EchoHeist
             for(int j=0;j<3;j++)Bar(625+j*29,180,18,97,17,Dim(Ice,1-j*.31f));
             Motes();
             bool resume=HasSave,finished=profile.Complete && !HasSave;
-            int n=resume?Clamp(PlayerPrefs.GetInt(Slot,1),1,10):profile.Next;
+            int n=resume?Clamp(PlayerPrefs.GetInt(Slot,1),1,Vault.Count):profile.Next;
             Box(105,480,552,73,Dim(Ink,.83f),18);
             Mark(13,144,517,23,Gold);
-            Text(181,488,468,53,finished?profile.Perfect?"ALL 50 OBJECTIVES COMPLETE":"CAMPAIGN CLEAR    /    "+profile.Progress+" OF 50":$"{n:00}    /    {Vault.Names[n-1].ToUpperInvariant()}",36,White);
+            Text(181,488,468,53,finished?profile.Perfect?"ALL 250 OBJECTIVES COMPLETE":"CAMPAIGN CLEAR    /    "+profile.Progress+" OF 250":$"{n:00}    /    {Vault.Names[n-1].ToUpperInvariant()}",36,White);
             if(Button(107,578,549,101,finished?"MASTERY":resume?"RESUME HEIST":profile.Total>0?"PLAY NEXT":Joined?"START HEIST":"PLAY AS GUEST",true,48,3)){
                 if(finished)Show(Page.Finale);else Select(n,resume);
             }
@@ -198,7 +198,7 @@ namespace EchoHeist
             if(GooglePlayer?Button(1040,813,480,88,"MY ACCOUNT",false,32,17):GoogleButton(1040,813,480,88)){
                 if(GooglePlayer)OpenClub(5);else EnterFlow(true);
             }
-            if(Button(1217,49,214,83,profile.Total+" / 30",false,34,13))Show(Page.Medals);
+            if(Button(1217,49,214,83,profile.Total+" / 150",false,34,13))Show(Page.Medals);
             Panel(1448,49,135,83,Dim(Ink,.93f),22);Mark(7,1516,90,29,Ice);
             if(Hit(1448,49,135,83)){back=Page.Home;Show(Page.Settings);}
         }
@@ -273,20 +273,26 @@ namespace EchoHeist
         void Levels()
         {
             if(mapVisible){MapPanel();return;}
-            if(Header(browsingPractice?"PRACTICE":"VAULT NETWORK",browsingPractice?"Try any vault with unlimited lives or take over a route guide. Your save stays safe.":"Earn stars for escaping, beating the target and taking no damage. Contracts pay 50 credits.",Page.Home,810))return;
-            GUI.DrawTexture(new Rect(838,71,42,42),star,ScaleMode.StretchToFill,true,0,Gold,0,0);
-            Text(891,58,111,65,profile.Total+" / 30",34,White);
+            if(Header(browsingPractice?"PRACTICE":"VAULT NETWORK","",Page.Home,810))return;
+            for(int k=0;k<5;k++){
+                int target=k*10;
+                bool chosen=focusVault/10==k;
+                if(Button(88+k*301,145,289,55,Vault.DistrictNames[k].ToUpperInvariant(),chosen,28))
+                    FocusRoute(target+Clamp(profile.Next-1-target,0,9));
+            }
+            GUI.DrawTexture(new Rect(825,71,42,42),star,ScaleMode.StretchToFill,true,0,Gold,0,0);
+            Text(876,58,128,65,profile.Total+" / 150",34,White);
             if(Button(1014,51,317,84,browsingPractice?"CAMPAIGN":"PRACTICE",browsingPractice,33,browsingPractice?4:19)){
                 browsingPractice=!browsingPractice;
                 FocusRoute(browsingPractice?focusVault:Min(focusVault,profile.Unlocked-1));
             }
             RouteList();
-            int n=focusVault,id=profile.Mode*10+n;
+            int n=focusVault,id=HeistProfile.Slot(profile.Mode,n);
             var preview=PreviewVault(n);
-            bool playable=browsingPractice || n<profile.Unlocked,paid=(profile.Contracts&(1<<n))!=0;
+            bool playable=browsingPractice || n<profile.Unlocked,paid=(profile.Contracts&(1L<<n))!=0;
             Panel(766,212,818,554,Slate,24);
             Text(797,220,337,58,Vault.Names[n].ToUpperInvariant(),41,White);
-            Mid(1146,224,185,51,Nav(n<3?"INTRODUCTORY":n<7?"ADVANCED":"EXPERT"),26,n<3?Mint:n<7?Ice:Lilac);
+            Mid(1146,224,185,51,Nav(n%10<3?"INTRODUCTORY":n%10<7?"ADVANCED":"EXPERT"),26,n%10<3?Mint:n%10<7?Ice:Lilac);
             Box(1337,235,2,30,Line);
             Mark(13,1363,250,18,Gold);
             Text(1391,222,166,54,profile.Credits.ToString("N0")+" CR",29,Gold);
@@ -396,7 +402,7 @@ namespace EchoHeist
             var routes=legacy?profile.LegacyRoutes:profile.Routes;
             var millis=legacy?profile.LegacyMillis:profile.Millis;
             for(int i=0;i<5;i++){
-                int j=aim*5+i, y=338+i*83;bool has=runs[j]>0 && routes[j]>0 && routes[j]<=10;
+                int j=aim*5+i, y=338+i*83;bool has=runs[j]>0 && routes[j]>0 && routes[j]<=Vault.Count;
                 Panel(89,y,1491,73,has && i==0?RGB(0x4a3828):Dim(Slate,.81f),16);
                 if(has)Mark(i==0?6:13,220,y+36,22,i==0?Gold:Ice);
                 Mid(112,y,100,70,"0"+(i+1),36,i==0?Gold:Ice);
@@ -409,7 +415,7 @@ namespace EchoHeist
         static readonly int[] BadgeMarks={13,27,1,2,20,5,6,18,28,26,4,11,2,9,27,16,20,17,5,26,9,13,8,6};
         void Medals()
         {
-            if(Header("ACHIEVEMENTS",profile.Total+" / 30 stars     •     "+profile.Clears+" escapes     •     "+profile.Clean+" clean runs     •     +15 credits per badge   /   Tap to pin",Page.Home))return;
+            if(Header("ACHIEVEMENTS",profile.Total+" / 150 stars     •     "+profile.Clears+" escapes     •     "+profile.Clean+" clean runs     •     +15 credits per badge   /   Tap to pin",Page.Home))return;
             for(int row=0;row<8;row++){
                 int i=badgePage*8+row;
                 int x=90+row%2*764,y=227+row/2*137;bool yes=(profile.Medals&(1<<i))!=0;

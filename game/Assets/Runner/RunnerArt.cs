@@ -5,7 +5,7 @@ using static UnityEngine.Mathf;
 
 namespace EchoHeist
 {
-    internal sealed class RunnerArt
+    internal sealed partial class RunnerArt
     {
         readonly Camera cam;
         readonly Material metal, plate, halo, projection;
@@ -64,7 +64,7 @@ namespace EchoHeist
         }
         public void Dispose()
         {
-            DropSet(); foreach(var o in new Object[]{skyline,metal,projection,gemGroup,plate,halo,stage,sparks,courier,hunter,crystal,lift,chains,door,piston,pad,scout,weight}) Object.Destroy(o);
+            DropSet(); DisposeDistrict(); foreach(var o in new Object[]{skyline,metal,projection,gemGroup,plate,halo,stage,sparks,courier,hunter,crystal,lift,chains,door,piston,pad,scout,weight}) Object.Destroy(o);
         }
         void DropSet()
         {
@@ -84,21 +84,23 @@ namespace EchoHeist
             if(loadedLevel==g.Level && plate.mainTexture==texture && loadedLayout==layout)return;
             loadedLayout=layout;
             DropSet();
-            ladder=RunnerMesh.Scenery(g);
-            cacheEntry=RunnerMesh.Scenery(g,false,97);
-            cacheUpper=g.Level>1?RunnerMesh.Scenery(g,false,98):null;
+            PrepareDistrict(g);
+            ladder=g.District?null:RunnerMesh.Scenery(g);
+            cacheEntry=g.District?null:RunnerMesh.Scenery(g,false,97);
+            cacheUpper=g.Level>1 && !g.District?RunnerMesh.Scenery(g,false,98):null;
             terraces=new Mesh[(g.Map.Rows+2)/3];
             for(int i=0;i<terraces.Length;i++)terraces[i]=RunnerMesh.Scenery(g,false,i);
             express=g.Map.Bypass<0?null:RunnerMesh.Scenery(g,false,99);
             Resize(Rect.MinMaxRect(-1300,g.Map.Top-1700,3000,2200));
             shortcut=g.Map.Bridge>=0?RunnerMesh.Scenery(g,true):null;
             floors=new Mesh[g.Deck.Length];
-            for(int i=0;i<floors.Length;i++)if(g.Deck[i].Surface==Surface.Phase || i==g.Map.Bridge)
+            for(int i=0;i<floors.Length;i++)if(!g.District && (g.Deck[i].Surface==Surface.Phase || i==g.Map.Bridge))
                 floors[i]=RunnerMesh.Platform(g.Deck[i],g.Map.Theme);
-            float hot=g.Level==4?1:0;
+            if(g.District)for(int i=0;i<floors.Length;i++)floors[i]=RunnerMesh.DistrictFloor(g.Map.Rooms[i/4],i%4,g.Deck[i]);
+            float hot=g.Level==4 || g.Map.Theme==6?1:0;
             // Each vault keeps its own palette all the way from street level to extraction.
             int[] grades={0xffeee3,0xffc3df,0x92e2ff,0xff9a56,0x8cecff,0xffcd89,0x9574ff,0xff7c89,0xb7a2ff,0x65ffdb};
-            plate.SetVector("_Grade",(Vector4)(Color)RunnerMesh.RGB(grades[g.Level-1]));
+            plate.SetVector("_Grade",(Vector4)(Color)RunnerMesh.RGB(grades[(g.Level-1)%10]));
             plate.mainTexture=texture; plate.SetFloat("_Heat",hot); metal.SetFloat("_Hot",hot);projection.SetFloat("_Hot",hot);
             plate.SetFloat("_District",g.Map.Theme);plate.SetFloat("_Summit",g.Map.Top);
             plate.SetVector("_Gate",new Vector4(g.Exit,g.ExitY-70,0,0));
@@ -254,6 +256,14 @@ namespace EchoHeist
                     thigh=Lerp(thigh,sign>0?89:-38,thrust);calf=Lerp(calf,sign>0?-89:-23,thrust);
                     arm=Lerp(arm,sign>0?31:-99,thrust);fore=Lerp(fore,sign>0?81:24,thrust);toe=Lerp(toe,-17,thrust);
                 }
+                if(timed){
+                    float stroke=Sin(phase+sign*PI*.5f);
+                    thigh=Lerp(thigh,stroke*26,motion.Swim); calf=Lerp(calf,-23+stroke*19,motion.Swim);
+                    arm=Lerp(arm,sign*90+78*Sin(phase),motion.Swim);fore=Lerp(fore,42+27*stroke,motion.Swim);
+                    arm=Lerp(arm,158*sign,motion.Hang);fore=Lerp(fore,sign*23,motion.Hang);
+                    thigh=Lerp(thigh,-25+stroke*20,motion.Hang);calf=Lerp(calf,-31,motion.Hang);
+                    arm=Lerp(arm,105*sign,motion.Glide);fore=Lerp(fore,-sign*17,motion.Glide);
+                }
                 if(stun){thigh=sign*76;calf=-10;}
                 pose[i]=Joint(0,h,sign*(enemy?15:9),thigh);
                 pose[i+1]=pose[i]*Joint(0,-a,0,calf);
@@ -274,6 +284,12 @@ namespace EchoHeist
             props.SetColor("_Suit",enemy?Color.clear:RunnerMesh.RGB(suitColors[Suit]));
             float size=enemy?(variant==4?1.29f:1.02f):displayScale;
             var turn=enemy?Quaternion.identity:Quaternion.Euler(0,Lerp((1-Sin(Abs(turnFace)*PI*.5f))*sideView*90,-90*sideView,attachAmount)+previewAngle,0);
+            if(timed){
+                float tilt=motion.Roll*sideView-sideView*(motion.Swim*59+motion.Glide*21+motion.Hang*Sin(beat*2.6f)*16);
+                turn=Quaternion.Euler(0,0,tilt)*turn;
+                y-=motion.Swim*31;
+                if(motion.Roll>90)sideView=-sideView;
+            }
             Draw(enemy?hunter:courier,Matrix4x4.TRS(new Vector3(x,-y,ghost?(rival?-265:-130):enemy?-210:-320),
                 turn,new Vector3(sideView*size,size,size)),ghost?projection:metal,props);
         }
@@ -351,7 +367,7 @@ namespace EchoHeist
         {
             time+=delta;
             vertices.Clear(); colors.Clear(); coords.Clear(); triangles.Clear();
-            plate.SetFloat("_Moment",time);
+            plate.SetFloat("_Moment",time);plate.SetFloat("_Invert",g.Roll/180);
             plate.SetFloat("_Motion",Quiet?0:1);
             plate.SetFloat("_Shift",(g.X/1672f-.5f)*.009f); plate.SetFloat("_Unlocked",g.Open && !g.Ascending?1:0);
             Draw(stage,Matrix4x4.identity,plate);
@@ -383,7 +399,15 @@ namespace EchoHeist
                     for(int side=-1;side<=1;side+=2)Light(g.X+side*(19+42*(1-f)),g.Y-2,30*f+4,5,0x89ebff,.79f*f,-338);
                 }
             }
-            if(bounds.yMax>-10)Solid(ladder,0,0,0);
+            if(g.District){
+                for(int i=0;i<floors.Length;i++){
+                    var f=g.Deck[i];
+                    if(floors[i]!=null && (overview || i/4==g.Section || g.Transfer>0 && i/4==g.Section+1) && g.Solid(i) && Visible(f.Y))
+                        Solid(floors[i],(f.L+f.R)/2,f.Y+(g.Panels[i]>0?Sin(time*45)*2:0),34);
+                }
+                DrawDistrict(g,overview);
+            }
+            else {DrawSkyline(g);if(bounds.yMax>-10)Solid(ladder,0,0,0);}
             if(g.CacheReady){
                 if(bounds.yMax>-105)Solid(cacheEntry,0,0,0);
                 if(g.Ascending && cacheUpper!=null)Solid(cacheUpper,0,0,0);
@@ -397,7 +421,7 @@ namespace EchoHeist
                     }
                 }
             }
-            if(g.Ascending || overview){
+            if(!g.District && (g.Ascending || overview)){
                 for(int i=0;i<terraces.Length;i++){
                     float row=-34-i*684;
                     if(bounds.yMax>=row-624 && bounds.yMin<=row+305)Solid(terraces[i],0,0,0);
@@ -433,9 +457,9 @@ namespace EchoHeist
             }
             if(shortcut!=null && g.Solid(g.Map.Bridge))Solid(shortcut,0,0,0);
             {
-                if(overview && !g.Ascending)Solid(door,g.Map.Beacon,g.Deck[g.Map.Roof].Y-72,10);
-                if(!g.Ascending && g.Level!=1 && g.Level!=4 && Visible(g.ExitY))Solid(door,g.Exit,g.ExitY-72,10);
-                for(int i=0;i<g.Deck.Length;i++){
+                if(!g.District && overview && !g.Ascending)Solid(door,g.Map.Beacon,g.Deck[g.Map.Roof].Y-72,10);
+                if(!g.District && !g.Ascending && g.Level!=1 && g.Level!=4 && Visible(g.ExitY))Solid(door,g.Exit,g.ExitY-72,10);
+                if(!g.District)for(int i=0;i<g.Deck.Length;i++){
                     var f=g.Deck[i];if(!Visible(f.Y) || !g.Ascending && i>=g.Map.BaseDecks)continue; float cx=(f.L+f.R)/2;
                     if(!g.Solid(i)){ Light(cx,f.Y,(f.R-f.L)*.5f,5,i==g.Map.Bridge?Violet:0xff5622,.8f);continue; }
                     if(floors[i]!=null)Solid(floors[i],cx,f.Y+(g.Panels[i]>0?Sin(time*45)*3:0),34);
@@ -614,7 +638,8 @@ namespace EchoHeist
                     for(int beam=1;beam<=6;beam++)Light(bot.X+bot.Dir*distance*beam/6f,y-9,19,4,tone,.61f-.065f*beam,-92);
                 }
                 Shadow(bot.X,y,g);
-                Rig(true,bot.X,y,bot.Dir,bot.Stride,bot.Speed,0,bot.Ladder>=0,false,0,false,0,bot.Stun>0,(int)bot.Kind);
+                if(bot.Kind==Kind.Tracker && bot.Ladder<0)Hound(bot);
+                else Rig(true,bot.X,y,bot.Dir,bot.Stride,bot.Speed,0,bot.Ladder>=0,false,0,false,0,bot.Stun>0,(int)bot.Kind);
                 if(bot.Paid && (g.Level==5 || g.Level==9)){
                     Light(bot.X-7,y-107,5,6,Cyan,.9f);
                     Light(bot.X,y-102,5,6,Cyan,.95f);
@@ -664,7 +689,7 @@ namespace EchoHeist
                 for(int j=0;j<10;j++) Light(g.EchoX-g.EchoDir*j*12,g.EchoY-40+Sin(j*.55f+time*10)*9,31,8,copies[Projection],(.64f-.055f*j)*fade,-105);
             }
             if(g.Respawn<=0){
-            Shadow(g.X+g.AlignX,g.Y,g);
+            if(g.Inverted==0 && g.Swim<.5f)Shadow(g.X+g.AlignX,g.Y,g);
             if(g.Invincible>0 && !Quiet){
                 for(int i=0;i<16;i++){
                     float a=i*PI/8+time*2;
@@ -673,7 +698,7 @@ namespace EchoHeist
             }
             float air=g.Ground<0 && g.Climbing<0?Clamp((g.Vy==0?1:g.Vy)/530,-1,1):0;
             Rig(false,g.X+g.AlignX,g.Y,g.Facing,g.Stride,g.TravelSpeed,air,g.Climbing>=0,g.Dash>0,g.Landing/.16f,false,
-                g.Invincible>0?.32f+.29f*Sin(time*32):0,false,0,Max(40,g.Span),g.LadderBlend,motion:g.Capture());
+                g.Hidden?.61f:g.Invincible>0?.32f+.29f*Sin(time*32):0,false,0,Max(40,g.Span),g.LadderBlend,motion:g.Capture());
             if(!Quiet && g.BoostBlend>0){
                 for(int i=0;i<6;i++){
                     float d=Repeat(time*4.2f+i*.39f,1);

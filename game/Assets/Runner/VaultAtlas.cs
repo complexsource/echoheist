@@ -27,7 +27,13 @@ namespace EchoHeist
             if(previewVault==null || previewVault.Level!=index+1)previewVault=new RunnerGame(index+1);
             return previewVault;
         }
+        Texture2D districtViews;
         void Scenery(int district,Rect area){
+            if(district>=5){
+                if(!districtViews)districtViews=Decode(Resources.Load<TextAsset>("DistrictSky"));
+                int index=district-5;
+                GUI.DrawTextureWithTexCoords(area,districtViews,new Rect(index%2*.5f+.007f,(1-index/2)*.5f+.007f,.486f,.486f));return;
+            }
             if(!vaultScenery)vaultScenery=Decode(Resources.Load<TextAsset>("VaultViews"));
             GUI.DrawTextureWithTexCoords(area,vaultScenery,new Rect(0,(4-Clamp(district,0,4))*.2f,1,.2f));
         }
@@ -167,7 +173,7 @@ namespace EchoHeist
                 if(miniatureTheme!=source.Map.Theme){
                     if(miniatureStage)Destroy(miniatureStage);
                     miniatureTheme=source.Map.Theme;
-                    miniatureStage=Decode(miniatureTheme==0?Skyline:miniatureTheme==1?Transit:miniatureTheme==2?Molten:miniatureTheme==3?Arctic:Orbital);
+                    miniatureStage=Decode(miniatureTheme>=5?Resources.Load<TextAsset>("DistrictSky"):miniatureTheme==0?Skyline:miniatureTheme==1?Transit:miniatureTheme==2?Molten:miniatureTheme==3?Arctic:Orbital);
                 }
                 miniatureArt.SetLevel(miniatureStage,source,source==game?currentLayout:null);
                 miniatureArt.Quiet=true;miniatureArt.Suit=art.Suit;miniatureArt.Armor=art.Armor;miniatureArt.Visor=art.Visor;
@@ -221,7 +227,16 @@ namespace EchoHeist
             if(m.Relay>=0)Pin(m.RelayX,g.Deck[m.Relay].Y,20,g.Charged?Mint:Gold,13);
             if(g.Secret && !g.Bounty)Pin(m.StashX,g.Deck[m.Stash].Y,13,Gold,14);
             Pin(m.Start,g.Deck[m.Ground].Y,3,White,15);
-            Pin(g.Exit,g.ExitY,11,Ice,14);Pin(m.Beacon,g.Deck[m.Roof].Y,11,Mint,18);
+            if(g.District){
+                foreach(var c in m.Rooms){
+                    Pin(c.At(1570),c.ExitHeight,11,c.Id<g.Section?Mint:Ice,14);
+                    if(c.Pulse)Pin(c.At(c.HazardX),c.HazardY,27,Coral,11);
+                    if(c.World==2)Pin(c.At(c.Wheel),c.Y-c.Rise,20,Gold,11);
+                    if(c.World==3)Pin(c.At(c.Spring),c.Y,2,Lilac,11);
+                    if(c.World==4 && c.Flip)Pin(c.At(c.Mid),c.Y-68,2,Lilac,11);
+                }
+                if(g.Room.Beast && g.Awake)Pin(g.EnemyX,g.EnemyY,27,Coral,11);
+            }else{Pin(g.Exit,g.ExitY,11,Ice,14);Pin(m.Beacon,g.Deck[m.Roof].Y,11,Mint,18);}
             if(g.SavedRow>0)Pin(g.safeX,g.Deck[g.checkpoint].Y,24,Mint,15);
             if(g.Echo>0)Pin(g.EchoX,g.EchoY,2,Lilac,13);
             float px=X(g.X),py=Y(g.Y)-10;

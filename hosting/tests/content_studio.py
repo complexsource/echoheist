@@ -37,4 +37,15 @@ def exercise(req,admin):
     data=json.loads(req('GET',route+'?id=neon-practice',headers=admin)[1])
     assert len(data['changes'])==6 and len(data['history'])==2
     action('draft',2,None,422,payload={**doc,'level':11})
+    final={**doc,'kind':'mission','level':50,'minBuild':29,'goal':'clean','days':1,'coins':50,
+           'copy':{'en':{'title':'The Last Sunrise','body':'Finish Starfall Keep with no damage.'}}}
+    for invalid in ({'level':51},{'minBuild':28},{'kind':'practice','layout':{'edits':[]}}):
+        action('draft',0,None,422,id='starfall-mission',payload={**final,**invalid})
+    action('draft',0,None,id='starfall-mission',payload=final)
+    action('publish',1,None,id='starfall-mission',target=1)
+    assert not feed(28)
+    assert any(x['level']==50 and x['kind']=='mission' for x in feed(29))
+    action('withdraw',1,1,id='starfall-mission')
+    assert not feed(29)
+    print('PASS Starfall mission publication, build 28 exclusion and level boundaries')
     print('PASS content draft, version locks, publish, locale fallback, audience, conflicts, rollback and withdrawal')

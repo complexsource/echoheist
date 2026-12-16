@@ -55,7 +55,7 @@ export function measurementRoutes(limit){
     const time=now(),digest=hash(stream),player=await sessionPlayer(req);
     for(const e of events){
       check(e && hex(e.id,32) && types.has(e.kind) && platforms.has(e.platform) && activities.has(e.activity)
-        && int(e.build,1,999999) && int(e.level,0,10) && int(e.mode,0,2) && int(e.zone,-1,64)
+        && int(e.build,1,999999) && int(e.level,0,50) && int(e.mode,0,2) && int(e.zone,-1,64)
         && int(e.at,time-30*secondsPerDay,time+300) && hex(e.run,32)
         && Object.keys(e).every(k=>['id','kind','platform','activity','build','level','mode','zone','at','run','frames','elapsedMs','lateFrames','target'].includes(k)),422);
       if(e.kind==='performance')check(int(e.frames,1,10000)&&int(e.elapsedMs,1000,120000)&&int(e.lateFrames,0,e.frames)&&[30,60].includes(e.target),422);
@@ -83,7 +83,7 @@ export async function gameplayReport(args){return readReport(q=>gameplaySnapshot
 async function gameplaySnapshot(args,query){
   const range=dateRange(args),terms=['occurred>=?','occurred<?'],values=[range.from,range.to];
   if(args.platform){check(platforms.has(args.platform));terms.push('platform=?');values.push(args.platform);}
-  if(args.level){check(int(+args.level,1,10));terms.push('level=?');values.push(+args.level);}
+  if(args.level){check(int(+args.level,1,50));terms.push('level=?');values.push(+args.level);}
   if(args.build){check(int(+args.build,1,999999));terms.push('build=?');values.push(+args.build);}
   if(args.mode!==undefined && args.mode!==''){check(int(+args.mode,0,2));terms.push('mode=?');values.push(+args.mode);}
   const where=terms.join(' AND ');

@@ -1,0 +1,39 @@
+// Run against the actual published WASM, from the repository root.
+import {readFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import assert from 'node:assert/strict';
+const root=resolve(process.argv[2]||'Builds/Hosting17/wasm/wwwroot');
+const {default:rules}=await import(pathToFileURL(resolve(root,'main.mjs')));
+const scores=[4524,4351,5750,5147,5521,5841,7055,6477,7133,8205,
+    ...JSON.parse(await readFile('tests/Runner.Tests/district-scores.json','utf8'))];
+const guides=(await readFile('game/Assets/Runner/Resources/HeistRoutes.txt','utf8')).trim().split(/\r?\n/);
+assert.equal(scores.length,50);
+assert.equal(guides.length,50);
+for(const [i,tape] of guides.entries()){
+    const n=i+1;
+    const receipt=rules.Verify(n,1,'campaign',0,tape).split('|');
+    assert.equal(+receipt[0],scores[i],'score '+n);
+    assert.equal(receipt[2],'1','clean '+n);
+    assert.equal(receipt[4],tape,'canonical input '+n);
+    const review=JSON.parse(rules.Review(n,1,tape));
+    assert.equal(review.points,scores[i]);
+    assert.equal(review.ms,+receipt[1]);
+    const packed=Buffer.from(tape,'base64'),frames=[];
+    for(let j=0;j<packed.length;j+=4){
+        for(let f=0;f<packed[j];f++)frames.push(packed[j+1],packed[j+2],packed[j+3],0);
+    }
+    const stream=Buffer.from(frames);
+    const race=rules.Arena(n,stream.toString('base64')).split('|');
+    assert.equal(+race[0],scores[i],'race '+n);
+    assert.equal(race[2],'1');
+    assert.equal(rules.Arena(n,stream.subarray(0,-4).toString('base64')).split('|')[2],'0');
+    assert.equal(rules.Verify(n,1,'campaign',0,packed.subarray(0,-4).toString('base64')),'');
+    assert.equal(rules.Arena(n,Buffer.concat([stream,Buffer.alloc(4)]).toString('base64')),'');
+}
+for(const n of [0,51]){
+    assert.equal(rules.Review(n,1,guides[0]),'');
+    assert.equal(rules.Arena(n,''),'');
+    assert.equal(rules.Verify(n,1,'campaign',0,guides[0]),'');
+}
+console.log('PASS 50 WASM scores, clean finishes, review traces, Arena finishes, partial and invalid replays');

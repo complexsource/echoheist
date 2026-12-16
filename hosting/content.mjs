@@ -12,7 +12,8 @@ function clean(v,min,max){
 function payload(input,rules){
   check(input && ['news','practice','hint','mission','outfit'].includes(input.kind) && platforms.includes(input.platform),422);
   check(number(input.start,0,4102444800) && number(input.end,input.start+1,4102444800) && number(input.minBuild,24,999999),422);
-  check(number(input.level,['news','outfit'].includes(input.kind)?0:1,['news','outfit'].includes(input.kind)?0:10),422);
+  check(number(input.level,['news','outfit'].includes(input.kind)?0:1,['news','outfit'].includes(input.kind)?0:50),422);
+  if(input.level>10)check(input.minBuild>=29&&!input.layout,422);
   check(input.copy && typeof input.copy==='object' && Object.hasOwn(input.copy,'en') && Object.keys(input.copy).length<=12,422);
   const copy=Object.create(null);
   for(const [lang,v] of Object.entries(input.copy)){
@@ -28,7 +29,7 @@ function payload(input,rules){
   }
   if(input.kind==='mission'){
     const {goal,days,coins}=input;
-    check(input.platform==='all'&&input.minBuild===24 && ['clear','clean','echo'].includes(goal)&&number(days,1,31)&&number(coins,1,1000),422);
+    check(input.platform==='all'&&input.minBuild===(input.level>10?29:24) && ['clear','clean','echo'].includes(goal)&&number(days,1,31)&&number(coins,1,1000),422);
     check(Math.floor((input.end-1)/86400)-Math.floor(input.start/86400)+1>=days,422);
     Object.assign(result,{goal,days,coins});
   }

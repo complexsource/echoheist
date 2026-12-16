@@ -47,4 +47,4 @@ jobs:
           python -m pip install 'playwright==1.66.0'
           python -m playwright install --with-deps chrome webkit
       - name: Qualify the Git deployment and restored database
-        run: python -B -u hosting/tests/linux.py --repo --upgrade-db
+        run: python -B -u hosting/tests/linux.py --repo --upgrade-db --districts

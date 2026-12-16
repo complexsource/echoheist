@@ -7,7 +7,11 @@ import ContentDesk from './content.jsx';
 import {Analytics,AnalyticsFilters,emptyFilters,Services,PlayerHistory} from './operations.jsx';
 import {createRoot} from 'react-dom/client';
 
-const vaults=['Skyline Relay','Neon Junction','Central Station','Molten Vault','Frozen Circuit','Gearworks','Shadow District','Reactor Depths','Sky Fortress','Chrono Core'];
+const vaults=['Skyline Relay','Neon Junction','Central Station','Molten Vault','Frozen Circuit','Gearworks','Shadow District','Reactor Depths','Sky Fortress','Chrono Core',
+'First Dive','Pearl Arcade','Blue Grotto','Bell Tower','Sunken Tram','Whale Passage','Coral Crown','Undertow','Mirror Reef','Leviathan Lock',
+'First Shift','Copper Run','Smelter Row','Counterweight','Casting Line','Furnace Choir','Magnet Yard','Blacksteel Bend','The Crucible','Heart of Brass',
+'Seedling Steps','Kite House','Tea Lanterns','Lotus Crossing','Silk Canopy','Hanging Market','Wind Chimes','Glass Orchard','Rookery','Temple of Wind',
+'Blue Hour','Moon Dial','Orbit Rail','Mirror Clock','North Star','Eventide','Twin Eclipse','Broken Minute','Nightfall Spire','The Last Sunrise'];
 const sections=[['Monitor',['overview','analytics','service-health']],['Manage',['content','tournaments','arena','economy','board']],['Player support',['players','reports']],['Administration',['launch','audit']]];
 const links={overview:'Overview',analytics:'Gameplay analytics',content:'Content studio',economy:'Coins & rewards',tournaments:'Tournaments',arena:'Multiplayer arena','service-health':'Service health',players:'Players',board:'Rankings',reports:'Reports',launch:'Launch policy',audit:'Activity log'};
 const paths={

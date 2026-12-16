@@ -28,18 +28,18 @@ export default function ContentDesk({data,selected,select,request,reload,expire,
  <label>Type<select aria-label="Content type" value={doc.layout?.format===1?'course':doc.kind} onChange={e=>{
    const type=e.target.value,course=type==='course',outfit=type==='outfit',mission=type==='mission';
    set({...doc,kind:course?'practice':type,goal:doc.goal||'clear',days:doc.days||1,coins:doc.coins||40,
-    platform:mission?'all':doc.platform,minBuild:mission?24:(course||outfit)?Math.max(26,doc.minBuild):doc.minBuild,
+    platform:mission?'all':doc.platform,minBuild:mission?(doc.level>10?29:24):(course||outfit)?Math.max(26,doc.minBuild):doc.minBuild,
     layout:course?newCourse():undefined,proof:'',level:course?2:type==='news'||outfit?0:doc.level||1,
     ...(outfit?{suit:0,armor:0,visor:0,trail:0,projection:0,emote:0}:{})})
  }}><option value="news">Inbox announcement</option><option value="mission">Reward challenge</option><option value="hint">Vault hint</option><option value="practice">Featured practice</option><option value="course">New field course</option><option value="outfit">Featured courier</option></select></label>
  {doc.kind==='outfit'?<Outfit doc={doc} write={write}/>:doc.layout?.format===1?<Course layout={doc.layout} change={l=>write('layout',l)} request={request}/>:<>
- {doc.kind!=='news'&&<label>Vault<select value={doc.level} onChange={e=>set({...doc,level:+e.target.value,layout:doc.layout?{edits:[]}:undefined,proof:''})}>{vaults.map((v,i)=><option key={v} value={i+1}>{v}</option>)}</select></label>}
- {doc.kind==='practice'&&<label className="wide"><input type="checkbox" checked={!!doc.layout} onChange={e=>set({...doc,layout:e.target.checked?{edits:[]}:undefined,proof:''})}/>Customize this layout</label>}
+ {doc.kind!=='news'&&<label>Vault<select value={doc.level} onChange={e=>set({...doc,level:+e.target.value,minBuild:doc.kind==='mission'?(+e.target.value>10?29:24):Math.max(doc.minBuild,+e.target.value>10?29:24),layout:+e.target.value<=10 && doc.layout?{edits:[]}:undefined,proof:''})}>{vaults.map((v,i)=><option key={v} value={i+1}>{v}</option>)}</select></label>}
+ {doc.kind==='practice'&&doc.level<=10&&<label className="wide"><input type="checkbox" checked={!!doc.layout} onChange={e=>set({...doc,layout:e.target.checked?{edits:[]}:undefined,proof:''})}/>Customize this layout</label>}
  {doc.kind==='practice'&&doc.layout&&<LayoutEditor level={doc.level} layout={doc.layout} proof={doc.proof||''} request={request} change={(layout,proof)=>set({...doc,layout,proof})}/>}
  </>}
  <label>Platform<select disabled={doc.kind==='mission'} value={doc.platform} onChange={e=>write('platform',e.target.value)}>{['all','ios','android','web','desktop'].map(v=><option key={v}>{v}</option>)}</select></label>
  {doc.kind==='mission'&&<><label>Achievement condition<select value={doc.goal} onChange={e=>write('goal',e.target.value)}><option value="clear">Clear the vault</option><option value="clean">Clear without a hit</option><option value="echo">Clear using Echo</option></select></label><label>Distinct UTC days<input type="number" min="1" max="31" required value={doc.days} onChange={e=>write('days',+e.target.value)}/></label><label>Event coins<input type="number" min="1" max="1000" required value={doc.coins} onChange={e=>write('coins',+e.target.value)}/></label></>}
- <label>Minimum build<input disabled={doc.kind==='mission'} type="number" value={doc.minBuild} min={doc.layout?.format===1||doc.kind==="outfit"?26:24} max="999999" required onChange={e=>write('minBuild',+e.target.value)}/></label>
+ <label>Minimum build<input disabled={doc.kind==='mission'} type="number" value={doc.minBuild} min={doc.level>10?29:doc.layout?.format===1||doc.kind==="outfit"?26:24} max="999999" required onChange={e=>write('minBuild',+e.target.value)}/></label>
  {[['start','Starts (UTC)'],['end','Ends (UTC)']].map(([k,label])=><label key={k}>{label}<input type="datetime-local" value={Number.isFinite(doc[k])?toInput(doc[k]):''} required onChange={e=>write(k,fromInput(e.target.value))}/></label>)}
  </fieldset><fieldset className="wide desk-form"><legend>Player message</legend>
  <label>Language<select value={lang} onChange={e=>language(e.target.value)}>{Object.keys(doc.copy).map(l=><option key={l}>{l}</option>)}</select></label>

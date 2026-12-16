@@ -36,7 +36,7 @@ export async function tournamentAction(body,actor,rules,audience){
       const {title,starts,ends,level,mode,coins}=body;
       check(!old || old.status==='draft',409);
       check(plain(title,2,52)&&number(starts,0,4102444800)&&number(ends,Math.max(starts+60,now()+1),starts+31*86400)&&
-        number(level,1,10)&&number(mode,0,2)&&number(coins,0,10000),422);
+        number(level,1,50)&&number(mode,0,2)&&number(coins,0,10000),422);
       await q(`INSERT INTO tournaments(id,title,starts,ends,level,mode,version,coins,status,revision) VALUES(?,?,?,?,?,?,?,?,'draft',1)
         ON DUPLICATE KEY UPDATE title=VALUES(title),starts=VALUES(starts),ends=VALUES(ends),level=VALUES(level),mode=VALUES(mode),coins=VALUES(coins),revision=revision+1`,
         [id,title.trim(),starts,ends,level,mode,rules.Version(),coins]);

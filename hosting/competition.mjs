@@ -21,7 +21,7 @@ async function shared(q,a,b,audience){
 export async function board(rules,params,id,audience=internal,recordVersion=rules.Version()) {
   const {kind,sort,friend='',crew}=params,level=Number(params.level),mode=Number(params.mode);
   const weekly=kind==='weekly',fast=sort==='time',day=today();
-  check(['campaign','weekly','daily','relay'].includes(kind)&&integer(mode,0,2)&&integer(level,0,10));
+  check(['campaign','weekly','daily','relay'].includes(kind)&&integer(mode,0,2)&&integer(level,0,50));
   check(!friend||validId(friend));
   const period=kind==='daily'?day:weekly||kind==='relay'?rules.Week(day):0;
   const terms=['p.hidden=0','s.kind=?','s.period=?','s.mode=?','s.fast=?','s.version=?'];
@@ -53,7 +53,7 @@ export function competition(rules) {
   api.post('/duel',async(req,res)=>{
     check(req.tournamentAccess,403);
     const id=req.player,{id:other,action,level,room,count,tape}=req.body||{};
-    check(validId(other)&&id!==other&&integer(level,1,10)&&['join','poll','leave','finish'].includes(action));
+    check(validId(other)&&id!==other&&integer(level,1,50)&&['join','poll','leave','finish'].includes(action));
     const [a,b]=[id,other].sort(),side=id===a?'a':'b',peer=id===a?'b':'a';
     let duration=0;
     if(action==='finish'){
@@ -139,7 +139,7 @@ export function competition(rules) {
   });
   api.post('/challenge',async(req,res)=>{
     const {id:other,level,mode}=req.body||{},id=req.player;
-    check(validId(other)&&integer(level,1,10)&&integer(mode,0,2));
+    check(validId(other)&&integer(level,1,50)&&integer(mode,0,2));
     await transaction(async q=>{
       check((await q('SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE',[id,other])).length===2,404);
       await canInteract(q,id,other);
@@ -165,7 +165,7 @@ export function competition(rules) {
   api.post('/race',async(req,res)=>{
     const {level,mode,kind,day,leg,tape,version:v=version}=req.body||{};
     const date=today(),week=rules.Week(date),relay=kind==='relay',daily=kind==='daily';
-    check(v===version&&integer(level,1,10)&&integer(mode,0,2)&&(daily||relay||kind==='campaign'));
+    check(v===version&&integer(level,1,50)&&integer(mode,0,2)&&(daily||relay||kind==='campaign'));
     if(daily)check(day===date && mode===1 && level===rules.Daily(date));
     if(relay)check(mode===1 && integer(day,Math.max(0,date-6),date) && rules.Week(day)===week &&
       integer(leg,0,2) && level===rules.Weekly(week,leg));
@@ -206,7 +206,7 @@ export function competition(rules) {
   });
   api.get('/ghost/:id',async(req,res)=>{
     const id=req.params.id,level=Number(req.query.level),mode=Number(req.query.mode);
-    check(validId(id)&&integer(level,1,10)&&integer(mode,0,2));
+    check(validId(id)&&integer(level,1,50)&&integer(mode,0,2));
     await canInteract(query,req.player,id);
     if(req.player!==id)await shared(query,req.player,id,req.audience);
     if(req.player!==id)check((await query('SELECT 1 FROM friends WHERE confirmed=1 AND '+friends,pair(req.player,id))).length,403);

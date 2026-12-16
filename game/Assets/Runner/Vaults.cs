@@ -28,6 +28,7 @@ namespace EchoHeist
         public CourseRow[] rows;
         public LayoutEdit[] edits=Array.Empty<LayoutEdit>();
         public void Apply(Vault map){
+            if(map.Rooms!=null && (format!=0 || edits?.Length!=0))throw new ArgumentException("District geometry is fixed.");
             if(edits==null || edits.Length>32)throw new ArgumentException("Up to 32 edits are supported.");
             if(format!=0){
                 if(format!=1 || edits.Length!=0)throw new ArgumentException("Unknown course format.");
@@ -61,7 +62,7 @@ namespace EchoHeist
         }
     }
 
-    public sealed class Vault
+    public sealed partial class Vault
     {
         public static readonly string[] Names={"Skyline Relay","Neon Junction","Central Station","Molten Vault","Frozen Circuit",
             "Gearworks","Shadow District","Reactor Depths","Sky Fortress","Chrono Core"};
@@ -231,6 +232,7 @@ namespace EchoHeist
         }
         public Vault(int n)
         {
+            if(n>10){BuildDistrict(n);return;}
             Start=235; Exit=1490; ExitDeck=3;
             // Floor numbers are local to a vault. Each climb connects two explicit surfaces.
             switch(n)

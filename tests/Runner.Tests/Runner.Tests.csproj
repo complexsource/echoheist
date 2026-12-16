@@ -9,4 +9,7 @@
     <Compile Include="../../game/Assets/Runner/HeistProfile.cs" Link="HeistProfile.cs" />
     <Compile Include="../../game/Assets/Runner/Vaults.cs" Link="Vaults.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../game/Assets/Runner/Districts.cs" Link="Districts.cs" />
+  </ItemGroup>
 </Project>

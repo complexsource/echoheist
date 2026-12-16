@@ -211,6 +211,33 @@ for schema in echoheist rehearsal; do
 done'''
     rows=docker('exec',db,'sh','-ec',recovery).splitlines()
     assert len(rows)==6 and rows[:3]==rows[3:] and rows[0].split()[0]=='20' and rows[2]=='10',rows
+    if '--districts' in sys.argv:
+        # The 10-vault database restore assertions above stay intact. Continue
+        # with vaults 11-50 on that same account, under a separate test peer.
+        proof=(root/'game/Assets/Runner/Resources/HeistRoutes.txt').read_text().splitlines()
+        scores=json.loads((root/'tests/Runner.Tests/district-scores.json').read_text())
+        assert len(scores)==40 and len(proof)==50
+        peer={**auth,'X-Forwarded-For':'192.0.2.29'}
+        prefs=json.loads(req('GET','/api/privacy',headers=peer)[1])
+        assert req('PUT','/api/privacy',{**prefs,'rankings':True},peer)[0] in (200,204)
+        for n,points in enumerate(scores,11):
+            doc={'kind':'campaign','level':n,'mode':1,'tape':proof[n-1]}
+            status,data,_=req('POST','/api/race',doc,peer)
+            assert status==200 and json.loads(data)['points']==points,(n,status,data[:80])
+            if n%10==0:
+                status,data,_=req('GET',f'/api/board?kind=campaign&mode=1&level={n}',headers=peer)
+                assert status==200 and any(t['points']==points for t in json.loads(data)),(n,status,data[:100])
+        assert req('POST','/api/race',{**doc,'level':51},peer)[0]==400
+        profile=json.loads((tapes/'campaign-perfect.json').read_text())
+        assert profile['Caches']==profile['Contracts']==2**50-1
+        status,_,tag=req('PUT','/api/save',profile,{**peer,'If-Match':'"0"'})
+        assert status==204,status
+        assert req('PUT','/api/save',profile,{**peer,'If-Match':'"0"'})[0]==409
+        status,body,headers=req('GET','/api/save',headers=peer)
+        assert status==200 and tag['ETag']==headers['ETag'] and json.loads(body)==profile
+        prefs=json.loads(req('GET','/api/privacy',headers=peer)[1])
+        assert req('PUT','/api/privacy',{**prefs,'rankings':False},peer)[0] in (200,204)
+        print('PASS all 50 campaign scores, four new finale boards, 50-bit cloud save and stale overwrite protection')
     from safeguards import exercise
     exercise(req,h,account,auth,docker,app,key)
     docker('cp',str(root/'hosting/tests/access.mjs'),app+':/app/test-access.mjs')
