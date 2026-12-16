@@ -186,9 +186,9 @@ with sync_playwright() as p:
             myself=page.request.get(url+'api/me',headers=crew_auth).json()
             choices=page.request.get(url+'api/privacy',headers=crew_auth).json()
             assert page.request.put(url+'api/privacy',headers=crew_auth,data={**choices,'rankings':True}).ok
-            result=page.request.get(url+'api/board?level=1&mode=1&kind=campaign&friend='+myself['id'],headers={**crew_auth,"X-Echo-Rules":"8"}).json()
+            result=page.request.get(url+'api/board?level=1&mode=1&kind=campaign&friend='+myself['id'],headers={**crew_auth,"X-Echo-Rules":"9"}).json()
             assert len(result)==1 and result[0]['points']>0,result
-            assert page.request.get(url+'api/save',headers={**crew_auth,"X-Echo-Rules":"8"}).json()['Unlocked']>=2
+            assert page.request.get(url+'api/save',headers={**crew_auth,"X-Echo-Rules":"9"}).json()['Unlocked']>=2
             tap(224,848,15,900);tap(232,389,15,700)
             # The second vault is now selected. Cycle to the first and race our verified run.
             for _ in range(9):tap(559,258,15,440)
@@ -823,6 +823,28 @@ with sync_playwright() as p:
         expect(f"s.y>{float_y+70}")
         capture("bay-dive")
         page.keyboard.up("s")
+        # Deliberately swim into the closed gate instead of stopping on the ring.
+        page.keyboard.down("d")
+        expect("s.x>=962",20000)
+        page.keyboard.up("d")
+        page.wait_for_timeout(400)
+        if state()['y']>552:
+            page.keyboard.down("w")
+            expect("s.y<=548")
+            page.keyboard.up("w")
+        elif state()['y']<388:
+            page.keyboard.down("s")
+            expect("s.y>=391")
+            page.keyboard.up("s")
+        page.wait_for_timeout(420)
+        capture("sonar-ready")
+        assert abs(state()['y']-469)<=112,state()
+        tap(1443,568,wait=250,anchor="right-bottom")
+        expect("s.flags&1")
+        page.keyboard.down("d")
+        expect("s.x>1015")
+        page.keyboard.up("d")
+        capture("sonar-open")
         tap(1597,54,3)
         tap(1140,740,0)
         enter(1120)
@@ -840,7 +862,40 @@ with sync_playwright() as p:
             assert (s["score"],s["level"],s["lives"])==(scores[n-11],n,-1),s
             if n<20:tap(787,620,2,wait=180)
         assert not errors,errors
-        print("PASS Tideglass kick, diagonal rise, buoyancy, dive and all 10 guide scores")
+        print("PASS Tideglass kick, diagonal rise, buoyancy, dive, gate-side touch Echo and all 10 guide scores")
+
+    def sonar_routes():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        def hold(key,until):
+            page.keyboard.down(key)
+            try:expect(until,18000)
+            finally:page.keyboard.up(key)
+            page.wait_for_timeout(460)
+        for n in [12,13]:
+            tap(222,732,1,530)
+            tap(1150,90,1,450)
+            tap(518,170,1,590)
+            tap(420,425 if n==12 else 297,1,500)
+            tap(1390,684,2,650)
+            expect(f"s.level==={n} && s.lives===-1")
+            # Take the manual route over the reef going left and under it going right.
+            if n==12:hold("w","s.y<=500")
+            hold("a" if n==12 else "d","s.x<=644" if n==12 else "s.x>=914")
+            capture(f"at-wall-{n}")
+            hold("s" if n==12 else "w","s.y>=625" if n==12 else "s.y<=438")
+            capture(f"ring-ready-{n}")
+            assert abs(state()["y"]-(669 if n==12 else 385))<=112,state()
+            # Test the ring shortcut itself. Tideglass() exercises the HUD button.
+            page.touchscreen.tap(*((408,211) if n==12 else (392,181)))
+            expect("s.flags&1")
+            hold("a" if n==12 else "d","s.x<607" if n==12 else "s.x>1020")
+            capture(f"past-wall-{n}")
+            assert state()["count"]>=2,state()
+            tap(1597,54,3)
+            tap(1140,740,0)
+        assert not errors,errors
+        print("PASS manual Pearl Arcade and Blue Grotto reef approaches, vertical corrections, touch locks and passage")
 
     def district_input():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
@@ -878,15 +933,19 @@ with sync_playwright() as p:
         ready()
         tap(1100,77,14);capture("career")
         tap(1443,85,0);tap(217,737,1)
+        first=40 if "--final-district" in sys.argv else 0
+        if first:
+            tap(1150,90,1,450)
+            tap(1415,170,1,570)
         tap(1181,688,2,200)
         tap(602,853,wait=120);tap(602,853,wait=150)
         capture("watch")
-        expected=[4524,4351,5750,5147,5521,5841,7055,6477,7133,8205]
+        expected=[4524,4376,5750,5122,5521,5916,7055,6977,7033,8255]
         import json
         extra=json.loads((Path(__file__).parent/"Runner.Tests"/"district-scores.json").read_text())
         expected.extend(extra)
         assert len(expected)==50
-        for i,score in enumerate(expected):
+        for i,score in enumerate(expected[first:],first):
             if i+1 in (16,20,24,30,33,40,44,50):
                 expect(f"s.page===2 && s.level==={i+1} && s.count>=1")
                 page.wait_for_timeout(440)
@@ -898,7 +957,8 @@ with sync_playwright() as p:
             s=state()
             assert (s["score"],s["level"],s["lives"])==(score,i+1,-1),s
             capture("guide-%02d"%(i+1))
-            tap(787,620,2 if i<49 else 14,wait=200)
+            tap(787,620,wait=200)
+            expect(f"s.page===2 && s.level==={i+2}" if i<49 else "s.page===14",20000)
         capture("guide-end")
         tap(1460,100,0);tap(207,737,1)
         tap(1175,670,2);tap(620,862);tap(620,862);tap(620,862)
@@ -906,7 +966,7 @@ with sync_playwright() as p:
         tap(1597,56,3);tap(1125,738,0)
         tap(354,625,2);expect("s.level===1 && s.count===0") # guides leave campaign untouched
         assert not errors,errors
-        print("PASS 50 Unity route guides with exact scores, changing playback speed and taking control without campaign rewards")
+        print(f"PASS {50-first} Unity route guides with exact scores, changing playback speed and taking control without campaign rewards")
 
     def join_crew():
         # Existing-account regression fixture. Public guest play never provisions a server account.
@@ -1183,7 +1243,7 @@ with sync_playwright() as p:
         assert guest['created']
         page.reload(wait_until='domcontentloaded');home()
         def saved(session):
-            response=page.request.get(url+'api/save',headers={"X-Echo-Rules":"8",'Authorization':'Bearer '+session['token']})
+            response=page.request.get(url+'api/save',headers={"X-Echo-Rules":"9",'Authorization':'Bearer '+session['token']})
             return response.json() if response.ok else {}
         # A fresh guest can still have its first (empty) save upload in flight.
         # Wait for the actual credited revision, rather than the first PUT.
@@ -1275,7 +1335,7 @@ with sync_playwright() as p:
         assert page.request.get(url+'api/me',headers=first).status==401
         auth={'Authorization':'Bearer '+linked.json()['token']}
         assert account(auth)['emailLinked']
-        saved=page.request.get(url+'api/save',headers={**auth,"X-Echo-Rules":"8"})
+        saved=page.request.get(url+'api/save',headers={**auth,"X-Echo-Rules":"9"})
         assert saved.ok
         profile=saved.json()
         assert profile['Credits']>0
@@ -1292,7 +1352,7 @@ with sync_playwright() as p:
         assert load.value.ok and load.value.json()==profile
         restored={'Authorization':'Bearer '+recovered.json()['token']}
         assert account(restored)['name']=='Mail Runner' and account(restored)['emailLinked']
-        assert page.request.get(url+'api/save',headers={**restored,"X-Echo-Rules":"8"}).json()==profile
+        assert page.request.get(url+'api/save',headers={**restored,"X-Echo-Rules":"9"}).json()==profile
         def session_saved(token):
             page.wait_for_function("t=>Object.keys(localStorage).some(k=>k.startsWith('echo.crew.') && k.endsWith('.session') && localStorage[k]===t)",arg=token)
         session_saved(recovered.json()['token'])
@@ -1307,7 +1367,7 @@ with sync_playwright() as p:
         ready()
         auth=join_crew()
         def remote():
-            r=page.request.get(url+"api/save",headers={**auth,"X-Echo-Rules":"8"})
+            r=page.request.get(url+"api/save",headers={**auth,"X-Echo-Rules":"9"})
             assert r.status==200
             return r.json()
         def wait_for_credit(amount):
@@ -1358,7 +1418,7 @@ with sync_playwright() as p:
         page.context.set_offline(False)
         save=remote();save["Credits"]+=55
         rev=page.request.get(url+"api/me",headers=auth).json()["revision"]
-        assert page.request.put(url+"api/save",headers={"X-Echo-Rules":"8",**auth,"If-Match":str(rev)},data=save).status==204
+        assert page.request.put(url+"api/save",headers={"X-Echo-Rules":"9",**auth,"If-Match":str(rev)},data=save).status==204
         tap(224,848,15,1700);tap(200,789,15,450);capture("crew-conflict")
         assert remote()["Credits"]==first+65
         with page.expect_response(lambda r:r.url.endswith("/api/save") and r.request.method=="GET",timeout=18000):
@@ -1367,7 +1427,7 @@ with sync_playwright() as p:
             # The game must reload the comparison, never apply a different copy.
             save["Credits"]+=11
             rev=page.request.get(url+"api/me",headers=auth).json()["revision"]
-            assert page.request.put(url+"api/save",headers={"X-Echo-Rules":"8",**auth,"If-Match":str(rev)},data=save).status==204
+            assert page.request.put(url+"api/save",headers={"X-Echo-Rules":"9",**auth,"If-Match":str(rev)},data=save).status==204
             tap(1250,688,15,1300)
         capture("crew-newer-revision")
         assert remote()["Credits"]==first+76
@@ -1390,7 +1450,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(2300)  # let the previous player's pin save before simulating another device
             data=json.loads((Path(os.environ.get("ECHO_TEST_TAPES","Builds"))/(name+".json")).read_text())
             version=page.request.get(url+"api/me",headers=auth).json()["revision"]
-            response=page.request.put(url+"api/save",headers={"X-Echo-Rules":"8",**auth,"If-Match":str(version)},data=data)
+            response=page.request.put(url+"api/save",headers={"X-Echo-Rules":"9",**auth,"If-Match":str(version)},data=data)
             assert response.status==204,response.status
             tap(224,848,15,1700)
             tap(1455,95,0,600)
@@ -1851,6 +1911,8 @@ with sync_playwright() as p:
             cache_route();sys.exit(0)
         if "--tideglass" in sys.argv:
             tideglass();sys.exit(0)
+        if "--sonar" in sys.argv:
+            sonar_routes();sys.exit(0)
         if "--district-input" in sys.argv:
             district_input();sys.exit(0)
         if "--districts" in sys.argv:

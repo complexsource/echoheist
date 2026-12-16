@@ -50,7 +50,7 @@ static class TideglassTests
         g.X=g.Room.At(g.Room.Mid);g.Y=g.Room.Y-g.Room.Depth(1);
         Check(g.BellInReach,"mirrored bell");
         for(int n=0;n<45;n++)Tick(g,ref pad,-1);
-        Check(g.U==g.Room.Mid+153 && !g.BellInReach && g.RunBlend<.05f,"locked wall stops stroke");
+        Check(g.U==g.Room.Mid+153 && g.BellInReach && g.RunBlend<.05f,"aligned barrier must remain operable");
         for(int n=0;n<25;n++)Tick(g,ref pad,1);
         Check(g.BellInReach,"swim back into sonar radius");
         Tick(g,ref pad,cmd:4);

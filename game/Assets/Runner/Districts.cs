@@ -21,8 +21,8 @@ namespace EchoHeist
         // Each letter selects a crossing. Upper case starts in the east.
         public static readonly Route[] Routes={
             new Route("First Dive","aC",26,"Swim to the pearls. Cast Echo at the bell to open the lock.","Ring the bell without dashing"),
-            new Route("Pearl Arcade","Ba",24,"Dive between the pillars. The anemone flashes before it pulses.","Recover the pearl cache"),
-            new Route("Blue Grotto","cAb",33,"Swim upstream, then dive beneath the ridge.","Escape without a hit"),
+            new Route("Pearl Arcade","Ba",24,"Swim left over the reef, then dive. Tap Echo at the violet ring.","Recover the pearl cache"),
+            new Route("Blue Grotto","cAb",33,"Dive under the reef. Rise to the high ring and tap Echo.","Escape without a hit"),
             new Route("Bell Tower","DbC",35,"Two bells hold the lock. Use Echo at both rings.","Finish with the cache"),
             new Route("Sunken Tram","eCaD",42,"Follow the descending track. Dash across the stinging tendrils.","Beat the tide with three stars"),
             new Route("Whale Passage","FaDb",40,"An Echo lures the manta. Swim wide while it follows your trail.","Leave with no damage"),
@@ -62,7 +62,7 @@ namespace EchoHeist
             new Route("Twin Eclipse","gAeFc",43,"Restore the first span, then rewind again above the moon rune.","Recover the cache and beat par"),
             new Route("Broken Minute","HcGdF",41,"Move past the collapsing clock face before the shadow catches up.","Finish without damage"),
             new Route("Nightfall Spire","iFgDhE",51,"Reverse gravity, avoid the phantom and rewind the upper route.","Reach the spire with three stars"),
-            new Route("The Last Sunrise","JhEiGfD",54,"Break the five seals and bring the stolen sun back to the skyline.","Restore the sun with three stars")
+            new Route("The Last Sunrise","JhEiGfD",54,"Break the seven seals and bring the stolen sun back to the skyline.","Restore the sun with three stars")
         };
         static Vault(){
             Names=Expand(Names,r=>r.Name);
@@ -198,7 +198,11 @@ namespace EchoHeist
         public int Shelter=>District || Map.Custom || Ascending || Bots.Length==0?-1:ScanDeck>=0?ScanDeck:Map.Bots[0].Deck;
         public float CoverX=>Shelter<0?0:Deck[Shelter].L+(Deck[Shelter].R-Deck[Shelter].L)*(Level%2==0?.33f:.66f);
         public bool InCover=>Shelter>=0 && Ground==Shelter && Abs(X-CoverX)<69;
-        public bool CanRide=>!District && !Map.Custom && Ascending && Ground==Map.Entry && Abs(X-Exit)<92;
+        // Keep the long express lines. Short cables hid the ascent ladders and
+        // cost more time to mount than the distance saved.
+        public bool HasCable=>!District && !Map.Custom && Ascending &&
+            (RuleSet<9 || Level>=3 && Abs(Map.Spine[0]-Exit)>=720);
+        public bool CanRide=>HasCable && Ground==Map.Entry && Abs(X-Exit)<92;
         bool Skyline(float dy,bool dash,bool echo,bool jump){
             Hidden=InCover && dy>.42f && !jump && !dash && Dash<=0 && (Hidden || echo && Echo>3.5f);
             if(Hidden)Vx=0;
@@ -207,11 +211,22 @@ namespace EchoHeist
                 Vx=Vy=Dash=0;Ground=-1;Climbing=-1;Burst(Effect.Dash);
             }
             if(ZipTicks==0)return false;
+            if(RuleSet>=9 && jump){
+                ZipTicks=0;Hang=0;coyote=0;Jump();return true;
+            }
+            if(RuleSet>=9){
+                Pivot=Landing=Slide=LadderBlend=AirBlend=AlignX=0;
+                Stride=(Stride+Step*8)%(float)(2*PI);
+            }
             float f=1-(--ZipTicks/48f);
             X=Exit+(Map.Spine[0]-Exit)*f;
             Y=Deck[Map.Entry].Y-(float)Sin(PI*f)*36;
             Hang=Min(1,Min(f,1-f)*10);TurnFace=Approach(TurnFace,Facing,Step*16);
-            if(ZipTicks==0){Ground=Map.Entry;Y=Deck[Ground].Y;Burst(Effect.Land);}
+            if(ZipTicks==0){
+                Ground=Map.Entry;Y=Deck[Ground].Y;
+                if(RuleSet>=9){Landing=.12f;Impact=.44f;grabLock=0;}
+                Burst(Effect.Land);
+            }
             return true;
         }
         public bool District=>Map.Rooms!=null;
@@ -223,8 +238,15 @@ namespace EchoHeist
         public float U=>Room.At(X);
         public bool Bell(int k)=>k==1 || k==0 && Room.Twin;
         public int NextBell=>Room.Twin && (RungBells&1)==0?0:(RungBells&2)==0?1:-1;
-        public bool BellInReach=>InBay && Transfer==0 && NextBell>=0 && Abs(U-Room.Node(NextBell))<=108 &&
-            Abs(Y-(Room.Y-Room.Depth(NextBell)))<107;
+        bool SonarRange(int k,float u,float y){
+            float gap=u-Room.Node(k);
+            return RuleSet<9?Abs(gap)<=108 && Abs(y-(Room.Y-Room.Depth(k)))<107:
+                gap>=-116 && gap<=153 && Abs(y-(Room.Y-Room.Depth(k)))<=112;
+        }
+        public bool BellInReach=>InBay && Transfer==0 && NextBell>=0 && SonarRange(NextBell,U,Y);
+        public bool AtLock=>InBay && NextBell>=0 && U>=Room.Node(NextBell)-125 && Transfer==0;
+        public bool NeedsInlet=>District && RuleSet>=9 && !Gems[Section*3].Taken &&
+            (Room.World==2 && Room.Hoist || Room.World==3 || Room.World==4 && Room.Flip);
         public int Missing {
             get{for(int j=Section*3;j<Section*3+3;j++)if(!Gems[j].Taken)return j;return -1;}
         }
@@ -239,14 +261,18 @@ namespace EchoHeist
             var c=Room;
             if(Transfer>0)return Vault.DistrictNames[c.World];
             int miss=Missing;
+            if(NeedsInlet && U>c.At(Gems[Section*3].X)+67)
+                return c.Dir>0?"Collect the crystal to your left first.":"Collect the crystal to your right first.";
             if(CompletedRoom && c.World==1 && Y<c.Y-142)return "Swim down to the glowing gate.";
             if(CompletedRoom)return c.Dir>0?"Enter the gate on the right.":"Enter the gate on the left.";
             if(U>1480 && miss>=0)return c.Dir>0?"Return left for the marked crystal.":"Return right for the marked crystal.";
             switch(c.World){
                 case 1:
-                    if(BellInReach)return EchoCooldown>0?"Hold here while Echo recharges.":"Tap Echo now to open the violet lock.";
+                    if(BellInReach)return EchoCooldown>0?"Hold here. Echo is recharging.":"Tap the violet Echo button to open the lock.";
+                    if(AtLock)return Y>c.Y-c.Depth(NextBell)?"Swim up to the violet ring.":"Dive down to the violet ring.";
                     if(c.BehindReef(Y) && Abs(U-514)<118)return c.LowReef?"Swim up over the coral.":"Dive below the hanging coral.";
-                    if(NextBell>=0 && U>c.Node(NextBell)+108)return c.Dir>0?"Swim left to the violet bell.":"Swim right to the violet bell.";
+                    if(NextBell<0 && miss>=0 && U>c.At(Gems[miss].X)+86)
+                        return c.Dir>0?"Follow the gold marker back to the left.":"Follow the gold marker back to the right.";
                     if(Level==11 && Section==0 && U<352)return "Steer in any direction. Hold Jump to rise.";
                     if(c.Pulse && Abs(U-c.HazardX)<186 && (PulseLive || PulseWarning))
                         return "Avoid the sting or dash through it.";
@@ -263,10 +289,13 @@ namespace EchoHeist
                 case 3:
                     if(Grabbed)return c.VineU(LocalTime)>1170?"Jump now. Hold toward the gate!":"Stay on the vine until it swings toward the gate.";
                     if(U<c.Mid-160)return "Run over the pink flower. Hold Jump to glide.";
+                    if(c.Vine && !Released && VineTime<=0 && Ground!=c.Floor+1)return "Land on the violet island to grow your vine.";
                     if(c.Vine && !Released)return VineTime>0?"Hold Up at the island edge to grab the swinging vine.":"Tap Echo on the island to grow a vine.";
                     return "Jump and glide toward the next bloom.";
                 default:
                     if(Over)return "Run under the sun to the gate.";
+                    if(c.Flip && Inverted==0 && !Gems[Section*3+1].Taken && U>c.Mid+28)
+                        return "Touch the moon crystal before reversing gravity.";
                     if(c.LowerBridge && U<658+c.Offset && Echo<=0)return "Echo rewinds the shattered span for 3.6 seconds.";
                     if(Inverted!=0)return U>1230?"Press Down at the sun rune to land.":c.UpperBridge&&Echo<=0?"Tap Echo to restore the ceiling.":"Follow the ceiling to the golden sun rune.";
                     return c.Flip?"Press Up at the moon rune to reverse gravity.":"Cross the time bridge before Echo fades.";
@@ -278,6 +307,7 @@ namespace EchoHeist
             checkpoint=c.Floor;safeX=c.At(92);Powered=Grabbed=Awake=false;
             LocalTime=Roll=Swim=Hang=Glide=HoistY=VineTime=GateTime=StunTime=0;
             if(c.World==1)Swim=1;
+            if(RuleSet>=9)Over=Released=false;
             EchoCooldown=DashCooldown=0;Inverted=Transfer=0;Facing=c.Dir;Turned=false;
             EnemyX=c.At(1340);EnemyY=c.Y-245;
             RestoreChambers();
@@ -348,7 +378,7 @@ namespace EchoHeist
                 return;
             }
             LocalTime+=Step;
-            float u=U,wasX=X,wasY=Y;int d=c.Dir;
+            float u=U,wasX=X,wasY=Y,belt=0,oldSpeed=Vx;int d=c.Dir;
             if(!Awake){Awake=true;EnemyX=c.At(1340);EnemyY=c.Y-245;}
             Invincible=Dec(Invincible);Echo=Dec(Echo);EchoCooldown=Dec(EchoCooldown);
             Dash=Dec(Dash);DashCooldown=Dec(DashCooldown);Landing=Dec(Landing);Pop=Dec(Pop);
@@ -360,7 +390,7 @@ namespace EchoHeist
             if(cast){
                 Echo=3.6f;EchoCooldown=Map.EchoDelay;Replays++;
                 Read=Max(0,Written-History.Length);ReplayEnd=Written;Double=Capture();Burst(Effect.Echo);
-                if(c.World==3 && c.Vine && Ground==c.Floor+1)VineTime=6;
+                if(c.World==3 && c.Vine && Ground==c.Floor+1 && (RuleSet<9 || !Released))VineTime=6;
             }
             if(Echo>0){
                 if(Read<ReplayEnd)Double=History[Read++%History.Length];
@@ -370,10 +400,10 @@ namespace EchoHeist
             if(dash && DashCooldown<=0 && !Grabbed){
                 Dashes++;Dash=.18f;DashCooldown=DashWait;Vy=0;Burst(Effect.Dash);
             }
-            if(!Secret && c.Floor==Map.CacheDeck && u<72 && Y>=c.Y-66){
+            if(!Secret && c.Floor==Map.CacheDeck && (RuleSet>=9?u<86 && Abs(Y-c.Y)<=79:u<72 && Y>=c.Y-66)){
                 Secret=true;Score+=500;CachePop=.7f;Burst(Effect.Cache);
             }
-            if(!Bounty && Section==Map.Rooms.Length-1 && u<88 && Y<c.Y-92 && Y>c.Y-218){
+            if(!Bounty && Section==Map.Rooms.Length-1 && (RuleSet>=9?u<86 && Y<c.Y-58 && Y>c.Y-224:u<88 && Y<c.Y-92 && Y>c.Y-218)){
                 Bounty=true;Score+=750;Burst(Effect.Bounty);
             }
             float speed=Mode==0?.76f:Mode==2?1.12f:1;
@@ -384,11 +414,17 @@ namespace EchoHeist
                 Vy=Approach(Vy,dy*376/mag+current,Step*2200);
                 u+=Vx*d*Step;Y=Max(c.Y-482,Min(c.Y,Y+Vy*Step));Ground=-1;
                 for(int k=0;k<2;k++)if(Bell(k) && (RungBells&(1<<k))==0){
-                    if(cast && Abs(u-c.Node(k))<=108 && Abs(Y-(c.Y-c.Depth(k)))<107){
+                    if(cast && (RuleSet<9?SonarRange(k,u,Y):
+                        k==NextBell && (SonarRange(k,U,wasY) || SonarRange(k,Min(u,c.Node(k)+153),Y)))){
+                        // The pearl inside this ring is collected by the same sonar pulse.
+                        if(RuleSet>=9)Acquire(Section*3+k);
                         RungBells|=1<<k;Burst(Effect.Open);
                         if(c.Beast && Abs(EnemyX-X)<405)StunTime=2.4f;
                     }
-                    if((RungBells&(1<<k))==0)u=Min(u,c.Node(k)+153);
+                    if((RungBells&(1<<k))==0 && u>c.Node(k)+153){
+                        u=c.Node(k)+153;
+                        if(RuleSet>=9){Vx=0;Dash=0;}
+                    }
                 }
                 if(Abs(u-514)<57 && c.BehindReef(Y)){
                     u=U<=514?457:571; Vx=0;
@@ -398,7 +434,7 @@ namespace EchoHeist
                 float dir=dx*d;
                 coyote=Ground>=0?.12f:Dec(coyote);jumpBuffer=jump?.14f:Dec(jumpBuffer);
                 if(c.World==2){
-                    if(c.Hoist && !Powered && Ground==c.Floor+1 && Echo>0 && EchoDeck==c.Floor && Abs(c.At(EchoX)-c.Pad)<65){
+                    if(c.Hoist && !Powered && !NeedsInlet && Ground==c.Floor+1 && Echo>0 && EchoDeck==c.Floor && Abs(c.At(EchoX)-c.Pad)<65){
                         Powered=true;Burst(Effect.Lift);
                     }
                     if(c.Hoist && Powered && HoistY<c.Rise){
@@ -407,15 +443,19 @@ namespace EchoHeist
                     }
                     if(!Cooled && Ground==c.Floor+2 && Abs(u-c.Wheel)<90 && dy>.3f){Cooled=true;Burst(Effect.Open);}
                 }
-                if(c.World==3 && c.Vine && !Grabbed && VineTime>0 && dy<-.3f && Abs(u-c.VineU(LocalTime))<155 && Abs(Y-c.VineY(LocalTime))<167){
+                if(c.World==3 && c.Vine && !Grabbed && (RuleSet<9 || !Released) && VineTime>0 && dy<-.3f && Abs(u-c.VineU(LocalTime))<155 && Abs(Y-c.VineY(LocalTime))<167){
                     Grabbed=true;Ground=-1;Dash=Vx=Vy=0;Burst(Effect.Rung);
                 }
                 if(Grabbed){
                     u=c.VineU(LocalTime);Y=c.VineY(LocalTime);VineTime=Max(.6f,VineTime);
-                    if(jump){Grabbed=false;Released=true;Vy=-507;Vx=d*305;Jumps++;jumpBuffer=0;Burst(Effect.Jump);}
+                    if(jump || RuleSet>=9 && jumpBuffer>0){
+                        Grabbed=false;Released=true;Vy=-507;Vx=d*305;Jumps++;jumpBuffer=0;
+                        if(RuleSet>=9){coyote=0;VineTime=0;Jumping=true;}
+                        Burst(Effect.Jump);
+                    }
                 }
                 if(c.World==4 && c.Flip && GateTime<=0 && Ground>=0){
-                    if(Inverted==0 && Abs(u-c.Mid)<94 && dy<-.32f){
+                    if(Inverted==0 && !NeedsInlet && (RuleSet<9 || Gems[Section*3+1].Taken) && Abs(u-c.Mid)<94 && dy<-.32f){
                         Inverted=1;Ground=-1;Vy=-340;Vx=0;GateTime=.4f;Turned=true;Burst(Effect.Lift);
                     }else if(Inverted!=0 && u>=1235 && dy>.32f){
                         Inverted=0;Over=true;Ground=-1;Vy=340;Vx=0;GateTime=.4f;Burst(Effect.Lift);
@@ -423,7 +463,7 @@ namespace EchoHeist
                 }
                 if(!Grabbed){
                     int sign=Inverted!=0?-1:1;
-                    bool spring=c.World==3 && Ground==c.Floor && Abs(u-c.Spring)<46;
+                    bool spring=c.World==3 && !NeedsInlet && Ground==c.Floor && Abs(u-c.Spring)<46;
                     if(spring || jumpBuffer>0 && coyote>0 && Dash<=0 && GateTime<=0){
                         Ground=-1;Vy=sign*(spring?-975:-705);Jumps++;jumpBuffer=coyote=0;Jumping=true;
                         Burst(Effect.Jump);
@@ -433,6 +473,7 @@ namespace EchoHeist
                         var s=Deck[Ground].Surface;
                         wind=s==Surface.Left?-118:s==Surface.Right?118:0;
                         if(c.World==2 && c.Form==6 && !Cooled)wind=-d*104;
+                        belt=wind;
                     }
                     bool glide=c.World==3 && Ground<0 && held && Vy>=-100;
                     if(c.World==3 && Ground<0 && (c.Form==6 || c.Form==9))wind=-d*45;
@@ -450,10 +491,12 @@ namespace EchoHeist
                             u=U>=1244?1244:926;Vx=0;
                         }
                     }
+                    if(NeedsInlet && c.World==3 && u>c.Spring+38){u=c.Spring+38;Vx=0;Dash=0;}
                     if(c.World==3 && (!Gems[Section*3+1].Taken || c.Vine && !Released) && u>c.Mid+108)u=c.Mid+108;
                     u=Max(35,Min(1637,u));X=c.At(u);
                     if(Ground>=0 && Deck[Ground].Surface==Surface.Phase){
-                        if(Panels[Ground]==0)Panels[Ground]=2.1f;
+                        // A crumbling island should allow at least one complete vine swing.
+                        if(Panels[Ground]==0)Panels[Ground]=RuleSet>=9 && c.World==3 && c.Vine?3.4f:2.1f;
                         else if(Panels[Ground]>0 && (Panels[Ground]-=Step)<=0){Panels[Ground]=-2;Ground=-1;}
                     }
                     for(int i=c.Floor;i<c.Floor+4;i++)if(Panels[i]<0)Panels[i]=Min(0,Panels[i]+Step);
@@ -480,8 +523,10 @@ namespace EchoHeist
             Hang=Approach(Hang,Grabbed?1:0,Step*10);
             if(Y>c.Y+115 || Y<c.Y-616){DeathCause=1;Falls++;Hurt(true);return;}
             if(Ground>=0 && Dash<=0){
-                TravelSpeed=(X-wasX)/Step;Span=HeistRules.StepLength(TravelSpeed);
-                Stride=(Stride+Abs(X-wasX)*(float)PI/Span)%(float)(PI*2);
+                TravelSpeed=(X-wasX)/Step;
+                if(Abs(TravelSpeed)>1)TravelSpeed-=belt;
+                Span=HeistRules.StepLength(TravelSpeed);
+                Stride=(Stride+Abs(TravelSpeed)*Step*(float)PI/Span)%(float)(PI*2);
                 if(Abs(TravelSpeed)>100 && FootTimer<=0){FootTimer=Span/Abs(TravelSpeed);Burst(Effect.Step);}
             }else TravelSpeed=0;
             TurnFace=Approach(TurnFace,Facing,18*Step);
@@ -495,18 +540,28 @@ namespace EchoHeist
                 RunBlend+=(effort-RunBlend)*.19f;
                 Lean+=(Max(-1,Min(1,vy/376))-Lean)*.17f;
                 Stride=(Stride+Step*(2.55f+6.45f*RunBlend))%(float)(2*PI);
-            }else RunBlend=Approach(RunBlend,Min(1,Abs(TravelSpeed)/420),9*Step);
+            }else{
+                RunBlend=Approach(RunBlend,Min(1,Abs(TravelSpeed)/420),9*Step);
+                Lean=Approach(Lean,Ground>=0 && Dash<=0?Max(-1,Min(1,(Vx-oldSpeed)*Facing/65)):0,Step*11);
+                Brake=Approach(Brake,Ground>=0 && Vx*dx< -50?1:0,Step*12);
+            }
             BoostBlend=Approach(BoostBlend,Dash>0?1:0,18*Step);
             FootLoad=Approach(FootLoad,Landing>0?Impact:0,16*Step);
-            if(DistrictDanger(c,u,speed))return;
+            if(RuleSet<9 && DistrictDanger(c,u,speed))return;
             for(int j=0;j<3;j++){
-                int k=Section*3+j;if(Gems[k].Taken || Abs(X-Gems[k].X)>60)continue;
+                int k=Section*3+j;if(Gems[k].Taken)continue;
+                if(RuleSet>=9){
+                    if(TouchGem(k,wasX,wasY))Acquire(k);
+                    continue;
+                }
+                if(Abs(X-Gems[k].X)>60)continue;
                 if(c.World==1 && Abs(Y-GemY(k)-54)>88)continue;
                 if(c.World==3 && j==1 && Ground!=c.Floor+1)continue;
                 if(c.World==4 && j!=1 && Inverted!=0)continue;
                 if(c.World==2 && j==1 && Ground!=c.Floor+2)continue;
                 Acquire(k);
             }
+            if(RuleSet>=9 && DistrictDanger(c,u,speed))return;
             if(u>=1510 && CompletedRoom && (c.World!=1 || Y>=c.Y-142) && (c.World==1 || Ground>=0))Relay();
         }
 

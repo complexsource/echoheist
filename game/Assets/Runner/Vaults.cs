@@ -168,7 +168,7 @@ namespace EchoHeist
                     if(n==5 || n==9 && row==3)surface=Surface.Ice;
                     if(n==6 || n==10 && row==5)surface=x<next?Surface.Right:Surface.Left;
                     if((n==8 || n==10) && row==2)surface=Surface.Phase;
-                    if(n==3  || n==7 && row==3 || n==9 && row==5)surface=Surface.Rail;
+                    if(n==7 && row==3 || n==9 && row==5)surface=Surface.Rail;
                 }
                 F(l,r,y,surface);
                 L(x,idx,from);
@@ -180,7 +180,7 @@ namespace EchoHeist
                         int bx=x>836?324:1348;
                         int by=y-114;
                         Stash=Deck.Count;
-                        F(x>836?50:1250,x>836?422:1622,by,Surface.Rail);
+                        F(x>836?50:1250,x>836?422:1622,by);
                         L(bx,Stash,idx);
                         if(n>=3)B(Stash,bx,Kind.Guard);
                         alt=(x+next)/2;

@@ -114,10 +114,41 @@ namespace EchoHeist
             float a=Atan2(d.y,d.x)*Rad2Deg;
             for(int i=-1;i<=1;i+=2)Bar(q.x+41*d.x-i*6*d.y,q.y+41*d.y+i*6*d.x,17,5,a-i*43,color);
         }
+        Vector2 BellTarget(){
+            var room=game.Room;int k=game.NextBell;
+            return Project(room.At(room.Node(k)),room.Y-room.Depth(k)-52);
+        }
+        void SonarMarker(){
+            var c=game.Room;int k=game.NextBell;
+            var p=BellTarget();
+            float top=154-extraY,bottom=Height+extraY-156;
+            if(p.x<78-extraX || p.x>Width-78+extraX || p.y<top || p.y>bottom){
+                Direction(c.At(c.Node(k)),c.Y-c.Depth(k)-52,Lilac,2);return;
+            }
+            bool near=game.BellInReach,ready=near && game.EchoCooldown<=0;
+            float wave=profile.Reduced || profile.Saver?0:Sin(game.Clock*5);
+            float r=near?37+3*wave:29;
+            // Put the ability glyph above the pearl while it is still visible.
+            // Once collected, the glyph occupies the empty socket until unlocked.
+            float y=p.y;
+            if(!game.Gems[game.Section*3+k].Taken)y+=p.y>top+105?-95:95;
+            Color edge=ready?White:Lilac;
+            Dot(p.x,y,r+4,edge);Dot(p.x,y,r,ready?RGB(0x743bea):Ink);
+            Mark(2,p.x,y,r*.78f,edge);
+            if(game.AtLock && !near){
+                float x=Clamp(Project(game.X,game.Y-64).x,100-extraX,Width-100+extraX);
+                int d=game.Y>c.Y-c.Depth(k)?-1:1;
+                float a=Clamp(Project(game.X,game.Y-64).y+d*(117+5*wave),top,bottom);
+                for(int s=-1;s<=1;s+=2)Bar(x+s*12,a,32,9,-s*d*35,Lilac);
+            }
+        }
         void Navigator(){
             if(game.District){
                 if(game.Transfer!=0)return;
                 int i=game.Missing;
+                if(game.InBay && game.NextBell>=0 && (game.AtLock || i<0 || i%3>=game.NextBell)){
+                    SonarMarker();return;
+                }
                 if(i>=0)Direction(game.Gems[i].X,game.GemY(i),Gold,13);
                 else Direction(game.Room.At(1570),game.Room.ExitHeight-65,Mint,11);
                 return;
@@ -434,11 +465,12 @@ namespace EchoHeist
             Mark(14,1597+extraX,54-extraY,28,White);
             if(Hit(1535+extraX,-extraY,137,108)){Suspend();return;}
             if(guide){GuideControls();return;}
-            string note=toast>0?caption:Coach();
+            // Do not let a points toast mask the only instruction at a closed gate.
+            string note=game.AtLock || game.Grabbed?game.Prompt():toast>0?caption:Coach();
             if(note!=null){
                 float width=note.Length>24?808:466;
                 Box(836-width/2,853+extraY,width,65,shade,21);
-                Mid(836-width/2,851+extraY,width,65,note,note.Length>52?26:30,game.OnLink?Lilac:White);
+                Mid(836-width/2,851+extraY,width,65,note,note.Length>52?26:30,game.OnLink || game.AtLock?Lilac:White);
             }
             Controls(false);
         }

@@ -78,7 +78,7 @@ let address=10;
 function call(path,status=200,body=null,extra={},method=body?'POST':'GET'){
  return new Promise((resolve,reject)=>{
   const content=body==null?null:typeof body==='string'?body:JSON.stringify(body);
-  const req=http.request({hostname:'127.0.0.1',port:3002,path,method,headers:{'X-Echo-Rules':'8',
+  const req=http.request({hostname:'127.0.0.1',port:3002,path,method,headers:{'X-Echo-Rules':'9',
    Host:host,Origin:origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'86.0.0.'+address,'Content-Type':'application/json',
    ...(content===null?{}:{'Content-Length':Buffer.byteLength(content)}),...extra}},res=>{
    let raw='';res.on('data',chunk=>raw+=chunk);res.on('end',()=>{

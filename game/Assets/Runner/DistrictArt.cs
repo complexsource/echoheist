@@ -228,7 +228,23 @@ namespace EchoHeist
             if(!c.Beast || !g.Awake || c.World==4 && g.Written<88)return;
             float x=g.EnemyX,y=g.EnemyY-(c.World==2?37:54),t=g.LocalTime;
             bool down=g.StunTime>0;
-            float flap=down?-23:Sin(t*8)*30;
+            float beat=Quiet?0:Sin(t*8);
+            float flap=down?-23:beat*30;
+            if(!down){
+                if(c.World==2){
+                    // Spin the exposed wheels with the actual direction of travel.
+                    float roll=Quiet?0:x*.079f;
+                    for(int side=-1;side<=1;side+=2){
+                        float hub=x+side*25;
+                        Light(hub,y+26,14,14,0xff9e44,.82f,-240,true);
+                        Light(hub+Cos(roll)*9,y+26+Sin(roll)*9,5,5,0xffefbd,.96f,-244);
+                    }
+                }else if(c.World==3)y+=beat*4;
+                if(!Quiet && c.World!=4 && g.Echo>0){
+                    float seek=Repeat(t*1.7f,1);
+                    Light(Lerp(x,g.EchoX,seek),Lerp(y,g.EchoY-53,seek),13,10,Violet,Sin(seek*PI)*.8f,-103);
+                }
+            }
             if(c.World==3)for(int i=-1;i<=1;i+=2)
                 Part(Prop.Feather,x+i*28,y,-154,i,1,i*flap);
             Part(c.World==2?Prop.Beetle:c.World==3?Prop.Owl:Prop.Wisp,x,y,-204,1,1,down?155:Sin(t*3)*6);
@@ -251,7 +267,7 @@ namespace EchoHeist
                 }
                 Light(x,y-55,114,118,g.Hidden?Cyan:0x3485ed,g.Hidden?.86f:.36f,-17);
                 if(g.Hidden)for(int j=0;j<7;j++)Light(x,y-Repeat(j*22+time*61,149),106,7,Cyan,.66f,-340);
-            }else if(!g.Map.Custom && g.Ascending && Visible(-155)){
+            }else if(g.HasCable && Visible(-155)){
                 float a=g.Exit,b=g.Map.Spine[0],h=g.Deck[g.Map.Entry].Y-141;
                 float px=a,py=h;
                 for(int j=1;j<=8;j++){
@@ -264,7 +280,14 @@ namespace EchoHeist
                     float f=Repeat(time*.57f+j/3f,1);
                     Light(Lerp(a,b,f),h-36*Sin(f*PI),23,13,Cyan,.82f,-30);
                 }
-                Part(Prop.Halo,g.ZipTicks>0?g.X:a,g.ZipTicks>0?g.Y-137:h,3,.51f,.51f);
+                for(int k=0;k<2;k++){
+                    float x=k==0?a:b;
+                    Part(Prop.Metal,x,h+16,44,17,38,0,20);
+                    Light(x,h,23,23,k==0?Violet:Cyan,.8f,-61);
+                }
+                float grip=g.ZipTicks>0?g.X:a,ry=g.ZipTicks>0?g.Y-141:h;
+                Rope(Prop.Metal,grip,ry,grip,ry+31,7,-65);
+                Part(Prop.Halo,grip,ry+30,-67,.46f,.46f);
             }
         }
         void Bubble(float x,float y,float r,float a,float z){
@@ -327,7 +350,7 @@ namespace EchoHeist
                 if(c.World==1){if(c.Beast)Manta(g,c,live);}
                 else if(live)Beast(g);
                 if(c.Id==g.Map.Rooms.Length-1 && !g.Bounty && (g.Secret || !overview)){
-                    float bx=c.At(58),by=y-169+5*Sin(time*4);
+                    float bx=c.At(48),by=y-169+(Quiet?0:5*Sin(time*4));
                     for(int j=-1;j<=1;j++)Solid(crystal,bx+j*22,by+Abs(j)*18,-74,time*93+j*25);
                     Light(bx,by,88,83,0xffaa34,.48f);
                 }
@@ -413,11 +436,15 @@ namespace EchoHeist
                         float px=c.At(1110),py=y-c.Rise-349;
                         Part(Prop.Flower,px,py,-19,.87f,.87f,time*-9);
                         if(live && g.VineTime>0){
-                            float x=c.At(c.VineU(t)),ty=c.VineY(t)-119;
+                            float x=c.At(c.VineU(t)),ty=c.VineY(t)-111;
                             Rope(Prop.Beam,px,py,x,ty,12,5);
                             for(int i=1;i<5;i++)Part(Prop.Root,Lerp(px,x,i*.2f),Lerp(py,ty,i*.2f),-33,i%2==0?.45f:-.45f,.54f);
                             Part(Prop.Halo,x,ty,-36,.55f,.55f);
-                            Light(x,ty,57,58,Cyan,.85f,-52);
+                            bool catchable=Abs(g.U-c.VineU(t))<155 && Abs(g.Y-c.VineY(t))<167;
+                            Light(x,ty,57,58,catchable?Cyan:Violet,.85f,-52);
+                            if(g.Grabbed && c.VineU(t)>1170){
+                                for(int k=0;k<3;k++)Light(x+d*(51+k*20),ty+28-k*12,13,9,0xffdb72,.93f,-108);
+                            }
                         }else Light(px,py,74,74,Violet,.72f);
                         Light(c.At(c.Mid),y-c.Rise,76,18,Violet,.92f,-55);
                     }

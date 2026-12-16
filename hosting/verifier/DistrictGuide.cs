@@ -45,7 +45,7 @@ internal static class DistrictGuide
                 if(g.Grabbed){
                     dx=1;
                     if(c.VineU(g.LocalTime)>1210-(delay%5)*26){cmd=1;hold=true;}
-                }else if(g.VineTime<=0)cmd=4;
+                }else if(g.VineTime<=0){if(g.Ground==c.Floor+1)cmd=4;}
                 else dy=-1;
             }else{
                 if(!c.Vine && g.Ground==c.Floor+1 && u>c.Mid+43)cmd=1;

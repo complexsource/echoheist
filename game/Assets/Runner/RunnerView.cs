@@ -55,14 +55,15 @@ namespace EchoHeist
         float turn;
         static readonly string[] Causes={"RESET","LOST IN THE PIT","CAUGHT BY PATROL","ELECTRIC ARC","CAUGHT IN PRESS","LASER GRID","TIME UP"};
         string BestTape=>"echo.fast."+HeistRules.Version+"."+game.Mode+"."+game.Level;
+        string DistrictTape=>"echo.fast.8."+game.Mode+"."+game.Level;
         string PriorTape=>"echo.fast.7."+game.Mode+"."+game.Level;
         string OldBestTape=>"echo.fast.6."+game.Mode+"."+game.Level;
         bool Campaign=>!practice && !game.Daily && !game.Weekly;
         void ResetRival(){
             raceFrame=0;art.Rival=null;
             int rules=HeistRules.Version;
-            if(guestTape==null && !PlayerPrefs.HasKey(BestTape))rules=PlayerPrefs.HasKey(PriorTape)?7:6;
-            raceSize=!game.Continued && !guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(rules==6?OldBestTape:rules==7?PriorTape:BestTape,""),race):0;
+            if(guestTape==null && !PlayerPrefs.HasKey(BestTape))rules=PlayerPrefs.HasKey(DistrictTape)?8:PlayerPrefs.HasKey(PriorTape)?7:6;
+            raceSize=!game.Continued && !guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(rules==6?OldBestTape:rules==7?PriorTape:rules==8?DistrictTape:BestTape,""),race):0;
             guestTape=null;
             if(raceSize>0){
                 art.Rival=new RunnerGame(game.Level,game.Mode){RuleSet=rules};
@@ -184,6 +185,13 @@ namespace EchoHeist
             if(still && (snap || game.Respawn>.25f)){trackX=game.X;trackY=game.Y-82;vCamX=vCamY=0;}
             // Do not ride a one-storey hop up and down.
             float dead=game.InBay?.077f:climbing?.035f:game.Ground<0 && game.Vy<300?.29f:.12f;
+            // Ease the view toward the lock as the diver approaches, including mirrored rooms.
+            if(game.InBay && game.Transfer==0 && game.NextBell>=0 && !guide && !profile.Reduced){
+                var c=game.Room;
+                float seek=SmoothStep(0,1,1-Abs(game.U-c.Node(game.NextBell))/390);
+                y+=Clamp((c.Y-c.Depth(game.NextBell)-game.Y)*.35f,-h*.14f,h*.14f)*seek;
+            }
+            if(game.Grabbed && !profile.Reduced)x+=game.Room.Dir*w*.085f;
             float tx=Clamp(trackX,x-w*.113f,x+w*.113f);
             float ty=Clamp(trackY,y-h*dead,y+h*dead);
             if(!still){
@@ -303,7 +311,7 @@ namespace EchoHeist
                 try {
                     game.RuleSet=6; // absent in builds before 15
                     JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(Run),game);
-                    if(game.RuleSet!=6 && game.RuleSet!=7 && game.RuleSet!=HeistRules.Version)throw new ArgumentException();
+                    if(game.RuleSet<6 || game.RuleSet>HeistRules.Version)throw new ArgumentException();
                     game.Upgrade();
                     if(game.Level!=level || game.District && (game.Section<0 || game.Section>=game.Map.Rooms.Length) || game.Weekly || game.Won || game.Failed && !game.CanContinue || game.Daily || game.checkpoint<0 || game.checkpoint>=game.Deck.Length ||
                       game.Written<0 || game.Read<0 || game.Read>game.ReplayEnd || game.ReplayEnd>game.Written ||
@@ -432,6 +440,13 @@ namespace EchoHeist
                 bool drillButton=echoDrill && (new Rect(528,212,296,64).Contains(p) || new Rect(848,212,292,64).Contains(p));
                 if(page!=Page.Play || guide || drillButton || p.y<108-extraY && p.x>1535+extraX){tap=p;click=true;return;}
                 int hit=ControlHit(p,1);
+                // A ring and the Echo control issue the very same recorded command.
+                if(hit<=0 && game.BellInReach && (p-Pad).sqrMagnitude>StickRadius*StickRadius){
+                    var socket=BellTarget();
+                    bool pearl=!game.Gems[game.Section*3+game.NextBell].Taken;
+                    var icon=socket+Vector2.up*(socket.y>259-extraY?-95:95);
+                    if((socket-p).sqrMagnitude<80*80 || pearl && (icon-p).sqrMagnitude<55*55)hit=3;
+                }
                 if(hit>0){
                     int index=hit-1;pressed[index]=Time.unscaledTime;pending|=1<<index;
                     if(index==0)jumpId=id;
@@ -456,6 +471,9 @@ namespace EchoHeist
             rawStick=Vector2.ClampMagnitude(input,1);
             stick.Move(input.x,input.y,game.Climbing>=0);
             axis=game.InBay?rawStick.normalized*HeistRules.SwimControl.Pressure(rawStick.magnitude):new Vector2(stick.X,stick.Y);
+            // Keep horizontal travel when reaching diagonally for a vine or valve.
+            if(game.District && !game.InBay && Abs(rawStick.y)>.36f && Abs(rawStick.x)>.24f)
+                axis=new Vector2(stick.X!=0?stick.X:rawStick.x,rawStick.y);
         }
         void Update()
         {
@@ -530,7 +548,7 @@ namespace EchoHeist
                         AdvancePlayer(sample);
                         continue;
                     }
-                    int actions=queued.Consume(pending,game.DashCooldown,game.EchoCooldown);
+                    int actions=queued.Consume(pending,game.DashCooldown,game.EchoCooldown,game.BellInReach);
                     // Jump wins over a simultaneous ladder swipe, including when leaving a rung.
                     float steer=x;
                     if(game.Climbing>=0 && (actions&1)!=0 && Abs(steer)<.17f && Abs(rawStick.x)>.32f)steer=rawStick.x;

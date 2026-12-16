@@ -52,7 +52,7 @@ namespace EchoHeist
         public int Departed, SideTicks, NeutralTicks;
         // Presentation remembers the approach direction even while diagonal stick input changes.
         public int LadderLook;
-        public float LastClimb;
+        public float LastClimb,Slide;
         public int checkpoint;
         public float safeX;
         public readonly Vault Map;
@@ -157,7 +157,7 @@ namespace EchoHeist
             public float Stride,Speed,Span,Vertical,Climb,Compression,Brace;
             public float Gait,Air,Offset,Turn,Run,Brake,Boost,Lean,Load,Beat;
             public bool Dashing;
-            public float Roll,Swim,Hang,Glide;
+            public float Roll,Swim,Hang,Glide,Slide;
         }
         public Trace[] History=new Trace[216];
         public int Written, Read, ReplayEnd;
@@ -202,7 +202,28 @@ namespace EchoHeist
             float phase=TrapTime(t);
             return phase<.85f?2:phase>=(Mode==0?3.75f:2.85f)?1:0;
         }
-        public float GemY(int i) => Deck[Gems[i].Floor].Y-54;
+        // Aim the last sky crystal into the landing arc. It remains within reach on foot.
+        public float GemY(int i) => Deck[Gems[i].Floor].Y-
+            (RuleSet>=9 && District && Room.World==3 && i%3==2?124:54);
+
+        // Feet are the simulation origin. Sweep the suit through the collectible's
+        // expanded bounds, in relative coordinates so the moving lift is covered too.
+        static bool Slab(float at,float delta,float half,ref float start,ref float end){
+            if(Math.Abs(delta)<.0001f)return Math.Abs(at)<=half;
+            float a=(-half-at)/delta,b=(half-at)/delta;
+            start=Math.Max(start,Math.Min(a,b));end=Math.Min(end,Math.Max(a,b));
+            return start<=end;
+        }
+        public static bool Contact(float fromX,float fromY,float toX,float toY,float halfX,float halfY){
+            float lo=0,hi=1;
+            return Slab(fromX,toX-fromX,halfX,ref lo,ref hi) &&
+                Slab(fromY,toY-fromY,halfY,ref lo,ref hi);
+        }
+        bool TouchGem(int i,float fromX,float fromY,float liftChange=0){
+            float x=Gems[i].X,y=GemY(i),offset=InBay?69:Inverted!=0?-64:64;
+            return Contact(fromX-x,fromY-offset-y+liftChange,X-x,Y-offset-y,
+                InBay?92:66,InBay?97:89);
+        }
         public float ExitY => Deck[ExitDeck].Y;
         public bool All => Count==Gems.Length;
         public int Stars => !Won?0:Continued?1:1+(Hits==0?1:0)+(Clock<=Vault.Par[Level-1]?1:0);
@@ -288,7 +309,7 @@ namespace EchoHeist
             if(Climbing<0 && Dash<=0 && grabLock<=0 && !jump && Math.Abs(dy)>.36f && Math.Abs(dy)>.65f*Math.Abs(dx))
             {
                 int pick=-1;
-                float nearest=Ground>=0?63:53;
+                float nearest=Ground>=0?63:RuleSet>=9 && Vy>0?61:53;
                 for(int i=0;i<Ladders.Length;i++)
                 {
                     Ladder a=Ladders[i];
@@ -403,6 +424,10 @@ namespace EchoHeist
             TurnFace=Approach(TurnFace,LadderLook==0?Facing:LadderLook,Step*21);
             bool airborne=Climbing<0 && Ground<0 && Dash<=0;
             AirBlend=Approach(AirBlend,airborne?1:0,Step*(airborne?16:19));
+            bool skid=RuleSet>=9 && Ground>=0 && (
+                Deck[Ground].Surface==Surface.Rail && (Dash>0 || Math.Abs(Vx)>265) ||
+                Deck[Ground].Surface==Surface.Ice && Math.Abs(dx)<.12f && Math.Abs(Vx)>96);
+            Slide=Approach(Slide,skid?1:0,Step*(skid?11:15));
             float speed=Math.Abs(TravelSpeed);
             Gait=Approach(Gait,speed>10 && !airborne?1:0,Step*(speed>10?20:10));
             RunBlend=Approach(RunBlend,Math.Min(1,speed/425),Step*7);
@@ -412,6 +437,9 @@ namespace EchoHeist
             Lean=Approach(Lean,Ground>=0 && Dash<=0?acceleration:0,Step*11);
             FootLoad=Approach(FootLoad,Landing>0?Math.Min(1,Landing*9)*Math.Max(.26f,Impact):0,Step*21);
             if(Y>Map.Bottom) { DeathCause=1;Falls++;Hurt(true); return; }
+            // Resolve a touch on the same tick as damage before checkpoint recovery.
+            if(RuleSet>=9)for(int i=0;i<Gems.Length;i++)
+                if(!Gems[i].Taken && TouchGem(i,lastX,lastY,Gems[i].Floor==Lift?Deck[Lift].Y-oldLift:0))Acquire(i);
             foreach(Trap t in Map.Traps)
                 if(Danger(t)==2 && Math.Abs(X-t.X)<(t.Type==Hazard.Press?56:37) &&
                     Math.Abs(Y-Deck[t.Deck].Y)<(t.Type==Hazard.Press?85:42) && Invincible<=0 && Dash<=0)
@@ -426,7 +454,8 @@ namespace EchoHeist
             }
             foreach(Bot bot in Bots) { if(Ascending!=(bot.Deck>=Map.BaseDecks))continue;Patrol(bot); if(Respawn>0 || Failed) return; }
             Observe();
-            if(!Secret && Ground==Map.CacheDeck && Math.Abs(X-Map.CacheX)<38){
+            if(!Secret && (RuleSet<9?Ground==Map.CacheDeck && Math.Abs(X-Map.CacheX)<38:
+                Math.Abs(X-Map.CacheX)<=56 && Math.Abs(Y-Deck[Map.CacheDeck].Y)<=64)){
                 Secret=true; CachePop=.7f;Score+=500;Burst(Effect.Cache);
             }
             if(Level==1 && !LessonSolved && Ground==LessonFloor && Math.Abs(X-LessonB)<54 &&
@@ -445,14 +474,8 @@ namespace EchoHeist
                     Echo>0 && EchoDeck==plate.Floor && Math.Abs(EchoX-plate.X)<51))
                 { Switches|=1<<i; Score+=150; Emit?.Invoke(Effect.Open,plate.X,Deck[plate.Floor].Y); }
             }
-            for(int i=0;i<Gems.Length;i++)
-            {
-                if(Gems[i].Taken || Math.Abs(X-Gems[i].X)>50 || Math.Abs(Y-55-GemY(i))>67) continue;
-                Gems[i].Taken=true; Count++; Chain=Math.Min(5,Chain+1); ChainTime=2.25f;
-                PeakChain=Math.Max(PeakChain,Chain); int value=100+25*(Chain-1);CrystalPoints+=value;Score+=value; Pop=.32f;
-                Emit?.Invoke(Effect.Pickup,Gems[i].X,GemY(i));
-
-            }
+            if(RuleSet<9)for(int i=0;i<Gems.Length;i++)
+                if(!Gems[i].Taken && Math.Abs(X-Gems[i].X)<=50 && Math.Abs(Y-55-GemY(i))<=67)Acquire(i);
             if(!wasOpen && Open) Emit?.Invoke(Effect.Open,Exit,ExitY-64);
             if(!Ascending && Open && Ground==ExitDeck && Math.Abs(X-Exit)<61){
                 Ascend(ExitDeck,Exit,false);
@@ -467,13 +490,14 @@ namespace EchoHeist
                 if(Ground==Map.Relay && !Charged && Math.Abs(X-Map.RelayX)<55){
                     Charged=true;Score+=200;Burst(Effect.Sync);
                 }
-                if(Ground==Map.Stash && !Bounty && Math.Abs(X-Map.StashX)<52){
-                    Bounty=true;Score+=750;Burst(Effect.Bounty);
-                }
                 if(!Express && Map.Bypass>=0 && Echo>0 && EchoDeck==Map.Entry &&
                    Math.Abs(EchoX-Ladders[Map.Bypass].X)<68){
                     Express=true;Score+=250;Burst(Effect.Express);
                 }
+            }
+            if(Ascending && !Bounty && (RuleSet<9?Ground==Map.Stash && Math.Abs(X-Map.StashX)<52:
+                Math.Abs(X-Map.StashX)<=80 && Math.Abs(Y-Deck[Map.Stash].Y)<=75)){
+                Bounty=true;Score+=750;Burst(Effect.Bounty);
             }
             if(SummitReady && Ground==Map.Roof && Math.Abs(X-Map.Beacon)<61)
             {
@@ -497,7 +521,7 @@ namespace EchoHeist
             }
             return 1-nearest/range;
         }
-        public Trace Capture()=>new Trace{X=X,Y=Y,Roll=Roll,Swim=Swim,Hang=Hang,Glide=Glide,Brace=BraceForLanding(),Facing=Facing,Floor=Ground,Stride=Stride,Speed=TravelSpeed,
+        public Trace Capture()=>new Trace{X=X,Y=Y,Roll=Roll,Swim=Swim,Hang=Hang,Glide=Glide,Slide=Slide,Brace=BraceForLanding(),Facing=Facing,Floor=Ground,Stride=Stride,Speed=TravelSpeed,
             Gait=Gait,Air=AirBlend,Offset=AlignX,Turn=TurnFace,Run=RunBlend,Brake=Brake,Boost=BoostBlend,Lean=Lean,Load=FootLoad,Beat=Clock,
             Span=Span,Vertical=Ground<0 && Climbing<0?Vy==0?1:Vy:0,Climb=LadderBlend,Compression=Landing/.16f,Dashing=Dash>0};
         bool AutoLeap()
@@ -600,7 +624,16 @@ namespace EchoHeist
             bool lure=fooled && Math.Abs(EchoX-b.X)<52 && Math.Abs(EchoY-b.Y)<69;
             float across=Math.Abs(b.X-X),above=Math.Abs(b.Y-Y);
             // Round the top corners of the harm volume. A boot just skimming a visor is safe.
-            if(!lure && (across>49 || above>73 || Dash<=0 && across+above>116))return;
+            if(!lure){
+                if(across>49 || above>73)return;
+                if(Dash<=0){
+                    if(RuleSet<9 || Y>=b.Y){if(across+above>116)return;}
+                    else{
+                        float edge=Math.Max(0,across-24)/25,top=Math.Max(0,above-52)/21;
+                        if(edge*edge+top*top>1)return;
+                    }
+                }
+            }
             if(lure || Dash>0)
             {
                 b.Stun=b.Kind==Kind.Warden?1.1f:2.5f;
@@ -654,7 +687,7 @@ namespace EchoHeist
         }
         void ReturnToCheckpoint()
         {
-            Hidden=false;ZipTicks=0;Hang=0;
+            Hidden=false;ZipTicks=0;Hang=Slide=0;
             if(District)RestartRoom();
             Invincible=Mode==0?2.4f:2; Respawn=.44f; X=safeX; Ground=checkpoint; Y=Deck[Ground].Y; Vx=Vy=TravelSpeed=Stride=LadderBlend=0;
             Gait=AirBlend=RunBlend=Brake=AlignX=BoostBlend=Lean=FootLoad=0;LadderLook=0;TurnFace=Facing;

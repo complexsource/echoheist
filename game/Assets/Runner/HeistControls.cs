@@ -140,8 +140,12 @@ namespace EchoHeist
                 float ready=profile.Reduced || preview?0:Clamp01(1-(Time.unscaledTime-readyAt[i])*3.6f);
                 float flash=Max(pulse,ready*.85f);
                 if(i==0 && jumpId!=-1 && !preview)flash=Max(.42f,flash);
+                bool sonar=i==2 && !preview && game.AtLock;
+                if(sonar)GUI.color=Dim(normal,alpha*Max(.83f,Clearance(p,r,feet,zoom)));
                 if(i==2 && !preview && (game.CanCastLink || FirstSplit && game.LessonReady ||
-                    game.BellInReach && game.EchoCooldown<=0))
+                    game.BellInReach && game.EchoCooldown<=0 ||
+                    game.District && game.Room.World==3 && game.Room.Vine && !game.Released &&
+                    game.Ground==game.Room.Floor+1 && game.VineTime<=0 && game.EchoCooldown<=0))
                     flash=Max(flash,profile.Reduced || profile.Saver?.56f:.68f+.22f*Sin(Time.unscaledTime*6));
                 if(flash>0){
                     ControlDot(p.x,p.y,r+17*(1-flash),Dim(accent,flash*.66f));
