@@ -4,7 +4,7 @@
 
 [Play Echo Heist in landscape](https://echoheist.cxsource.tech/) on a phone or desktop. Open the link in Safari on iPhone and choose **Share → Add to Home Screen** for a shortcut. The first load requires internet access. On the public HTTPS site the browser stores a complete offline copy after the game opens. Keep the tab open until that download finishes. Offline launch depends on browser support and available storage. The operating system can evict the cache. A native install is separate.
 
-**Echo Heist 1.0.0** follows the internal 1.6.0 playtest. The hosted campaign has ten vaults, ten alternate escapes, optional training and a 50-objective mastery track. Daily and weekly challenges work locally. An unregistered run stays on this device. Registered guests can save private progress and upgrade to Google on the same player ID. Availability depends on the deployment. Google backup, friend sharing, rankings and events have separate controls. See the [Build 26 guide](docs/BUILD-26.md) for rollout checks and test limitations. Scores from earlier rules stay separate from the current rankings.
+**Echo Heist 1.0.0** follows the internal 1.6.0 playtest. [Build 29](docs/BUILD-29.md) has 50 vaults across five districts, ten rooftop alternate escapes, optional practice and a 250-objective mastery track. Daily and weekly challenges work locally. An unregistered run stays on this device. Registered guests can save private progress and upgrade to Google on the same player ID. Availability depends on the deployment. Google backup, friend sharing, rankings and events have separate controls. See the [Build 26 guide](docs/BUILD-26.md) for rollout checks and test limitations. Scores from earlier rules stay separate from the current rankings.
 
 The [1.2 playtest](https://complexsource.github.io/echoheist/echo-heist/1.2/) is a separate save location.
 
@@ -12,7 +12,7 @@ For changed bookmarks, website saves or deployment details, see [Echo Heist addr
 
 ## Your first heist
 
-Collect all the crystals and activate any amber floor switches. The exit lights up when the vault is ready. The three stars reward escape, a clean run and beating the target time. The ten vaults introduce ladders, rail crossings, a lift, ice, conveyors, timed hazards, collapsing decks and a Warden who gets faster as you collect crystals.
+Collect all the crystals and activate any amber floor switches. The exit lights up when the vault is ready. The three stars reward escape, a clean run and beating the target time. The first ten vaults introduce ladders, rail crossings, a lift, ice, conveyors, timed hazards, collapsing decks and a Warden who gets faster as you collect crystals.
 
 Teal ladders in vaults 2, 3 and 5–10 give you a way around patrols. Robots use the gold ladders. Push sideways near the top or bottom to step onto a platform. Jump to leave a ladder early. The mint guide underneath a falling courier marks the next solid deck.
 
@@ -29,23 +29,23 @@ In Neon Junction, step on the left violet pad, dash right past the patrol, stop 
 
 The stick keeps the current axis through a slight diagonal. Look for cyan lights on the ladder rails before moving vertically. Dash and Echo remember a press during the final 125 milliseconds of recharge. Jump takes priority if you swipe toward a ladder and tap Jump together.
 
-Open **Vaults** and drag the numbered path up or down to see all ten stops. You can also use the mouse wheel or arrow keys. Gold stars show your best campaign rating for each vault. Tap a stop to see its contract, target time and best score on the selected difficulty. **Play** starts that vault. **Map** opens the entire route. Zoom in and drag to inspect a section, then use **Full Route** to reset the view.
+Open **Vaults** and choose a district or drag the numbered path up or down to explore all 50 stops. You can also use the mouse wheel or arrow keys. Gold stars show your best campaign rating for each vault. Tap a stop to see its contract, target time and best score on the selected difficulty. **Play** starts that vault. **Map** opens the entire route. Zoom in and drag to inspect a section, then use **Full Route** to reset the view.
 
-Choose **Vaults → Practice** to try any of the ten vaults with unlimited lives. Difficulty still changes patrol speed and jump assistance. Practice keeps campaign saves, badges, stars, personal records and leaderboard scores untouched.
+Choose **Vaults → Practice** to try any of the 50 vaults with unlimited lives. Difficulty still changes patrol speed and jump assistance. Practice keeps campaign saves, badges, stars, personal records and leaderboard scores untouched.
 
-Tap an available vault's preview or choose **Guide** to watch a full-screen three-star route. The back arrow returns to the selected vault. Tap the speed to cycle through half, normal, double and quadruple speed. Choose **Take Control** to play from the current position on Normal with unlimited lives. A guide uses the actual simulation with recorded inputs. It never grants rewards. The five remaining caches require detours from these routes.
+Tap an available vault's preview or choose **Guide** to watch a full-screen three-star route. The back arrow returns to the selected vault. Tap the speed to cycle through half, normal, double and quadruple speed. Choose **Take Control** to play from the current position on Normal with unlimited lives. A guide uses the actual simulation with recorded inputs. It never grants rewards. Several Neon Heights caches require detours. In later districts, check behind the starting gate of each crossing.
 
 A gold Sentinel scans a single platform in Frozen Circuit, Reactor Depths and Chrono Core. Dash across its beam or send your Echo through it for 350 points. Staying inside for 0.48 seconds loses the stealth bonus and costs no life. The Warden gains speed at seven and fourteen crystals.
 
 Ordinary drops onto a deck are safe. Missing the floor, contact with an active trap or touching an unstunned patrol costs a life and up to 100 points. Nonfatal hits return you to the last safe spot with two seconds of protection. Chain pickups within 2.25 seconds for increasing rewards. Each patrol pays one stun bonus per run.
 
-Easy has five lives, slower opponents and assisted gap jumps. Normal has three lives. Expert gives you one life. Settings include optional jump assistance, mirrored actions, larger buttons, a fixed joystick, a 30 fps battery mode, effects, haptics where supported and suit colors unlocked with stars. Daily runs use Normal rules with a time limit and no assisted jumps.
+Easy has five lives, slower opponents and assisted rooftop jumps. You control leaps over foundry gaps. Normal has three lives. Expert gives you one life. Settings include optional jump assistance, mirrored actions, larger buttons, a fixed joystick, a 30 fps battery mode, effects, haptics where supported and suit colors unlocked with stars. Daily runs use Normal rules with a time limit and no assisted jumps.
 
 The campaign, personal top five per difficulty, achievements, daily best and settings live on the current device in the app or browser profile. Clearing site data removes web progress. A daily run leaves the campaign slot intact. The public game works without an account. No scores, saves or recordings are sent to an external service.
 
 ## Rewards and replays
 
-Tap the rank in the upper right of the home screen to open **Operation Daybreak**. Clear all ten vaults to restore the city grid and unlock the Dawn visor. **Mastery** then suggests a missing contract, cache or clean three-star time. The 50 objectives are 30 stars, 10 caches and 10 campaign contracts. Each vault lists its contract beside the map. Each pays 50 credits once. The fifth and tenth unlock the Jade and Solar projections. All 50 unlock the Nova pose and Phantom rank. Tap an earned achievement to pin it as your title. In the Locker, drag the courier to turn it and use **Save Look** to remember the equipped outfit.
+Tap the rank in the upper right of the home screen to open **Operation Daybreak**. Clear Neon Heights to unlock the Dawn visor. Finish all five districts to restore the city grid. **Mastery** then suggests a missing contract, cache or clean three-star time. The 250 objectives are 150 stars, 50 caches and 50 campaign contracts. Each vault lists its contract beside the map. Each pays 50 credits once. The fifth and tenth unlock the Jade and Solar projections. Master the first 10 vaults to unlock the Nova pose and all 50 to earn Phantom rank. Tap an earned achievement to pin it as your title. In the Locker, drag the courier to turn it and use **Save Look** to remember the equipped outfit.
 
 Each new star earns 30 credits. Finding a vault's hidden cache for the first time earns 40, and most new badges earn 15. Preview gear in the Locker. Three scarf colors unlock at 3, 10 and 20 stars. Daily Heist gives one stamp per completed UTC day, with gear on stamps 3, 5 and 7. Missed days keep your stamps. Duplicate gear converts to credits. Finish a weekly three-vault relay for 150 credits and the Comet trail before the Monday reset. Daily and weekly escapes keep your campaign save intact.
 
