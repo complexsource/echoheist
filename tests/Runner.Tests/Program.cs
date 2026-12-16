@@ -1,7 +1,9 @@
 using System;
 using EchoHeist;
+using System.Linq;
 using static System.Math;
 
+if(args.Contains("--record-districts")){DistrictTests.Generate();return;}
 RunnerGame g=null;
 int trial=0;
 bool save=false;
@@ -287,14 +289,14 @@ if(args.Length==0){
     for(int j=0;j<20;j++)Step();
     Check(g.BoostBlend==0,"Dash failed to release");
     var goals=new System.Collections.Generic.HashSet<int>();
-    for(int i=0;i<110;i++){
+    for(int i=0;i<550;i++){
         int task=HeistRules.Challenge(i);
         goals.Add(task);
         if(task==7)Check(new Vault(HeistRules.DailyVault(i)).Bots.Count>=2,"Impossible daily target");
     }
     Check(goals.Count==11,"Daily variety");
     Console.WriteLine("PASS eight maintenance ladders, dismount, special pose timing and 11 daily goals");
-    Check(profile.Unlocked==10 && profile.Clears==10 && profile.Total>=20 && profile.Suits==4 && (profile.Medals&64)!=0,"Campaign unlocks");
+    Check(profile.Unlocked==11 && profile.Clears==10 && profile.Total>=20 && profile.Suits==4 && (profile.Medals&64)!=0,"Campaign unlocks");
     for(int j=6;j<10;j++)Check(profile.Runs[j-1]>=profile.Runs[j] && profile.Runs[j]>0,"Score ranking");
     var career=new HeistProfile{Trained=true};
     string project=System.IO.Path.GetFullPath(System.IO.Path.Combine(AppContext.BaseDirectory,"../../../../../"));
@@ -316,8 +318,8 @@ if(args.Length==0){
         career.Record(g);
         Check(career.Valid,"The campaign could not be saved");
     }
-    Check(guides.Length==10 && !career.Complete,"Guide count");
-    for(int i=0;i<10;i++){
+    Check(guides.Length==Vault.Count && !career.Complete,"Guide count");
+    for(int i=0;i<guides.Length;i++){
         Check(career.Next==i+1 && career.Unlocked==i+1,"Next route");
         Replay(i+1,guides[i]);
         Check(HeistProfile.Mission(g),"Guide missed its contract");
@@ -325,15 +327,16 @@ if(args.Length==0){
         if(i==0){career.Record(g);Check(career.Credits==initial,"Duplicate mission reward");}
         Console.WriteLine($"GUIDE {i+1} / {g.Score} / {g.Count} / {g.Clock:F2}s");
     }
-    Check(career.Complete && career.Total==30 && career.Contracts==1023 && career.Pursuit==2 && career.Own(2,4) && career.Own(4,4) && !career.Own(5,3),"Campaign ending");
+    Check(career.Complete && career.Total==150 && career.Contracts==HeistProfile.Full && career.Pursuit==2 && career.Own(2,4) && career.Own(4,4) && !career.Own(5,3),"Campaign ending");
     Snapshot("campaign-clear");
     foreach(string line in System.IO.File.ReadAllLines(System.IO.Path.Combine(project,"tests/Runner.Tests/cache-routes.txt"))){
         var parts=line.Split(' ');
         Replay(int.Parse(parts[0]),parts[1]);
         Check(g.Secret,"Cache unreachable");
     }
-    Check(career.Perfect && career.Progress==50 && career.Rank=="PHANTOM" && career.Own(5,3),"Mastery route");
+    Check(career.Perfect && career.Progress==250 && career.Rank=="PHANTOM" && career.Own(5,3),"Mastery route");
     Snapshot("campaign-perfect");
+    DistrictTests.Validate(guides);
     Check(career.Equip(5,3) && career.Equip(4,4) && career.Equip(2,4),"Campaign cosmetics");
     career.SaveLook();career.Equip(5,0);career.Equip(2,0);
     Check(career.Recall() && career.Equipped(5)==3 && career.Equipped(2)==4 && career.Valid,"Favorite look");
@@ -348,7 +351,7 @@ if(args.Length==0){
         Check(g.Lives==(mode==2?1:5) && career.Times[10*mode+level-1]>0,"Alternate difficulty record");
     }
     Check(routes==20,"Missing difficulty routes");
-    for(int day=20;day<30;day++)Replay(HeistRules.DailyVault(day),guides[day%10],1,day);
+    for(int day=20;day<30;day++)Replay(HeistRules.DailyVault(day),guides[HeistRules.DailyVault(day)-1],1,day);
     for(int leg=0;leg<3;leg++){
         int n=HeistRules.WeeklyVault(HeistProfile.WeekOf(30),leg);
         Replay(n,guides[n-1],1,30,leg);
@@ -380,18 +383,30 @@ if(args.Length==0){
         System.IO.File.WriteAllText(System.IO.Path.Combine(outputDirectory,"escapes.json"),
             System.Text.Json.JsonSerializer.Serialize(escapes));
     Console.WriteLine("PASS 10 clean full runs from spawn through every new ladder and required relay to the roof");
-    // Play the least common multiple of ten vaults and eleven rotating goals.
+    // Play the least common multiple of fifty vaults and eleven rotating goals.
     // Use production inputs throughout, including the no-Dash and lure routes.
-    var paths=new System.Collections.Generic.List<string>[10];
+    var paths=new System.Collections.Generic.List<string>[Vault.Count];
     for(int i=0;i<paths.Length;i++)paths[i]=new System.Collections.Generic.List<string>{guides[i]};
     foreach(string file in new[]{"cache-routes","daily-routes","difficulty-routes"})
         foreach(string line in System.IO.File.ReadAllLines(System.IO.Path.Combine(project,"tests/Runner.Tests",file+".txt"))){
             var p=line.Split(' ');
             paths[int.Parse(p[^2])-1].Add(p[^1]);
         }
+    var partial=new HeistProfile{Week=159,Leg=2,WeeklyPoints=500,Credits=32};
+    Check(partial.Valid && partial.Leg==0 && partial.WeeklyPoints==0 && partial.Credits==32,"Previous relay partial");
+    var paidWeek=new HeistProfile{Week=159,Leg=3,WeeklyPoints=750,Credits=182};
+    Check(paidWeek.Valid && paidWeek.Leg==3 && paidWeek.WeeklyPoints==750 && paidWeek.Credits==182,"Previous relay complete");
+    for(int k=0;k<4;k++){
+        var seen=new bool[Vault.Count];
+        for(int day=0;day<Vault.Count;day++){
+            int v=k==0?HeistRules.DailyVault(day):HeistRules.WeeklyVault(day,k-1);
+            Check(!seen[v-1],"Duplicate in rotation");
+            seen[v-1]=true;
+        }
+    }
     var events=new HeistProfile{Trained=true};
     int perfectDays=0;
-    for(int day=880;day<990;day++){
+    for(int day=880;day<1430;day++){
         int vault=HeistRules.DailyVault(day),task=HeistRules.Challenge(day);
         bool achieved=false;
         foreach(string tape in paths[vault-1]){
@@ -414,10 +429,10 @@ if(args.Length==0){
             perfectDays++;
             break;
         }
-        Check(achieved,"Daily goal unreachable on day "+day+" / "+HeistRules.Tasks[task]);
+        Check(achieved,"Daily goal unreachable in vault "+vault+" on day "+day+" / "+HeistRules.Tasks[task]);
     }
-    Console.WriteLine($"PASS all 110 daily combinations within deadline with earned bonus, {perfectDays} clean three-star clears");
-    for(int week=160;week<170;week++){
+    Console.WriteLine($"PASS all 550 daily combinations within deadline with earned bonus, {perfectDays} clean three-star clears");
+    for(int week=160;week<210;week++){
         int points=0,day=week*7-2;
         for(int leg=0;leg<3;leg++){
             int vault=HeistRules.WeeklyVault(week,leg);
@@ -433,7 +448,7 @@ if(args.Length==0){
                 events.Credits==paid && events.Valid && events.Unlocked==1,"Duplicate relay or campaign credit");
         }
     }
-    Console.WriteLine("PASS all ten weekly schedules, 30 legs, repeated claims and reset points");
+    Console.WriteLine("PASS all 50 weekly schedules, 150 legs, repeated claims and reset points");
     foreach(int level in new[]{5,8,10}){
         g=new RunnerGame(level){Playing=true,Invincible=10};
         g.Ground=g.ScanDeck;g.Y=g.Deck[g.Ground].Y;g.X=g.ScanX;Step(1,0,false,true);
@@ -443,7 +458,7 @@ if(args.Length==0){
         for(int i=0;i<31;i++){g.X=g.ScanX;Step();}
         Check(g.ScanResult==-1 && g.Detected && g.Hits==0,"Scanner alarm");
     }
-    Console.WriteLine("PASS ten three-star guides, 50 objectives, bonus cache routes, scanner and favorite outfit");
+    Console.WriteLine("PASS 50 three-star guides, 250 objectives, bonus cache routes, scanner and favorite outfit");
     var daily=new HeistProfile();
     g=new RunnerGame(8,1,true){ Won=true,Day=21,Score=777 };
     daily.Record(g);g.Score=11;daily.Record(g);

@@ -38,7 +38,8 @@ def docker(*args,check=True):
     return p.stdout.strip()
 def req(method,path,body=None,headers=None,port=port):
     c=http.client.HTTPConnection('127.0.0.1',port,timeout=10)
-    h={'Host':'staging.echo.invalid','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
+    h={'X-Echo-Rules':'8','Host':'staging.echo.invalid','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
+    if h.get('X-Echo-Rules') is None:h.pop('X-Echo-Rules')
     c.request(method,path,body if isinstance(body,bytes) else json.dumps(body) if body is not None else None,h)
     r=c.getresponse()
     result=r.status,r.read(),r.headers
@@ -134,7 +135,7 @@ try:
     status,body,meta=req('GET','/release.json')
     assert status==200 and meta['Cache-Control']=='no-store'
     release=json.loads(body)
-    assert set(release)=={'version','rules','server','player'} and release['rules']==7
+    assert set(release)=={'version','rules','server','player'} and release['rules']==8
     assert release['version']=='1.0.0' and len(release['server'])==len(release['player'])==20
     print('PASS release fingerprints',release,flush=True)
     assert req('GET','/health',headers={'Host':'other.example'})[0]==403
@@ -163,7 +164,8 @@ try:
     from gameplay_measurement import exercise as measure
     measure(req,{'Cookie':h['Set-Cookie'].split(';')[0]},account,auth)
     from content_studio import exercise as publish
-    publish(req,{'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'})
+    # Run Content Studio from its own isolated dashboard client, as in operations_ui.
+    publish(req,{'X-Forwarded-For':'192.0.2.33','Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'})
     start=time.perf_counter()
     for level in range(1,11):
         tape=(tapes/f'{level}.tape').read_text()
@@ -211,6 +213,42 @@ for schema in echoheist rehearsal; do
 done'''
     rows=docker('exec',db,'sh','-ec',recovery).splitlines()
     assert len(rows)==6 and rows[:3]==rows[3:] and rows[0].split()[0]=='20' and rows[2]=='10',rows
+    if '--districts' in sys.argv:
+        # The 10-vault database restore assertions above stay intact. Continue
+        # with vaults 11-50 on that same account, under a separate test peer.
+        proof=(root/'game/Assets/Runner/Resources/HeistRoutes.txt').read_text().splitlines()
+        scores=json.loads((root/'tests/Runner.Tests/district-scores.json').read_text())
+        assert len(scores)==40 and len(proof)==50
+        peer={**auth,'X-Forwarded-For':'192.0.2.29'}
+        prefs=json.loads(req('GET','/api/privacy',headers=peer)[1])
+        assert req('PUT','/api/privacy',{**prefs,'rankings':True},peer)[0] in (200,204)
+        for n,points in enumerate(scores,11):
+            doc={'kind':'campaign','level':n,'mode':1,'tape':proof[n-1]}
+            status,data,_=req('POST','/api/race',doc,peer)
+            assert status==200 and json.loads(data)['points']==points,(n,status,data[:80])
+            if n%10==0:
+                status,data,_=req('GET',f'/api/board?kind=campaign&mode=1&level={n}',headers=peer)
+                assert status==200 and any(t['points']==points for t in json.loads(data)),(n,status,data[:100])
+        assert req('POST','/api/race',{**doc,'level':51},peer)[0]==400
+        profile=json.loads((tapes/'campaign-perfect.json').read_text())
+        assert profile['Caches']==profile['Contracts']==2**50-1
+        status,_,tag=req('PUT','/api/save',profile,{**peer,'If-Match':'"0"'})
+        assert status==204,status
+        assert req('PUT','/api/save',profile,{**peer,'If-Match':'"0"'})[0]==409
+        for version in (None,'7','9'):
+            old={**peer,'X-Echo-Rules':version,'If-Match':tag['ETag']}
+            for method,path,packet in [('GET','save',None),('PUT','save',{'Unlocked':1}),
+                ('GET','ghost/example',None),('POST','duel/play',{}),('POST','race',doc),
+                ('GET','tournaments',None),('GET','board',None),('GET','challenges',None)]:
+                code,data,_=req(method,'/api/'+path,packet,old)
+                assert code==426 and json.loads(data)=={'code':'update_required','rules':8},(path,code)
+        assert req('POST','/api/race',{**doc,'version':7},peer)[0]==400
+        print('PASS absent, older and future protocol checks and stale replay rejection')
+        status,body,headers=req('GET','/api/save',headers=peer)
+        assert status==200 and tag['ETag']==headers['ETag'] and json.loads(body)==profile
+        prefs=json.loads(req('GET','/api/privacy',headers=peer)[1])
+        assert req('PUT','/api/privacy',{**prefs,'rankings':False},peer)[0] in (200,204)
+        print('PASS all 50 campaign scores, four new finale boards, 50-bit cloud save and stale overwrite protection')
     from safeguards import exercise
     exercise(req,h,account,auth,docker,app,key)
     docker('cp',str(root/'hosting/tests/access.mjs'),app+':/app/test-access.mjs')

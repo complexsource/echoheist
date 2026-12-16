@@ -17,4 +17,7 @@
     <EmbeddedResource Include="../../game/Assets/Runner/Resources/HeistRoutes.txt" LogicalName="FieldRoutes" />
     <Compile Include="../../game/Assets/Runner/RunnerGame.cs;../../game/Assets/Runner/Vaults.cs;../../game/Assets/Runner/HeistProfile.cs;../../game/Assets/Runner/HeistRules.cs"/>
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../game/Assets/Runner/Districts.cs" Link="Districts.cs" />
+  </ItemGroup>
 </Project>

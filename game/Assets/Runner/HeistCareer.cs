@@ -5,7 +5,7 @@ namespace EchoHeist
 {
     public sealed partial class RunnerView
     {
-        readonly Texture2D[] diagrams=new Texture2D[10];
+        readonly Texture2D[] diagrams=new Texture2D[Vault.Count];
         static readonly string[] HintsAfterLoss={
             "Practice any unlocked route from the vault map.",
             "Hold Jump for distance. Dash in the air to cross a wide pit.",
@@ -56,30 +56,30 @@ namespace EchoHeist
             string ending=done?"PHANTOM RANK":clear?"THE CITY IS FREE":"OPERATION DAYBREAK";
             string story=done?"Every secret recovered. Every contract fulfilled. The city remembers its ghost.":
                 clear?"The Warden is offline. With the crystals back in the grid, the city lights up again.":
-                "The Warden drained the city grid. Steal the crystals back from all ten vaults.";
+                "The Warden drained the city grid. Steal the crystals back from all five districts.";
             if(Header(ending,story,Page.Home))return;
             Motes();
             Panel(90,235,1492,238,Dim(Slate,.92f),29);
-            Text(130,262,728,74,profile.Rank+"    /    "+profile.Progress+" OF 50",56,White);
+            Text(130,262,728,74,profile.Rank+"    /    "+profile.Progress+" OF 250",56,White);
             if(Button(884,261,260,77,"RECORDS",false,32,6)){aim=profile.Mode;Show(Page.Records);}
             if(Button(1165,261,366,77,"ACHIEVEMENTS",false,32))Show(Page.Medals);
             Box(134,373,1400,12,Line,6);
-            if(profile.Progress>0)Box(134,373,1400*profile.Progress/50f,12,Mint,6);
-            Dot(148,440,10,Gold);Text(174,413,381,50,profile.Total+" / 30 STARS",31,White);
-            Dot(610,440,10,Mint);Text(636,413,396,50,HeistProfile.Bits(profile.Caches)+" / 10 CACHES",31,White);
-            Dot(1067,440,10,Lilac);Text(1093,413,448,50,HeistProfile.Bits(profile.Contracts)+" / 10 CONTRACTS",31,White);
+            if(profile.Progress>0)Box(134,373,1400*profile.Progress/250f,12,Mint,6);
+            Dot(148,440,10,Gold);Text(174,413,381,50,profile.Total+" / 150 STARS",31,White);
+            Dot(610,440,10,Mint);Text(636,413,396,50,HeistProfile.Bits(profile.Caches)+" / 50 CACHES",31,White);
+            Dot(1067,440,10,Lilac);Text(1093,413,448,50,HeistProfile.Bits(profile.Contracts)+" / 50 CONTRACTS",31,White);
             Panel(90,499,1492,229,Dim(Ink,.92f),26);
             Scenery(PreviewVault(n).Map.Theme,new Rect(125,523,364,164));
             Text(531,528,1006,58,done?"SIGNATURE REWARD":(clear?"NEXT TARGET":"NEXT VAULT")+"    /    "+Vault.Names[n].ToUpperInvariant(),42,Gold);
-            string target=!clear?Vault.Hints[n]:done?"Nova is ready in the Locker. Try it under Victory.":(profile.Contracts&(1<<n))==0?HeistProfile.Brief[n]+"   /   +50 CR":
-                (profile.Caches&(1<<n))==0?"Find the hidden cache and escape   /   +40 CR":"Escape in "+Vault.Par[n]+"s with no damage";
+            string target=!clear?Vault.Hints[n]:done?"Nova is ready in the Locker. Try it under Victory.":(profile.Contracts&(1L<<n))==0?HeistProfile.Brief[n]+"   /   +50 CR":
+                (profile.Caches&(1L<<n))==0?"Find the hidden cache and escape   /   +40 CR":"Escape in "+Vault.Par[n]+"s with no damage";
             Text(532,590,1000,64,target,31,White,false,true);
-            Text(532,656,989,49,done?"ALL 50 OBJECTIVES COMPLETE":!clear?"CLEAR THE CAMPAIGN TO UNLOCK THE DAWN VISOR":
-                profile.Contracts==1023?"REACH 50 TO UNLOCK THE NOVA VICTORY POSE":HeistProfile.Bits(profile.Contracts)<5?"5 CONTRACTS UNLOCK THE JADE ECHO":"10 CONTRACTS UNLOCK THE SOLAR ECHO",30,Ice);
+            Text(532,656,989,49,done?"ALL 250 OBJECTIVES COMPLETE":!clear?(profile.NeonComplete?Vault.DistrictNames[n/10].ToUpperInvariant()+"    /    VAULT "+(n%10+1)+" OF 10":"CLEAR NEON HEIGHTS TO UNLOCK THE DAWN VISOR"):
+                profile.NeonPerfect?"COMPLETE ALL 250 OBJECTIVES TO EARN PHANTOM":HeistProfile.Bits(profile.Contracts)>=10?"MASTER NEON HEIGHTS TO UNLOCK NOVA":HeistProfile.Bits(profile.Contracts)<5?"5 CONTRACTS UNLOCK THE JADE ECHO":"10 CONTRACTS UNLOCK THE SOLAR ECHO",30,Ice);
             if(Button(90,778,383,99,"VAULTS"))Show(Page.Levels);
             if(Button(494,778,365,99,"LOCKER"))Show(Page.Collection);
             if(Button(881,778,701,99,done?"DAILY HEIST":HasSave?"RESUME HEIST":"PLAY",true,41,done?5:3)){
-                if(done)Show(Page.Daily);else if(HasSave)Select(Clamp(PlayerPrefs.GetInt(Slot,1),1,10),true);else Select(n+1);
+                if(done)Show(Page.Daily);else if(HasSave)Select(Clamp(PlayerPrefs.GetInt(Slot,1),1,Vault.Count),true);else Select(n+1);
             }
         }
         void GuideControls(){
@@ -96,6 +96,10 @@ namespace EchoHeist
             if(Button(1083,818,477,79,"TAKE CONTROL",true,35))TakeOver();
         }
         string Coach(){
+            if(game.District)return game.Prompt();
+            if(game.Hidden)return "Cloaked. Keep holding Down to stay hidden.";
+            if(game.InCover)return "Hold Down and tap Echo to hide inside the neon shelter.";
+            if(game.CanRide)return "Hold Up and tap Dash to ride the skyline cable.";
             if(game.Ascending){
                 if(game.Y>10 && game.Climbing<0)return game.SideExit?"Climb the blue ladder to the rooftops.":"Climb the glowing gate ladder to the rooftops.";
                 if(!game.SummitReady && game.Ground>game.Map.Relay && game.Map.Relay>=0)return "Go back down to the amber relay to power the roof.";

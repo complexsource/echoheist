@@ -78,7 +78,7 @@ let address=10;
 function call(path,status=200,body=null,extra={},method=body?'POST':'GET'){
  return new Promise((resolve,reject)=>{
   const content=body==null?null:typeof body==='string'?body:JSON.stringify(body);
-  const req=http.request({hostname:'127.0.0.1',port:3002,path,method,headers:{
+  const req=http.request({hostname:'127.0.0.1',port:3002,path,method,headers:{'X-Echo-Rules':'8',
    Host:host,Origin:origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'86.0.0.'+address,'Content-Type':'application/json',
    ...(content===null?{}:{'Content-Length':Buffer.byteLength(content)}),...extra}},res=>{
    let raw='';res.on('data',chunk=>raw+=chunk);res.on('end',()=>{
@@ -409,9 +409,9 @@ address=169;
   await query("INSERT INTO frame_samples VALUES(?,?,?,'ios',24,1,1,60,120,2000,0)",[stream,eventId,timestamp]);
   await query("INSERT INTO coin_ledger(player,reference,amount,source,reason,actor,at_time) VALUES(?,'fixture',50,'achievement','Test clear','game',?)",[id,timestamp]);
   await query("INSERT INTO mission_days VALUES('fixture',?,20000)",[id]);
-  await query("INSERT INTO tournaments VALUES(?,'Cleanup tournament',?,?,1,1,7,0,'draft',1)",[testEvent,timestamp,timestamp+3600]);
+  await query("INSERT INTO tournaments VALUES(?,'Cleanup tournament',?,?,1,1,?,0,'draft',1)",[testEvent,timestamp,timestamp+3600,version]);
   await query('INSERT INTO tournament_entries(event_id,player,joined) VALUES(?,?,?)',[testEvent,id,timestamp]);
-  await query("INSERT INTO scores VALUES(?,1,1,'daily',7,70,30000,'',0,7)",[id]);
+  await query("INSERT INTO scores VALUES(?,1,1,'daily',7,70,30000,'',0,?)",[id,version]);
   await query('INSERT INTO friends(a,b,confirmed) VALUES(?,?,1)',[id,direct.id]);
   const report=await query("INSERT INTO player_reports(reporter,subject,category,submitted,decision) VALUES(?,?,'replay',?,'Fixture private note')",[id,direct.id,timestamp]);
   const previous=await detail();

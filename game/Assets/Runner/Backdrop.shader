@@ -11,7 +11,7 @@ Shader "Runner/Stage"
    #include "UnityCG.cginc"
    sampler2D _MainTex,_Sky;
    float4 _Eye, _Grade;
-   float _Summit;
+   float _Summit,_VariantSky,_Invert;
    float _Heat, _Moment, _Unlocked;
    float4 _Gate, _Framing;
    float _District,_Motion,_Shift;
@@ -19,6 +19,36 @@ Shader "Runner/Stage"
    V vert(appdata_base v){ V o; o.pos=UnityObjectToClipPos(v.vertex); o.uv=v.texcoord.xy; return o; }
    fixed4 frag(V v):SV_Target{
     float2 p=float2(v.uv.x,1-v.uv.y)*float2(1672,941);
+    if(_District>=4.5){
+      // Four paintings in one atlas. Clamp within each half, including when
+      // inspecting the full route or on tablet and ultrawide viewports.
+      float n=_District-5;
+      float2 uv=(p-_Eye.xy)/max(float2(1,1),_Eye.zw);
+      float aspect=_Eye.z/max(1.,_Eye.w);
+      uv*=float2(min(1.,aspect*.5625),min(1.,1.77778/aspect));
+      uv.y=-uv.y;
+      uv=uv*.87+.5+float2((_Eye.x-836.)*.000038+_Shift,_Eye.y*-.000009);
+      float t=_Moment*_Motion;
+      if(n<.5){
+        uv.x+=sin(uv.y*27+t*1.9)*.0028*_Motion;
+        uv.y+=cos(uv.x*23+t*1.4)*.0021*_Motion;
+      }
+      float2 offset=float2(frac(n*.5),.5-.5*step(1.5,n));
+      half3 paint=tex2D(_MainTex,offset+clamp(uv,.012,.988)*.5).rgb;
+      float rim=smoothstep(.18,.66,length(uv-.5));
+      paint*=lerp(.72,.42,rim)*(.65+.4*_Grade.rgb);
+      if(n<.5){
+        float shaft=sin(uv.x*37+uv.y*7+t*.5)+sin(uv.x*53+uv.y*13-t*.6);
+        paint+=half3(.012,.064,.071)*max(0.,shaft)*uv.y;
+      }else if(n<1.5){
+        paint+=half3(.14,.039,.011)*pow(saturate(1.-uv.y),3.)*(1.+.26*sin(t*3+p.x*.012));
+      }else if(n<2.5){
+        paint=lerp(paint,half3(.15,.23,.39),.19+.12*sin(uv.y*7+t*.45));
+      }else{
+        paint=lerp(paint,paint.bgr*half3(.97,.74,1.52),_Invert*.74);
+      }
+      return fixed4(paint+half3(.012,.022,.055),1.);
+    }
     float art=step(.5,_District)*(1-step(1.5,_District)+step(2.5,_District));
     half3 c=0;
     if(p.y> -27.){

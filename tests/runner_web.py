@@ -186,9 +186,9 @@ with sync_playwright() as p:
             myself=page.request.get(url+'api/me',headers=crew_auth).json()
             choices=page.request.get(url+'api/privacy',headers=crew_auth).json()
             assert page.request.put(url+'api/privacy',headers=crew_auth,data={**choices,'rankings':True}).ok
-            result=page.request.get(url+'api/board?level=1&mode=1&kind=campaign&friend='+myself['id'],headers=crew_auth).json()
+            result=page.request.get(url+'api/board?level=1&mode=1&kind=campaign&friend='+myself['id'],headers={**crew_auth,"X-Echo-Rules":"8"}).json()
             assert len(result)==1 and result[0]['points']>0,result
-            assert page.request.get(url+'api/save',headers=crew_auth).json()['Unlocked']>=2
+            assert page.request.get(url+'api/save',headers={**crew_auth,"X-Echo-Rules":"8"}).json()['Unlocked']>=2
             tap(224,848,15,900);tap(232,389,15,700)
             # The second vault is now selected. Cycle to the first and race our verified run.
             for _ in range(9):tap(559,258,15,440)
@@ -729,10 +729,12 @@ with sync_playwright() as p:
         tap(523,599,9,380);capture("today-swap")
         tap(1405,840,2,540);capture("yesterday-practice")
         assert state()["lives"]==-1
-        yesterday=state()["level"]
+        today=(datetime.datetime.now(datetime.timezone.utc).date()-datetime.date(2025,1,1)).days
+        def scheduled(day):return 1+day%5*10+(day//5+day%5*3)%10
+        assert state()["level"]==scheduled(today-1)
         tap(1596,55,3);tap(1151,742,0);tap(521,740,9)
         tap(1341,290,2,560)
-        assert state()["lives"]==-1 and state()["level"]==yesterday%10+1
+        assert state()["lives"]==-1 and state()["level"]==scheduled(today)
         tap(1596,55,3);tap(1151,742,0);tap(521,740,9)
         tap(231,844,15);capture("offline-festival")
         tap(1348,322,15,430);capture("visit-claimed")
@@ -763,6 +765,55 @@ with sync_playwright() as p:
         assert not errors,errors
         print("PASS hidden cache, all 8 crystals, alternate exit, roof, receipt and return home")
 
+    def districts():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        tap(222,732,1,600)
+        tap(1150,90,1,450)
+        for district in range(5):
+            tap(217+301*district,170,1,800)
+            capture("district-card-"+str(district+1))
+            tap(891,684,1,580)
+            capture("district-map-"+str(district+1))
+            tap(1430,100,1,400)
+            tap(1120,680,2,300)
+            expect("s.level==="+str(10*district+1))
+            capture("district-run-"+str(district+1))
+            tap(180,851,1,550)
+        assert not errors,errors
+        print("PASS all district tabs, route previews, full maps, guides and back navigation")
+
+    def district_input():
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        session=context.new_cdp_session(page)
+        def point(x,y,id,edge):
+            return dict(zip(("x","y"),coords(x,y,edge)),id=id)
+        def send(kind,*pts):
+            session.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":list(pts)})
+            page.wait_for_timeout(105)
+        for district in range(5):
+            n=district*10+1
+            tap(222,732,1,520)
+            tap(1150,90,1,430)
+            tap(217+301*district,170,1,520)
+            tap(1390,684,2,1250)
+            expect(f"s.level==={n} && s.lives===-1")
+            origin=state()["x"]
+            capture(f"entry-{n:02d}")
+            send("touchStart",point(168,773,1,"left-bottom"))
+            right=point(327,773,1,"left-bottom")
+            send("touchMove",right)
+            expect(f"s.x>{origin+43}")
+            send("touchStart",right,point(1443,568,2,"right-bottom"))
+            expect("s.flags&1")
+            send("touchEnd")
+            capture(f"movement-{n:02d}")
+            tap(1597,54,3)
+            tap(1140,740,0)
+        assert not errors,errors
+        print("PASS all five district entries in Practice, joystick motion, simultaneous Echo, pause and return home")
+
     def tour():
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
@@ -772,7 +823,15 @@ with sync_playwright() as p:
         tap(602,853,wait=120);tap(602,853,wait=150)
         capture("watch")
         expected=[4524,4351,5750,5147,5521,5841,7055,6477,7133,8205]
+        import json
+        extra=json.loads((Path(__file__).parent/"Runner.Tests"/"district-scores.json").read_text())
+        expected.extend(extra)
+        assert len(expected)==50
         for i,score in enumerate(expected):
+            if i+1 in (16,20,24,30,33,40,44,50):
+                expect(f"s.page===2 && s.level==={i+1} && s.count>=1")
+                page.wait_for_timeout(440)
+                capture("crossing-%02d"%(i+1))
             if i==9:
                 expect("s.y<-1400 && s.level===10",90000);capture("upper-10")
             expect("s.page===4",90000)
@@ -780,7 +839,7 @@ with sync_playwright() as p:
             s=state()
             assert (s["score"],s["level"],s["lives"])==(score,i+1,-1),s
             capture("guide-%02d"%(i+1))
-            tap(787,620,2 if i<9 else 14)
+            tap(787,620,2 if i<49 else 14,wait=200)
         capture("guide-end")
         tap(1460,100,0);tap(207,737,1)
         tap(1175,670,2);tap(620,862);tap(620,862);tap(620,862)
@@ -788,7 +847,7 @@ with sync_playwright() as p:
         tap(1597,56,3);tap(1125,738,0)
         tap(354,625,2);expect("s.level===1 && s.count===0") # guides leave campaign untouched
         assert not errors,errors
-        print("PASS 10 Unity route guides with exact scores, changing playback speed and taking control without campaign rewards")
+        print("PASS 50 Unity route guides with exact scores, changing playback speed and taking control without campaign rewards")
 
     def join_crew():
         # Existing-account regression fixture. Public guest play never provisions a server account.
@@ -1065,7 +1124,7 @@ with sync_playwright() as p:
         assert guest['created']
         page.reload(wait_until='domcontentloaded');home()
         def saved(session):
-            response=page.request.get(url+'api/save',headers={'Authorization':'Bearer '+session['token']})
+            response=page.request.get(url+'api/save',headers={"X-Echo-Rules":"8",'Authorization':'Bearer '+session['token']})
             return response.json() if response.ok else {}
         # A fresh guest can still have its first (empty) save upload in flight.
         # Wait for the actual credited revision, rather than the first PUT.
@@ -1157,7 +1216,7 @@ with sync_playwright() as p:
         assert page.request.get(url+'api/me',headers=first).status==401
         auth={'Authorization':'Bearer '+linked.json()['token']}
         assert account(auth)['emailLinked']
-        saved=page.request.get(url+'api/save',headers=auth)
+        saved=page.request.get(url+'api/save',headers={**auth,"X-Echo-Rules":"8"})
         assert saved.ok
         profile=saved.json()
         assert profile['Credits']>0
@@ -1174,7 +1233,7 @@ with sync_playwright() as p:
         assert load.value.ok and load.value.json()==profile
         restored={'Authorization':'Bearer '+recovered.json()['token']}
         assert account(restored)['name']=='Mail Runner' and account(restored)['emailLinked']
-        assert page.request.get(url+'api/save',headers=restored).json()==profile
+        assert page.request.get(url+'api/save',headers={**restored,"X-Echo-Rules":"8"}).json()==profile
         def session_saved(token):
             page.wait_for_function("t=>Object.keys(localStorage).some(k=>k.startsWith('echo.crew.') && k.endsWith('.session') && localStorage[k]===t)",arg=token)
         session_saved(recovered.json()['token'])
@@ -1189,7 +1248,7 @@ with sync_playwright() as p:
         ready()
         auth=join_crew()
         def remote():
-            r=page.request.get(url+"api/save",headers=auth)
+            r=page.request.get(url+"api/save",headers={**auth,"X-Echo-Rules":"8"})
             assert r.status==200
             return r.json()
         def wait_for_credit(amount):
@@ -1240,7 +1299,7 @@ with sync_playwright() as p:
         page.context.set_offline(False)
         save=remote();save["Credits"]+=55
         rev=page.request.get(url+"api/me",headers=auth).json()["revision"]
-        assert page.request.put(url+"api/save",headers={**auth,"If-Match":str(rev)},data=save).status==204
+        assert page.request.put(url+"api/save",headers={"X-Echo-Rules":"8",**auth,"If-Match":str(rev)},data=save).status==204
         tap(224,848,15,1700);tap(200,789,15,450);capture("crew-conflict")
         assert remote()["Credits"]==first+65
         with page.expect_response(lambda r:r.url.endswith("/api/save") and r.request.method=="GET",timeout=18000):
@@ -1249,7 +1308,7 @@ with sync_playwright() as p:
             # The game must reload the comparison, never apply a different copy.
             save["Credits"]+=11
             rev=page.request.get(url+"api/me",headers=auth).json()["revision"]
-            assert page.request.put(url+"api/save",headers={**auth,"If-Match":str(rev)},data=save).status==204
+            assert page.request.put(url+"api/save",headers={"X-Echo-Rules":"8",**auth,"If-Match":str(rev)},data=save).status==204
             tap(1250,688,15,1300)
         capture("crew-newer-revision")
         assert remote()["Credits"]==first+76
@@ -1272,7 +1331,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(2300)  # let the previous player's pin save before simulating another device
             data=json.loads((Path(os.environ.get("ECHO_TEST_TAPES","Builds"))/(name+".json")).read_text())
             version=page.request.get(url+"api/me",headers=auth).json()["revision"]
-            response=page.request.put(url+"api/save",headers={**auth,"If-Match":str(version)},data=data)
+            response=page.request.put(url+"api/save",headers={"X-Echo-Rules":"8",**auth,"If-Match":str(version)},data=data)
             assert response.status==204,response.status
             tap(224,848,15,1700)
             tap(1455,95,0,600)
@@ -1731,6 +1790,10 @@ with sync_playwright() as p:
             campaign_hub();sys.exit(0)
         if "--cache-route" in sys.argv:
             cache_route();sys.exit(0)
+        if "--district-input" in sys.argv:
+            district_input();sys.exit(0)
+        if "--districts" in sys.argv:
+            districts();sys.exit(0)
         if "--tour" in sys.argv:
             tour()
             sys.exit(0)

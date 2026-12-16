@@ -18,7 +18,7 @@ namespace EchoHeist {
             public List<PlayEvent> events=new List<PlayEvent>();
         }
         [Serializable] sealed class Erasure { public string stream; }
-        const int MeasurementBuild=28;
+        const int MeasurementBuild=29;
         EventBatch sampled=new EventBatch();
         string samplePlatform,sampleRun,pendingErasure;
         bool measuring,sendingSamples,sampleLink;

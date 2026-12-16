@@ -1,13 +1,17 @@
 import React,{useEffect,useState} from 'react';
 
 export function VaultDiagram({map,run,frame=0,activity}){
- const top=Math.min(...map.decks.map(d=>d.y))-60,bottom=Math.max(...map.decks.map(d=>d.y))+60;
+ const top=Math.min(...map.decks.map(d=>d.y),...(map.rooms||[]).flatMap(c=>[c.y,c.altitude]))-60,bottom=Math.max(...map.decks.map(d=>d.y))+60;
  const dot=run?.positions?.[frame];
  return <svg className="vault-plan" viewBox={'-20 '+top+' 1712 '+(bottom-top)} role="img" aria-label="Vault platforms, ladders, hazards, crystals and replay path">
  {map.decks.map((d,i)=><line key={'d'+i} x1={d.left} x2={d.right} y1={d.y} y2={d.y} stroke={activity?activity.color(i):'#91b6d6'} strokeWidth={activity?.selected===i?23:12}><title>{activity?activity.label(i):'Deck '+(i+1)}</title></line>)}
  {map.ladders.map((l,i)=><line key={'l'+i} x1={l.x} x2={l.x} y1={map.decks[l.top].y} y2={map.decks[l.bottom].y} stroke="#efb953" strokeWidth="10" strokeDasharray="7 3"/>)}
  {map.crystals.map((g,i)=><circle key={'g'+i} cx={g.x} cy={map.decks[g.deck].y-18} r="12" fill="#ffd568"/>)}
  {map.hazards.map((g,i)=><circle key={'h'+i} cx={g.x} cy={map.decks[g.deck].y-14} r="14" fill="#f07479"/>)}
+ {map.rooms?.map((c,i)=><g key={'r'+i}>
+  {c.pulse&&<circle cx={c.x} cy={c.y} r="22" fill="#ff837b"><title>Hazard · crossing {i+1}</title></circle>}
+  {c.beast&&<circle cx={c.spawn} cy={c.altitude} r="22" fill="#c5a0ff"><title>Enemy spawn · crossing {i+1}</title></circle>}
+ </g>)}
  {run&&<polyline fill="none" stroke="#756ace" strokeWidth="6" points={run.positions.map(p=>p[1]+','+(p[2]-14)).join(' ')}/>}
  {dot&&<circle cx={dot[1]} cy={dot[2]-14} r="19" fill="#59f2dd"/>}</svg>;
 }
@@ -35,4 +39,68 @@ export function LayoutEditor({level,layout,proof,change,request}){
  {layout.edits.map(e=><div className="kv" key={e.kind+e.index}>{e.kind} {e.index+1} · x {e.x}<button type="button" onClick={()=>change({edits:layout.edits.filter(v=>v!==e)},proof)}>Remove edit</button></div>)}
  <details><summary>Winning replay</summary><label>Use the built-in route or paste a recorded input tape<textarea value={proof} maxLength="12000" onChange={e=>change(layout,e.target.value.trim())}/></label></details>
  <button type="button" disabled={busy} onClick={validate}>{busy?'Replaying…':'Verify route and preview'}</button>{error&&<p role="alert">{error}</p>}</fieldset>;
+}
+
+const districts=[
+ ['Tideglass Bay','Jellyfish','Manta',['Reef','Pillars','Ridge','Twin bells','Descent','Trench','Bubbles','Undertow','Mirrors','Deep locks']],
+ ['Ember Works','Press','Beetle',['Belt','Open belt','Casting bed','Hoist','Return line','Furnace','Magnet','Counterweight','Cooling wheel','Final hoist']],
+ ['Sky Gardens','Thorns','Owl',['Bloom','Updraft','Swing','Petals','Canopy','Lanterns','Headwind','Orchard','High vine','Temple']],
+ ['Starfall Keep','Pendulum','Reflection',['Bridge','Moon dial','Rail','Upper span','Orbit','Inversion','Twin spans','Clock face','Spire','Seal']]
+];
+function encoded(rooms){
+ const mask=key=>rooms.reduce((n,c,i)=>c[key]?n|(1<<i):n,0);
+ return {format:2,edits:[],plan:rooms.map(c=>String.fromCharCode((c.reverse?65:97)+c.form)).join(''),
+   pulses:mask('pulse'),patrols:mask('beast')};
+}
+export function DistrictEditor({level,layout,change,request,proof}){
+ const [district,hazard,enemy,forms]=districts[Math.floor((level-1)/10)-1];
+ const [busy,wait]=useState(false),[error,fail]=useState(''),[evidence,show]=useState(null),[retry,again]=useState(0);
+ const ready=!!layout.plan;
+ // Read the actual campaign rooms once. Each draft remains independent of later campaign changes.
+ useEffect(()=>{
+   if(ready)return;
+   let active=true;
+   fail('');
+   request('layout',{level}).then(data=>{
+     if(active){change(encoded(data.map.rooms),'');show(data)}
+   }).catch(e=>{if(active)fail(e.message)});
+   return ()=>{active=false};
+ },[level,ready,request,retry]);
+ if(!ready)return <div className="wide" role="status">{error?<>{error} <button type="button" onClick={()=>again(retry+1)}>Reload crossings</button></>:'Loading crossings…'}</div>;
+ const rooms=Array.from(layout.plan,(code,i)=>({form:code.toLowerCase().charCodeAt(0)-97,
+   reverse:code===code.toUpperCase(),pulse:!!(layout.pulses&(1<<i)),beast:!!(layout.patrols&(1<<i))}));
+ function update(next,tape=''){show(null);fail('');change(encoded(next),tape)}
+ function edit(i,key,value){update(rooms.map((room,j)=>i===j?{...room,[key]:value}:room))}
+ function move(i,j){const next=rooms.slice();next.splice(j,0,...next.splice(i,1));update(next)}
+ async function verify(){
+   wait(true);fail('');show(null);
+   try{
+     const result=await request('layout',{level,layout,proof,trace:true});
+     show(result);
+     if(!result.run)fail('No verified escape. Adjust the crossing order, hazards or enemies, or provide a winning replay before publishing.');
+   }catch(e){fail(e.status===422?'Check the crossings and try again.':e.message)}
+   finally{wait(false)}
+ }
+ return <fieldset className="layout-editor wide" disabled={busy}>
+  <legend>{district} · {rooms.length} / 7 crossings</legend>
+  <p>Build a practice route or tournament course. The campaign stays unchanged. Each crossing adds three crystals and a checkpoint.</p>
+  {rooms.map((room,i)=><div key={i} className="crossing">
+    <label>Crossing {i+1}<select value={room.form} onChange={e=>edit(i,'form',+e.target.value)}>
+      {forms.map((label,j)=><option key={j} value={j}>{String.fromCharCode(65+j)} · {label}</option>)}
+    </select></label>
+    <div className="row">{[['reverse','Right to left'],['pulse',hazard],['beast',enemy]].map(([key,label])=>
+      <label key={key}><input type="checkbox" aria-label={label+' on crossing '+(i+1)} checked={room[key]} onChange={e=>edit(i,key,e.target.checked)}/>{label}</label>)}</div>
+    <div className="row">
+     <button type="button" disabled={i===0} onClick={()=>move(i,i-1)}>Move up</button>
+     <button type="button" disabled={i===rooms.length-1} onClick={()=>move(i,i+1)}>Move down</button>
+     <button type="button" disabled={rooms.length===1} onClick={()=>update(rooms.filter((_,j)=>i!==j))}>Remove</button>
+    </div>
+  </div>)}
+  <button type="button" disabled={rooms.length>=7} onClick={()=>update([...rooms,{form:0,reverse:!rooms.at(-1).reverse}])}>Add crossing</button>
+  <details><summary>Optional winning replay</summary><label>Recorded input tape<textarea value={proof} maxLength="12000" onChange={e=>update(rooms,e.target.value.trim())}/></label></details>
+  <button type="button" className="primary" onClick={verify}>{busy?'Checking escape…':'Verify route and preview'}</button>
+  {error&&<p role="alert">{error}</p>}
+  {evidence&&<><small>Gold · crystals / Coral · hazards / Violet · enemy starts</small>
+   {evidence.run?<Replay evidence={evidence}/>:<VaultDiagram map={evidence.map}/>}</>}
+ </fieldset>;
 }

@@ -37,4 +37,30 @@ def exercise(req,admin):
     data=json.loads(req('GET',route+'?id=neon-practice',headers=admin)[1])
     assert len(data['changes'])==6 and len(data['history'])==2
     action('draft',2,None,422,payload={**doc,'level':11})
+    final={**doc,'kind':'mission','level':50,'minBuild':29,'goal':'clean','days':1,'coins':50,
+           'copy':{'en':{'title':'The Last Sunrise','body':'Finish Starfall Keep with no damage.'}}}
+    for invalid in ({'level':51},{'minBuild':28},{'kind':'practice','layout':{'edits':[]}}):
+        action('draft',0,None,422,id='starfall-mission',payload={**final,**invalid})
+    action('draft',0,None,id='starfall-mission',payload=final)
+    action('publish',1,None,id='starfall-mission',target=1)
+    assert not feed(28)
+    assert any(x['level']==50 and x['kind']=='mission' for x in feed(29))
+    action('withdraw',1,1,id='starfall-mission')
+    assert not feed(29)
+    layout=dict(format=2,plan='Ba',pulses=0,patrols=0,edits=[])
+    variant={**doc,'level':50,'minBuild':29,'layout':layout}
+    for change in [{'plan':'aaaajjjj'},{'plan':'a0'},{'pulses':4},{'patrols':-1},{'rows':[]}]:
+        action('draft',0,None,422,id='clockwork',payload={**variant,'layout':{**layout,**change}})
+    action('draft',0,None,id='clockwork',payload={**variant,'proof':'broken'})
+    action('publish',1,None,422,id='clockwork',target=1)
+    action('draft',1,None,id='clockwork',payload=variant)
+    action('publish',2,None,id='clockwork',target=2)
+    assert not feed(28)
+    item=next(x for x in feed(29) if x['id']=='clockwork')
+    assert item['rules']==8 and item['layout']==layout and 'proof' not in item
+    assert not json.loads(req('GET','/api/content?platform=ios&build=29',headers={'X-Echo-Rules':'7'})[1])['items']
+    action('withdraw',2,2,id='clockwork')
+    assert not feed(29)
+    print('PASS district layout validation, failed proof, publication, old client exclusion and withdrawal')
+    print('PASS Starfall mission publication, build 28 exclusion and level boundaries')
     print('PASS content draft, version locks, publish, locale fallback, audience, conflicts, rollback and withdrawal')

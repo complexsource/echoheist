@@ -4,7 +4,7 @@ namespace EchoHeist
 {
     // Units match the authored 1672 x 941 landscape composition. Y grows down.
     [Serializable]
-    public sealed class RunnerGame
+    public sealed partial class RunnerGame
     {
         public const float Step = 1f/60, EchoWait = 5, DashWait = 1.1f;
         public readonly struct Floor
@@ -76,7 +76,7 @@ namespace EchoHeist
         public int ClearPoints=>!Won?0:1000+Math.Max(0,1000-(int)(Clock*15*60/Math.Max(60,Vault.Par[Level-1])))+
             (Hits==0?750:0)+(!Detected?500:0)+(Daily && HeistRules.Meets(this,HeistRules.Challenge(Day))?500:0);
         public int ReceiptTotal=>CrystalPoints+RoutePoints+TreasurePoints+PatrolPoints+ClearPoints-LostPoints;
-        public bool CacheReady=>RuleSet>=7 && Secret && Open;
+        public bool CacheReady=>!District && RuleSet>=7 && Secret && Open;
         public bool CanClimb(int i){
             if(i>=Map.CacheLadder)return CacheReady && (Ascending || i==Map.CacheLadder);
             return i<Map.BaseLadders || Ascending && (i!=Map.Bypass || Express);
@@ -111,7 +111,7 @@ namespace EchoHeist
         void Observe(){
             if(ScanDeck<0 || ScanResult!=0)return;
             float x=ScanX;
-            bool inside=Ground==ScanDeck && Math.Abs(X-x)<82;
+            bool inside=!Hidden && Ground==ScanDeck && Math.Abs(X-x)<82;
             if((Echo>0 && EchoDeck==ScanDeck && Math.Abs(EchoX-x)<82) || (inside && Dash>0)){
                 ScanResult=1;Score+=350;Exposure=0;Burst(Effect.Scan);return;
             }
@@ -148,7 +148,7 @@ namespace EchoHeist
         }
         public int Leg;
         public float[] Panels;
-        public bool Open => All && Synced && Switches==(1<<Map.Plates.Count)-1;
+        public bool Open => All && (District ? CompletedRoom : Synced && Switches==(1<<Map.Plates.Count)-1);
         public float Deadline => Vault.Par[Level-1]*1.5f;
         [Serializable] public struct Trace
         {
@@ -157,6 +157,7 @@ namespace EchoHeist
             public float Stride,Speed,Span,Vertical,Climb,Compression,Brace;
             public float Gait,Air,Offset,Turn,Run,Brake,Boost,Lean,Load,Beat;
             public bool Dashing;
+            public float Roll,Swim,Hang,Glide;
         }
         public Trace[] History=new Trace[216];
         public int Written, Read, ReplayEnd;
@@ -166,15 +167,18 @@ namespace EchoHeist
         {
             if(mode<0 || mode>2) throw new ArgumentOutOfRangeException(nameof(mode));
             Mode=mode; Daily=daily; Lives=StartingLives(mode); AutoJump=mode==0;
-            if(layout!=null && layout.format!=0 && level!=2)throw new ArgumentException("Field courses use the junction rules.");
-            Level=level; Map=new Vault(level);layout?.Apply(Map);
+            if(layout!=null && layout.format!=0 && layout.format!=2 && level!=2)throw new ArgumentException("Field courses use the junction rules.");
+            Level=level;
+            if(layout?.format==2)Map=new Vault(level,layout);
+            else {Map=new Vault(level);layout?.Apply(Map);}
             Deck=Map.Deck.ToArray(); Ladders=Map.Ladders.ToArray(); Gems=Map.Gems.ToArray(); Bots=Map.Bots.ToArray();
             // Fill only the perimeter outside the foundation. Keep the lift shaft and all interior gaps.
             var lf=Deck[Map.LeftFloor];var rf=Deck[Map.RightFloor];
-            Deck[Map.LeftFloor]=new Floor(0,Map.LeftFloor==Map.RightFloor?1672:lf.R,lf.Y,lf.Surface);
-            if(Map.RightFloor!=Map.LeftFloor)Deck[Map.RightFloor]=new Floor(rf.L,1672,rf.Y,rf.Surface);
+            if(!District)Deck[Map.LeftFloor]=new Floor(0,Map.LeftFloor==Map.RightFloor?1672:lf.R,lf.Y,lf.Surface);
+            if(!District && Map.RightFloor!=Map.LeftFloor)Deck[Map.RightFloor]=new Floor(rf.L,1672,rf.Y,rf.Surface);
             queue=new int[Map.BaseDecks];costs=new int[Map.BaseDecks];
             Exit=Map.Exit; ExitDeck=Map.ExitDeck; Lift=Map.Lift; Ground=Map.Ground; X=Map.Start;
+            if(District)TurnFace=Facing=Room.Dir;
             Y=Deck[Ground].Y; safeX=X; checkpoint=Ground;
             Panels=new float[Deck.Length];
             foreach(Bot b in Bots) b.Y=Deck[b.Deck].Y;
@@ -186,9 +190,10 @@ namespace EchoHeist
         }
         public void RestoreDeck()
         {
+            if(District)RestoreChambers();
             if(Lift>=0) Deck[Lift]=Car();
         }
-        public bool Solid(int i) => (i<Map.BaseDecks || Ascending) && Panels[i]>=0 && (i!=Map.Bridge || Linked || LinkGrace>0);
+        public bool Solid(int i) => District ? DistrictSolid(i) : (i<Map.BaseDecks || Ascending) && Panels[i]>=0 && (i!=Map.Bridge || Linked || LinkGrace>0);
         public float Cycle=>Mode==0?4.5f:3.6f;
         public float TrapTime(Trap t)=>(Clock+t.X*.013f)%Cycle;
         public int Danger(Trap t)
@@ -217,6 +222,7 @@ namespace EchoHeist
             if(!Playing && !jump && !dash && !echo && Math.Abs(dx)+Math.Abs(dy)<.15f) return;
             Playing=true;
             Clock+=Step;
+            if(District){DistrictTick(dx,dy,jump,dash,echo,held);return;}
             float lastX=X,lastY=Y,previousVx=Vx;
             Pivot=Dec(Pivot); CachePop=Dec(CachePop); FootTimer=Dec(FootTimer); WardenPulse=Dec(WardenPulse);
             if(LinkGrace>0){
@@ -266,6 +272,8 @@ namespace EchoHeist
                 Double=p; EchoX=p.X; EchoY=p.Y; EchoDir=p.Facing; EchoDeck=p.Floor;
             }
             History[Written++%History.Length]=Capture();
+            if(RuleSet>=8 && Skyline(dy,dash,echo,jump))return;
+            if(Hidden)dx=dy=0;
             if(dash && DashCooldown<=0)
             {
                 Dashes++; Jumping=false; Dash=.19f; DashCooldown=Map.DashDelay; Climbing=-1; Vy=0; grabLock=.2f;
@@ -488,7 +496,7 @@ namespace EchoHeist
             }
             return 1-nearest/range;
         }
-        public Trace Capture()=>new Trace{X=X,Y=Y,Brace=BraceForLanding(),Facing=Facing,Floor=Ground,Stride=Stride,Speed=TravelSpeed,
+        public Trace Capture()=>new Trace{X=X,Y=Y,Roll=Roll,Swim=Swim,Hang=Hang,Glide=Glide,Brace=BraceForLanding(),Facing=Facing,Floor=Ground,Stride=Stride,Speed=TravelSpeed,
             Gait=Gait,Air=AirBlend,Offset=AlignX,Turn=TurnFace,Run=RunBlend,Brake=Brake,Boost=BoostBlend,Lean=Lean,Load=FootLoad,Beat=Clock,
             Span=Span,Vertical=Ground<0 && Climbing<0?Vy==0?1:Vy:0,Climb=LadderBlend,Compression=Landing/.16f,Dashing=Dash>0};
         bool AutoLeap()
@@ -541,7 +549,7 @@ namespace EchoHeist
             bool fooled=Echo>0 && !(b.Kind==Kind.Tracker && Echo<2.2f);
             b.Fooled=fooled;
             float target=fooled?EchoX:X;
-            int goal=fooled?EchoDeck:Ground;
+            int goal=fooled?EchoDeck:Hidden?-1:Ground;
             float scale=Mode==0?.69f:Mode==2?1.14f:1;
             if(b.Ladder>=0)
             {
@@ -598,7 +606,7 @@ namespace EchoHeist
                 if(!b.Paid) { Score+=lure?150:100; b.Paid=true; Stuns++;if(lure)Lures++; }
                 Emit?.Invoke(Effect.Strike,b.X,b.Y-52);
             }
-            else if(Invincible<=0) {DeathCause=2;Hurt(false);}
+            else if(!Hidden && Invincible<=0) {DeathCause=2;Hurt(false);}
         }
         void Hurt(bool fall)
         {
@@ -606,7 +614,7 @@ namespace EchoHeist
             if(Lives>0 && --Lives==0) { Failed=true; return; }
             // Historical respawns already have two seconds of protection. Re-site
             // only if the surface itself is gone.
-            if(RuleSet>=7 && !Solid(checkpoint))FindLanding();
+            if(!District && RuleSet>=7 && !Solid(checkpoint))FindLanding();
             ReturnToCheckpoint();
         }
         // Continue and practice cannot be encoded as competitive input. They never
@@ -614,7 +622,7 @@ namespace EchoHeist
         public bool Recover(bool practice=false)
         {
             if(Won || Daily || Weekly || (!practice && !CanContinue))return false;
-            if(!FindLanding())return false;
+            if(!District && !FindLanding())return false;
             Continued=true; Lives=practice?-1:1; Failed=false; DeathCause=0;
             Chain=0; ChainTime=0; EchoCooldown=DashCooldown=LinkGrace=coyote=Landing=0;
             ReturnToCheckpoint();
@@ -645,6 +653,8 @@ namespace EchoHeist
         }
         void ReturnToCheckpoint()
         {
+            Hidden=false;ZipTicks=0;Hang=0;
+            if(District)RestartRoom();
             Invincible=Mode==0?2.4f:2; Respawn=.44f; X=safeX; Ground=checkpoint; Y=Deck[Ground].Y; Vx=Vy=TravelSpeed=Stride=LadderBlend=0;
             Gait=AirBlend=RunBlend=Brake=AlignX=BoostBlend=Lean=FootLoad=0;LadderLook=0;TurnFace=Facing;
             Written=Read=ReplayEnd=0; Echo=Dash=jumpBuffer=0; Jumping=false; Climbing=-1; grabLock=.12f; Departed=SideTicks=NeutralTicks=0;

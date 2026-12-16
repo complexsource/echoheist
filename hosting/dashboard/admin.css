@@ -59,6 +59,12 @@ main{padding:clamp(20px,3.3vw,54px);min-width:0}header,.row,.kv,.pager,.tools{di
 @media(max-width:420px){.desk-form{grid-template-columns:1fr}}
 .vault-plan{display:block;width:100%;height:clamp(220px,32vh,420px);background:#0b1523;border-radius:10px;margin:10px 0}
 .layout-editor{min-width:0;display:grid;gap:12px;border:1px solid var(--border);border-radius:12px;padding:12px}
+.crossing{display:grid;gap:10px;padding:12px;background:#0b1523;border-radius:12px}
+.crossing .row,.layout-editor .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.crossing .row label{display:flex;align-items:center;gap:7px;margin:0}
+.crossing .row input[type=checkbox]{width:18px;height:18px;flex-shrink:0}
+.crossing .row button{flex:1 1 auto;min-height:40px;padding:8px 10px}
+.crossing select{max-width:100%}
 .layout-editor legend{padding:0 6px}.layout-editor details label{margin-top:8px}
 .nav-section{display:grid;gap:3px}.nav-section>small{margin:10px 8px 3px;color:#96abc4;font-size:.72rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
 aside{overflow-y:auto}aside nav button{min-height:39px}

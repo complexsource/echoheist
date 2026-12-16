@@ -29,6 +29,7 @@ namespace EchoHeist
             }
         }
         string Objective(){
+            if(game.District)return Vault.DistrictNames[game.Room.World]+"   /   "+(game.Section+1)+" of "+game.Map.Rooms.Length+"   /   "+Vault.Powers[game.Room.World];
             if(game.Ascending)return game.SummitReady?"Reach the cyan extraction gate.":"Touch the amber relay on the upper deck.";
             if(game.CacheReady)return "Two exits are open.";
             if(FirstSplit && game.LessonReady)return "Tap Echo and hold this pad for an optional link.";
@@ -50,6 +51,7 @@ namespace EchoHeist
             Show(Page.Play);
         }
         string NextMove(){
+            if(game.District)return game.Prompt();
             if(game.Failed)return HintsAfterLoss[game.DeathCause];
             if(game.CanCastLink)return "Cast Echo here and hold this pad while your copy reaches its partner.";
             int floor=-1;float x=game.X;string goal="";
@@ -113,6 +115,13 @@ namespace EchoHeist
             for(int i=-1;i<=1;i+=2)Bar(q.x+41*d.x-i*6*d.y,q.y+41*d.y+i*6*d.x,17,5,a-i*43,color);
         }
         void Navigator(){
+            if(game.District){
+                if(game.Transfer!=0)return;
+                int i=game.Missing;
+                if(i>=0)Direction(game.Gems[i].X,game.GemY(i),Gold,13);
+                else Direction(game.Room.At(1570),game.Room.ExitHeight-65,Mint,11);
+                return;
+            }
             if(game.Echo>0)Direction(game.EchoX,game.EchoY-50,Lilac,2);
             if(game.Ascending && !game.SummitReady)Direction(game.Map.RelayX,game.Deck[game.Map.Relay].Y-48,Gold,11);
             else if(game.Open){
@@ -205,7 +214,7 @@ namespace EchoHeist
             if(mapVisible){MapPanel();return;}
             if(hintVisible){HintPanel();return;}
             bool clear=!replace && game.Won;
-            bool next=clear && (guide?game.Level<10:game.Weekly?CurrentLeg<3:Campaign && game.Level<10);
+            bool next=clear && (guide?game.Level<Vault.Count:game.Weekly?CurrentLeg<3:Campaign && game.Level<Vault.Count);
             bool final=clear && !next && (guide || Campaign);
             int n=replace?requested:game.Level;
             Color accent=replace?Gold:pause?Ice:clear?Mint:Coral;
@@ -255,7 +264,7 @@ namespace EchoHeist
             RunDetail(3,"Cache  "+(game.Secret?"found":"hidden"));
             string info=pause && racing?"Clock runs during pause. Home or restart forfeits after GO.":reward!=""?reward:pause?practice?"Your campaign save is safe.":!Campaign?"Returning home ends this attempt.":"Contract    /    "+HeistProfile.Brief[n-1]:
                 !clear?HintsAfterLoss[game.DeathCause]:game.Weekly?"RELAY    /    "+profile.WeeklyPoints+" PTS":
-                Campaign && (profile.Contracts&(1<<(n-1)))==0?"Next goal    /    "+HeistProfile.Brief[n-1]:
+                Campaign && (profile.Contracts&(1L<<(n-1)))==0?"Next goal    /    "+HeistProfile.Brief[n-1]:
                 game.Hits>0?"Escape without a hit for a clean star.":game.Clock>Vault.Par[n-1]?"Beat the target for a time star.":"ALL THREE STARS";
             Mid(ResultLeft,545,ResultWidth,41,info,30,accent);
             if(canContinue){
@@ -316,12 +325,13 @@ namespace EchoHeist
                 Mid(x+2,y+3,152,46,p.Text,36,Dim(Ink,a));Mid(x,y,152,46,p.Text,36,Dim(p.Tint,a));
             }
         }
-        string levelId,vaultName,scoreText,countText,timeText,padText;
+        int shownRoom;
+        string roomText,levelId,vaultName,scoreText,countText,timeText,padText;
         static readonly string[] ChainLabels={"","1 / 5    +125","2 / 5    +150","3 / 5    +175","4 / 5    +200","5 / 5    +200"};
         void ResetReadouts(){
             levelId=game.Level.ToString("00");
             vaultName=game.Map.Custom?"COURSE":guide?"GUIDE":racing?"LIVE":practice?"PRACTICE":Vault.Names[game.Level-1].ToUpperInvariant();
-            shownPoints=shownCount=shownSeconds=shownPads=-1;
+            shownRoom=shownPoints=shownCount=shownSeconds=shownPads=-1;
             displayPoints=game.Score;floatingIndex=0;System.Array.Clear(floats,0,floats.Length);
         }
         void PlayHud()
@@ -377,7 +387,14 @@ namespace EchoHeist
             }
             Mid(941,15,112,69,timeText,35,game.Daily || racing?seconds<=10?RGB(0xff7989):Gold:Ice);
             float sx=1073;
-            if(game.Ascending){
+            if(game.District){
+                if(shownRoom!=game.Section){
+                    shownRoom=game.Section;
+                    roomText=Vault.Powers[game.Room.World].ToUpperInvariant()+"   "+(shownRoom+1)+" / "+game.Map.Rooms.Length;
+                }
+                Box(sx,18,257,69,shade,19);
+                Mid(sx,15,257,69,roomText,30,game.CompletedRoom?Mint:Ice);
+            }else if(game.Ascending){
                 Box(sx,18,257,69,shade,19);
                 Mid(sx,15,257,69,game.SummitReady?"ROOF OPEN":"RELAY REQUIRED",30,game.SummitReady?Ice:Gold);
             }

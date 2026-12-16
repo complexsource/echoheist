@@ -1,10 +1,11 @@
 {
   "rulesSource": {
-    "RunnerGame.cs": "247d597af2dc90e9bde6ca7acd40a042196d46a1ca1ad939ae32c45529c29573",
-    "Vaults.cs": "73854228d6c0cccc7717bc496547dc0d61335e44484370711aba4f785c6ed55b",
-    "HeistRules.cs": "74d02bc607e7facc76f859d10eda6a0cd2043b783edf27730d48fe4d0808caf0",
-    "HeistProfile.cs": "98bc2bcae95dab3f6c1cbc989dfdf5d46fc03c992cbba21613065982dee92af4"
+    "RunnerGame.cs": "ec7a2fdd3acc09cbf509bf97ab106eb4cb50d773ec144e302fd2d4ad83f882af",
+    "Districts.cs": "f7c0e4cddb148297f8907e9df00f5d122d724b7f40faa95d05c72e72eb778a86",
+    "Vaults.cs": "91aba687193da0c4d6af2fd9b53052f64ef797d01d4efccca29d5dd59b7685a0",
+    "HeistRules.cs": "ef4489a94c7a832802beb5b16a627034114d96ef45bb535af81f5558c039202b",
+    "HeistProfile.cs": "9cc24cca40fb3f46812bfa7f476f3b841600713cb2bf087ecdbf8161211da558"
   },
-  "player": "d5fac5242029422490c886388eb39919965d77fb63866768d77778f626c4c6b3",
-  "rules": "36c3bb7962c8167aafea1fd96fc4710c9b4d2c4a7432ac9623c11aad875c0d18"
+  "player": "10996e44de1b2a070e60695065719ed52b1df474bde88c003610a4e9a86a666a",
+  "rules": "0c7b9fb2d50c3b5c0a698ad4c60195a32819aedc87c992b41d856ff5f670b911"
 }

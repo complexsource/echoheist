@@ -301,7 +301,7 @@ namespace EchoHeist
         void Table(){
             bool board=section==1,people=section==2;
             if(people||board&&kind==0){
-                if(Button(439,224,221,81,"VAULT  "+filterVault.ToString("00"),false,31)&&!busy){filterVault=filterVault%10+1;ListRows();}
+                if(Button(439,224,221,81,"VAULT  "+filterVault.ToString("00"),false,31)&&!busy){filterVault=filterVault%Vault.Count+1;ListRows();}
                 if(Button(672,224,222,81,Difficulties[filterMode],false,29)&&!busy){filterMode=(filterMode+1)%3;ListRows();}
             }
             if(board){

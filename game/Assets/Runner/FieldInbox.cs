@@ -43,6 +43,7 @@ namespace EchoHeist {
         IEnumerator ReadDispatches(){
             string url=origin+"/api/content?platform="+dispatchPlatform+"&locale="+UnityWebRequest.EscapeURL(dispatchLocale)+"&build="+MeasurementBuild;
             using(var req=UnityWebRequest.Get(url)){
+                req.SetRequestHeader("X-Echo-Rules",HeistRules.Version.ToString());
                 req.timeout=9;req.redirectLimit=0;
                 yield return req.SendWebRequest();
                 bool success=false;
@@ -102,7 +103,7 @@ namespace EchoHeist {
                 PlayerPrefs.SetString(OutfitKey,SelectedOutfit==chosen.id?"":chosen.id);
                 PlayerPrefs.SetInt(receipt,chosen.revision);PlayerPrefs.Save();Look();PlayCue(Prize,.65f,RewardPulse);
             }
-            if(chosen.kind=="practice" && Button(241,635,637,78,chosen.layout?.format==1?"PLAY CUSTOM COURSE":"PRACTICE VAULT "+chosen.level,true,30)){
+            if(chosen.kind=="practice" && Button(241,635,637,78,chosen.layout!=null && chosen.layout.format!=0?"PLAY CUSTOM COURSE":"PRACTICE VAULT "+chosen.level,true,30)){
                 PlayerPrefs.SetInt(receipt,chosen.revision);
                 if(chosen.layout!=null && chosen.rules!=HeistRules.Version){dispatchMessage="Update the game to play this route.";return;}
                 StartRun(chosen.level,training:true,fieldLayout:chosen.layout);return;

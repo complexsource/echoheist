@@ -12,7 +12,8 @@ function clean(v,min,max){
 function payload(input,rules){
   check(input && ['news','practice','hint','mission','outfit'].includes(input.kind) && platforms.includes(input.platform),422);
   check(number(input.start,0,4102444800) && number(input.end,input.start+1,4102444800) && number(input.minBuild,24,999999),422);
-  check(number(input.level,['news','outfit'].includes(input.kind)?0:1,['news','outfit'].includes(input.kind)?0:10),422);
+  check(number(input.level,['news','outfit'].includes(input.kind)?0:1,['news','outfit'].includes(input.kind)?0:50),422);
+  if(input.level>10)check(input.minBuild>=29&&(!input.layout||input.layout.format===2),422);
   check(input.copy && typeof input.copy==='object' && Object.hasOwn(input.copy,'en') && Object.keys(input.copy).length<=12,422);
   const copy=Object.create(null);
   for(const [lang,v] of Object.entries(input.copy)){
@@ -28,7 +29,7 @@ function payload(input,rules){
   }
   if(input.kind==='mission'){
     const {goal,days,coins}=input;
-    check(input.platform==='all'&&input.minBuild===24 && ['clear','clean','echo'].includes(goal)&&number(days,1,31)&&number(coins,1,1000),422);
+    check(input.platform==='all'&&input.minBuild===(input.level>10?29:24) && ['clear','clean','echo'].includes(goal)&&number(days,1,31)&&number(coins,1,1000),422);
     check(Math.floor((input.end-1)/86400)-Math.floor(input.start/86400)+1>=days,422);
     Object.assign(result,{goal,days,coins});
   }
@@ -40,7 +41,13 @@ function payload(input,rules){
     });
     const proof=input.proof||'';check(typeof proof==='string' && proof.length<=12000,422);
     const layout={edits};
-    if(input.layout.format!==undefined){
+    if(input.layout.format===2){
+      const {format,plan,patrols,pulses}=input.layout;
+      check(input.level>10 && edits.length===0 && !input.layout.rows &&
+        typeof plan==='string' && /^[a-jA-J]{1,7}$/.test(plan) &&
+        number(pulses,0,(1<<plan.length)-1) && number(patrols,0,(1<<plan.length)-1),422);
+      Object.assign(layout,{format,plan,pulses,patrols});
+    }else if(input.layout.format!==undefined){
       const {format,rows,theme,start,gate,dashMs,echoMs}=input.layout;
       check(input.minBuild>=26&&input.level===2&&format===1&&edits.length===0&&[1,3,4].includes(theme)
         &&number(start,75,1597)&&number(gate,48,1624)&&number(dashMs,600,3500)&&number(echoMs,3600,9000)
@@ -113,7 +120,7 @@ export async function editContent(body,operator,rules){
     return {id,action,revision:draft?target:revision,live:draft?live:action==='withdraw'?null:target};
   });
 }
-export function contentRoutes(limit){
+export function contentRoutes(limit,currentVersion){
   const r=Router();
   r.get('/api/content',limit(30),async(req,res)=>{
     const {platform,locale='en'}=req.query,build=Number(req.query.build);
@@ -127,6 +134,7 @@ export function contentRoutes(limit){
       const detail=p.kind==='outfit'?{...copy,suit:p.suit,armor:p.armor,visor:p.visor,trail:p.trail,projection:p.projection,emote:p.emote}:
         p.kind==='mission'?{...copy,body:copy.body+' · '+p.days+' UTC day(s) · '+p.coins+' event coins'}:copy;
       if(p.layout?.format===1 && build<26)continue;
+      if(p.layout && (Number(req.get('X-Echo-Rules')||7)!==p.rules || p.rules>currentVersion))continue;
       items.push({id:row.id,revision:row.revision,kind:p.kind,level:p.level,start:p.start,end:p.end,layout:p.layout,rules:p.rules,...detail});
     }
     res.json({at,items});

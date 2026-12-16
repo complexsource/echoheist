@@ -6,10 +6,11 @@ namespace EchoHeist
     public sealed class HeistProfile
     {
         public int Unlocked=1, Mode=1, Suit, LastDay, DailyBest, Clears, Clean, Medals, DailyClears;
-        public int Credits,Stamp, LastPaid=-1, Week=-1, Leg, WeeklyPoints, Caches, Owned, Reach, Opacity=2, Sensitivity=1;
+        public int Credits,Stamp, LastPaid=-1, Week=-1, Leg, WeeklyPoints, Owned, Reach, Opacity=2, Sensitivity=1;
         public int[] Gear=new int[6];
         public bool Race=true, Wide, Shake=true;
-        public int Season, IntroMask;
+        public int Season;
+        public long IntroMask,Caches,Contracts;
         // One claim per UTC day. Competition rewards are based on server-verified finishes.
         public int CheckDay=-1,LoginChain,EventWeek=-1,EventMask,Style,Styles;
         public static readonly string[] Looks={"Locker","Afterglow","Sea glass","Ultraviolet","Solar flare","Blue shift","Firefly"};
@@ -76,14 +77,15 @@ namespace EchoHeist
         }
         // Keep noncompetitive local participation distinct from verified runs.
         // Both paths share the claim mask so reconnecting cannot grant a prize twice.
-        public int LocalWeek=-1,LocalWins,LocalClean,LocalEchoes,LocalSeason=-1,LocalDistricts;
+        public int LocalWeek=-1,LocalSeason=-1;
+        public long LocalWins,LocalClean,LocalEchoes,LocalDistricts;
         public int RecordLocalEvent(RunnerGame g,int day){
             int week=WeekOf(day),month=week/4;
             if(!g.Won || g.Failed || g.Continued || day<0 || week<LocalWeek || month<LocalSeason ||
                 g.Daily && day!=g.Day || g.Weekly && week!=WeekOf(g.Day))return 0;
             if(week!=LocalWeek){LocalWeek=week;LocalWins=LocalClean=LocalEchoes=0;}
             if(month!=LocalSeason){LocalSeason=month;LocalDistricts=0;}
-            int bit=1<<(g.Level-1);
+            long bit=1L<<(g.Level-1);
             LocalWins|=bit;
             if(g.Hits==0)LocalClean|=bit;
             if(g.Replays>0)LocalEchoes|=bit;
@@ -106,8 +108,8 @@ namespace EchoHeist
             if(Clears>0 || Array.Exists(Runs,x=>x>0)){
                 LegacyBest=Best;LegacyTimes=Times;LegacyRuns=Runs;LegacyRoutes=Routes;LegacyMillis=Millis;
             }
-            Times=new int[30];
-            Best=new int[30];Runs=new int[15];Routes=new int[15];Millis=new int[15];
+            Times=new int[Vault.Count*3];
+            Best=new int[Vault.Count*3];Runs=new int[15];Routes=new int[15];Millis=new int[15];
             DailyBest=0;Season=6;
         }
         // Per-control size, opacity, response, distance from side and vertical position.
@@ -160,27 +162,64 @@ namespace EchoHeist
             Large=large;return true;
         }
         // Completion is derived from the existing save, including pre-1.3 runs.
-        public int Contracts, Pin, Favorite;
+        public int Pin, Favorite;
+        public const long Full=(1L<<Vault.Count)-1;
+        // Preserve old record slots 0..29 and the first ten earned cosmetics.
+        public static int Slot(int mode,int n)=>n/10*30+mode*10+n%10;
+        public bool NeonComplete=>Array.IndexOf(Stars,0,0,10)<0;
+        public bool NeonPerfect {
+            get {
+                if((Caches&1023)!=1023 || (Contracts&1023)!=1023)return false;
+                for(int i=0;i<10;i++)if(Stars[i]!=3)return false;
+                return true;
+            }
+        }
+        public int RelayVersion;
+        bool ExpandProgress(){
+            // An unfinished relay cannot mix legs from different schedules.
+            // Completed weeks stay claimed. Never change earned balances.
+            if(RelayVersion<8 && Leg>0 && Leg<3)Leg=WeeklyPoints=0;
+            // Early cloud clients omitted untouched arrays. Deserialization then
+            // supplies current-sized empty defaults beside the old 30 scores.
+            if(Best?.Length==30 && Unlocked>=1 && Unlocked<=10 &&
+               (Stars?.Length==10 || Stars?.Length==Vault.Count && Array.TrueForAll(Stars,v=>v==0)) &&
+               (Times?.Length==30 || Times?.Length==Vault.Count*3 && Array.TrueForAll(Times,v=>v==0))){
+                Array.Resize(ref Stars,Vault.Count); Array.Resize(ref Best,Vault.Count*3); Array.Resize(ref Times,Vault.Count*3);
+                if(NeonComplete)Unlocked=11;
+            }
+            return Stars?.Length==Vault.Count && Best?.Length==Vault.Count*3 && Times?.Length==Vault.Count*3 &&
+                Unlocked>=1 && Unlocked<=Vault.Count && ((Caches|Contracts|LocalWins|LocalClean|LocalEchoes|LocalDistricts)&~Full)==0;
+        }
         public bool Complete => Array.IndexOf(Stars,0)<0;
-        public bool Perfect => Complete && Total==30 && Caches==1023 && Contracts==1023;
-        public static int Bits(int mask){int n=0;for(;mask>0;mask&=mask-1)n++;return n;}
+        public bool Perfect => Complete && Total==150 && Caches==Full && Contracts==Full;
+        public static int Bits(long mask){int n=0;for(;mask>0;mask&=mask-1)n++;return n;}
         public int Progress => Total+Bits(Caches)+Bits(Contracts);
-        public string Rank => Perfect?"PHANTOM":Progress>=40?"SPECTER":Complete?"VAULT ACE":Total>=12?"INFILTRATOR":Total>=3?"RUNNER":"RECRUIT";
+        public string Rank => Perfect?"PHANTOM":Complete?"VAULT ACE":Progress>=200?"SUNKEEPER":Progress>=150?"STAR RIDER":Progress>=100?"WIND DANCER":Progress>=65?"TIDECALLER":Progress>=40?"SPECTER":Total>=12?"INFILTRATOR":Total>=3?"RUNNER":"RECRUIT";
         public string Title => Pin>0 && Pin<=Badges.Length && (Medals&(1<<(Pin-1)))!=0?Badges[Pin-1].ToUpperInvariant():Rank;
         public int Pursuit {
             get {
                 if(!Complete)return Next;
-                for(int i=0;i<10;i++)if((Contracts&(1<<i))==0)return i+1;
-                for(int i=0;i<10;i++)if((Caches&(1<<i))==0)return i+1;
-                for(int i=0;i<10;i++)if(Stars[i]<3)return i+1;
-                return 10;
+                for(int i=0;i<Vault.Count;i++)if((Contracts&(1L<<i))==0)return i+1;
+                for(int i=0;i<Vault.Count;i++)if((Caches&(1L<<i))==0)return i+1;
+                for(int i=0;i<Vault.Count;i++)if(Stars[i]<3)return i+1;
+                return Vault.Count;
             }
         }
-        public static readonly string[] Brief={
+        public static readonly string[] Brief=Vault.Expand(new[]{
             "Collect five crystals in a chain","Power the optional Echo bridge","Link the pads and find the cache",
             "Ride out in 62 seconds or less","Stun two different patrols","Beat the clock with no damage",
-            "Link the pads and use three echoes","Escape in 84 seconds or less","Link the pads and stun two patrols","Escape the Warden with three stars"};
+            "Link the pads and use three echoes","Escape in 84 seconds or less","Link the pads and stun two patrols","Escape the Warden with three stars"},r=>r.Contract);
         public static bool Mission(RunnerGame g){
+            if(g.Level>10){
+                switch(g.Level){
+                    case 11:case 18:case 21:case 31:case 41:return g.Dashes==0;
+                    case 12:case 14:case 22:case 25:case 32:case 35:case 43:return g.Secret;
+                    case 17:case 27:case 37:case 47:return g.Secret && g.Clock<=Vault.Par[g.Level-1];
+                    case 24:case 33:case 44:return g.Clock<=Vault.Par[g.Level-1];
+                    case 15:case 19:case 26:case 29:case 30:case 36:case 39:case 40:case 46:case 49:case 50:return g.Stars==3;
+                    default:return g.Hits==0;
+                }
+            }
             switch(g.Level){
                 case 1:return g.PeakChain>=5;
                 case 2:return g.Linked;
@@ -208,16 +247,15 @@ namespace EchoHeist
             return true;
         }
         public bool Audio=true, Buzz=true, Mirror, Assist, Saver, Trained, Large, Fixed, Reduced;
-        public int[] Best=new int[30], Stars=new int[10], Times=new int[30];
+        public int[] Best=new int[Vault.Count*3], Stars=new int[Vault.Count], Times=new int[Vault.Count*3];
         public int[] Runs=new int[15], Routes=new int[15], Millis=new int[15];
         public int Total { get { int n=0; foreach(int v in Stars) n+=v; return n; } }
         public int Suits => Total>=20?4:Total>=10?3:Total>=3?2:1;
-        public bool Valid => ((LocalWins|LocalClean|LocalEchoes|LocalDistricts)&~1023)==0 && GoalBits>=0 && GoalBits<8 && SwapSlot>=-1 && SwapSlot<=2 && OwnStyle(Style) && LoginChain>=0 && LoginChain<=1000000 && EventMask>=0 && EventMask<8 && Unlocked>=1 && Unlocked<=10 && Mode>=0 && Mode<=2 && Best?.Length==30 &&
-            Times?.Length==30 && Stars?.Length==10 && Runs?.Length==15 && Routes?.Length==15 &&
+        public bool Valid => ExpandProgress() && GoalBits>=0 && GoalBits<8 && SwapSlot>=-1 && SwapSlot<=2 && OwnStyle(Style) && LoginChain>=0 && LoginChain<=1000000 && EventMask>=0 && EventMask<8 && Mode>=0 && Mode<=2 && Runs?.Length==15 && Routes?.Length==15 &&
             Millis?.Length==15 && Gear?.Length==6 && Suit>=0 && Suit<6 && Own(0,Suit) && ValidKit();
         public static readonly string[] Modes={"EASY","NORMAL","EXPERT"};
         public static readonly string[] Badges={"First extraction","Clean getaway","Chain reaction","Misdirection","Quick hands","Against the clock","Master thief","Perfect score","Twin signal","Collector","Full manifest","Silent route","Ghost story","Diversion","Against the odds","Grounded","Under par","No shortcuts","Overtime","Seven mornings","Relay crew","Last light","Master of disguise","Perfect ten"};
-        public static readonly string[] Goals={"Clear a vault","Take no damage","Chain five crystals","Use an echo and escape","Beat a target time","Win a daily heist","Clear Chrono Core","Earn all 30 stars","Synchronize a pair of violet pads","Find a hidden cache","Find all 10 caches","Escape without raising an alert","Project three echoes in one escape","Lure two patrols in one escape","Win on Expert","Escape without jumping","Finish 20% faster than target","Escape without a dash","Meet a daily bonus goal","Complete seven daily heists","Finish the weekly relay","Beat Chrono Core on Expert","Own an upgrade in every category","Make 10 clean escapes"};
+        public static readonly string[] Goals={"Clear a vault","Take no damage","Chain five crystals","Use an echo and escape","Beat a target time","Win a daily heist","Clear Chrono Core","Earn 30 stars","Synchronize a pair of violet pads","Find a hidden cache","Find 10 caches","Escape without raising an alert","Project three echoes in one escape","Lure two patrols in one escape","Win on Expert","Escape without jumping","Finish 20% faster than target","Escape without a dash","Meet a daily bonus goal","Complete seven daily heists","Finish the weekly relay","Beat Chrono Core on Expert","Own an upgrade in every category","Make 10 clean escapes"};
         public static int Today => HeistRules.Today;
         public static int WeekOf(int day)=>(day+2)/7; // Monday, UTC
         public static readonly int[] Count={6,5,5,5,5,4};
@@ -226,7 +264,7 @@ namespace EchoHeist
         public int Equipped(int slot)=>slot==0?Suit:Gear[slot];
         public bool Gift(int s,int i)=>s==2 && i==4 || s==3 && i==4 || s==4 && i>=3 || s==5 && i==3;
         public bool Own(int slot,int i){
-            if(Gift(slot,i))return slot==2?Complete:slot==3?(Medals&(1<<20))!=0:slot==5?Perfect:i==3?Bits(Contracts)>=5:Contracts==1023;
+            if(Gift(slot,i))return slot==2?NeonComplete:slot==3?(Medals&(1<<20))!=0:slot==5?NeonPerfect:i==3?Bits(Contracts)>=5:Bits(Contracts)>=10;
             return i==0 || slot==0 && i<Suits || (Owned & (1<<(slot*5+i)))!=0;
         }
         public int Cost(int slot,int i)=>Gift(slot,i) || slot==0 && i<4 || Array.IndexOf(Track,slot*5+i)>=0?0:50+i*25;
@@ -252,16 +290,16 @@ namespace EchoHeist
             if(set)Medals|=1<<22;
             return true;
         }
-        public int Next { get { for(int i=0;i<10;i++) if(Stars[i]==0)return i+1;return 10; } }
+        public int Next { get { for(int i=0;i<Vault.Count;i++) if(Stars[i]==0)return i+1;return Vault.Count; } }
         public void Record(RunnerGame g)
         {
             if(!g.Won || g.Failed) return;
-            int n=g.Level-1, id=g.Mode*10+n, time=(int)Math.Round(g.Clock*1000);
+            int n=g.Level-1, id=Slot(g.Mode,n), time=(int)Math.Round(g.Clock*1000);
             // A recovered campaign escape advances the story exactly once. It cannot
             // improve a record, contract, badge, paid grant or online leaderboard.
             if(g.Continued){
                 if(g.Daily || g.Weekly || g.Lives<0 || g.Mode!=1)return;
-                Unlocked=Math.Max(Unlocked,Math.Min(10,g.Level+1));
+                Unlocked=Math.Max(Unlocked,Math.Min(Vault.Count,g.Level+1));
                 if(Stars[n]==0){Stars[n]=1;Credits+=30;}
                 return;
             }
@@ -270,7 +308,7 @@ namespace EchoHeist
                 int week=WeekOf(g.Day);
                 if(week<Week || g.Level!=HeistRules.WeeklyVault(week,g.Leg) || g.Leg!=(Week==week?Leg:0) || g.Leg>=3)return;
                 if(Week!=week){ Leg=WeeklyPoints=0; Week=week; }
-                WeeklyPoints+=g.Score;
+                RelayVersion=HeistRules.Version;WeeklyPoints+=g.Score;
                 if(++Leg==3){Credits+=150;Medals|=1<<20;}
             }
             else if(g.Daily)
@@ -287,8 +325,8 @@ namespace EchoHeist
             }
             else
             {
-                Unlocked=Math.Max(Unlocked,Math.Min(10,g.Level+1));
-                if((Contracts&(1<<n))==0 && Mission(g)){Contracts|=1<<n;Credits+=50;}
+                Unlocked=Math.Max(Unlocked,Math.Min(Vault.Count,g.Level+1));
+                if((Contracts&(1L<<n))==0 && Mission(g)){Contracts|=1L<<n;Credits+=50;}
                 Credits+=Math.Max(0,g.Stars-Stars[n])*30;
                 Stars[n]=Math.Max(Stars[n],g.Stars);
                 Best[id]=Math.Max(Best[id],g.Score);
@@ -308,13 +346,13 @@ namespace EchoHeist
             if(g.Clock<=Vault.Par[n]) Medals|=16;
             if(g.Daily) Medals|=32;
             if(g.Level==10 && !g.Daily && !g.Weekly) Medals|=64;
-            if(Total==30) Medals|=128;
+            if(Total>=30) Medals|=128;
             if(g.Linked)Medals|=1<<8;
             if(g.Secret){
-                if((Caches&(1<<n))==0)Credits+=40;
-                Caches|=1<<n;Medals|=1<<9;
+                if((Caches&(1L<<n))==0)Credits+=40;
+                Caches|=1L<<n;Medals|=1<<9;
             }
-            if(Caches==1023)Medals|=1<<10;
+            if(Bits(Caches)>=10)Medals|=1<<10;
             if(!g.Detected)Medals|=1<<11;
             if(g.Replays>=3)Medals|=1<<12;
             if(g.Lures>=2)Medals|=1<<13;

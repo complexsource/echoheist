@@ -26,7 +26,7 @@ const ips={IN:'49.36.0.',US:'8.8.8.',CA:'24.48.0.',GB:'86.0.0.',AU:'203.0.178.',
 let ip=50,cookie='',market='GB';
 async function call(path,expected,token,body,method=body?'POST':'GET'){
   const result=await new Promise((resolve,reject)=>{
-    const req=http.request({hostname:'127.0.0.1',port:3003,path:path.startsWith('/')?path:'/api/'+path,method,headers:{
+    const req=http.request({hostname:'127.0.0.1',port:3003,path:path.startsWith('/')?path:'/api/'+path,method,headers:{'X-Echo-Rules':'8',
       ...(path.startsWith('/admin/')?{'X-Echo-Admin':'1',Cookie:cookie}:{}),
       Host:host,Origin:origin,'X-Forwarded-Proto':'https','X-Forwarded-For':ips[market]+(ip++%250+1),'CF-IPCountry':'GB',
       'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})}},res=>{

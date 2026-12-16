@@ -285,7 +285,7 @@ namespace EchoHeist
             if(effect==RunnerGame.Effect.Pickup)Award(Bonus[game.Chain-1],x,y,Gold);
             if(effect==RunnerGame.Effect.Cache)Award("+500",x,y,Mint);
             if(effect==RunnerGame.Effect.Sync)Award(game.Ascending?"+200":"+300",x,y,Lilac);
-            if(effect==RunnerGame.Effect.Open && !game.Open)Award("+150",x,y,Gold);
+            if(!game.District && effect==RunnerGame.Effect.Open && !game.Open)Award("+150",x,y,Gold);
             EventCue(effect,x);
             if(effect==RunnerGame.Effect.Ascent){caption=game.SideExit?"CACHE ROUTE    /    CLIMB UP":"GATE ONLINE    /    CLIMB UP";toast=2f;}
             if(effect==RunnerGame.Effect.Secure){caption="CHECKPOINT SAVED";toast=1.05f;}
@@ -294,10 +294,10 @@ namespace EchoHeist
             if(effect==RunnerGame.Effect.Hurt) {alert=.42f;caption=Causes[game.DeathCause]+"    /    2s SHIELD";toast=1.65f;}
             if(effect==RunnerGame.Effect.Strike){caption="PATROL STUNNED";toast=.85f;}
             if(effect==RunnerGame.Effect.Sync){caption=game.Ascending?"RELAY ONLINE    +200":game.Map.NeedsLink?"PADS LINKED    +300":"BRIDGE ACTIVE    +300";toast=1.5f;}
-            if(effect==RunnerGame.Effect.Cache){caption=game.RuleSet>=7?"CACHE +500    /    BLUE EXIT WHEN CLEAR":"HIDDEN CACHE    +500";toast=2f;}
+            if(effect==RunnerGame.Effect.Cache){caption=!game.District && game.RuleSet>=7?"CACHE +500    /    BLUE EXIT WHEN CLEAR":"HIDDEN CACHE    +500";toast=2f;}
             if(effect==RunnerGame.Effect.Alarm){caption=game.Phase==2?"WARDEN    /    FINAL PURSUIT":"WARDEN    /    SPEED INCREASED";toast=1.4f;}
             if(effect==RunnerGame.Effect.Scan){caption=game.ScanResult>0?"SCANNER JAMMED    +350":"SCANNED    /    STEALTH LOST";toast=1.5f;}
-            if(effect==RunnerGame.Effect.Open){caption=game.Open?game.CacheReady?"GATE + BLUE SHORTCUT OPEN":"ASCENT GATE READY":"SWITCH ACTIVE";toast=1.25f;}
+            if(effect==RunnerGame.Effect.Open){caption=game.District?game.Transfer>0 || game.Won?"SECTOR CLEAR   +150":game.Room.World==1?"BELL RESONATING":"SLAG COOLED":game.Open?game.CacheReady?"GATE + BLUE SHORTCUT OPEN":"ASCENT GATE READY":"SWITCH ACTIVE";toast=1.25f;}
         }
     }
 }

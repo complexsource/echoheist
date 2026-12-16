@@ -16,7 +16,7 @@ if staged and (legacy or not 1024<=staging_port<=65534 or url!=f"http://127.0.0.
 
 def request(route, value=None, method=None, key=None, status=200,rev=None):
     if key is None:key=token
-    headers = {"Content-Type": "application/json", "Authorization": "Bearer " + key}
+    headers = {"X-Echo-Rules":"8", "Content-Type": "application/json", "Authorization": "Bearer " + key}
     if staged:
         headers.update({"Host":"staging.echo.invalid","Origin":"https://staging.echo.invalid",
                         "X-Forwarded-Proto":"https","X-Forwarded-For":"192.0.2.18"})
@@ -69,12 +69,16 @@ for n in range(1,11):
     assert request("ghost/"+me["id"]+f"?level={n}&mode=1&sort=time")["tape"] in [tape,guides[n-1]]
     ranked=request(f"board?kind=campaign&level={n}&mode=1&friend="+me["id"])
     assert ranked[0]["points"]==max(score["points"],alternate["points"])
-    if n==me["day"]%10+1:
-        request("race",{**submission,"kind":"daily","day":me["day"]})
-    week=(me["day"]+2)//7
+day=me["day"]
+week=(day+2)//7
+n=1+day%5*10+(day//5+day%5*3)%10
+assert me["daily"]==n
+played=set(range(1,11))|{n}
+request("race",{**submission,"kind":"daily","day":day,"level":n,"tape":guides[n-1]})
 points=ms=0
 for leg in range(3):
-    n=(week*3+leg*3)%10+1
+    n=1+(week+leg*2)%5*10+(week//5+leg*3)%10
+    played.add(n)
     entry={"kind":"relay","day":me["day"],"leg":leg,"mode":1,"level":n,"tape":guides[n-1]}
     if leg>0: request("race",entry,key=second,status=400)
     result=request("race",entry)
@@ -91,7 +95,7 @@ assert request("profile",{"name":"Comet-09","avatar":2},"PUT")["name"]=="Comet-0
 for i in range(3):
     u=request("checkin",{},"POST")
     assert u["total"]==u["streak"]==1 and u["lastLogin"]==me["day"]
-assert u["wins"]==10 and u["seasonWins"]==10
+assert u["wins"]==len(played) and u["seasonWins"]==len(played)
 request("save",profile,"PUT",rev=0,status=409)
 request("save",profile,"PUT",rev=1,status=204)
 request("save",profile,"PUT",rev=1,status=409)

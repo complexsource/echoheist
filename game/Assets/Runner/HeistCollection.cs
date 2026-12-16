@@ -61,7 +61,7 @@ namespace EchoHeist
             int price=profile.Cost(tab,item);
             string locked=tab==0 && item<4?(item==1?3:item==2?10:20)+" STARS TO UNLOCK":
                 "DAILY REWARD   /   DAY "+(System.Array.IndexOf(HeistProfile.Track,tab*5+item)+1);
-            if(profile.Gift(tab,item))locked=tab==2?"CLEAR THE CAMPAIGN":tab==3?"FINISH A WEEKLY RELAY":tab==5?"ALL 50 OBJECTIVES":item==3?"5 VAULT CONTRACTS":"10 VAULT CONTRACTS";
+            if(profile.Gift(tab,item))locked=tab==2?"CLEAR NEON HEIGHTS":tab==3?"FINISH A WEEKLY RELAY":tab==5?"MASTER NEON HEIGHTS":item==3?"5 VAULT CONTRACTS":"10 VAULT CONTRACTS";
             bool ready=!equipped && (own || price>0 && price<=profile.Credits);
             string label=equipped?"EQUIPPED":own?"EQUIP":price==0?locked:ready?"BUY & EQUIP    /    "+price:"NEED "+(price-profile.Credits)+" MORE CREDITS";
             if(Button(554,794,563,86,label,ready,34) && ready && profile.Equip(tab,item)){if(!own)PlayCue(Prize,.65f,RewardPulse);profile.Style=0;SavePrefs();Look();}

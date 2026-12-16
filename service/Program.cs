@@ -41,6 +41,13 @@ app.Use(async (c,next)=>{
     c.Response.Headers["X-Frame-Options"]="DENY";
     if(req.Path.StartsWithSegments("/api")){
         c.Response.Headers.CacheControl="no-store";
+        if(req.Path.Value?.Split('/').ElementAtOrDefault(2)?.ToLowerInvariant() is
+           "save" or "ghost" or "board" or "race" or "challenge" or "challenges"){
+            if(req.Headers["X-Echo-Rules"].ToString()!=HeistRules.Version.ToString()){
+                c.Response.StatusCode=426;
+                await c.Response.WriteAsJsonAsync(new {code="update_required",rules=HeistRules.Version});return;
+            }
+        }
         if(req.Headers.TryGetValue("Origin",out var o) && o!=req.Scheme+"://"+req.Host){c.Response.StatusCode=403;return;}
     }
     await next();
@@ -106,7 +113,7 @@ app.MapPut("/api/save",(HttpContext c,JsonElement json)=>{
     if(json.ValueKind!=JsonValueKind.Object||raw.Length>18000||!json.TryGetProperty("Best",out _)||!json.TryGetProperty("Gear",out _))return Results.BadRequest();
     try{
         var p=json.Deserialize<HeistProfile>(options);
-        if(p==null || !p.Valid || p.Routes.Any(n=>n<0||n>10) || p.Stars.Any(n=>n<0||n>3) ||
+        if(p==null || !p.Valid || p.Routes.Any(n=>n<0||n>Vault.Count) || p.Stars.Any(n=>n<0||n>3) ||
            p.Credits<0||p.Pin<0||p.Pin>24 || p.LegacyRuns is { Length: >0 } && (p.LegacyRuns.Length!=15||p.LegacyMillis?.Length!=15||p.LegacyRoutes?.Length!=15||p.LegacyRoutes.Any(n=>n<0||n>10)))return Results.BadRequest();
     }catch(JsonException){return Results.BadRequest();}
     var etag=c.Request.Headers.IfMatch.ToString().Trim('"');

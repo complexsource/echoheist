@@ -292,7 +292,7 @@ namespace EchoHeist.Editor
                 PlayerSettings.productName="Echo Heist";
                 PlayerSettings.bundleVersion="1.0.0";
                 // Marketing version starts at 1.0.0. Store build numbers must keep increasing.
-                string requested=Environment.GetEnvironmentVariable("ECHO_BUILD_NUMBER") ?? "13";
+                string requested=Environment.GetEnvironmentVariable("ECHO_BUILD_NUMBER") ?? "29";
                 if(!int.TryParse(requested,out int sequence) || sequence<13 || sequence>2100000000)
                     throw new BuildFailedException("Invalid ECHO_BUILD_NUMBER. Expected 13 through 2100000000.");
                 if(android)PlayerSettings.Android.bundleVersionCode=sequence;

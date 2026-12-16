@@ -14,10 +14,10 @@ def verify(request):
     status, body, _ = request(API, 'GET', '/health', {})
     assert status == 200 and json.loads(body) == json.loads(data), (API, status)
     preflight = {**caller, 'Access-Control-Request-Method':'PUT',
-                 'Access-Control-Request-Headers':'authorization, content-type, if-match, x-unity-version'}
+                 'Access-Control-Request-Headers':'authorization, content-type, if-match, x-unity-version, x-echo-rules'}
     status, _, h = request(API, 'OPTIONS', '/api/save', preflight)
     assert status == 204 and h.get('Access-Control-Allow-Origin') == site, status
-    assert 'PUT' in h['Access-Control-Allow-Methods'] and 'if-match' in h['Access-Control-Allow-Headers'].lower()
+    assert 'PUT' in h['Access-Control-Allow-Methods'] and {'if-match','x-echo-rules'} <= set(h['Access-Control-Allow-Headers'].lower().split(', '))
     assert 'Origin' in h.get('Vary','') and 'Access-Control-Allow-Credentials' not in h
     status, _, h = request(API, 'GET', '/api/me', caller)
     assert status in (401,403) and h.get('Access-Control-Allow-Origin') == site

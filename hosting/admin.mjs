@@ -94,7 +94,7 @@ export function admin(rules,origin,limit,providers) {
   api.post('/data/adjust-wallet',async(req,res)=>res.json(await adjustWallet(req.body,req.operator.id)));
   api.post('/data/layout',limit(20),async(req,res)=>{
     const {level,layout={edits:[]},proof='',trace=false}=req.body||{};
-    check(Number.isInteger(level)&&level>=1&&level<=10 && typeof proof==='string'&&proof.length<=12000 && typeof trace==='boolean');
+    check(Number.isInteger(level)&&level>=1&&level<=50 && typeof proof==='string'&&proof.length<=12000 && typeof trace==='boolean');
     const encoded=JSON.stringify(layout);check(encoded.length<=8192 && Array.isArray(layout?.edits));
     const map=rules.Geometry(level,encoded);check(map,422);
     const run=trace?rules.FieldReplay(level,encoded,proof,true):'';
