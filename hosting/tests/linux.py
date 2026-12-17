@@ -38,7 +38,7 @@ def docker(*args,check=True):
     return p.stdout.strip()
 def req(method,path,body=None,headers=None,port=port):
     c=http.client.HTTPConnection('127.0.0.1',port,timeout=10)
-    h={'X-Echo-Rules':'11','Host':'staging.echo.invalid','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
+    h={'X-Echo-Rules':'12','Host':'staging.echo.invalid','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
     if h.get('X-Echo-Rules') is None:h.pop('X-Echo-Rules')
     c.request(method,path,body if isinstance(body,bytes) else json.dumps(body) if body is not None else None,h)
     r=c.getresponse()
@@ -149,7 +149,7 @@ try:
     status,body,meta=req('GET','/release.json')
     assert status==200 and meta['Cache-Control']=='no-store'
     release=json.loads(body)
-    assert set(release)=={'version','rules','server','player'} and release['rules']==11
+    assert set(release)=={'version','rules','server','player'} and release['rules']==12
     assert release['version']=='1.0.0' and len(release['server'])==len(release['player'])==20
     print('PASS release fingerprints',release,flush=True)
     assert req('GET','/health',headers={'Host':'other.example'})[0]==403
@@ -255,7 +255,7 @@ done'''
                 ('GET','ghost/example',None),('POST','duel/play',{}),('POST','race',doc),
                 ('GET','tournaments',None),('GET','board',None),('GET','challenges',None)]:
                 code,data,_=req(method,'/api/'+path,packet,old)
-                assert code==426 and json.loads(data)=={'code':'update_required','rules':11},(path,code)
+                assert code==426 and json.loads(data)=={'code':'update_required','rules':12},(path,code)
         assert req('POST','/api/race',{**doc,'version':7},peer)[0]==400
         print('PASS absent, older and future protocol checks and stale replay rejection')
         status,body,headers=req('GET','/api/save',headers=peer)
