@@ -36,7 +36,7 @@ def deployment(wait_seconds):
     with zipfile.ZipFile(base/'release/player.zip') as pack:
         index=pack.read('web/index.html')
     files=json.loads((base/'runtime-files.json').read_text())
-    expected={'version':'1.0.0','rules':12,'player':digest([index]),
+    expected={'version':'1.0.0','rules':13,'player':digest([index]),
               'server':digest((base/name).read_bytes() for name in files)}
     deadline=time.monotonic()+wait_seconds
     while True:
@@ -69,7 +69,7 @@ if __name__ == '__main__':
         deployment(1200 if '--wait' in sys.argv else 0)
     verify(live)
     headers, data = check('/health')
-    assert json.loads(data) == {'game': 'Echo Heist', 'version': '1.0.0', 'rules': 12}
+    assert json.loads(data) == {'game': 'Echo Heist', 'version': '1.0.0', 'rules': 13}
     print('PASS trusted HTTPS and live database connection')
     _, home = check('/')
     assert b"src='/hub.js'" in home and b'echoPlayer.boot' in home

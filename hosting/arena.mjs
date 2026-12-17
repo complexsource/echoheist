@@ -1,3 +1,4 @@
+import {levelCount} from './catalogue.mjs';
 import {Router} from 'express';
 import {check,key,now,query,readReport,transaction} from './db.mjs';
 import {notice,readSharing,requireSocial} from './sharing.mjs';
@@ -100,7 +101,7 @@ async function settle(q,rules,m,side,action,stamp){
 async function play(req,rules){
   const id=req.player,{id:other,action,room,level,offset=0,cursor=0,delta=''}=req.body||{};
   check(req.tournamentAccess,403);
-  check(valid(other)&&id!==other&&number(level,50)&&level>0&&['join','poll','finish','leave'].includes(action));
+  check(valid(other)&&id!==other&&number(level,levelCount)&&level>0&&['join','poll','finish','leave'].includes(action));
   check(number(cursor,frames)&&(action==='join'?(!room&&!delta&&!cursor&&!offset):valid(room)));
   const [a,b]=[id,other].sort(),side=id===a?'a':'b',peer=id===a?'b':'a',scope=audience(req);
   return transaction(async q=>{
@@ -173,7 +174,7 @@ export function arenaRoutes(rules){
 
 export async function arenaDesk(params){
   const {q:term='',level='0',offset='0'}=params;
-  check(typeof term==='string'&&/^[\p{L}\p{N}_. -]{0,32}$/u.test(term)&&number(+level,50)&&number(+offset,1000000)&&+offset%20===0);
+  check(typeof term==='string'&&/^[\p{L}\p{N}_. -]{0,32}$/u.test(term)&&number(+level,levelCount)&&number(+offset,1000000)&&+offset%20===0);
   return readReport(async q=>{
     const [rules]=await q('SELECT prize,revision FROM arena_rules WHERE id=1');
     const live=await q(`SELECT m.room,m.level,m.starts,m.expires,m.a,m.b,${handle} AS firstName,COALESCE(t.username,v.name) AS secondName

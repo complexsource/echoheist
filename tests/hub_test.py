@@ -16,7 +16,7 @@ if staged and (legacy or not 1024<=staging_port<=65534 or url!=f"http://127.0.0.
 
 def request(route, value=None, method=None, key=None, status=200,rev=None):
     if key is None:key=token
-    headers = {"X-Echo-Rules":"12", "Content-Type": "application/json", "Authorization": "Bearer " + key}
+    headers = {"X-Echo-Rules":"13", "Content-Type": "application/json", "Authorization": "Bearer " + key}
     if staged:
         headers.update({"Host":"staging.echo.invalid","Origin":"https://staging.echo.invalid",
                         "X-Forwarded-Proto":"https","X-Forwarded-For":"192.0.2.18"})

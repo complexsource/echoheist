@@ -71,7 +71,7 @@ app.use(identity.entry);
 app.use(measurementRoutes(limit));
 app.use(contentRoutes(limit,rules.Version()));
 // The header identifies a wire format, never a player or an access grant.
-// Refuse even GETs so an older app cannot truncate a 50-vault save on restore.
+// Refuse even GETs so an older app cannot truncate a newer campaign save on restore.
 app.use(['/api/save','/api/duel','/api/ghost','/api/board','/api/race',
          '/api/challenge','/api/challenges','/api/tournaments'],(req,res,next)=>{
   if(req.get('X-Echo-Rules')!==String(rules.Version()))

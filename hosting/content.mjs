@@ -1,3 +1,4 @@
+import {levelCount} from './catalogue.mjs';
 import {Router} from 'express';
 import {check,now,query,transaction} from './db.mjs';
 
@@ -12,7 +13,7 @@ function clean(v,min,max){
 function payload(input,rules){
   check(input && ['news','practice','hint','mission','outfit'].includes(input.kind) && platforms.includes(input.platform),422);
   check(number(input.start,0,4102444800) && number(input.end,input.start+1,4102444800) && number(input.minBuild,24,999999),422);
-  check(number(input.level,['news','outfit'].includes(input.kind)?0:1,['news','outfit'].includes(input.kind)?0:50),422);
+  check(number(input.level,['news','outfit'].includes(input.kind)?0:1,['news','outfit'].includes(input.kind)?0:levelCount),422);
   if(input.level>10)check(input.minBuild>=29&&(!input.layout||input.layout.format===2),422);
   check(input.copy && typeof input.copy==='object' && Object.hasOwn(input.copy,'en') && Object.keys(input.copy).length<=12,422);
   const copy=Object.create(null);

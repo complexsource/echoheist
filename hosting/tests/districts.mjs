@@ -5,16 +5,27 @@ import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 const root=resolve(process.argv[2]||'Builds/Hosting17/wasm/wwwroot');
 const {default:rules}=await import(pathToFileURL(resolve(root,'main.mjs')));
-const scores=[4524,4376,5750,5122,5521,5916,7055,6977,7033,8255,
+import {chapters,revision} from '../catalogue.mjs';
+const scores=[4649,4501,5990,5452,5797,6196,7537,7405,7468,9159,
     ...JSON.parse(await readFile('tests/Runner.Tests/district-scores.json','utf8'))];
 const guides=(await readFile('game/Assets/Runner/Resources/HeistRoutes.txt','utf8')).trim().split(/\r?\n/);
-assert.equal(rules.Version(),12);
+assert.equal(rules.Version(),revision);
 assert.equal(new Set(Array.from({length:50},(_,i)=>rules.Daily(i))).size,50);
 for(let leg=0;leg<3;leg++)assert.equal(new Set(Array.from({length:50},(_,i)=>rules.Weekly(i,leg))).size,50);
 assert.equal(scores.length,50);
 assert.equal(guides.length,50);
+const edits=(await readFile('hosting/verifier/FieldEdits.txt','utf8')).trim().split(/\r?\n/);
+assert.equal(edits.length,10);
+for (let i=1;i<=10;i++){
+    const x=JSON.parse(rules.Geometry(i,'{"edits":[]}')).crystals[0].x;
+    const raw=JSON.stringify({edits:[{kind:"crystal",index:0,x}]});
+    assert.ok(rules.FieldReplay(i,raw,'',true),'editor guide '+i);
+    assert.ok(rules.FieldReplay(i,raw,edits[i-1],false),'editor replay '+i);
+    assert.ok(!rules.FieldReplay(i,raw,guides[i-1],false),'wrong campaign replay '+i);
+}
 for(const [i,tape] of guides.entries()){
     const n=i+1;
+    assert.equal(chapters[i].id,n);
     if(n>10){
         const base=JSON.parse(rules.Geometry(n,'{"edits":[]}'));
         const plan=base.rooms.map(c=>String.fromCharCode((c.reverse?97:65)+c.form)).join('');
@@ -37,6 +48,7 @@ for(const [i,tape] of guides.entries()){
     assert.equal(receipt[2],'1','clean '+n);
     assert.equal(receipt[4],tape,'canonical input '+n);
     const review=JSON.parse(rules.Review(n,1,tape));
+    assert.equal(review.rooms,chapters[i].rooms.length);
     assert.equal(review.points,scores[i]);
     assert.equal(review.ms,+receipt[1]);
     const packed=Buffer.from(tape,'base64'),frames=[];

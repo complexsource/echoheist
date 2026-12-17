@@ -30,7 +30,9 @@ def main():
         # Keep adaptive recompilation and dynamic PGO out of the measured hot loop.
         # This only affects the test process. The allocation ceiling is unchanged.
         env = {**os.environ, "ECHO_TEST_TAPES": tape_dir, "DOTNET_TieredCompilation": "0"}
-        run("dotnet", str(TESTS / "bin/Release/net10.0/Runner.Tests.dll"), env=env)
+        runner = str(TESTS / "bin/Release/net10.0/Runner.Tests.dll")
+        run("dotnet", runner, "--check-catalogue", env=env)
+        run("dotnet", runner, env=env)
         for level, reference in expected["runs"].items():
             tape = (Path(tape_dir) / (level + ".tape")).read_bytes()
             if hashlib.sha256(tape).hexdigest() != reference["sha256"]:
@@ -38,6 +40,7 @@ def main():
         print(f"PASS the first ten vaults match the rule {expected['rules']} baseline", flush=True)
         if opts.staging or opts.package:
             import sys
+            run(sys.executable, "-B", "tests/campaign_expansion.py", str(Path(tape_dir) / "campaign-perfect.json"))
             source = ["--repo"] if opts.staging else ["--package", str(opts.package.resolve())]
             run(sys.executable, "-B", "hosting/tests/linux.py", *source, "--upgrade-db", "--districts", "--recovery", env=env)
 

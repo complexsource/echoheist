@@ -6,7 +6,7 @@ pkg=root/'Builds/Hosting17/EchoHeist-Hostinger.zip'
 if not __debug__: raise RuntimeError('Run this test without Python optimization')
 pkg.parent.mkdir(parents=True,exist_ok=True)
 tapes=Path(os.environ.get('ECHO_TEST_TAPES',root/'Builds/Link16'))
-expected=json.loads((root/'tests/Runner.Tests/routes-v9.json').read_text())
+expected=json.loads((root/'tests/Runner.Tests/routes-v13.json').read_text())
 port=int(os.environ.get('ECHO_TEST_PORT',18772))
 if not 1024<=port<=65534:raise ValueError('Invalid loopback test port')
 repo='--repo' in sys.argv
@@ -38,7 +38,7 @@ def docker(*args,check=True):
     return p.stdout.strip()
 def req(method,path,body=None,headers=None,port=port):
     c=http.client.HTTPConnection('127.0.0.1',port,timeout=10)
-    h={'X-Echo-Rules':'12','Host':'staging.echo.invalid','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
+    h={'X-Echo-Rules':'13','Host':'staging.echo.invalid','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
     if h.get('X-Echo-Rules') is None:h.pop('X-Echo-Rules')
     c.request(method,path,body if isinstance(body,bytes) else json.dumps(body) if body is not None else None,h)
     r=c.getresponse()
@@ -149,7 +149,7 @@ try:
     status,body,meta=req('GET','/release.json')
     assert status==200 and meta['Cache-Control']=='no-store'
     release=json.loads(body)
-    assert set(release)=={'version','rules','server','player'} and release['rules']==12
+    assert set(release)=={'version','rules','server','player'} and release['rules']==13
     assert release['version']=='1.0.0' and len(release['server'])==len(release['player'])==20
     print('PASS release fingerprints',release,flush=True)
     assert req('GET','/health',headers={'Host':'other.example'})[0]==403
@@ -213,7 +213,7 @@ try:
     from tournament_lifecycle import exercise as tournament_test
     tournament_test(req,{'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'},account,auth,docker,app,(tapes/'2.tape').read_text())
     from layout_release import exercise as field_test
-    field_test(req,{'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'},account,auth,docker,app,(root/'game/Assets/Runner/Resources/HeistRoutes.txt').read_text().splitlines()[1])
+    field_test(req,{'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'},account,auth,docker,app,(root/'hosting/verifier/FieldEdits.txt').read_text().splitlines()[1])
     from ops_qualification import exercise as qualify
     qualify(req,{'Cookie':h['Set-Cookie'].split(';')[0],'X-Echo-Admin':'1'},account,auth,docker,app,(tapes/'2.tape').read_text())
     # Restore only the ephemeral Linux test database into a separate schema.
@@ -255,7 +255,7 @@ done'''
                 ('GET','ghost/example',None),('POST','duel/play',{}),('POST','race',doc),
                 ('GET','tournaments',None),('GET','board',None),('GET','challenges',None)]:
                 code,data,_=req(method,'/api/'+path,packet,old)
-                assert code==426 and json.loads(data)=={'code':'update_required','rules':12},(path,code)
+                assert code==426 and json.loads(data)=={'code':'update_required','rules':13},(path,code)
         assert req('POST','/api/race',{**doc,'version':7},peer)[0]==400
         print('PASS absent, older and future protocol checks and stale replay rejection')
         status,body,headers=req('GET','/api/save',headers=peer)

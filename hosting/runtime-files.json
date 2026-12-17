@@ -1,6 +1,7 @@
 [
   "server.js",
   "server.mjs",
+  "catalogue.mjs",
   "endpoints.mjs",
   "accounts.mjs",
   "competition.mjs",

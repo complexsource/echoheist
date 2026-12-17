@@ -24,8 +24,10 @@ public static partial class EchoCheck
                     && p.LegacyRoutes?.Length==15 && p.LegacyRoutes.All(n=>n>=0 && n<=10)));
         } catch(JsonException) {return false;}
     }
-    static readonly Lazy<string[]> guides=new(()=>{
-        using var reader=new System.IO.StreamReader(typeof(EchoCheck).Assembly.GetManifestResourceStream("FieldRoutes")!);
+    // The legacy deck editor ends on the roof. Its reference inputs must end there too.
+    static readonly Lazy<string[]> guides=Load("FieldRoutes"), fieldEdits=Load("FieldEdits");
+    static Lazy<string[]> Load(string name)=>new(()=>{
+        using var reader=new System.IO.StreamReader(typeof(EchoCheck).Assembly.GetManifestResourceStream(name)!);
         return reader.ReadToEnd().Trim().Split('\n').Select(s=>s.Trim()).ToArray();
     });
     [JSExport] public static string Geometry(int level,string raw){
@@ -66,7 +68,8 @@ public static partial class EchoCheck
             var layout=JsonSerializer.Deserialize<VaultLayout>(raw,options);
             var sim=new RunnerGame(level,1,false,layout);
             if(tape.Length==0)tape=layout?.format==2?DistrictGuide.Record(level,1,layout):
-                sim.Map.Custom?CourseGuide(level,raw):guides.Value[level-1];
+                sim.Map.Custom?CourseGuide(level,raw):!sim.Authored && level<=fieldEdits.Value.Length?
+                fieldEdits.Value[level-1]:guides.Value[level-1];
             return Simulate(sim,tape,trace);
         }catch(Exception e) when(e is JsonException || e is ArgumentException){return "";}
     }

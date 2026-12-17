@@ -48,6 +48,13 @@ def exercise(req, admin, player, auth):
     status,raw,_=req('GET',details,headers=admin)
     assert status==200 and len(json.loads(raw)['history'])==4
     assert 'email' not in json.loads(raw)['player']
+    fresh=[{**event(kind,at-30+i),'build':35,'level':40,'zone':71} for i,kind in enumerate(
+        ['room_enter','first_power','balcony','relic','room_exit'])]
+    assert send([{**fresh[0],'zone':72}],auth)==422
+    assert send(fresh,auth)==204 and send(fresh,auth)==204
+    passage=report('?build=35&level=40')['zones'][0]
+    assert int(passage['zone'])==71 and all(int(passage[k])==1 for k in ('entries','finishes','shortcuts','relics','activations'))
+
     assert req('DELETE',endpoint,{'stream':stream})[0]==204
     assert send(entries,auth)==410 and not report()['totals']
     stream=secrets.token_hex(32)
