@@ -31,16 +31,16 @@ namespace EchoHeist
             new Route("Mirror Reef","iDfBhG",54,"Follow both bells past the reflected shoals.","Finish with three stars"),
             new Route("Leviathan Lock","JhGiFeD",61,"Distract the ray, weave past the reef and ring the deep locks.","Clear the deep locks with no hits"),
 
-            new Route("First Shift","aB",22,"Ride the belt. Pull Down beside the wheel to cool the slag.","Shut the furnace without a dash"),
-            new Route("Copper Run","Ba",20,"Jump the open belt and cool the casting bed.","Find the copper cache"),
-            new Route("Smelter Row","cAb",25,"Dash under a falling press while its light is red.","Escape without a hit"),
-            new Route("Counterweight","DbC",31,"Run over violet. Echo on the lift so your double steps on violet.","Ride the hoist and beat par"),
-            new Route("Casting Line","eCbA",34,"Dodge the beetle on the hot return line.","Carry out the cache"),
-            new Route("Furnace Choir","FdCe",38,"The presses have different rhythms. Cross one at a time.","Finish with three stars"),
-            new Route("Magnet Yard","gBeFd",42,"The magnetic field pulls sideways. Dash to break its pull.","Recover the cache and beat par"),
-            new Route("Blacksteel Bend","HdGfE",45,"Ride the counterweight and dash through the beetle.","Do not take damage"),
-            new Route("The Crucible","iFhCeG",51,"Shut each cooling valve before the return crossing.","Leave with three stars"),
-            new Route("Heart of Brass","JiGfHeD",65,"Run the final foundry. Look for safe pockets by the wheels.","Three stars in the furnace"),
+            new Route("First Shift","aB",22,"Tap Echo by the blue drone. Cross while its spray cools the fire.","Shut the furnace without a dash"),
+            new Route("Copper Run","Ba",20,"Jump the broken belt. Hold Down to slide under the heat shield.","Find the copper cache"),
+            new Route("Smelter Row","cAb",25,"Hold Down at the valve to stop the press. Cross before it restarts.","Escape without a hit"),
+            new Route("Counterweight","DbC",31,"Hold Up at the yellow rungs. Climb to the top to unlock the gate.","Climb the tower and beat par"),
+            new Route("Casting Line","eCbA",34,"Dash through the sentry to power the exit with its battery.","Carry out the cache"),
+            new Route("Furnace Choir","FdCe",38,"Ride the violet Echo lift. Time the press and turn the valve.","Finish with three stars"),
+            new Route("Magnet Yard","gBeFd",42,"Climb above the magnets. Dash through the electric coil.","Recover the cache and beat par"),
+            new Route("Blacksteel Bend","HdGfE",45,"Climb, dodge the hammer and intercept the charging ram with Dash.","Do not take damage"),
+            new Route("The Crucible","iFhCeG",51,"Use the Echo lift, slip under the hot baffle and evade the sentry.","Leave with three stars"),
+            new Route("Heart of Brass","JiGfHeD",65,"Quench the core, stun its guard and restart the final turbine.","Three stars in the furnace"),
 
             new Route("Seedling Steps","aB",22,"Run onto the spring bloom. Hold Jump in the air to glide.","Glide home without a dash"),
             new Route("Kite House","Ba",20,"Keep Jump held to float through the updraft.","Find the hidden seed"),
@@ -74,7 +74,7 @@ namespace EchoHeist
             for(int i=0;i<Routes.Length;i++)a[i+10]=value(Routes[i]);
             return a;
         }
-        public sealed class Chamber {
+        public sealed partial class Chamber {
             public int Id,Form,Floor,Dir,Y,World;
             public int At(int u)=>Dir>0?u:1672-u;
             public float At(float u)=>Dir>0?u:1672-u;
@@ -251,7 +251,7 @@ namespace EchoHeist
             get{for(int j=Section*3;j<Section*3+3;j++)if(!Gems[j].Taken)return j;return -1;}
         }
         public bool CompletedRoom=>Missing<0 && (Room.World==1?RungBells==(Room.Twin?3:2):
-            Room.World==2?Cooled:Room.World==3?!Room.Vine || Released:!Room.Flip || Over);
+            Room.World==2?(InForge?FoundryReady:Cooled):Room.World==3?!Room.Vine || Released:!Room.Flip || Over);
         public bool PulseLive=>PulsePhase<.86f;
         public float PulsePeriod=>Mode==0?4.4f:Mode==2?2.8f:3.45f;
         public float PulsePhase=>(LocalTime+Room.Form*.37f)%PulsePeriod;
@@ -263,6 +263,7 @@ namespace EchoHeist
             int miss=Missing;
             if(NeedsInlet && U>c.At(Gems[Section*3].X)+67)
                 return c.Dir>0?"Collect the crystal to your left first.":"Collect the crystal to your right first.";
+            if(InForge)return FoundryPrompt();
             if(CompletedRoom && c.World==1 && Y<c.Y-142)return "Swim down to the glowing gate.";
             if(CompletedRoom)return c.Dir>0?"Enter the gate on the right.":"Enter the gate on the left.";
             if(U>1480 && miss>=0)return c.Dir>0?"Return left for the marked crystal.":"Return right for the marked crystal.";
@@ -304,6 +305,7 @@ namespace EchoHeist
         void RestartRoom(){
             var c=Room;
             Array.Clear(Panels,c.Floor,4);
+            if(InForge)ResetFoundry();
             checkpoint=c.Floor;safeX=c.At(92);Powered=Grabbed=Awake=false;
             LocalTime=Roll=Swim=Hang=Glide=HoistY=VineTime=GateTime=StunTime=0;
             if(c.World==1)Swim=1;
@@ -344,11 +346,13 @@ namespace EchoHeist
             if(Section==Map.Rooms.Length-1){
                 Won=true;Score+=ClearPoints;Burst(Effect.Win);return;
             }
+            if(InForge){Transfer=DoorTicks;Dash=Echo=0;Vx=Vy=0;Burst(Effect.Shutter);return;}
             Transfer=45;Burst(Effect.Open);Vx=Vy=0;Ground=-1;Dash=0;Burst(Effect.Lift);
         }
         void DistrictTick(float dx,float dy,bool jump,bool dash,bool echo,bool held){
             if(Daily && Clock>Deadline){DeathCause=6;Failed=true;return;}
             var c=Room;
+            if(InForge && CycleDoor())return;
             if(Transfer>0){
                 var next=Map.Rooms[Section+1];
                 float v=1-(--Transfer/45f);v=v*v*(3-2*v);
@@ -433,7 +437,9 @@ namespace EchoHeist
             }else{
                 float dir=dx*d;
                 coyote=Ground>=0?.12f:Dec(coyote);jumpBuffer=jump?.14f:Dec(jumpBuffer);
-                if(c.World==2){
+                if(InForge){
+                    FoundryControls(c,ref u,dy,cast,jump);
+                }else if(c.World==2){
                     if(c.Hoist && !Powered && !NeedsInlet && Ground==c.Floor+1 && Echo>0 && EchoDeck==c.Floor && Abs(c.At(EchoX)-c.Pad)<65){
                         Powered=true;Burst(Effect.Lift);
                     }
@@ -461,10 +467,12 @@ namespace EchoHeist
                         Inverted=0;Over=true;Ground=-1;Vy=340;Vx=0;GateTime=.4f;Burst(Effect.Lift);
                     }
                 }
-                if(!Grabbed){
+                if(!Grabbed && !OnRungs){
                     int sign=Inverted!=0?-1:1;
                     bool spring=c.World==3 && !NeedsInlet && Ground==c.Floor && Abs(u-c.Spring)<46;
-                    if(spring || jumpBuffer>0 && coyote>0 && Dash<=0 && GateTime<=0){
+                    bool assist=InForge && AutoJump && c.Gap && Ground==c.Floor && Dash<=0 &&
+                        (dir>.44f && u>=284 && u<=322 || dir<-.44f && u>=442 && u<=480);
+                    if(spring || assist || jumpBuffer>0 && coyote>0 && Dash<=0 && GateTime<=0 && Skid<=0){
                         Ground=-1;Vy=sign*(spring?-975:-705);Jumps++;jumpBuffer=coyote=0;Jumping=true;
                         Burst(Effect.Jump);
                     }
@@ -472,14 +480,16 @@ namespace EchoHeist
                     if(Ground>=0){
                         var s=Deck[Ground].Surface;
                         wind=s==Surface.Left?-118:s==Surface.Right?118:0;
-                        if(c.World==2 && c.Form==6 && !Cooled)wind=-d*104;
+                        if(c.World==2 && c.Form==6 && !Cooled)wind=InForge?d*MagnetPull:-d*104;
                         belt=wind;
                     }
                     bool glide=c.World==3 && Ground<0 && held && Vy>=-100;
                     if(c.World==3 && Ground<0 && (c.Form==6 || c.Form==9))wind=-d*45;
                     Vx=Dash>0?Facing*995:Approach(Vx,dx*441+wind,(Ground>=0?4100:2900)*Step);
+                    if(InForge && Skid>0 && Ground>=0)Vx=d*558;
                     u+=Vx*d*Step;
-                    if(c.World==2){
+                    if(InForge)FoundryLimits(c,ref u);
+                    else if(c.World==2){
                         if(c.Hoist && HoistY<c.Rise)u=Min(u,c.Dock+67);
                         if(!Cooled)u=Min(u,1113+c.Offset);
                         if(Powered && HoistY>0)u=Max(u,c.Dock-82);
@@ -527,10 +537,10 @@ namespace EchoHeist
                 if(Abs(TravelSpeed)>1)TravelSpeed-=belt;
                 Span=HeistRules.StepLength(TravelSpeed);
                 Stride=(Stride+Abs(TravelSpeed)*Step*(float)PI/Span)%(float)(PI*2);
-                if(Abs(TravelSpeed)>100 && FootTimer<=0){FootTimer=Span/Abs(TravelSpeed);Burst(Effect.Step);}
+                if(Abs(TravelSpeed)>100 && FootTimer<=0 && Skid<=0){FootTimer=Span/Abs(TravelSpeed);Burst(Effect.Step);}
             }else TravelSpeed=0;
             TurnFace=Approach(TurnFace,Facing,18*Step);
-            AirBlend=Approach(AirBlend,Ground<0?1:0,13*Step);
+            AirBlend=Approach(AirBlend,Ground<0 && !OnRungs?1:0,13*Step);
             Gait=Approach(Gait,Abs(TravelSpeed)>12?1:0,14*Step);
             if(c.World==1){
                 // Use actual displacement for strokes, including currents and stops at a wall.
@@ -561,7 +571,8 @@ namespace EchoHeist
                 if(c.World==2 && j==1 && Ground!=c.Floor+2)continue;
                 Acquire(k);
             }
-            if(RuleSet>=9 && DistrictDanger(c,u,speed))return;
+            if(InForge){if(FoundryDanger(c,u,speed))return;}
+            else if(RuleSet>=9 && DistrictDanger(c,u,speed))return;
             if(u>=1510 && CompletedRoom && (c.World!=1 || Y>=c.Y-142) && (c.World==1 || Ground>=0))Relay();
         }
 

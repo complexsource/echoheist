@@ -263,7 +263,7 @@ namespace EchoHeist
             }
             trapState=mask;
         }
-        static readonly int[] PulseFor={Collect,PushOff,BurstPulse,CopyPulse,Impact,Damage,Success,Contact,Collect,0,0,RewardPulse,RewardPulse,0,0,0,0,0,RewardPulse,Collect,RewardPulse,RewardPulse};
+        static readonly int[] PulseFor={Collect,PushOff,BurstPulse,CopyPulse,Impact,Damage,Success,Contact,Collect,0,0,RewardPulse,RewardPulse,0,0,0,0,0,RewardPulse,Collect,RewardPulse,RewardPulse,Contact,CopyPulse,0,Impact,PushOff,SelectPulse};
         // The simulation reserves Land for strong impacts. Catch low hops on the exact
         // simulation tick without changing the replay, ladder exits or fall recovery.
         bool heavyContact;
@@ -311,6 +311,18 @@ namespace EchoHeist
                     if(game.DeathCause==1)id=Drop;
                     else if(game.DeathCause>=3)id=game.DeathCause==4?Crusher:Electric;
                     gain=.92f;break;
+                // Layer the same bank on native and WebGL. New events must
+                // never be used as clip indices (22+ are reserved for UI).
+                case RunnerGame.Effect.Shutter:
+                    PlayCue(Slide,.44f,0,rate:.67f);
+                    id=Crusher;gain=.43f;rate=.77f;break;
+                case RunnerGame.Effect.Quench:
+                    PlayCue(TrailAir,.67f,0,rate:.79f);
+                    id=(int)RunnerGame.Effect.Sync;rate=1.27f;gain=.46f;break;
+                case RunnerGame.Effect.Vent:id=TrailAir;gain=.62f;rate=1.42f;break;
+                case RunnerGame.Effect.Clank:id=Crusher;gain=.51f;rate=1.28f;break;
+                case RunnerGame.Effect.Skid:id=Slide;gain=.62f;rate=.83f;break;
+                case RunnerGame.Effect.Charge:id=(int)RunnerGame.Effect.Alarm;rate=1.35f;gain=.49f;break;
                 case RunnerGame.Effect.Turn:gain=.24f;break;
                 case RunnerGame.Effect.Pickup:gain=.62f;rate=1+.047f*(game.Chain-1);break;
             }

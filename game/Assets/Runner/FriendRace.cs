@@ -150,6 +150,7 @@ namespace EchoHeist {
         }
         void FrameBoth(ref float cx,ref float cy,ref float w,ref float h,float dt){
             if(!racing||art.Rival==null)return;
+            if(game.InForge && game.Section!=art.Rival.Section){arenaHeight=0;return;}
             float rx=art.Rival.X,ry=art.Rival.Y,ar=w/h;
             // Keep both feet above the thumb zones and both nameplates below the HUD.
             // Fit the full spread immediately, then ease back in as runners converge.
@@ -173,6 +174,11 @@ namespace EchoHeist {
                 return;
             }
             var peer=art.Rival;
+            if(game.InForge && game.Section!=peer.Section){
+                Box(24-extraX,105-extraY,324,48,Dim(Ink,.89f),14);
+                Mid(24-extraX,105-extraY,324,48,game.Section>peer.Section?"RIVAL BEHIND":"RIVAL AHEAD",28,Mint);
+                return;
+            }
             float x=Clamp(view.x+(peer.X-lens.x)*view.width/lens.width,113-extraX,Width+extraX-113);
             float y=Clamp(view.y+(peer.Y-170-lens.y)*view.height/lens.height,102-extraY,Height-100);
             if(Abs(peer.X-game.X)<80 && Abs(peer.Y-game.Y)<110)x=Clamp(x+(x<Width*.5f?125:-125),113-extraX,Width+extraX-113);

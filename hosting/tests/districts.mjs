@@ -8,7 +8,7 @@ const {default:rules}=await import(pathToFileURL(resolve(root,'main.mjs')));
 const scores=[4524,4376,5750,5122,5521,5916,7055,6977,7033,8255,
     ...JSON.parse(await readFile('tests/Runner.Tests/district-scores.json','utf8'))];
 const guides=(await readFile('game/Assets/Runner/Resources/HeistRoutes.txt','utf8')).trim().split(/\r?\n/);
-assert.equal(rules.Version(),9);
+assert.equal(rules.Version(),10);
 assert.equal(new Set(Array.from({length:50},(_,i)=>rules.Daily(i))).size,50);
 for(let leg=0;leg<3;leg++)assert.equal(new Set(Array.from({length:50},(_,i)=>rules.Weekly(i,leg))).size,50);
 assert.equal(scores.length,50);

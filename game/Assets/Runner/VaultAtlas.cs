@@ -237,7 +237,11 @@ namespace EchoHeist
                                 Pin(c.At(c.Node(k)),c.Y-c.Depth(k),2,Lilac,13);
                         if(c.Beast && (c!=g.Room || !g.Awake))Pin(c.At(1340),c.Y-245,27,Coral,12);
                     }
-                    if(c.World==2)Pin(c.At(c.Wheel),c.Y-c.Rise,20,Gold,11);
+                    if(g.InForge){
+                        if(c.Hoist)Pin(c.At(c.Dock),c.Y,c.Rungs?3:2,c.Rungs?Gold:Lilac,11);
+                        if(c.Form!=3 && c.Form!=4 && c.Form!=7 || c.Crucible(g.Level,m.Rooms.Length))
+                            Pin(c.At(c.Machine(g.Level)),c.Y-c.Rise,c.Form==0 || c.Form==9?2:20,Ice,11);
+                    }else if(c.World==2)Pin(c.At(c.Wheel),c.Y-c.Rise,20,Gold,11);
                     if(c.World==3)Pin(c.At(c.Spring),c.Y,2,Lilac,11);
                     if(c.World==4 && c.Flip)Pin(c.At(c.Mid),c.Y-68,2,Lilac,11);
                 }

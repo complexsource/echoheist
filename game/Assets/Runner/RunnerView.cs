@@ -55,6 +55,7 @@ namespace EchoHeist
         float turn;
         static readonly string[] Causes={"RESET","LOST IN THE PIT","CAUGHT BY PATROL","ELECTRIC ARC","CAUGHT IN PRESS","LASER GRID","TIME UP"};
         string BestTape=>"echo.fast."+HeistRules.Version+"."+game.Mode+"."+game.Level;
+        string FlowTape=>"echo.fast.9."+game.Mode+"."+game.Level;
         string DistrictTape=>"echo.fast.8."+game.Mode+"."+game.Level;
         string PriorTape=>"echo.fast.7."+game.Mode+"."+game.Level;
         string OldBestTape=>"echo.fast.6."+game.Mode+"."+game.Level;
@@ -62,8 +63,8 @@ namespace EchoHeist
         void ResetRival(){
             raceFrame=0;art.Rival=null;
             int rules=HeistRules.Version;
-            if(guestTape==null && !PlayerPrefs.HasKey(BestTape))rules=PlayerPrefs.HasKey(DistrictTape)?8:PlayerPrefs.HasKey(PriorTape)?7:6;
-            raceSize=!game.Continued && !guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(rules==6?OldBestTape:rules==7?PriorTape:rules==8?DistrictTape:BestTape,""),race):0;
+            if(guestTape==null && !PlayerPrefs.HasKey(BestTape))rules=PlayerPrefs.HasKey(FlowTape)?9:PlayerPrefs.HasKey(DistrictTape)?8:PlayerPrefs.HasKey(PriorTape)?7:6;
+            raceSize=!game.Continued && !guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(rules==6?OldBestTape:rules==7?PriorTape:rules==8?DistrictTape:rules==9?FlowTape:BestTape,""),race):0;
             guestTape=null;
             if(raceSize>0){
                 art.Rival=new RunnerGame(game.Level,game.Mode){RuleSet=rules};
@@ -176,8 +177,9 @@ namespace EchoHeist
                 float f=SmoothStep(0,1,overview/.9f);
                 h=Lerp(h,Max(955,1704/ar),f);w=h*ar;
             }
+            if(game.InForge && game.DoorOpen>=RunnerGame.DoorTicks-5)snap=true;
             bool still=snap || dt<=0 || game.Respawn>.25f;
-            bool climbing=game.Climbing>=0;
+            bool climbing=game.Climbing>=0 || game.OnRungs;
             float ahead=profile.Reduced?0:Clamp(game.Vx/440,-1,1)*w*.065f;
             float x=game.X+ahead;
             float y=game.Y-57+(game.InBay?(profile.Reduced?0:game.Lean*h*.09f):

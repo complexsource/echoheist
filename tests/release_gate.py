@@ -35,7 +35,7 @@ def main():
             tape = (Path(tape_dir) / (level + ".tape")).read_bytes()
             if hashlib.sha256(tape).hexdigest() != reference["sha256"]:
                 raise SystemExit(f"Unreviewed replay change at vault {level} against {expected['base']}")
-        print("PASS all ten rule 9 input streams match", flush=True)
+        print("PASS the first ten vaults match the rule 9 baseline", flush=True)
         if opts.staging or opts.package:
             import sys
             source = ["--repo"] if opts.staging else ["--package", str(opts.package.resolve())]

@@ -148,7 +148,10 @@ namespace EchoHeist
                 case Page.Tournaments: TournamentScreen();break;
                 case Page.Collection: Collection();break;
                 case Page.Levels: Levels();break;
-                case Page.Play: PlayHud();break;
+                case Page.Play:
+                    PlayHud();
+                    if(game.InForge && (game.Transfer>0 || game.DoorOpen>0))BlastDoors();
+                    break;
                 case Page.Settings: Settings();break;
                 case Page.Training: Training();break;
                 case Page.Records: Records();break;
@@ -162,6 +165,21 @@ namespace EchoHeist
                 Box(0,0,Screen.width,Screen.height,Dim(Ink,fade*fade*.66f));
             }
             GUI.matrix=matrix;click=false;
+        }
+        void BlastDoors(){
+            float k=(game.Transfer>0?RunnerGame.DoorTicks-game.Transfer:game.DoorOpen)/16f;
+            k=SmoothStep(0,1,Clamp01(k));
+            if(profile.Reduced){Box(view.x,view.y,view.width,view.height,Dim(Ink,k));return;}
+            float h=.5f*view.height*k;
+            for(int side=-1;side<=1;side+=2){
+                float y=side<0?view.y:view.yMax-h;
+                Box(view.x,y-1,view.width,h+2,RGB(0x121927));
+                float lip=side<0?y+h:y;
+                Box(view.x,lip+side*17-16,view.width,32,RGB(0x273244));
+                Box(view.x,lip+side*6-2,view.width,4,Gold);
+                for(int i=-4;i<=4;i++)
+                    Bar(view.center.x+i*44,lip+side*20,20,13,-28,Gold);
+            }
         }
         void Home()
         {
