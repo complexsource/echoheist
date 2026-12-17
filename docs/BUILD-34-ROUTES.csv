@@ -1,0 +1,151 @@
+Level,District,Vault,Difficulty,Collected,Hits,Echo casts,Warnings,Deflections,Guide frames,Par seconds,Score,Stars,Contract
+1,Neon Heights,Skyline Relay,0,8,0,1,1,0,807,40,4524,3,True
+1,Neon Heights,Skyline Relay,1,8,0,1,1,0,807,40,4524,3,True
+1,Neon Heights,Skyline Relay,2,8,0,1,1,0,854,40,5012,3,True
+2,Neon Heights,Neon Junction,0,10,0,1,1,0,1127,52,4294,3,False
+2,Neon Heights,Neon Junction,1,10,0,2,1,0,1497,52,4376,3,True
+2,Neon Heights,Neon Junction,2,10,0,1,1,0,1146,52,4639,3,False
+3,Neon Heights,Central Station,0,12,0,2,2,1,1661,62,5874,3,True
+3,Neon Heights,Central Station,1,12,0,3,2,0,1760,62,5750,3,True
+3,Neon Heights,Central Station,2,12,0,3,2,0,1683,62,5818,3,True
+4,Neon Heights,Molten Vault,0,12,0,4,0,0,2860,68,4770,3,True
+4,Neon Heights,Molten Vault,1,12,0,3,0,0,2848,68,5122,3,True
+4,Neon Heights,Molten Vault,2,12,0,3,0,0,2827,68,4827,3,True
+5,Neon Heights,Frozen Circuit,0,14,0,2,3,0,1824,76,5066,3,True
+5,Neon Heights,Frozen Circuit,1,14,0,3,4,0,1922,76,5521,3,True
+5,Neon Heights,Frozen Circuit,2,14,0,3,4,0,1899,76,5626,3,True
+6,Neon Heights,Gearworks,0,14,0,5,3,0,1818,84,5376,3,True
+6,Neon Heights,Gearworks,1,14,0,3,3,0,1872,84,5916,3,True
+6,Neon Heights,Gearworks,2,14,0,3,3,0,1708,84,5946,3,True
+7,Neon Heights,Shadow District,0,16,0,4,3,1,2068,94,7046,3,True
+7,Neon Heights,Shadow District,1,16,0,4,3,0,2010,94,7055,3,True
+7,Neon Heights,Shadow District,2,16,0,4,3,1,2123,94,6687,3,True
+8,Neon Heights,Reactor Depths,0,16,0,3,3,0,2371,104,6984,3,True
+8,Neon Heights,Reactor Depths,1,16,0,3,4,1,2240,104,6977,3,True
+8,Neon Heights,Reactor Depths,2,16,0,2,4,0,2245,104,6552,3,True
+9,Neon Heights,Sky Fortress,0,18,0,5,4,0,2778,112,7128,3,True
+9,Neon Heights,Sky Fortress,1,18,0,6,4,0,2744,112,7033,3,True
+9,Neon Heights,Sky Fortress,2,18,0,6,5,1,2917,112,6810,3,True
+10,Neon Heights,Chrono Core,0,20,0,7,4,2,2893,128,8586,3,True
+10,Neon Heights,Chrono Core,1,20,0,5,3,0,2735,128,8255,3,True
+10,Neon Heights,Chrono Core,2,20,0,4,4,0,2801,128,8347,3,True
+11,Tideglass Bay,First Dive,0,6,0,2,4,2,620,26,4745,3,True
+11,Tideglass Bay,First Dive,1,6,0,2,4,2,631,26,4743,3,True
+11,Tideglass Bay,First Dive,2,6,0,2,4,2,620,26,4745,3,True
+12,Tideglass Bay,Pearl Arcade,0,6,0,2,2,1,564,24,4859,3,True
+12,Tideglass Bay,Pearl Arcade,1,6,0,2,3,2,624,24,5594,3,True
+12,Tideglass Bay,Pearl Arcade,2,6,0,2,4,2,575,24,4857,3,True
+13,Tideglass Bay,Blue Grotto,0,9,0,3,5,3,920,33,5346,3,True
+13,Tideglass Bay,Blue Grotto,1,9,0,3,5,2,959,33,5336,3,True
+13,Tideglass Bay,Blue Grotto,2,9,0,3,5,3,920,33,5346,3,True
+14,Tideglass Bay,Bell Tower,0,9,0,4,6,3,965,35,5409,3,True
+14,Tideglass Bay,Bell Tower,1,9,0,4,6,2,1024,35,5170,3,True
+14,Tideglass Bay,Bell Tower,2,9,0,4,6,3,976,35,5407,3,True
+15,Tideglass Bay,Sunken Tram,0,12,0,5,7,3,1253,42,5937,3,True
+15,Tideglass Bay,Sunken Tram,1,12,0,5,7,3,1271,42,5933,3,True
+15,Tideglass Bay,Sunken Tram,2,12,0,5,8,4,1253,42,5937,3,True
+16,Tideglass Bay,Whale Passage,0,12,0,5,7,4,1230,40,6193,3,True
+16,Tideglass Bay,Whale Passage,1,12,0,5,8,3,1258,40,5961,3,True
+16,Tideglass Bay,Whale Passage,2,12,0,5,7,4,1204,40,6200,3,True
+17,Tideglass Bay,Coral Crown,0,15,0,5,10,5,1520,49,6771,3,True
+17,Tideglass Bay,Coral Crown,1,15,0,5,10,4,1550,49,6863,3,True
+17,Tideglass Bay,Coral Crown,2,15,0,5,10,4,1494,49,6877,3,True
+18,Tideglass Bay,Undertow,0,15,0,6,10,5,1698,47,6576,3,True
+18,Tideglass Bay,Undertow,1,15,0,6,10,5,1729,47,6568,3,True
+18,Tideglass Bay,Undertow,2,15,0,6,11,6,1698,47,6576,3,True
+19,Tideglass Bay,Mirror Reef,0,18,0,8,12,4,1971,54,7508,3,True
+19,Tideglass Bay,Mirror Reef,1,18,0,8,14,4,2017,54,7346,3,True
+19,Tideglass Bay,Mirror Reef,2,18,0,8,14,4,1949,54,7613,3,True
+20,Tideglass Bay,Leviathan Lock,0,21,0,10,17,6,2318,61,8181,3,True
+20,Tideglass Bay,Leviathan Lock,1,21,0,10,17,7,2288,61,8288,3,True
+20,Tideglass Bay,Leviathan Lock,2,21,0,10,19,6,2259,61,8295,3,True
+21,Ember Works,First Shift,0,6,0,1,2,0,420,22,4895,3,True
+21,Ember Works,First Shift,1,6,0,1,2,0,420,22,4895,3,True
+21,Ember Works,First Shift,2,6,0,1,2,1,420,22,4895,3,True
+22,Ember Works,Copper Run,0,6,0,1,2,1,412,20,4897,3,True
+22,Ember Works,Copper Run,1,6,0,1,2,1,412,20,4897,3,True
+22,Ember Works,Copper Run,2,6,0,1,2,1,412,20,4897,3,True
+23,Ember Works,Smelter Row,0,9,0,1,4,1,630,25,5593,3,True
+23,Ember Works,Smelter Row,1,9,0,1,4,1,630,25,5593,3,True
+23,Ember Works,Smelter Row,2,9,0,1,4,1,630,25,5593,3,True
+24,Ember Works,Counterweight,0,9,0,0,3,0,699,31,5476,3,True
+24,Ember Works,Counterweight,1,9,0,0,3,0,699,31,5476,3,True
+24,Ember Works,Counterweight,2,9,0,0,4,0,699,31,5476,3,True
+25,Ember Works,Casting Line,0,12,0,1,4,1,819,34,6396,3,True
+25,Ember Works,Casting Line,1,12,0,1,4,1,820,34,6396,3,True
+25,Ember Works,Casting Line,2,12,0,1,4,1,822,34,6395,3,True
+26,Ember Works,Furnace Choir,0,12,0,1,5,1,987,38,6029,3,True
+26,Ember Works,Furnace Choir,1,12,0,1,6,1,962,38,6035,3,True
+26,Ember Works,Furnace Choir,2,12,0,1,6,1,964,38,6035,3,True
+27,Ember Works,Magnet Yard,0,15,0,1,6,1,1244,42,6540,3,True
+27,Ember Works,Magnet Yard,1,15,0,1,7,1,1218,42,6546,3,True
+27,Ember Works,Magnet Yard,2,15,0,1,8,1,1221,42,6545,3,True
+28,Ember Works,Blacksteel Bend,0,15,0,1,9,1,1312,45,6348,3,True
+28,Ember Works,Blacksteel Bend,1,15,0,1,9,1,1254,45,6362,3,True
+28,Ember Works,Blacksteel Bend,2,15,0,1,10,1,1257,45,6361,3,True
+29,Ember Works,The Crucible,0,18,0,2,9,2,1517,51,7196,3,True
+29,Ember Works,The Crucible,1,18,0,2,10,2,1465,51,7209,3,True
+29,Ember Works,The Crucible,2,18,0,2,12,2,1518,51,7196,3,True
+30,Ember Works,Heart of Brass,0,21,0,4,15,5,1836,65,7627,3,True
+30,Ember Works,Heart of Brass,1,21,0,4,16,4,1784,65,7639,3,True
+30,Ember Works,Heart of Brass,2,21,0,4,17,5,1837,65,7627,3,True
+31,Sky Gardens,Seedling Steps,0,6,0,0,2,0,448,22,4888,3,True
+31,Sky Gardens,Seedling Steps,1,6,0,0,2,0,448,22,4888,3,True
+31,Sky Gardens,Seedling Steps,2,6,0,0,2,0,448,22,4888,3,True
+32,Sky Gardens,Kite House,0,6,0,0,2,0,441,20,4890,3,True
+32,Sky Gardens,Kite House,1,6,0,0,2,0,441,20,4890,3,True
+32,Sky Gardens,Kite House,2,6,0,0,2,0,441,20,4890,3,True
+33,Sky Gardens,Tea Lanterns,0,9,0,1,3,1,680,29,5581,3,True
+33,Sky Gardens,Tea Lanterns,1,9,0,1,4,1,680,29,5581,3,True
+33,Sky Gardens,Tea Lanterns,2,9,0,1,4,1,680,29,5581,3,True
+34,Sky Gardens,Lotus Crossing,0,9,0,1,3,1,679,27,5581,3,True
+34,Sky Gardens,Lotus Crossing,1,9,0,1,3,1,679,27,5581,3,True
+34,Sky Gardens,Lotus Crossing,2,9,0,1,4,1,679,27,5581,3,True
+35,Sky Gardens,Silk Canopy,0,12,0,2,6,2,962,37,6360,3,True
+35,Sky Gardens,Silk Canopy,1,12,0,2,6,2,962,37,6410,3,True
+35,Sky Gardens,Silk Canopy,2,12,0,2,6,2,962,37,6410,3,True
+36,Sky Gardens,Hanging Market,0,12,0,1,5,1,934,34,6267,3,True
+36,Sky Gardens,Hanging Market,1,12,0,1,5,1,934,34,6267,3,True
+36,Sky Gardens,Hanging Market,2,12,0,1,5,1,934,34,6267,3,True
+37,Sky Gardens,Wind Chimes,0,15,0,3,8,3,1254,42,7137,3,True
+37,Sky Gardens,Wind Chimes,1,15,0,3,8,3,1242,42,7090,3,True
+37,Sky Gardens,Wind Chimes,2,15,0,3,8,3,1254,42,7087,3,True
+38,Sky Gardens,Glass Orchard,0,15,0,2,7,2,1218,39,7146,3,True
+38,Sky Gardens,Glass Orchard,1,15,0,2,7,2,1206,39,7049,3,True
+38,Sky Gardens,Glass Orchard,2,15,0,2,7,1,1204,39,6950,3,True
+39,Sky Gardens,Rookery,0,18,0,5,11,5,1526,48,7919,3,True
+39,Sky Gardens,Rookery,1,18,0,5,11,5,1514,48,7872,3,True
+39,Sky Gardens,Rookery,2,18,0,5,12,3,1512,48,7773,3,True
+40,Sky Gardens,Temple of Wind,0,21,0,5,14,4,1824,53,8495,3,True
+40,Sky Gardens,Temple of Wind,1,21,0,5,14,1,1810,53,8398,3,True
+40,Sky Gardens,Temple of Wind,2,21,0,5,14,1,1810,53,8398,3,True
+41,Starfall Keep,Blue Hour,0,6,0,1,2,0,486,23,4879,3,True
+41,Starfall Keep,Blue Hour,1,6,0,1,2,0,496,23,4876,3,True
+41,Starfall Keep,Blue Hour,2,6,0,1,2,0,486,23,4879,3,True
+42,Starfall Keep,Moon Dial,0,6,0,1,2,0,486,21,4879,3,True
+42,Starfall Keep,Moon Dial,1,6,0,1,3,1,496,21,4876,3,True
+42,Starfall Keep,Moon Dial,2,6,0,1,3,1,486,21,4879,3,True
+43,Starfall Keep,Orbit Rail,0,9,0,2,3,0,726,30,5569,3,True
+43,Starfall Keep,Orbit Rail,1,9,0,2,3,0,736,30,5567,3,True
+43,Starfall Keep,Orbit Rail,2,9,0,2,3,0,726,30,5569,3,True
+44,Starfall Keep,Mirror Clock,0,9,0,2,4,1,764,32,5560,3,True
+44,Starfall Keep,Mirror Clock,1,9,0,2,4,1,774,32,5557,3,True
+44,Starfall Keep,Mirror Clock,2,9,0,2,5,2,764,32,5560,3,True
+45,Starfall Keep,North Star,0,12,0,3,5,1,1051,37,6238,3,True
+45,Starfall Keep,North Star,1,12,0,3,6,2,1033,37,6242,3,True
+45,Starfall Keep,North Star,2,12,0,3,7,2,1023,37,6245,3,True
+46,Starfall Keep,Eventide,0,12,0,3,7,3,1090,36,6228,3,True
+46,Starfall Keep,Eventide,1,12,0,3,7,3,1072,36,6233,3,True
+46,Starfall Keep,Eventide,2,12,0,3,7,2,1062,36,6235,3,True
+47,Starfall Keep,Twin Eclipse,0,15,0,5,9,4,1300,43,6926,3,True
+47,Starfall Keep,Twin Eclipse,1,15,0,5,9,4,1274,43,6932,3,True
+47,Starfall Keep,Twin Eclipse,2,15,0,5,10,5,1262,43,6935,3,True
+48,Starfall Keep,Broken Minute,0,15,0,5,9,4,1301,41,6925,3,True
+48,Starfall Keep,Broken Minute,1,15,0,5,10,5,1311,41,6923,3,True
+48,Starfall Keep,Broken Minute,2,15,0,5,9,3,1301,41,6925,3,True
+49,Starfall Keep,Nightfall Spire,0,18,0,6,12,5,1615,51,7597,3,True
+49,Starfall Keep,Nightfall Spire,1,18,0,6,11,5,1589,51,7603,3,True
+49,Starfall Keep,Nightfall Spire,2,18,0,6,12,2,1619,51,7596,3,True
+50,Starfall Keep,The Last Sunrise,0,21,0,7,14,2,1875,54,8282,3,True
+50,Starfall Keep,The Last Sunrise,1,21,0,7,14,2,1849,54,8288,3,True
+50,Starfall Keep,The Last Sunrise,2,21,0,7,16,5,1903,54,8275,3,True

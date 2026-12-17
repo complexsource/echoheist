@@ -912,6 +912,18 @@ with sync_playwright() as p:
 
     def gardens():
         import json
+        if "--garden-audio" in sys.argv:
+            # Observe real non-looping sources started by the Unity sound bridge.
+            page.add_init_script("""(() => {
+                window.gardenSounds=[];
+                const orig=AudioBufferSourceNode.prototype.start;
+                AudioBufferSourceNode.prototype.start=function(...args) {
+                    if(!this.loop && this.buffer && this.context.state==="running" &&
+                       this.buffer.getChannelData(0).some(x=>Math.abs(x)>.001))
+                        gardenSounds.push(Math.round(this.playbackRate.value*100));
+                    return orig.apply(this,args);
+                };
+            })()""")
         page.goto(url,wait_until="domcontentloaded",timeout=90000)
         ready()
         def choose():
@@ -941,6 +953,10 @@ with sync_playwright() as p:
             expect("s.count>=3 && s.y<425",25000)
             page.keyboard.up("d")
             capture("garden-transfer")
+            if "--garden-audio" in sys.argv:
+                rates=page.evaluate("gardenSounds")
+                assert all(rate in rates for rate in [142,117,73]),rates
+                print("PASS spring, violet bloom and grip audio buffers")
             tap(1597,54,3);tap(1140,740,0)
             assert not errors,errors
             print("PASS Tea Lanterns, glide, touch Echo catch, touch jump and first gate")
