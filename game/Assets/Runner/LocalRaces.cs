@@ -143,7 +143,7 @@ namespace EchoHeist
         void SaveMail(){PlayerPrefs.SetString(AccountKey+"mail",JsonUtility.ToJson(mail));PlayerPrefs.Save();}
         void ReportRace(string data){
             if(PrivatePlay || !OnlineAllowed || !Joined || data.Length==0 || !CanEnterEvents && (game.Daily || game.Weekly))return;
-            var f=new RunPacket{level=game.Level,mode=game.Mode,kind=game.Daily?"daily":game.Weekly?"relay":"campaign",day=game.Day,leg=game.Leg,tape=data};
+            var f=new RunPacket{level=game.Level,version=game.RuleSet,mode=game.Mode,kind=game.Daily?"daily":game.Weekly?"relay":"campaign",day=game.Day,leg=game.Leg,tape=data};
             while(mail.items.Count>0 && (mail.items.Count>=16 || JsonUtility.ToJson(mail).Length+data.Length>260000))mail.items.RemoveAt(0);
             mail.items.Add(f);SaveMail();nextSync=0;
         }
@@ -163,10 +163,17 @@ namespace EchoHeist
             if(!Ready)return;
             if(mail.items.Count>0 && !PrivatePlay){
                 var run=mail.items[0];
-                if(run.version!=HeistRules.Version || !CanEnterEvents && run.kind!="campaign"){mail.items.RemoveAt(0);SaveMail();return;}
+                if(run.version!=HeistRules.Version){
+                    // Old scores and replays remain local. Never relabel an old tape.
+                    mail.items.RemoveAt(0);SaveMail();banner="Previous season run kept out of new rankings.";return;
+                }
+                if(!CanEnterEvents && run.kind!="campaign"){
+                    if(dirty && !clash)Upload();else nextSync=Time.unscaledTime+30;
+                    return;
+                }
                 Call("race","POST",JsonUtility.ToJson(run),(s,r)=>{
                     mail.items.RemoveAt(0);SaveMail();banner="Finish verified";refresh=mail.items.Count==0;
-                },status=>{if(status==400 || status==413){mail.items.RemoveAt(0);SaveMail();banner="Expired or invalid run skipped";}else nextSync=Time.unscaledTime+60;});
+                },status=>{if(status==400 || status==413 || status==422){mail.items.RemoveAt(0);SaveMail();banner="Expired or invalid run skipped";}else nextSync=Mathf.Max(nextSync,Time.unscaledTime+15);});
             }else if(dirty && !clash)Upload();
         }
         void Sync(){
@@ -190,7 +197,7 @@ namespace EchoHeist
                 if(CanShare && page==Page.Club && section>=1 && section<=3)ListRows();
             });
         }
-        int lastStyles;
+        int lastStyles,syncFailures;
         HeistProfile cloudPreview;
         void Conflict(){
             clash=true;shownRev=me.revision;cloudPreview=null;
@@ -221,6 +228,7 @@ namespace EchoHeist
             PlayerPrefs.Save();clash=false;cloudPreview=null;
         }
         void Upload(){
+            if(busy || !Ready || !Joined || !OnlineAllowed)return;
             int change=changes;
             string snapshot=JsonUtility.ToJson(profile);
             PlayerPrefs.SetString(AccountKey+"upload-receipt",UploadReceipt((clash?shownRev:revision)+1,snapshot));
@@ -304,15 +312,19 @@ namespace EchoHeist
                         banner="Update Echo Heist to sync or race. Your local progress is safe.";
                         nextSync=Time.unscaledTime+300;
                     }else if(status==429){
-                        refresh=true;nextSync=Time.unscaledTime+60;
-                        banner="Please wait a minute before trying again.";
+                        int retry;
+                        if(!int.TryParse(req.GetResponseHeader("Retry-After"),out retry))retry=60;
+                        refresh=true;nextSync=Time.unscaledTime+Mathf.Clamp(retry,1,300);
+                        banner="Please wait before trying again.";
                     }else if(status==0 || status>=500){
-                        connected=false;refresh=true;nextSync=Time.unscaledTime+30;
+                        connected=false;refresh=true;
+                        syncFailures=Mathf.Min(syncFailures+1,6);
+                        nextSync=Time.unscaledTime+Mathf.Min(120,2<<syncFailures)+UnityEngine.Random.value;
                         banner="Offline. Saved on this device.";
                     }else if(status==401 && Joined && path!="google/start" && path!="google/finish"){
                         token="";WriteAccess(AccountKey+"session","");connected=false;me=null;
                         ClearSafety();cloudPreview=null;confirm=secret="";rows=Array.Empty<Row>();
-                        banner="Session expired. Use your recovery code.";
+                        banner=RegisteredGuest?"Reconnecting your guest profile.":"Session expired. Sign in again or use a recovery code.";
                     }else if(status==403){
                         string response=req.downloadHandler.text;
                         if(!IsLocal && privateGoogle && (response.Contains("private_account") || response.Contains("verification_required") || response.Contains("private_play"))){
@@ -329,6 +341,7 @@ namespace EchoHeist
                     }else banner=status==404?"No matching run or save":status==409?"Already linked or pending":"Check the details and try again";
                     fail?.Invoke(status);yield break;
                 }
+                syncFailures=0;
                 int.TryParse((req.GetResponseHeader("ETag")??"").Trim('"'),out int rev);
                 try{done(req.downloadHandler.text,rev);}catch(ArgumentException){banner="Invalid response. Your local game is safe.";}
             }

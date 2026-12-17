@@ -4,6 +4,19 @@ namespace EchoHeist {
     public sealed partial class RunnerView {
         // Only developer-owned labels enter this lookup. Player names and remote copy stay verbatim.
         SystemLanguage deviceLanguage;
+        string LanguageLabel(){
+            switch(PlayerPrefs.GetInt("echo.menu.language",0)){
+                case 1:return "ENGLISH";
+                case 2:return "ESPAÑOL";
+                case 3:return "FRANÇAIS";
+                default:return "LANGUAGE • AUTO";
+            }
+        }
+        void ChangeLanguage(){
+            PlayerPrefs.SetInt("echo.menu.language",(PlayerPrefs.GetInt("echo.menu.language",0)+1)%4);
+            PlayerPrefs.Save();
+            dispatchIndex=0;nextDispatchRefresh=0;InitDispatches();
+        }
         string Nav(string key){
             bool french=deviceLanguage==SystemLanguage.French;
             if(!french && deviceLanguage!=SystemLanguage.Spanish)return key;
@@ -123,6 +136,16 @@ namespace EchoHeist {
                 case "WATCH":return french?"REGARDER":"VER";
                 case "TAKE CONTROL":return french?"PRENDRE LA MAIN":"TOMAR EL CONTROL";
                 case "REPLAY":return french?"REVOIR":"REPETIR";
+                case "SENTINELS":return french?"SENTINELLES":"CENTINELAS";
+                case "GUARDED":return french?"PROTÉGÉ":"PROTEGIDO";
+                case "MARKED":return french?"CIBLÉ":"MARCADO";
+                case "ECHO SHIELD READY":return french?"BOUCLIER PRÊT":"ESCUDO LISTO";
+                case "Cast Echo during a warning to bank a shield.":return french?"Lancez Écho à l’alerte pour un bouclier.":"Usa Eco durante el aviso para ganar un escudo.";
+                case "Move out of the beam or cast Echo.":return french?"Évitez le rayon ou lancez Écho.":"Sal del rayo o usa Eco.";
+                case "Swim outside the pulse or ring a bell.":return french?"Évitez l’onde ou sonnez la cloche.":"Nada fuera del pulso o toca la campana.";
+                case "Jump the blast or stay under coolant.":return french?"Sautez ou restez sous le jet.":"Salta o protégete con el refrigerante.";
+                case "Leap away or catch the vine.":return french?"Sautez ou attrapez la liane.":"Salta o agarra la liana.";
+                case "Change planes or escape your shadow.":return french?"Changez de plan ou fuyez votre ombre.":"Cambia de plano o escapa de tu sombra.";
                 default:return key;
             }
         }

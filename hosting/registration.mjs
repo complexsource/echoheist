@@ -121,7 +121,11 @@ export function registration(limit,googleAvailable){
   r.post('/api/registration/guest',async(req,res)=>{
     const data=req.body||{},proof=guestProof(data);check(proof,401);
     const create=()=>transaction(async q=>{
-      const [old]=await q('SELECT player_id,username,details FROM player_registration WHERE guest_digest=? FOR UPDATE',[proof]);
+      // Only lock an existing registration. For a new proof, unique indexes
+      // arbitrate concurrent claims and the losing transaction retries below.
+      const [found]=await q('SELECT 1 FROM player_registration WHERE guest_digest=?',[proof]);
+      const [old]=found?await q('SELECT player_id,username,details FROM player_registration WHERE guest_digest=? FOR UPDATE',[proof]):[];
+      check(!found || old,409);
       let id=old?.player_id;
       if(old)check(profileAge(open(old.details))>=minimumFor(req),403);
       if(!id){

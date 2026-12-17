@@ -1,6 +1,6 @@
 # Echo Heist 1.0.0 release record
 
-The current candidate is [Build 28](BUILD-28.md) on `codex/username-first-regions`. Production promotion and distribution signing are separate decisions. The sections below preserve earlier release history.
+The current local candidate is [Build 33](BUILD-33.md) on `codex/build-33-commercial-candidate`. [Build 32](BUILD-32.md) is the base for these changes. Production promotion and distribution signing remain separate decisions. The sections below preserve earlier release history.
 
 1.0.0 is the public release line following internal 1.6.0 builds. Preserve the application ID, storage keys and competitive rules independently of the marketing label. Advance platform build counters beyond Android 12 and iOS 11. Do not use a lexicographic version comparison to decide whether a save can load.
 

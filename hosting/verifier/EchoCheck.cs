@@ -19,7 +19,7 @@ public static partial class EchoCheck
         try {
             var p=JsonSerializer.Deserialize<HeistProfile>(raw,options);
             return p!=null && p.Valid && p.Routes.All(n=>n>=0 && n<=Vault.Count) && p.Stars.All(n=>n>=0 && n<=3)
-                && p.Credits>=0 && p.Pin>=0 && p.Pin<=24
+                && p.Credits>=0 && p.Pin>=0 && p.Pin<=HeistProfile.Badges.Length && p.Medals>=0
                 && (p.LegacyRuns is not { Length: >0 } || (p.LegacyRuns.Length==15 && p.LegacyMillis?.Length==15
                     && p.LegacyRoutes?.Length==15 && p.LegacyRoutes.All(n=>n>=0 && n<=10)));
         } catch(JsonException) {return false;}

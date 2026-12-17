@@ -232,6 +232,7 @@ namespace EchoHeist
         public bool District=>Map.Rooms!=null;
         public bool InBay=>District && Room.World==1;
         public Vault.Chamber Room=>Map.Rooms[Section];
+        public int GripBuffer,FlipBuffer;
         public int Section,Transfer,Inverted,RungBells,Defeated;
         public float LocalTime,Roll,Swim,Hang,Glide,HoistY,StunTime,VineTime,EnemyX,EnemyY,GateTime;
         public bool Cooled,Powered,Grabbed,Turned,Over,Released,Awake;
@@ -304,6 +305,7 @@ namespace EchoHeist
         }
         void RestartRoom(){
             var c=Room;
+            GripBuffer=FlipBuffer=0;
             Array.Clear(Panels,c.Floor,4);
             if(InForge)ResetFoundry();
             checkpoint=c.Floor;safeX=c.At(92);Powered=Grabbed=Awake=false;
@@ -359,6 +361,17 @@ namespace EchoHeist
                 X=c.At(1570)+(next.At(92)-c.At(1570))*v;
                 Y=c.ExitHeight+(next.Y-c.ExitHeight)*v;
                 AirBlend=(float)Sin(v*PI);
+                if(RuleSet>=11 && (c.World==3 || c.World==4)){
+                    // Carry the actual take-off pose through a petal launch or a
+                    // clockwise orbit. The next contact always starts on its deck.
+                    float arc=(float)Sin(v*PI);
+                    X-=c.Dir*(c.World==3?74:116)*arc;
+                    Stride+=Step*(c.World==3?5:9);
+                    Glide=c.World==3?arc:0;
+                    Roll=c.World==4?360*v:0;
+                    Lean=c.World==3?-.42f*arc:0;
+                    TurnFace=Approach(TurnFace,next.Dir,Step*6);
+                }
                 if(c.World==1 && Written>0){
                     // Enter from the diver's actual approach rather than snapping to the floor.
                     // This is a non-interactive 45-tick transfer with no pickups or contacts.
@@ -377,7 +390,7 @@ namespace EchoHeist
                     Section++;RungBells=0;Over=Cooled=Released=false;
                     float carriedPhase=Stride;
                     ReturnToCheckpoint();Invincible=.75f;Respawn=0;SavedRow=Section;Burst(Effect.Secure);
-                    if(c.World==1)Stride=carriedPhase;
+                    if(c.World==1 || RuleSet>=11 && c.World>=3)Stride=carriedPhase;
                 }
                 return;
             }
@@ -449,7 +462,11 @@ namespace EchoHeist
                     }
                     if(!Cooled && Ground==c.Floor+2 && Abs(u-c.Wheel)<90 && dy>.3f){Cooled=true;Burst(Effect.Open);}
                 }
-                if(c.World==3 && c.Vine && !Grabbed && (RuleSet<9 || !Released) && VineTime>0 && dy<-.3f && Abs(u-c.VineU(LocalTime))<155 && Abs(Y-c.VineY(LocalTime))<167){
+                if(RuleSet>=11 && c.World==3){
+                    GripBuffer=dy<-.3f?8:dy>.3f?0:Max(0,GripBuffer-1);
+                    if(c.Vine && Ground==c.Floor+1 && !Released && Echo>3.42f && VineTime<=0)VineTime=6;
+                }
+                if(c.World==3 && c.Vine && !Grabbed && (RuleSet<9 || !Released) && VineTime>0 && (dy<-.3f || GripBuffer>0) && Abs(u-c.VineU(LocalTime))<155 && Abs(Y-c.VineY(LocalTime))<167){
                     Grabbed=true;Ground=-1;Dash=Vx=Vy=0;Burst(Effect.Rung);
                 }
                 if(Grabbed){
@@ -460,10 +477,14 @@ namespace EchoHeist
                         Burst(Effect.Jump);
                     }
                 }
+                if(RuleSet>=11 && c.World==4 && c.Flip){
+                    float press=Inverted==0?-dy:dy;
+                    FlipBuffer=press>.32f?7:press<-.32f?0:Max(0,FlipBuffer-1);
+                }
                 if(c.World==4 && c.Flip && GateTime<=0 && Ground>=0){
-                    if(Inverted==0 && !NeedsInlet && (RuleSet<9 || Gems[Section*3+1].Taken) && Abs(u-c.Mid)<94 && dy<-.32f){
+                    if(Inverted==0 && !NeedsInlet && (RuleSet<9 || Gems[Section*3+1].Taken) && Abs(u-c.Mid)<94 && (dy<-.32f || FlipBuffer>0)){
                         Inverted=1;Ground=-1;Vy=-340;Vx=0;GateTime=.4f;Turned=true;Burst(Effect.Lift);
-                    }else if(Inverted!=0 && u>=1235 && dy>.32f){
+                    }else if(Inverted!=0 && u>=1235 && (dy>.32f || FlipBuffer>0)){
                         Inverted=0;Over=true;Ground=-1;Vy=340;Vx=0;GateTime=.4f;Burst(Effect.Lift);
                     }
                 }
@@ -537,7 +558,7 @@ namespace EchoHeist
                 if(Abs(TravelSpeed)>1)TravelSpeed-=belt;
                 Span=HeistRules.StepLength(TravelSpeed);
                 Stride=(Stride+Abs(TravelSpeed)*Step*(float)PI/Span)%(float)(PI*2);
-                if(Abs(TravelSpeed)>100 && FootTimer<=0 && Skid<=0){FootTimer=Span/Abs(TravelSpeed);Burst(Effect.Step);}
+                if(Abs(TravelSpeed)>100 && FootTimer<=0 && Skid<=0){FootTimer=Span/Abs(TravelSpeed);FootSide^=1;Burst(Effect.Step);}
             }else TravelSpeed=0;
             TurnFace=Approach(TurnFace,Facing,18*Step);
             AirBlend=Approach(AirBlend,Ground<0 && !OnRungs?1:0,13*Step);

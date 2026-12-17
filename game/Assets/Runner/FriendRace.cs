@@ -102,6 +102,14 @@ namespace EchoHeist {
                     }
                     return;
                 }
+                if(reply==null || string.IsNullOrEmpty(reply.room) ||
+                    !string.IsNullOrEmpty(match.room) && match.room!=reply.room ||
+                    !reply.waiting && string.IsNullOrEmpty(reply.result?.room) &&
+                    (reply.ack<match.offset || reply.ack>(racing?frames:0))){
+                    if(racing){raceError="Arena desynced. Check match history.";Show(Page.Result);}
+                    else banner="Room changed. Join again.";
+                    LeaveHeat();return;
+                }
                 if(me!=null)connected=true;
                 retries=0;live=reply;match.room=live.room;
                 if(!string.IsNullOrEmpty(live.result?.room)){ArenaEnd(live.result);return;}
@@ -124,7 +132,8 @@ namespace EchoHeist {
                         match.cursor+=delta.Length/4;
                     }
                 }
-                if(verifying)nextHeat=0;
+                // Do not poll at render speed while the other finish is being verified.
+                if(verifying)nextHeat=Time.unscaledTime+.32f;
             },status=>{
                 if(match!=heat)return;
                 if((status==0||status>=500||status==429) && retries++<3){

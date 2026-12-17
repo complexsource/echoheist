@@ -27,18 +27,19 @@ namespace EchoHeist
         }
         // Offline goals only award device-local credits. Never use them as proof
         // for a leaderboard entry, premium entitlement or financial transaction.
-        public int GoalDay=-1,GoalBits,SwapSlot=-1,GoalRewardDay=-1;
+        public int GoalPool,GoalDay=-1,GoalBits,SwapSlot=-1,GoalRewardDay=-1;
         public static readonly string[] GoalNames={
             "Build a chain of four","Collect the hidden cache","Beat the target time",
-            "Stun a patrol","Escape without damage","Use an Echo","Find the rooftop stash","Use one dash or less"};
+            "Stun a patrol","Escape without damage","Use an Echo","Find the rooftop stash","Use one dash or less","Deflect a sentinel","Finish without an alarm","Use Echo and beat par"};
         public int GoalAt(int day,int slot){
-            int index=(day*5+slot*3)%8;
-            return day==GoalDay && SwapSlot==slot?(day*5+1)%8:index;
+            int pool=day==GoalDay && GoalPool==0?8:GoalNames.Length;
+            int index=(day*5+slot*3)%pool;
+            return day==GoalDay && SwapSlot==slot?(day*5+1)%pool:index;
         }
         public int GoalsOn(int day)=>GoalDay==day?GoalBits:0;
         bool StartGoals(int day){
             if(day<0 || day<GoalDay)return false;
-            if(day>GoalDay){GoalDay=day;GoalBits=0;SwapSlot=-1;}
+            if(day>GoalDay){GoalPool=GoalNames.Length;GoalDay=day;GoalBits=0;SwapSlot=-1;}
             return true;
         }
         public bool SwapGoal(int day,int slot){
@@ -55,6 +56,9 @@ namespace EchoHeist
                 case 4:return g.Hits==0;
                 case 5:return g.Replays>0;
                 case 6:return g.Bounty;
+                case 8:return g.Deflections>0;
+                case 9:return !g.Detected && g.Alarms==0;
+                case 10:return g.Replays>0 && g.Clock<=Vault.Par[g.Level-1];
                 default:return g.Dashes<=1;
             }
         }
@@ -254,8 +258,11 @@ namespace EchoHeist
         public bool Valid => ExpandProgress() && GoalBits>=0 && GoalBits<8 && SwapSlot>=-1 && SwapSlot<=2 && OwnStyle(Style) && LoginChain>=0 && LoginChain<=1000000 && EventMask>=0 && EventMask<8 && Mode>=0 && Mode<=2 && Runs?.Length==15 && Routes?.Length==15 &&
             Millis?.Length==15 && Gear?.Length==6 && Suit>=0 && Suit<6 && Own(0,Suit) && ValidKit();
         public static readonly string[] Modes={"EASY","NORMAL","EXPERT"};
-        public static readonly string[] Badges={"First extraction","Clean getaway","Chain reaction","Misdirection","Quick hands","Against the clock","Master thief","Perfect score","Twin signal","Collector","Full manifest","Silent route","Ghost story","Diversion","Against the odds","Grounded","Under par","No shortcuts","Overtime","Seven mornings","Relay crew","Last light","Master of disguise","Perfect ten"};
-        public static readonly string[] Goals={"Clear a vault","Take no damage","Chain five crystals","Use an echo and escape","Beat a target time","Win a daily heist","Clear Chrono Core","Earn 30 stars","Synchronize a pair of violet pads","Find a hidden cache","Find 10 caches","Escape without raising an alert","Project three echoes in one escape","Lure two patrols in one escape","Win on Expert","Escape without jumping","Finish 20% faster than target","Escape without a dash","Meet a daily bonus goal","Complete seven daily heists","Finish the weekly relay","Beat Chrono Core on Expert","Own an upgrade in every category","Make 10 clean escapes"};
+        public static readonly string[] Badges={"First extraction","Clean getaway","Chain reaction","Misdirection","Quick hands","Against the clock","Master thief","Perfect score","Twin signal","Collector","Full manifest","Silent route","Ghost story","Diversion","Against the odds","Grounded","Under par","No shortcuts","Overtime","Seven mornings","Relay crew","Last light","Master of disguise","Perfect ten",
+            "Signal breaker","Deep silence","Cold forged","Cloud dancer","First light","Parry","Untouchable"};
+        public static readonly string[] Goals={"Clear a vault","Take no damage","Chain five crystals","Use an echo and escape","Beat a target time","Win a daily heist","Clear Chrono Core","Earn 30 stars","Synchronize a pair of violet pads","Find a hidden cache","Find 10 caches","Escape without raising an alert","Project three echoes in one escape","Lure two patrols in one escape","Win on Expert","Escape without jumping","Finish 20% faster than target","Escape without a dash","Meet a daily bonus goal","Complete seven daily heists","Finish the weekly relay","Beat Chrono Core on Expert","Own an upgrade in every category","Make 10 clean escapes",
+            "Bring down the Watch in vault 10","Outswim Leviathan in vault 20","Quench the Brass King in vault 30",
+            "Escape Nightwing in vault 40","Defeat the Mirror in vault 50","Reflect a strike and escape","Deflect twice in one clean escape"};
         public static int Today => HeistRules.Today;
         public static int WeekOf(int day)=>(day+2)/7; // Monday, UTC
         public static readonly int[] Count={6,5,5,5,5,4};
@@ -364,7 +371,10 @@ namespace EchoHeist
             if(DailyClears>=7)Medals|=1<<19;
             if(g.Level==10 && g.Mode==2)Medals|=1<<21;
             if(Clean>=10)Medals|=1<<23;
-            for(int b=0;b<24;b++)if(((Medals^before)&(1<<b))!=0)Credits+=15;
+            if(g.Finale && !g.Weekly && !g.Daily)Medals|=1<<(24+g.Zone);
+            if(g.Deflections>0)Medals|=1<<29;
+            if(g.Deflections>=2 && g.Hits==0)Medals|=1<<30;
+            for(int b=0;b<Badges.Length;b++)if(((Medals^before)&(1<<b))!=0)Credits+=15;
         }
     }
 }

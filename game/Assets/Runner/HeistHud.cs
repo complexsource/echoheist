@@ -356,7 +356,8 @@ namespace EchoHeist
         }
         void Settings()
         {
-            if(Header("SETTINGS","Changes save on this device. Difficulty applies to the next heist.",back,1002))return;
+            if(Header("SETTINGS","Changes save on this device. Difficulty applies to the next heist.",back,699))return;
+            if(Button(699,51,285,84,LanguageLabel(),false,30))ChangeLanguage();
             if(AdultSampling && Button(1002,51,329,84,"DATA SETTINGS",false,29,7)){dataReturn=Page.Settings;Show(Page.DataSettings);}
             for(int i=0;i<8;i++){
                 bool on=i==0?profile.Audio:i==1?profile.Buzz:i==2?profile.Mirror:i==3?profile.Fixed:i==4?profile.Assist:i==5?profile.Large:i==6?profile.Saver:profile.Reduced;
@@ -430,12 +431,13 @@ namespace EchoHeist
             if(Button(490,790,692,91,"ACHIEVEMENTS",true))Show(Page.Medals);
             if(Button(1210,790,366,91,"CREW RANKS"))OpenClub(1);
         }
-        static readonly int[] BadgeMarks={13,27,1,2,20,5,6,18,28,26,4,11,2,9,27,16,20,17,5,26,9,13,8,6};
+        static readonly int[] BadgeMarks={13,27,1,2,20,5,6,18,28,26,4,11,2,9,27,16,20,17,5,26,9,13,8,6,6,13,9,11,20,2,27};
         void Medals()
         {
             if(Header("ACHIEVEMENTS",profile.Total+" / 150 stars     •     "+profile.Clears+" escapes     •     "+profile.Clean+" clean runs     •     +15 credits per badge   /   Tap to pin",Page.Home))return;
             for(int row=0;row<8;row++){
                 int i=badgePage*8+row;
+                if(i>=HeistProfile.Badges.Length)break;
                 int x=90+row%2*764,y=227+row/2*137;bool yes=(profile.Medals&(1<<i))!=0;
                 Panel(x,y,724,122,profile.Pin==i+1?Line:Slate,22);
                 if(profile.Pin==i+1)Box(x,y+19,6,84,Mint,3);
@@ -452,7 +454,11 @@ namespace EchoHeist
                 Text(x+124,y+57,424,48,HeistProfile.Goals[i],27,Grey,false,true);
                 Mid(x+558,y+57,150,48,yes?"15 CR":"+15 CR",23,yes?Mint:Gold);
             }
-            for(int i=0;i<3;i++)if(Button(88+i*506,795,484,86,i==0?"BASICS":i==1?"MASTERY":"CHALLENGES",badgePage==i,34))badgePage=i;
+            if(badgePage==3){
+                Panel(854,638,724,122,Slate,22);
+                Text(884,654,660,87,Nav("Cast Echo during a warning to bank a shield."),32,Mint,false,true);
+            }
+            for(int i=0;i<4;i++)if(Button(88+i*378,795,362,86,i==0?"BASICS":i==1?"MASTERY":i==2?"CHALLENGES":"SENTINELS",badgePage==i,32))badgePage=i;
         }
     }
 }

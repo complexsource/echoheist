@@ -38,7 +38,7 @@ def docker(*args,check=True):
     return p.stdout.strip()
 def req(method,path,body=None,headers=None,port=port):
     c=http.client.HTTPConnection('127.0.0.1',port,timeout=10)
-    h={'X-Echo-Rules':'10','Host':'staging.echo.invalid','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
+    h={'X-Echo-Rules':'11','Host':'staging.echo.invalid','Origin':origin,'X-Forwarded-Proto':'https','X-Forwarded-For':'192.0.2.15','Content-Type':'application/json',**(headers or {})}
     if h.get('X-Echo-Rules') is None:h.pop('X-Echo-Rules')
     c.request(method,path,body if isinstance(body,bytes) else json.dumps(body) if body is not None else None,h)
     r=c.getresponse()
@@ -82,6 +82,8 @@ try:
         docker('cp',str(root/'hosting/tests/player_google_fixture.mjs'),app+':/app/player-google-fixture.mjs')
     node_start=('node --import ./player-google-fixture.mjs server.js' if google_ui else
                 'node --import ./player-mail-fixture.mjs server.js' if email_ui else 'node server.js')
+    if '--capacity-only' in sys.argv:
+        node_start='ECHO_PROFILE_REGISTRATION=reviewed ECHO_PROFILE_KEY=$(openssl rand -hex 32) node server.js'
     docker('exec','-d',app,'sh','-c',node_start+' >/tmp/start.log 2>&1')
     for i in range(80):
         try:
@@ -96,6 +98,17 @@ try:
         print(docker('exec',app,'node','test-region.mjs'),flush=True)
     if '--arena-only' in sys.argv:
         check_regions()
+        sys.exit(0)
+    if '--capacity-only' in sys.argv:
+        from capacity import exercise
+        try:
+            exercise(req,tapes,expected)
+        finally:
+            log=docker('exec',app,'tail','-n','50','/tmp/start.log')
+            for line in set(log.splitlines()):
+                if line.startswith('Server error '):print(line[:80],flush=True)
+        assert 'Server error ' not in log
+        print(docker('stats','--no-stream','--format','{{.MemUsage}}',app),flush=True)
         sys.exit(0)
     if '--contention-only' in sys.argv:
         from concurrent_players import exercise
@@ -129,13 +142,14 @@ try:
         from player_ui import exercise
         exercise(req,root,mail_container=app if email_ui else None)
         sys.exit(0)
-    if os.environ.get('ECHO_DASHBOARD_QA')=='1':
+    if '--dashboard-only' in sys.argv or os.environ.get('ECHO_DASHBOARD_QA')=='1':
         from operations_ui import exercise_ui
         exercise_ui(req,origin,key,empty_studio=True)
+        if "--dashboard-only" in sys.argv:sys.exit(0)
     status,body,meta=req('GET','/release.json')
     assert status==200 and meta['Cache-Control']=='no-store'
     release=json.loads(body)
-    assert set(release)=={'version','rules','server','player'} and release['rules']==10
+    assert set(release)=={'version','rules','server','player'} and release['rules']==11
     assert release['version']=='1.0.0' and len(release['server'])==len(release['player'])==20
     print('PASS release fingerprints',release,flush=True)
     assert req('GET','/health',headers={'Host':'other.example'})[0]==403
@@ -235,13 +249,13 @@ done'''
         status,_,tag=req('PUT','/api/save',profile,{**peer,'If-Match':'"0"'})
         assert status==204,status
         assert req('PUT','/api/save',profile,{**peer,'If-Match':'"0"'})[0]==409
-        for version in (None,'7','8','9','11'):
+        for version in (None,'7','8','9','10','12'):
             old={**peer,'X-Echo-Rules':version,'If-Match':tag['ETag']}
             for method,path,packet in [('GET','save',None),('PUT','save',{'Unlocked':1}),
                 ('GET','ghost/example',None),('POST','duel/play',{}),('POST','race',doc),
                 ('GET','tournaments',None),('GET','board',None),('GET','challenges',None)]:
                 code,data,_=req(method,'/api/'+path,packet,old)
-                assert code==426 and json.loads(data)=={'code':'update_required','rules':10},(path,code)
+                assert code==426 and json.loads(data)=={'code':'update_required','rules':11},(path,code)
         assert req('POST','/api/race',{**doc,'version':7},peer)[0]==400
         print('PASS absent, older and future protocol checks and stale replay rejection')
         status,body,headers=req('GET','/api/save',headers=peer)
@@ -249,6 +263,9 @@ done'''
         prefs=json.loads(req('GET','/api/privacy',headers=peer)[1])
         assert req('PUT','/api/privacy',{**prefs,'rankings':False},peer)[0] in (200,204)
         print('PASS all 50 campaign scores, four new finale boards, 50-bit cloud save and stale overwrite protection')
+    if '--recovery' in sys.argv:
+        from rehearsal import exercise as recovery_drill
+        recovery_drill(root,db,docker)
     from safeguards import exercise
     exercise(req,h,account,auth,docker,app,key)
     docker('cp',str(root/'hosting/tests/access.mjs'),app+':/app/test-access.mjs')

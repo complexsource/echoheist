@@ -263,7 +263,7 @@ namespace EchoHeist
             }
             trapState=mask;
         }
-        static readonly int[] PulseFor={Collect,PushOff,BurstPulse,CopyPulse,Impact,Damage,Success,Contact,Collect,0,0,RewardPulse,RewardPulse,0,0,0,0,0,RewardPulse,Collect,RewardPulse,RewardPulse,Contact,CopyPulse,0,Impact,PushOff,SelectPulse};
+        static readonly int[] PulseFor={Collect,PushOff,BurstPulse,CopyPulse,Impact,Damage,Success,Contact,Collect,0,0,RewardPulse,RewardPulse,0,0,0,0,0,RewardPulse,Collect,RewardPulse,RewardPulse,Contact,CopyPulse,0,Impact,PushOff,SelectPulse,SelectPulse,RewardPulse,0};
         // The simulation reserves Land for strong impacts. Catch low hops on the exact
         // simulation tick without changing the replay, ladder exits or fall recovery.
         bool heavyContact;
@@ -322,6 +322,11 @@ namespace EchoHeist
                 case RunnerGame.Effect.Vent:id=TrailAir;gain=.62f;rate=1.42f;break;
                 case RunnerGame.Effect.Clank:id=Crusher;gain=.51f;rate=1.28f;break;
                 case RunnerGame.Effect.Skid:id=Slide;gain=.62f;rate=.83f;break;
+                case RunnerGame.Effect.Sight:id=(int)RunnerGame.Effect.Alert;rate=.81f+game.Zone*.14f;gain=.41f;break;
+                case RunnerGame.Effect.Reflect:
+                    PlayCue(TrailAir,.36f,0,rate:1.27f);
+                    id=(int)RunnerGame.Effect.Sync;rate=1.27f;gain=.57f;break;
+                case RunnerGame.Effect.Surge:id=Electric;gain=.31f;rate=.72f+game.Zone*.08f;break;
                 case RunnerGame.Effect.Charge:id=(int)RunnerGame.Effect.Alarm;rate=1.35f;gain=.49f;break;
                 case RunnerGame.Effect.Turn:gain=.24f;break;
                 case RunnerGame.Effect.Pickup:gain=.62f;rate=1+.047f*(game.Chain-1);break;
@@ -336,6 +341,7 @@ namespace EchoHeist
             if(effect==RunnerGame.Effect.Sync)Award(game.Ascending?"+200":"+300",x,y,Lilac);
             if(!game.District && effect==RunnerGame.Effect.Open && !game.Open)Award("+150",x,y,Gold);
             EventCue(effect,x);
+            if(effect==RunnerGame.Effect.Reflect){caption=Nav("ECHO SHIELD READY");toast=1;}
             if(effect==RunnerGame.Effect.Ascent){caption=game.SideExit?"CACHE ROUTE    /    CLIMB UP":"GATE ONLINE    /    CLIMB UP";toast=2f;}
             if(effect==RunnerGame.Effect.Secure){caption="CHECKPOINT SAVED";toast=1.05f;}
             if(effect==RunnerGame.Effect.Bounty){caption="ROOFTOP STASH    +750";toast=1.4f;}

@@ -202,6 +202,54 @@ namespace EchoHeist
             float a=x2-x,b=y-y2;
             Part(part,(x+x2)/2,(y+y2)/2,z,Sqrt(a*a+b*b),width,Atan2(b,a)*Rad2Deg,width);
         }
+        static readonly int[] Spectra={0x47faff,0x54ffc0,0xffac39,0xff9ade,0xbe9cff};
+        // Sentinels use the existing material, prop pool and additive batch.
+        // Brackets stay readable without flashes or colour discrimination.
+        void SentinelArt(RunnerGame g){
+            if(g.Transfer>0 || g.Respawn>0)return;
+            int z=g.Zone;
+            float t=Quiet?0:time,phase=t*3;
+            if(g.Finale && g.Armour>0){
+                float px=Clamp(g.X+(836-g.X)*.63f,210,1462);
+                float py=(g.District?g.Room.Y-435:g.Y-231)+13*Sin(phase);
+                py=Clamp(py,bounds.yMin+135,bounds.yMax-115);
+                int hue=Spectra[z];float scale=1.22f+(3-g.Armour)*.14f;
+                float tilt=Sin(phase*.6f)*9;
+                Light(px,py,130,108,hue,.52f,105);
+                for(int s=-1;s<=1;s+=2){
+                    float flap=s*Sin(phase*1.3f)*24;
+                    if(z==0)Part(Prop.Slab,px+58*s,py,75,1.15f,1,flap+67*s);
+                    if(z==1){
+                        Part(Prop.Fin,px+49*s,py,78,2*s,1.85f,flap);
+                        Part(Prop.Fluke,px+127*s,py-31*s*Sin(flap*Deg2Rad),78,s*1.3f,1.35f,flap*1.2f);
+                    }
+                    if(z==2)Part(Prop.Valve,px+62*s,py-22,86,.9f,.9f,s*t*70);
+                    if(z==3)Part(Prop.Feather,px+27*s,py,77,s*1.6f,1.35f,flap+s*12);
+                    if(z==4)Part(Prop.Halo,px+50*s*Cos(phase),py+Sin(phase)*29*s,90,1.75f,.87f,s*phase*24);
+                }
+                Part(z==0?Prop.Hound:z==1?Prop.Ray:z==2?Prop.Ram:z==3?Prop.Owl:Prop.Wisp,px,py+(z==0?63:0),51,scale,scale,tilt);
+                for(int i=0;i<g.Armour;i++)Light(px+30*(i-(g.Armour-1)*.5f),py-68,11,12,hue,.94f,-48,true);
+            }
+            if(g.LockTicks<=0 && g.Afterglow<=0)return;
+            float x=g.MarkX,y=g.MarkY-44;
+            bool active=g.LockTicks>0;
+            int tone=active?(g.Escaped?Cyan:g.Exposed?0xff486b:0xffc64a):g.Reflected?Cyan:0xff8669;
+            float pulse=active?Clamp01((float)g.LockTicks/g.Windup):0;
+            float w=g.RadiusX,h=g.RadiusY;
+            if(!active){Light(x,y,w*1.35f,h*1.35f,tone,g.Afterglow/30f,-368,true);return;}
+            if(z==1)Light(x,y,w,h,tone,.97f,-376,true);
+            if(z==3)for(int s=-1;s<=1;s+=2)for(int k=-1;k<=1;k+=2)
+                Rope(g.Escaped?Prop.Glow:Prop.Hot,x+w*s,y,x,y+h*k,3,-366);
+            if(z!=1 && z!=3){
+                for(int s=-1;s<=1;s+=2){
+                    Part(g.Escaped?Prop.Glow:Prop.Hot,x+w*s,y,-366,3,h*2,0,2);
+                    for(int k=-1;k<=1;k+=2)Light(x+s*(w-11),y+k*h,25,7,tone,.96f,-372);
+                }
+            }
+            Light(x,y-h-10,w,6,0x0c223c,.72f,-375);
+            Light(x,y-h-10,w*pulse,5,tone,1,-376);
+            if(!Quiet && !g.Escaped)Light(x,y,w*(.65f+pulse),h*(.65f+pulse),tone,.42f,-345,true);
+        }
         void Hound(RunnerGame.Bot b){
             int dir=b.Dir;
             for(int s=-1;s<=1;s+=2)for(int k=-1;k<=1;k+=2){

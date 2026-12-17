@@ -25,8 +25,9 @@ namespace EchoHeist {
         static long UtcSeconds()=>DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         static bool VisibleDispatch(Dispatch item,long now)=>item!=null && item.start<=now && item.end>now && item.revision>0;
         void InitDispatches(){
-            deviceLanguage=Application.systemLanguage;
-            var culture=CultureInfo.CurrentUICulture.Name;
+            var selection=PlayerPrefs.GetInt("echo.menu.language",0);
+            deviceLanguage=selection==1?SystemLanguage.English:selection==2?SystemLanguage.Spanish:selection==3?SystemLanguage.French:Application.systemLanguage;
+            var culture=selection==1?"en":CultureInfo.CurrentUICulture.Name;
             if(deviceLanguage==SystemLanguage.French && !culture.StartsWith("fr"))culture="fr";
             if(deviceLanguage==SystemLanguage.Spanish && !culture.StartsWith("es"))culture="es";
             dispatchLocale=string.IsNullOrEmpty(culture)?"en":culture;
@@ -41,11 +42,13 @@ namespace EchoHeist {
             fetchingDispatches=true;StartCoroutine(ReadDispatches());
         }
         IEnumerator ReadDispatches(){
+            string cache=DispatchCache;
             string url=origin+"/api/content?platform="+dispatchPlatform+"&locale="+UnityWebRequest.EscapeURL(dispatchLocale)+"&build="+MeasurementBuild;
             using(var req=UnityWebRequest.Get(url)){
                 req.SetRequestHeader("X-Echo-Rules",HeistRules.Version.ToString());
                 req.timeout=9;req.redirectLimit=0;
                 yield return req.SendWebRequest();
+                if(cache!=DispatchCache){fetchingDispatches=false;nextDispatchRefresh=0;yield break;}
                 bool success=false;
                 if(req.result==UnityWebRequest.Result.Success){
                     try{

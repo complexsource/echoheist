@@ -384,12 +384,12 @@ namespace EchoHeist
                     particles[cursor++%particles.Length]=new Particle{X=x+side*21,Y=y-5,Vx=side*64,Vy=-68,Life=.19f,Max=.19f,S=6,Color=0xffcc72};
                 return;
             }
-            if(e==RunnerGame.Effect.Alert || e==RunnerGame.Effect.Alarm || e==RunnerGame.Effect.Lift)return;
+            if(e==RunnerGame.Effect.Sight || e==RunnerGame.Effect.Alert || e==RunnerGame.Effect.Alarm || e==RunnerGame.Effect.Lift)return;
             bool dust=e==RunnerGame.Effect.Jump || e==RunnerGame.Effect.Land;
             int count=e==RunnerGame.Effect.Win?76:dust?9:17;
             if(e==RunnerGame.Effect.Step || e==RunnerGame.Effect.Turn){if(Quiet)return;count=e==RunnerGame.Effect.Step?2:5;dust=true;}
             if(Quiet)count=Min(count,5);
-            int rgb=dust?0xe3d2d3:e==RunnerGame.Effect.Hurt?0xff3d33:e==RunnerGame.Effect.Echo?Violet:
+            int rgb=dust?0xe3d2d3:e==RunnerGame.Effect.Hurt || e==RunnerGame.Effect.Surge?0xff3d33:e==RunnerGame.Effect.Echo?Violet:
                 e==RunnerGame.Effect.Pickup?0xffc220:Cyan;
             for(int i=0;i<count;i++)
             {
@@ -415,6 +415,7 @@ namespace EchoHeist
             plate.SetFloat("_Motion",Quiet?0:1);
             plate.SetFloat("_Shift",(g.X/1672f-.5f)*.009f); plate.SetFloat("_Unlocked",g.Open && !g.Ascending?1:0);
             Draw(stage,Matrix4x4.identity,plate);
+            if(!overview && g.RuleSet>=11)SentinelArt(g);
             if(!Quiet){
                 // Side lights and weather use the existing additive batch, including the expanded sides.
                 for(int i=0;i<14;i++){

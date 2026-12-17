@@ -39,7 +39,7 @@ def main():
         if opts.staging or opts.package:
             import sys
             source = ["--repo"] if opts.staging else ["--package", str(opts.package.resolve())]
-            run(sys.executable, "-B", "hosting/tests/linux.py", *source, env=env)
+            run(sys.executable, "-B", "hosting/tests/linux.py", *source, "--upgrade-db", "--districts", "--recovery", env=env)
 
 
 if __name__ == "__main__":

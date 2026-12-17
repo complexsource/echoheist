@@ -53,7 +53,8 @@ namespace EchoHeist
         bool eligible, faster;
         string guestTape;
         float turn;
-        static readonly string[] Causes={"RESET","LOST IN THE PIT","CAUGHT BY PATROL","ELECTRIC ARC","CAUGHT IN PRESS","LASER GRID","TIME UP"};
+        static readonly string[] Causes={"RESET","LOST IN THE PIT","CAUGHT BY PATROL","ELECTRIC ARC","CAUGHT IN PRESS","LASER GRID","TIME UP","SENTINEL STRIKE"};
+        string FoundryTape=>"echo.fast.10."+game.Mode+"."+game.Level;
         string BestTape=>"echo.fast."+HeistRules.Version+"."+game.Mode+"."+game.Level;
         string FlowTape=>"echo.fast.9."+game.Mode+"."+game.Level;
         string DistrictTape=>"echo.fast.8."+game.Mode+"."+game.Level;
@@ -63,8 +64,8 @@ namespace EchoHeist
         void ResetRival(){
             raceFrame=0;art.Rival=null;
             int rules=HeistRules.Version;
-            if(guestTape==null && !PlayerPrefs.HasKey(BestTape))rules=PlayerPrefs.HasKey(FlowTape)?9:PlayerPrefs.HasKey(DistrictTape)?8:PlayerPrefs.HasKey(PriorTape)?7:6;
-            raceSize=!game.Continued && !guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(rules==6?OldBestTape:rules==7?PriorTape:rules==8?DistrictTape:rules==9?FlowTape:BestTape,""),race):0;
+            if(guestTape==null && !PlayerPrefs.HasKey(BestTape))rules=PlayerPrefs.HasKey(FoundryTape)?10:PlayerPrefs.HasKey(FlowTape)?9:PlayerPrefs.HasKey(DistrictTape)?8:PlayerPrefs.HasKey(PriorTape)?7:6;
+            raceSize=!game.Continued && !guide && (practice || Campaign) && (guestTape!=null || profile.Race)?HeistRules.Decode(guestTape??PlayerPrefs.GetString(rules==6?OldBestTape:rules==7?PriorTape:rules==8?DistrictTape:rules==9?FlowTape:rules==10?FoundryTape:BestTape,""),race):0;
             guestTape=null;
             if(raceSize>0){
                 art.Rival=new RunnerGame(game.Level,game.Mode){RuleSet=rules};
@@ -193,7 +194,14 @@ namespace EchoHeist
                 float seek=SmoothStep(0,1,1-Abs(game.U-c.Node(game.NextBell))/390);
                 y+=Clamp((c.Y-c.Depth(game.NextBell)-game.Y)*.35f,-h*.14f,h*.14f)*seek;
             }
-            if(game.Grabbed && !profile.Reduced)x+=game.Room.Dir*w*.085f;
+            if(!profile.Reduced && game.District && game.Transfer==0){
+                if(game.Grabbed)x+=game.Room.Dir*w*.085f;
+                if(game.Room.World==4 && game.GateTime>0){
+                    float blend=Sin(PI*Clamp01(game.GateTime/.4f));
+                    y+=(game.Inverted==0?1:-1)*h*.11f*blend;dead=Lerp(dead,.045f,blend);
+                }
+                if(game.Room.World==3 && game.Glide>0)x+=game.Room.Dir*w*.043f*game.Glide;
+            }
             float tx=Clamp(trackX,x-w*.113f,x+w*.113f);
             float ty=Clamp(trackY,y-h*dead,y+h*dead);
             if(!still){
@@ -419,7 +427,7 @@ namespace EchoHeist
             if(goalPrize>0 && reward=="")reward="TODAY’S MISSIONS    /    +40 CR INCLUDED";
             if(weekPrize>0 && reward=="")reward="WEEKLY MISSIONS    /    +"+weekPrize+" CR INCLUDED";
             if(reward=="" && badges!=profile.Medals)
-                for(int i=0;i<24;i++)if(((badges^profile.Medals)&(1<<i))!=0){reward="BADGE    /    "+HeistProfile.Badges[i].ToUpperInvariant();break;}
+                for(int i=0;i<HeistProfile.Badges.Length;i++)if(((badges^profile.Medals)&(1<<i))!=0){reward="BADGE    /    "+HeistProfile.Badges[i].ToUpperInvariant();break;}
             SavePrefs();Show(Page.Result);
             if(game.Failed)PlayCue(Over,.86f,game.DeathCause==6?Damage:0,game.DeathCause==6?0:.18f);
             else if(weekPrize>0 || goalPrize>0 || badges!=profile.Medals || newMission || owned!=profile.Owned)PlayCue(Prize,.74f,0,.32f);

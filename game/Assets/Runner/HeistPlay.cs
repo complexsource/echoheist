@@ -204,6 +204,12 @@ namespace EchoHeist
             Text(332,755,1008,63,note,31,Mint,false,true);
         }
         // The award strip, metric cards and lower actions use the same three columns.
+        static readonly string[] DistrictEnding={
+            "The grid wakes. A signal answers beneath the bay.",
+            "The deep locks fall. Steam rises from the old foundry.",
+            "The last turbine turns. A sky garden stirs above the smoke.",
+            "The wind returns. A broken clock points to the Keep.",
+            "Day breaks. Your Echo lights the very last window."};
         const int ResultLeft=356,ResultWidth=960,ResultGap=24;
         const int ResultCell=(ResultWidth-2*ResultGap)/3;
         const int PrimaryY=606,SecondaryY=728;
@@ -298,7 +304,7 @@ namespace EchoHeist
             RunDetail(2,"Stuns  "+game.Stuns);
             RunDetail(3,"Cache  "+(game.Secret?"found":"hidden"));
             string info=pause && racing?"Clock runs during pause. Home or restart forfeits after GO.":reward!=""?reward:pause?practice?"Your campaign save is safe.":!Campaign?"Returning home ends this attempt.":"Contract    /    "+HeistProfile.Brief[n-1]:
-                !clear?HintsAfterLoss[game.DeathCause]:game.Weekly?"RELAY    /    "+profile.WeeklyPoints+" PTS":
+                !clear?HintsAfterLoss[game.DeathCause]:game.Finale && Campaign?DistrictEnding[game.Zone]:game.Weekly?"RELAY    /    "+profile.WeeklyPoints+" PTS":
                 Campaign && (profile.Contracts&(1L<<(n-1)))==0?"Next goal    /    "+HeistProfile.Brief[n-1]:
                 game.Hits>0?"Escape without a hit for a clean star.":game.Clock>Vault.Par[n-1]?"Beat the target for a time star.":"ALL THREE STARS";
             Mid(ResultLeft,545,ResultWidth,41,info,30,accent);
@@ -446,11 +452,20 @@ namespace EchoHeist
                 Box(sx,18,130,69,shade,19);
                 Mid(sx,15,130,69,game.Linked?"LINKED":game.Map.NeedsLink?"LINK 0/1":"BRIDGE",29,game.Linked?Ice:Lilac);
             }
+            if(game.Finale && game.District){
+                Box(1342,18,186,69,shade,19);
+                Mid(1342,16,186,50,RunnerGame.Wardens[game.Zone],26,game.Armour>0?Gold:Mint);
+                for(int i=0;i<3;i++)Box(1356+i*54,65,48,7,i<game.Armour?Gold:Line,3);
+            }
             if(!game.Ascending && game.Level==10){
                 Color c=game.Phase==2?RGB(0xff7583):game.Phase==1?Gold:Ice;
                 Box(1345,18,177,69,shade,19);
                 Mid(1345,15,177,54,"WARDEN",28,c);
                 for(int i=0;i<3;i++)Box(1361+i*50,65,44,7,i<=game.Phase?c:Line,3);
+            }
+            if(game.StoredGuard || game.Exposed){
+                Box(325,93,240,48,shade,14);
+                Mid(325,92,240,48,Nav(game.StoredGuard?"GUARDED":"MARKED"),27,game.StoredGuard?Mint:Gold);
             }
             if(game.Chain>0){
                 Box(581,93,226,50,shade,15);
@@ -482,6 +497,8 @@ namespace EchoHeist
             if(guide){GuideControls();return;}
             // Do not let a points toast mask the only instruction at a closed gate.
             string note=game.InForge || game.AtLock || game.Grabbed?game.Prompt():toast>0?caption:Coach();
+            if(game.LockTicks>0 && !game.Escaped && !game.WarningOnly && !game.AtLock && !game.Grabbed)
+                note=Nav(RunnerGame.Evade[game.Zone]);
             if(note!=null){
                 float width=note.Length>24?808:466;
                 Box(836-width/2,853+extraY,width,65,shade,21);
