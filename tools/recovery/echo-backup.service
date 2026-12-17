@@ -1,0 +1,23 @@
+[Unit]
+Description=Echo Heist isolated database snapshot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=echo-backup
+UMask=0077
+LoadCredential=key:/etc/echo-backup/key
+LoadCredential=client:/etc/echo-backup/client.cnf
+EnvironmentFile=/etc/echo-backup/database
+Environment=ECHO_BACKUP_KEY_FILE=%d/key
+Environment=ECHO_DB_OPTIONS=%d/client
+ExecStart=/usr/bin/node /opt/echoheist/tools/vault-backup.mjs backup /var/lib/echo-backup ${ECHO_DATABASE}
+StateDirectory=echo-backup
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+LimitCORE=0
+TimeoutStartSec=300

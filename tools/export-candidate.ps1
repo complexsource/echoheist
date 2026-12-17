@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_-]{1,64}$')][string]$Candidate,
-    [ValidateSet('WebGL','Android','iOS','AndroidBundle','iOSSimulator')][string[]]$Platforms=@('WebGL','Android','iOS'),
+    [ValidateSet('WebGL','Android','iOS','AndroidBundle','AndroidRelease','iOSSimulator')][string[]]$Platforms=@('WebGL','Android','iOS'),
     [ValidateRange(13,2100000000)][int]$BuildNumber=13,
     [string]$UnityEditor=$env:UNITY_EDITOR
 )
@@ -23,6 +23,23 @@ try {
         switch ($platform) {
             'WebGL' { $method='RunnerWeb'; $file='EchoWeb/index.html' }
             'Android' { $method='EchoAndroid'; $file='EchoHeist/Android/EchoHeist.apk' }
+            'AndroidRelease' {
+                foreach ($variable in 'ECHO_ANDROID_KEYSTORE','ECHO_ANDROID_ALIAS','ECHO_ANDROID_STORE_PASSWORD','ECHO_ANDROID_KEY_PASSWORD','ECHO_UPLOAD_SHA256') {
+                    if (![Environment]::GetEnvironmentVariable($variable)) {throw "Release signing requires $variable in private configuration"}
+                }
+                $fingerprint=($env:ECHO_UPLOAD_SHA256 -replace ':','').Trim()
+                $keytool=Join-Path (Split-Path $UnityEditor -Parent) 'Data/PlaybackEngines/AndroidPlayer/OpenJDK/bin/keytool.exe'
+                if ($fingerprint -notmatch '^[a-f0-9]{64}$' -or !(Test-Path -LiteralPath $env:ECHO_ANDROID_KEYSTORE -PathType Leaf)) {
+                    throw 'Supply a valid upload certificate fingerprint and keystore file'
+                }
+                $entry=& $keytool -J-Duser.language=en -list -v -keystore $env:ECHO_ANDROID_KEYSTORE -storepass:env ECHO_ANDROID_STORE_PASSWORD -alias $env:ECHO_ANDROID_ALIAS 2>$null
+                $summary=$entry -join [Environment]::NewLine
+                if ($LASTEXITCODE -ne 0 -or $summary -notmatch 'PrivateKeyEntry' -or $summary -match 'Android Debug' -or
+                    $summary -notmatch 'SHA256:\s*([A-Fa-f0-9:]{64,95})' -or ($Matches[1] -replace ':','') -ne $fingerprint) {
+                    throw 'Unapproved or inaccessible upload key'
+                }
+                $method='EchoStoreBundle'; $target='Android'; $file='EchoHeist/AndroidRelease/EchoHeist-release.aab'
+            }
             'AndroidBundle' { $method='EchoTestBundle'; $target='Android'; $file='EchoHeist/AndroidBundle/EchoHeist-test.aab' }
             'iOSSimulator' { $method='EchoIosSimulator'; $target='iOS'; $file='EchoHeist/Simulator/Xcode/Unity-iPhone.xcodeproj/project.pbxproj' }
             'iOS' { $method='EchoIos'; $file='EchoHeist/iOS/Xcode/Unity-iPhone.xcodeproj/project.pbxproj' }

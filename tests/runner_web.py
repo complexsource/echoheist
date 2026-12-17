@@ -15,7 +15,20 @@ with sync_playwright() as p:
     phone=p.devices["iPhone 13" if engine=="webkit" else "Pixel 5"]
     locale="fr-CA" if "--french" in sys.argv else "es-ES" if "--spanish" in sys.argv else "en-US"
     context=browser.new_context(**{**phone,"viewport":{"width":844,"height":390},"device_scale_factor":2,"locale":locale})
+    store="--capture-store" in sys.argv
+    if store:
+        from urllib.parse import urlsplit
+        assert urlsplit(url).hostname=="127.0.0.1"
+        context.close()
+        size=(2868,1320) if "--wide" in sys.argv else (1280,720) if "--record" in sys.argv else (1920,1080)
+        out=Path("Builds")/"Store33"/("wide" if "--wide" in sys.argv else "film" if "--record" in sys.argv else "hd")
+        out.mkdir(parents=True,exist_ok=True)
+        box=dict(zip(("width","height"),size))
+        options=dict(record_video_dir=out,record_video_size=box) if "--record" in sys.argv else {}
+        context=browser.new_context(viewport=box,device_scale_factor=1,has_touch=True,is_mobile=True,**options)
     page=context.new_page()
+    import time
+    epoch=time.monotonic()
     if "--return-visit" in sys.argv:
         # Measure a second visit independently. Report the hosting provider's
         # first navigation and require the full game to boot before revisiting.
@@ -979,10 +992,10 @@ with sync_playwright() as p:
         ready()
         tap(1100,77,14);capture("career")
         tap(1443,85,0);tap(217,737,1)
-        first=40 if "--final-district" in sys.argv else 0
+        first=40 if "--final-district" in sys.argv else 20 if "--from-ember" in sys.argv else 0
         if first:
             tap(1150,90,1,450)
-            tap(1415,170,1,570)
+            tap(217+301*(first//10),170,1,570)
         tap(1181,688,2,200)
         tap(602,853,wait=120);tap(602,853,wait=150)
         capture("watch")
@@ -1877,7 +1890,63 @@ with sync_playwright() as p:
         tap(1597,54,3);tap(1194,133,3);capture("visited-map");tap(1250,760,2)
         assert abs(state()["y"]-601)<4 and not errors
         print("PASS camera settings, pause map, descent and resume")
+    def store_capture():
+        # Render only real gameplay. Isolated contexts, no player account or network credentials.
+        import json
+        intervals=[]
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        page.wait_for_timeout(800)
+        capture("home")
+        tap(222,732,1,920)
+        capture("network")
+        tap(1150,90,1,640)
+        for index in range(5):
+            tap(217+301*index,170,1,1050)
+            if "--finales" in sys.argv:
+                # Each district tab focuses its first vault one row above the base,
+                # except the first tab where the list is clamped at the start.
+                for _ in range(7 if index else 6):
+                    page.keyboard.down("ArrowUp")
+                    page.wait_for_timeout(130)
+                    page.keyboard.up("ArrowUp")
+                    page.wait_for_timeout(110)
+                page.wait_for_timeout(740)
+                tap(430,297,1,360)
+                tap(1120,680,2,360)
+                expect(f"s.level==={10+index*10} && s.count>=1",15000)
+                page.wait_for_timeout([1390,1080,1670,360,2050][index])
+                capture("boss%d"%index)
+                tap(1275,850,2,180)
+                capture("action%d"%index)
+                tap(1597,54,3)
+                tap(1140,740,0,690)
+                tap(222,732,1,620)
+                tap(1150,90,1,710)
+                continue
+            tap(1120,680,2,360)
+            expect(f"s.level==={1+index*10}")
+            if "--record" in sys.argv:
+                intervals.append(time.monotonic()-epoch)
+                page.wait_for_timeout(4140)
+            else:
+                expect("s.count>=1",15000)
+                page.wait_for_timeout(290)
+            if state()["page"]==2:
+                if "--record" not in sys.argv:capture("route%d"%index)
+                tap(180,851,1,710)
+            else:
+                assert state()["page"]==4,state()
+                tap(838,737,1,820)
+        assert not errors,errors
+        if "--record" in sys.argv:
+            recording=page.video
+            context.close()
+            (out/"edit.json").write_text(json.dumps({"file":recording.path().name,"starts":intervals}))
+        print("PASS five live game captures",size)
     try:
+        if store:
+            store_capture();sys.exit(0)
         if "--vault-network" in sys.argv:
             vault_network();sys.exit(0)
         if "--french" in sys.argv or "--spanish" in sys.argv:

@@ -339,6 +339,7 @@ if(args.Length==0){
     DistrictTests.Validate(guides);
     FoundryTests.Verify(guides);
     SentinelTests.Verify();
+    SentinelTests.RouteReport(guides,outputDirectory,project);
     Check(career.Equip(5,3) && career.Equip(4,4) && career.Equip(2,4),"Campaign cosmetics");
     career.SaveLook();career.Equip(5,0);career.Equip(2,0);
     Check(career.Recall() && career.Equipped(5)==3 && career.Equipped(2)==4 && career.Valid,"Favorite look");
