@@ -249,7 +249,7 @@ done'''
         status,_,tag=req('PUT','/api/save',profile,{**peer,'If-Match':'"0"'})
         assert status==204,status
         assert req('PUT','/api/save',profile,{**peer,'If-Match':'"0"'})[0]==409
-        for version in (None,'7','8','9','10','12'):
+        for version in (None, *map(str,range(7,release['rules'])), str(release['rules']+1)):
             old={**peer,'X-Echo-Rules':version,'If-Match':tag['ETag']}
             for method,path,packet in [('GET','save',None),('PUT','save',{'Unlocked':1}),
                 ('GET','ghost/example',None),('POST','duel/play',{}),('POST','race',doc),
