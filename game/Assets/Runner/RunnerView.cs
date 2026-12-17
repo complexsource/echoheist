@@ -195,7 +195,10 @@ namespace EchoHeist
                 y+=Clamp((c.Y-c.Depth(game.NextBell)-game.Y)*.35f,-h*.14f,h*.14f)*seek;
             }
             if(!profile.Reduced && game.District && game.Transfer==0){
-                if(game.Grabbed)x+=game.Room.Dir*w*.085f;
+                if(game.Garden && game.Hang>0){
+                    x+=game.Room.Dir*w*.093f*game.Hang;
+                    y-=h*.07f*game.Hang;dead=Lerp(dead,.092f,game.Hang);
+                }else if(game.Grabbed)x+=game.Room.Dir*w*.085f;
                 if(game.Room.World==4 && game.GateTime>0){
                     float blend=Sin(PI*Clamp01(game.GateTime/.4f));
                     y+=(game.Inverted==0?1:-1)*h*.11f*blend;dead=Lerp(dead,.045f,blend);
@@ -558,7 +561,7 @@ namespace EchoHeist
                         AdvancePlayer(sample);
                         continue;
                     }
-                    int actions=queued.Consume(pending,game.DashCooldown,game.EchoCooldown,game.BellInReach);
+                    int actions=queued.Consume(pending,game.DashCooldown,game.EchoCooldown,game.BellInReach || game.BloomReady || game.BloomReach);
                     // Jump wins over a simultaneous ladder swipe, including when leaving a rung.
                     float steer=x;
                     if(game.Climbing>=0 && (actions&1)!=0 && Abs(steer)<.17f && Abs(rawStick.x)>.32f)steer=rawStick.x;

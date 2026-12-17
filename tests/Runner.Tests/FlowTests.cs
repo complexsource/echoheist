@@ -36,6 +36,7 @@ static class FlowTests
 
         var tape=new int[HeistRules.TapeLimit];
         int total=0,locks=0,vines=0,slides=0;
+        var garden=System.IO.File.ReadAllLines("tests/Runner.Tests/gardens-v11.txt");
         var before=System.IO.File.ReadAllLines("tests/Runner.Tests/ember-v9.txt");
         int[] legacy={4524,4351,5750,5147,5521,5841,7055,6477,7133,8205,
             4743,4844,5336,5170,5933,5961,6863,6568,7346,8288,4888,4888,5584,5452,6379,6012,6489,6198,7054,7278,
@@ -62,7 +63,7 @@ static class FlowTests
                 Check(g.Count==hits,"Duplicate/missed pickup "+n);
             }
             Check(g.Won && g.All && g.Gems.All(p=>p.Taken),"Incomplete path "+n);
-            length=HeistRules.Decode(n>=21 && n<=30?before[n-21]:guides[n-1],tape);
+            length=HeistRules.Decode(n>=21 && n<=30?before[n-21]:n>=31 && n<=40?garden[n-31]:guides[n-1],tape);
             for(int i=0;i<length;i++)HeistRules.Apply(old,tape[i]);
             Check(old.Won && old.Score==legacy[n-1],"Legacy score "+n+" = "+old.Score);
             total+=hits;

@@ -223,11 +223,11 @@ namespace EchoHeist
             if(game.District && !game.InBay && game.Transfer==0){
                 var room=game.Room;
                 float dx=room.At(room.World==4?game.Pendulum:room.HazardX)-game.X;
-                if(room.Pulse && game.PulseWarning && Abs(dx)<356 && Abs(room.HazardY-game.Y)<205){
+                if(room.Pulse && !game.ThornOpen && game.PulseWarning && Abs(dx)<356 && Abs(room.HazardY-game.Y)<205){
                     mask|=8;
                     if((trapState&8)==0)PlayCue(room.World==2?Crusher:Electric,.29f,pan:dx/490,rate:1.18f);
                 }
-                if(game.Grabbed && room.VineU(game.LocalTime)>1170){
+                if(game.Garden?game.LaunchWindow:game.Grabbed && room.VineU(game.LocalTime)>1170){
                     mask|=16;
                     if((trapState&16)==0)PlayCue(Tap,.31f,rate:1.32f);
                 }
@@ -263,7 +263,7 @@ namespace EchoHeist
             }
             trapState=mask;
         }
-        static readonly int[] PulseFor={Collect,PushOff,BurstPulse,CopyPulse,Impact,Damage,Success,Contact,Collect,0,0,RewardPulse,RewardPulse,0,0,0,0,0,RewardPulse,Collect,RewardPulse,RewardPulse,Contact,CopyPulse,0,Impact,PushOff,SelectPulse,SelectPulse,RewardPulse,0};
+        static readonly int[] PulseFor={Collect,PushOff,BurstPulse,CopyPulse,Impact,Damage,Success,Contact,Collect,0,0,RewardPulse,RewardPulse,0,0,0,0,0,RewardPulse,Collect,RewardPulse,RewardPulse,Contact,CopyPulse,0,Impact,PushOff,SelectPulse,SelectPulse,RewardPulse,0,0,Contact,RewardPulse,SelectPulse,0};
         // The simulation reserves Land for strong impacts. Catch low hops on the exact
         // simulation tick without changing the replay, ladder exits or fall recovery.
         bool heavyContact;
@@ -327,6 +327,17 @@ namespace EchoHeist
                     PlayCue(TrailAir,.36f,0,rate:1.27f);
                     id=(int)RunnerGame.Effect.Sync;rate=1.27f;gain=.57f;break;
                 case RunnerGame.Effect.Surge:id=Electric;gain=.31f;rate=.72f+game.Zone*.08f;break;
+                case RunnerGame.Effect.Blossom:
+                    PlayCue(TrailAir,.27f,rate:.81f);
+                    id=(int)RunnerGame.Effect.Sync;rate=1.17f;gain=.35f;break;
+                case RunnerGame.Effect.Pluck:id=(int)RunnerGame.Effect.Rung;rate=.73f;gain=.56f;break;
+                case RunnerGame.Effect.Chime:
+                    PlayCue((int)RunnerGame.Effect.Pickup,.39f,0,.084f,rate:1.5f);
+                    id=(int)RunnerGame.Effect.Open;rate=(game.Notes&2)!=0?.89f:1.14f;gain=.49f;break;
+                case RunnerGame.Effect.Swoop:
+                    PlayCue(TrailAir,.38f,0,.09f,rate:.74f);
+                    id=(int)RunnerGame.Effect.Alert;rate=.74f;gain=.42f;break;
+                case RunnerGame.Effect.Petal:id=TrailAir;rate=1.42f;gain=.53f;break;
                 case RunnerGame.Effect.Charge:id=(int)RunnerGame.Effect.Alarm;rate=1.35f;gain=.49f;break;
                 case RunnerGame.Effect.Turn:gain=.24f;break;
                 case RunnerGame.Effect.Pickup:gain=.62f;rate=1+.047f*(game.Chain-1);break;

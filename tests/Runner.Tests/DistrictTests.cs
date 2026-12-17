@@ -8,7 +8,7 @@ using static System.Math;
 
 static class DistrictTests
 {
-    static RunnerGame Reload(RunnerGame g){
+    internal static RunnerGame Reload(RunnerGame g){
         // Match the public, mutable field contract of the Unity resume path.
         var copy=new RunnerGame(g.Level,g.Mode);
         var opts=new JsonSerializerOptions{IncludeFields=true,IgnoreReadOnlyProperties=true};
@@ -79,6 +79,7 @@ static class DistrictTests
     static string Trace(RunnerGame g)=>$"v{g.Level} r{g.Section} floor {g.Ground} u{g.U:F0} y{g.Y-g.Room.Y:F0} missing {g.Missing} t{g.Clock:F1} hit {g.DeathCause} {g.Prompt()}";
     public static void Validate(string[] guides){
         TideglassTests.Run();
+        GardenTests.Verify(guides);
         FlowTests.Run(guides);
         var sparse=new HeistProfile{Best=new int[30],Unlocked=2};
         sparse.Best[10]=3456;
@@ -127,6 +128,14 @@ static class DistrictTests
         var path="game/Assets/Runner/Resources/HeistRoutes.txt";
         var lines=File.ReadAllLines(path).Take(10).ToList();
         for(int n=11;n<=Vault.Count;n++)lines.Add(DistrictGuide.Record(n,1));
+        if(lines.Any(string.IsNullOrEmpty))throw new Exception("Routes incomplete");
+        File.WriteAllText(path,string.Join("\n",lines)+"\n");
+        Console.WriteLine("Recorded "+lines.Count+" verified plays.");
+    }
+    public static void GenerateGardens(){
+        var path="game/Assets/Runner/Resources/HeistRoutes.txt";
+        var lines=File.ReadAllLines(path).ToList();
+        for(int n=31;n<=40;n++)lines[n-1]=DistrictGuide.Record(n,1);
         if(lines.Any(string.IsNullOrEmpty))throw new Exception("Routes incomplete");
         File.WriteAllText(path,string.Join("\n",lines)+"\n");
         Console.WriteLine("Recorded "+lines.Count+" verified plays.");

@@ -142,9 +142,11 @@ namespace EchoHeist
                 if(i==0 && jumpId!=-1 && !preview)flash=Max(.42f,flash);
                 bool sonar=i==2 && !preview && game.AtLock;
                 if(sonar)GUI.color=Dim(normal,alpha*Max(.83f,Clearance(p,r,feet,zoom)));
+                if(i==0 && !preview && game.LaunchWindow)flash=Max(flash,.82f);
                 if(i==2 && !preview && (game.CanCastLink || FirstSplit && game.LessonReady ||
                     (game.BellInReach || game.ForgeEchoCue) && game.EchoCooldown<=0 ||
-                    game.District && game.Room.World==3 && game.Room.Vine && !game.Released &&
+                    game.Garden && (game.BloomReady || game.BloomReach) && game.EchoCooldown<=0 ||
+                    !game.Garden && game.District && game.Room.World==3 && game.Room.Vine && !game.Released &&
                     game.Ground==game.Room.Floor+1 && game.VineTime<=0 && game.EchoCooldown<=0))
                     flash=Max(flash,profile.Reduced || profile.Saver?.56f:.68f+.22f*Sin(Time.unscaledTime*6));
                 if(i==1 && !preview && game.InForge && cd<=0 &&

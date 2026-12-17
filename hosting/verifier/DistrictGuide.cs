@@ -57,6 +57,29 @@ internal static class DistrictGuide
             if(c.Beast && u>1140 && active && c.At(g.EnemyX)>u && c.At(g.EnemyX)-u<106)cmd=2;
             break;
         case 3:
+            if(g.Garden){
+                if(g.Stem && u<c.Spring+75 && (g.Ground==c.Floor || g.OnRungs)){
+                    if(u>c.Spring-40)dy=-1;
+                }else if(!g.Gems[g.Section*3+1].Taken || g.Ground<0 && !g.Released && !g.Grabbed && u<c.Mid+19){
+                    dx=brake(c.Mid);hold=g.Ground<0 && u<c.Mid-102;
+                }else if(c.Vine && !g.Released){
+                    dx=brake(c.Mid+6);
+                    if(g.Grabbed){
+                        if(g.NeedHigh)dy=-1;
+                        else if(g.NeedLow)dy=1;
+                        if(g.LaunchWindow){cmd=1;hold=true;dx=1;}
+                    }else if(g.BloomReady && g.EchoCooldown<=0)cmd=4;
+                }else if(g.NeedsPetals && g.Ground==c.Floor+1){
+                    dx=brake(c.Mid);dy=g.Lantern?1:0;hold=g.Kite;
+                }else{
+                    if(!c.Vine && g.Ground==c.Floor+1 && u>c.Mid+36)cmd=1;
+                    if(g.PetalStep && u>c.Mid+189 && g.Ground<0 && g.Vy>-200)cmd=1;
+                    hold=u<1322;
+                    if(c.Pulse && !g.ThornOpen && u>c.HazardX-121 && u<c.HazardX && active)cmd=2;
+                }
+                if(c.Beast && !g.Grabbed && active && cmd==0 && g.StunTime<=0 && Abs(g.X-g.EnemyX)<104 && Abs(g.Y-g.EnemyY)<134)cmd=2;
+                break;
+            }
             if(!g.Gems[g.Section*3+1].Taken){
                 dx=brake(c.Mid);hold=g.Ground<0 && u<c.Mid-98;
             }else if(c.Vine && !g.Released){
@@ -88,11 +111,11 @@ internal static class DistrictGuide
         }
         return HeistRules.Pack(dx*c.Dir,dy,cmd,hold);
     }
-    public static string Record(int level,int mode,VaultLayout layout=null){
+    public static string Record(int level,int mode,VaultLayout layout=null,int version=HeistRules.Version){
         int[] input=new int[HeistRules.TapeLimit];
         var delays=new int[8];
         for(int retry=0;retry<(layout==null?240:50);retry++){
-            var g=new RunnerGame(level,mode,false,layout);
+            var g=new RunnerGame(level,mode,false,layout){RuleSet=version};
             int i=0;
             while(!g.Won && !g.Failed && g.Hits==0 && g.Clock<(layout==null?g.Deadline:90) && i<input.Length){
                 int step=Pilot(g,delays[g.Section]);input[i++]=step;HeistRules.Apply(g,step);

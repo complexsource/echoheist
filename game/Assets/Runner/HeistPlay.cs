@@ -496,8 +496,8 @@ namespace EchoHeist
             if(Hit(1535+extraX,-extraY,137,108)){Suspend();return;}
             if(guide){GuideControls();return;}
             // Do not let a points toast mask the only instruction at a closed gate.
-            string note=game.InForge || game.AtLock || game.Grabbed?game.Prompt():toast>0?caption:Coach();
-            if(game.LockTicks>0 && !game.Escaped && !game.WarningOnly && !game.AtLock && !game.Grabbed)
+            string note=game.InForge || game.Garden || game.AtLock || game.Grabbed?game.Prompt():toast>0?caption:Coach();
+            if(game.LockTicks>0 && !game.Escaped && !game.WarningOnly && !game.AtLock && !game.Grabbed && !game.BloomReady && !game.OnRungs)
                 note=Nav(RunnerGame.Evade[game.Zone]);
             if(note!=null){
                 float width=note.Length>24?808:466;

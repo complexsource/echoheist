@@ -35,7 +35,7 @@ namespace EchoHeist
             public int Ladder=-1, Target, Route=-1;
             public Bot(float x,int deck,int dir,Kind kind=Kind.Hunter) { Kind=kind; X=x; Deck=deck; Dir=dir; }
         }
-        public enum Effect { Pickup, Jump, Dash, Echo, Strike, Hurt, Win, Land, Open, Step, Rung, Sync, Cache, Alert, Turn, Lift, Alarm, Scan, Ascent, Secure, Bounty, Express, Shutter, Quench, Vent, Clank, Skid, Charge, Sight, Reflect, Surge }
+        public enum Effect { Pickup, Jump, Dash, Echo, Strike, Hurt, Win, Land, Open, Step, Rung, Sync, Cache, Alert, Turn, Lift, Alarm, Scan, Ascent, Secure, Bounty, Express, Shutter, Quench, Vent, Clank, Skid, Charge, Sight, Reflect, Surge, Blossom, Pluck, Chime, Swoop, Petal }
         [NonSerialized] public Action<Effect,float,float> Emit;
         public readonly Floor[] Deck;
         public readonly Ladder[] Ladders;
@@ -156,8 +156,8 @@ namespace EchoHeist
             public int Facing,Floor;
             public float Stride,Speed,Span,Vertical,Climb,Compression,Brace;
             public float Gait,Air,Offset,Turn,Run,Brake,Boost,Lean,Load,Beat;
-            public bool Dashing;
-            public float Roll,Swim,Hang,Glide,Slide;
+            public bool Dashing,GardenGrip;
+            public float Roll,Swim,Hang,Glide,Slide,Swing,Reach;
         }
         public Trace[] History=new Trace[216];
         public int Written, Read, ReplayEnd;
@@ -203,8 +203,16 @@ namespace EchoHeist
             return phase<.85f?2:phase>=(Mode==0?3.75f:2.85f)?1:0;
         }
         // Aim the last sky crystal into the landing arc. It remains within reach on foot.
-        public float GemY(int i) => Deck[Gems[i].Floor].Y-
-            (RuleSet>=9 && District && Room.World==3 && i%3==2?124:54);
+        public float GemY(int i){
+            float floor=Deck[Gems[i].Floor].Y;
+            if(RuleSet<9 || !District || Room.World!=3 || i%3!=2)return floor-54;
+            float normal=floor-124;
+            if(!Garden || i/3!=Section || Grabbed || Ground>=0)return normal;
+            // The final bloom lifts its crystal into a high crossing arc. At the
+            // edge of the ordinary pickup volume it is already on the flight path.
+            float f=Math.Max(0,Math.Min(1,(242-Math.Abs(Gems[i].X-X))/176));
+            return normal-f*f*(3-2*f)*Math.Min(288,Math.Max(0,normal-Y+64));
+        }
 
         // Feet are the simulation origin. Sweep the suit through the collectible's
         // expanded bounds, in relative coordinates so the moving lift is covered too.
@@ -527,7 +535,7 @@ namespace EchoHeist
             }
             return 1-nearest/range;
         }
-        public Trace Capture()=>new Trace{X=X,Y=Y,Roll=Roll,Swim=Swim,Hang=Hang,Glide=Glide,Slide=Slide,Brace=BraceForLanding(),Facing=Facing,Floor=Ground,Stride=Stride,Speed=TravelSpeed,
+        public Trace Capture()=>new Trace{X=X,Y=Y,Roll=Roll,Swim=Swim,Hang=Hang,Glide=Glide,Swing=Sway,Reach=Pull,GardenGrip=Garden,Slide=Slide,Brace=BraceForLanding(),Facing=Facing,Floor=Ground,Stride=Stride,Speed=TravelSpeed,
             Gait=Gait,Air=AirBlend,Offset=AlignX,Turn=TurnFace,Run=RunBlend,Brake=Brake,Boost=BoostBlend,Lean=Lean,Load=FootLoad,Beat=Clock,
             Span=Span,Vertical=Ground<0 && Climbing<0 && !OnRungs?Vy==0?1:Vy:0,Climb=LadderBlend,Compression=Landing/.16f,Dashing=Dash>0};
         bool AutoLeap()

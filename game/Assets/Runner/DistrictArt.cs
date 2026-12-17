@@ -7,7 +7,7 @@ namespace EchoHeist
     {
         // Unit scenery reused by both the live camera and route cameras. Only
         // moving parts need an individual transform. Static decks batch per room.
-        enum Prop { Beam,Wire,Metal,Glow,Hot,Eye,Petal,Feather,Root,Halo,Valve,Flower,Slab,Coral,Ray,Owl,Beetle,Wisp,Hound,Leg,Fin,Shell,Lift,Reed,Fluke,Tendril,Reef,Cooler,Burner,Torch,Shield,Steps,Ram,Count }
+        enum Prop { Beam,Wire,Metal,Glow,Hot,Eye,Petal,Feather,Root,Halo,Valve,Flower,Slab,Coral,Ray,Owl,Beetle,Wisp,Hound,Leg,Fin,Shell,Lift,Reed,Fluke,Tendril,Reef,Cooler,Burner,Torch,Shield,Steps,Ram,Scarab,Bud,Leaf,Chime,Briar,Count }
         Mesh[] pieces;
         void DisposeDistrict(){
             if(pieces==null)return;
@@ -28,6 +28,45 @@ namespace EchoHeist
                         m.Bar(0,0,0,1,1,1,i==0?0x367b75:i==1?0xc78a51:i==2?0x354461:i==3?0x6ffff1:0xff6851,0,i>=3?.95f:.08f);break;
                     case Prop.Eye:
                         Orb(0,0,0,14,14,12,ice,0,.94f);break;
+                    case Prop.Scarab:
+                        Orb(0,-1,0,78,33,24,0x112a43);
+                        Orb(0,9,-8,78,24,24,0x18a899);
+                        Orb(0,12,-17,53,18,19,0x74efba);
+                        m.Bar(0,24,1,186,11,42,0x235957);
+                        m.Bar(0,30,-7,184,5,47,0xc2ff92,0,.77f);
+                        Orb(59,1,-21,29,20,15,coal);
+                        for(int k=0;k<2;k++)Orb(51+15*k,2,-35,5,8,4,ice,0,1);
+                        for(int k=0;k<3;k++)Orb(-41+k*24,-3,-28,7,6,4,brass,0,.63f);
+                        break;
+                    case Prop.Leaf:
+                        Orb(0,0,0,54,15,15,0x157877,0,.03f);
+                        Orb(0,5,-9,53,11,11,0x48cb92,0,.07f);
+                        m.Bar(0,5,-17,89,3,4,0xd7ff8a,0,.58f);
+                        for(int k=-1;k<=1;k++)m.Bar(k*23,0,-17,15,2,4,0xb0e778,31,.25f);
+                        break;
+                    case Prop.Bud:
+                        for(int k=0;k<6;k++){
+                            float a=k*PI/3;
+                            Orb(Cos(a)*22,Sin(a)*22,0,31,14,15,0x6536a6,60*k);
+                            Orb(Cos(a)*26,Sin(a)*26,-12,23,10,9,0xbb77ff,60*k,.43f);
+                        }
+                        Orb(0,0,-21,21,21,13,coal);
+                        for(int k=-1;k<=1;k++)
+                            m.Bar(k*8,0,-35,4,k==0?24:14,4,0xffdbf9,0,.89f);
+                        break;
+                    case Prop.Chime:
+                        Orb(0,8,0,19,22,17,0xe27a2c);
+                        Orb(0,12,-4,16,17,15,0xffd967,0,.32f);
+                        m.Bar(0,-9,0,45,7,33,brass,0,.53f);
+                        Orb(0,-17,0,6,8,7,0xffefa0,0,.84f);
+                        break;
+                    case Prop.Briar:
+                        for(int k=-2;k<=2;k++){
+                            Orb(19*k,27-Abs(k)*9,0,13,45-Abs(k)*6,12,0xa22456,-k*13);
+                            Orb(23*k,63-Abs(k)*16,-4,9,19,10,0xff4057,-k*13,.56f);
+                            Orb(24*k,74-Abs(k)*16,-8,5,10,5,0xffd4a0,-k*13,.9f);
+                        }
+                        break;
                     case Prop.Petal:
                         Orb(0,0,0,24,11,8,0xff87c4,0,.18f);Orb(3,3,-4,17,6,5,0xffbcce);break;
                     case Prop.Feather:
@@ -333,6 +372,22 @@ namespace EchoHeist
             bool down=g.StunTime>0;
             float beat=Quiet?0:Sin(t*8);
             float flap=down?-23:beat*30;
+            if(g.Diving && !down){
+                if(g.WingWarning)flap=32+beat*7;
+                else if(g.DiveTicks>0)flap=-46;
+                if(g.WingWarning){
+                    float tx=c.At(g.WingU),ty=g.WingY-54;
+                    float radius=49+Min(51,g.DiveTicks-24);
+                    for(int s=-1;s<=1;s+=2){
+                        Rope(Prop.Hot,tx+s*radius,ty-25,tx+s*radius,ty+25,5,-250);
+                        Rope(Prop.Hot,tx+s*radius,ty+25,tx+s*(radius-18),ty+25,5,-250);
+                    }
+                    for(int k=1;k<8;k++){
+                        float f=k*.125f;
+                        Light(Lerp(x,tx,f),Lerp(y,ty,f),8,8,0xff592c,.85f,-243);
+                    }
+                }
+            }
             if(!down){
                 if(c.World==2){
                     // Spin the exposed wheels with the actual direction of travel.
@@ -538,6 +593,9 @@ namespace EchoHeist
                         float u=79+i*89+Repeat(time*105*belt*d,89);
                         if(!c.Pit(u))Light(c.At(u),y,34,6,0xffd367,.87f,-90);
                     }
+                }else if(c.World==3 && g.Garden){
+                    GardenScene(g,c,live,overview);
+                    continue;
                 }else if(c.World==3){
                     Part(Prop.Flower,c.At(c.Spring),y-12,4,1.03f,1+.13f*Sin(time*5),time*9);
                     if(c.Form==1 || c.Form==4 || c.Form>=7)for(int i=0;i<14;i++){

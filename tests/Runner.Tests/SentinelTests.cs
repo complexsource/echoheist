@@ -17,21 +17,27 @@ static class SentinelTests {
                 var path=mode==1?tapes[n-1]:n<=10?variants[mode,n-1]:DistrictGuide.Record(n,mode);
                 int len=HeistRules.Decode(path,inputs);
                 var g=new RunnerGame(n,mode);
-                var legacy=new RunnerGame(n,mode){RuleSet=10};
+                bool garden=n>=31 && n<=40;
+                var legacy=new RunnerGame(n,mode){RuleSet=garden?11:10};
                 for(int k=0;k<len;k++){
                     HeistRules.Apply(g,inputs[k]);
-                    HeistRules.Apply(legacy,inputs[k]);
+                    if(!garden)HeistRules.Apply(legacy,inputs[k]);
                 }
-                // Distinguish a mode-specific route from any new regression.
+                // Play archived inputs for redesigned crossings, independent of the new pilot.
+                if(garden){
+                    int prior=HeistRules.Decode(DistrictGuide.Record(n,mode,null,11),inputs);
+                    for(int k=0;k<prior;k++)HeistRules.Apply(legacy,inputs[k]);
+                    Require(legacy.Won && legacy.Stars==3,"Old garden guide failed "+n);
+                }
                 Require(!legacy.Won || g.Won,"Previously viable guide failed "+n+"/"+mode);
-                Require(legacy.LocksSeen==0 && legacy.Deflections==0,"Old replay changed");
-                Require(g.Won && g.Stars==3 && g.Hits==0 && g.Count==g.Gems.Length && g.Score==legacy.Score,"Guide regression "+n);
+                if(!garden)Require(legacy.LocksSeen==0 && legacy.Deflections==0,"Old replay changed");
+                Require(g.Won && g.Stars==3 && g.Hits==0 && g.Count==g.Gems.Length && (garden?g.Score==g.ReceiptTotal:g.Score==legacy.Score),"Guide regression "+n);
                 if(g.Won)cases++;
                 rows.Add(string.Join(",",n,Vault.DistrictNames[g.Zone],Vault.Names[n-1],mode,g.Count,g.Hits,g.Replays,g.LocksSeen,g.Deflections,len,Vault.Par[n-1],g.Score,g.Stars,HeistProfile.Mission(g)));
             }
         }
         if(!string.IsNullOrEmpty(folder))System.IO.File.WriteAllLines(System.IO.Path.Combine(folder,"campaign.csv"),rows);
-        Console.WriteLine($"PASS {cases}/150 difficulty-specific routes complete. No losses relative to rules 10.");
+        Console.WriteLine($"PASS {cases}/150 difficulty-specific routes complete. Legacy routes retained.");
     }
     public static void Verify(){
         var rewards=new HeistProfile();

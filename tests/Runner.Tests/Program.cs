@@ -4,6 +4,7 @@ using System.Linq;
 using static System.Math;
 
 if(args.Contains("--record-districts")){DistrictTests.Generate();return;}
+if(args.Contains("--record-gardens")){DistrictTests.GenerateGardens();return;}
 RunnerGame g=null;
 int trial=0;
 bool save=false;
