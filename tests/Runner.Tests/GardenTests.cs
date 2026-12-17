@@ -36,8 +36,8 @@ static class GardenTests {
             x=g.X;y=g.Y;
         }
         Check(g.Released && g.BellDone && !g.Grabbed && g.Jumps==1 && g.Replays==1 && g.Vy<0,"release "+level);
-        for(int i=0;i<100 && !g.Won && g.Transfer==0;i++)g.Tick(g.Room.Dir,0,false,false,false,hold);
-        Check(g.Hits==0 && (g.Won || g.Transfer>0),"tap-only landing "+level+" at "+g.U+" / "+g.Y);
+        for(int i=0;i<100 && !g.Won && !g.Inside && g.Transfer==0;i++)g.Tick(g.Room.Dir,0,false,false,false,hold);
+        Check(g.Hits==0 && (g.Won || g.Inside || g.Transfer>0),"tap-only landing "+level+" at "+g.U+" / "+g.Y);
     }
     static void InteractionChecks(){
         var g=Island(38);
@@ -136,7 +136,7 @@ static class GardenTests {
             bool riding=false,climbing=false,hanging=false;
             for(int i=0;i<len;i++){
                 HeistRules.Apply(g,input[i]);
-                if(g.Transfer>0)continue;
+                if(g.Inside || g.Transfer>0)continue;
                 if(g.OnRungs && !climbing){climbing=true;stems++;}
                 if(g.Ferry==48 && !riding){riding=true;rides++;}
                 if(g.Grabbed && !hanging){hanging=true;hangs++;}

@@ -5,13 +5,13 @@ namespace EchoHeist
 {
     public static class HeistRules
     {
-        public const int TapeLimit=60*240, Version=12;
+        public const int TapeLimit=60*240, Version=CampaignBook.Revision;
         public static readonly string[] Tasks={"Escape with no hits","Leave Dash unused","Distract a patrol","Chain five crystals","Beat the target time","Find the hidden cache","Use two echoes","Stun two different patrols","Escape at least 20% under par","Use no more than one dash","Chain four crystals with no hits"};
         public static readonly string[] Titles={"One chance","Quiet feet","Double agent","Gold rush","Fast exit","Hidden cargo","Seeing double","Short circuit","Lightning run","One boost","Diamond cut"};
         public static int Today => (int)(DateTime.UtcNow-new DateTime(2025,1,1)).TotalDays;
         // Each block visits all five districts. Offset the route within each one
         // so five consecutive days do not all land on the same difficulty.
-        static int Cycle(int period)=>(period%Vault.Count+Vault.Count)%Vault.Count;
+        static int Cycle(int period)=>(period%50+50)%50;
         public static int DailyVault(int day){
             int d=Cycle(day), district=d%5;
             return 1+district*10+(d/5+district*3)%10;
@@ -37,11 +37,11 @@ namespace EchoHeist
                 case 1:return g.Dashes==0;
                 case 2:return g.Lures>0;
                 case 3:return g.PeakChain==5;
-                case 4:return g.Clock<=Vault.Par[g.Level-1];
+                case 4:return g.Clock<=g.Target;
                 case 5:return g.Secret;
                 case 6:return g.Replays>=2;
                 case 7:return g.Stuns>=2;
-                case 8:return g.Clock<=Vault.Par[g.Level-1]*.8f;
+                case 8:return g.Clock<=g.Target*.8f;
                 case 9:return g.Dashes<=1;
                 default:return g.Hits==0 && g.PeakChain>=4;
             }

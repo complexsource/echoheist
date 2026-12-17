@@ -18,7 +18,7 @@ namespace EchoHeist {
             public List<PlayEvent> events=new List<PlayEvent>();
         }
         [Serializable] sealed class Erasure { public string stream; }
-        const int MeasurementBuild=34;
+        const int MeasurementBuild=35;
         EventBatch sampled=new EventBatch();
         string samplePlatform,sampleRun,pendingErasure;
         bool measuring,sendingSamples,sampleLink;
@@ -93,7 +93,7 @@ namespace EchoHeist {
             WriteAccess(SampleKey+"stream",stream);sampled=new EventBatch{stream=stream};measuring=true;MarkForeground(true);
             if(dataReturn==Page.Welcome)RecordMeasurement("welcome");
         }
-        void RecordMeasurement(string kind,bool play=false,int frames=0,int ms=0,int late=0,int target=0){
+        void RecordMeasurement(string kind,bool play=false,int frames=0,int ms=0,int late=0,int target=0,int passage=-1){
             if(!measuring || play && string.IsNullOrEmpty(sampleRun))return;
             if(sampled.events.Count>=160)sampled.events.RemoveAt(0);
             var id=Guid.NewGuid().ToString("N");
@@ -101,10 +101,13 @@ namespace EchoHeist {
                 activity=!play?"campaign":practice?"practice":game.Weekly?"relay":game.Daily?"daily":"campaign",
                 frames=frames,elapsedMs=ms,lateFrames=late,target=target,
                 build=MeasurementBuild,level=play?game.Level:0,mode=play?game.Mode:0,
-                zone=play?Mathf.Clamp(game.Ground>=0?game.Ground:game.checkpoint,-1,64):-1,at=DateTimeOffset.UtcNow.ToUnixTimeSeconds()});
+                zone=passage>=0?65+passage:play && game.Inside?65+game.PassageIndex:play?Mathf.Clamp(game.Ground>=0?game.Ground:game.checkpoint,-1,64):-1,at=DateTimeOffset.UtcNow.ToUnixTimeSeconds()});
             SaveMeasurement();
         }
+        int sampledPassage=-1,sampledTools,sampledRelics,sampledHigh,sampledRooms;
         void StartMeasurement(bool resume){
+            sampledPassage=-1;sampledTools=game.PowerMask;sampledRelics=game.TrialSecrets;
+            sampledHigh=game.HighMask;sampledRooms=game.RoomsSolved;
             if(!measuring)return;
             sampleLink=game.Linked;sampleRow=game.SavedRow;sampleHits=game.Hits;
             sampleFrames=lateFrames=0;frameSeconds=0;frameTarget=profile.Saver?30:60;
@@ -121,6 +124,18 @@ namespace EchoHeist {
             if(delta>0 && delta<2 && !lostFocus && !appPaused){
                 sampleFrames++;frameSeconds+=delta;if(delta>1.5f/target)lateFrames++;
                 if(frameSeconds>=20)FlushFrameSample();
+            }
+            if(game.Evolved){
+                if(game.Inside && sampledPassage!=game.PassageIndex){
+                    sampledPassage=game.PassageIndex;RecordMeasurement("room_enter",true);
+                }
+                if(game.RoomsSolved!=sampledRooms){
+                    sampledRooms=game.RoomsSolved;
+                    RecordMeasurement("room_exit",true,passage:sampledRooms-1);
+                }
+                if(game.TrialSecrets>sampledRelics){sampledRelics=game.TrialSecrets;RecordMeasurement("relic",true);}
+                if(game.HighMask!=sampledHigh){sampledHigh=game.HighMask;RecordMeasurement("balcony",true);}
+                if(game.PowerMask!=sampledTools){sampledTools=game.PowerMask;RecordMeasurement("first_power",true);}
             }
             if(game.Linked && !sampleLink)RecordMeasurement("echo_link",true);
             if(game.SavedRow!=sampleRow)RecordMeasurement("checkpoint",true);

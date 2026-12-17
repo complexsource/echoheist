@@ -61,22 +61,22 @@ namespace EchoHeist
             if(Header(ending,story,Page.Home))return;
             Motes();
             Panel(90,235,1492,238,Dim(Slate,.92f),29);
-            Text(130,262,728,74,profile.Rank+"    /    "+profile.Progress+" OF 250",56,White);
+            Text(130,262,728,74,profile.Rank+"    /    "+profile.Progress+" OF "+CampaignBook.Goals,56,White);
             if(Button(884,261,260,77,"RECORDS",false,32,6)){aim=profile.Mode;Show(Page.Records);}
             if(Button(1165,261,366,77,"ACHIEVEMENTS",false,32))Show(Page.Medals);
             Box(134,373,1400,12,Line,6);
-            if(profile.Progress>0)Box(134,373,1400*profile.Progress/250f,12,Mint,6);
-            Dot(148,440,10,Gold);Text(174,413,381,50,profile.Total+" / 150 STARS",31,White);
-            Dot(610,440,10,Mint);Text(636,413,396,50,HeistProfile.Bits(profile.Caches)+" / 50 CACHES",31,White);
-            Dot(1067,440,10,Lilac);Text(1093,413,448,50,HeistProfile.Bits(profile.Contracts)+" / 50 CONTRACTS",31,White);
+            if(profile.Progress>0)Box(134,373,1400*profile.Progress/(float)CampaignBook.Goals,12,Mint,6);
+            Dot(148,440,10,Gold);Text(174,413,381,50,profile.Total+" / "+CampaignBook.StarTotal+" STARS",31,White);
+            Dot(610,440,10,Mint);Text(636,413,396,50,profile.CacheTotal+" / "+Vault.Count+" CACHES",31,White);
+            Dot(1067,440,10,Lilac);Text(1093,413,448,50,profile.ContractTotal+" / "+Vault.Count+" CONTRACTS",31,White);
             Panel(90,499,1492,229,Dim(Ink,.92f),26);
             Scenery(PreviewVault(n).Map.Theme,new Rect(125,523,364,164));
             Text(531,528,1006,58,done?"SIGNATURE REWARD":(clear?"NEXT TARGET":"NEXT VAULT")+"    /    "+Vault.Names[n].ToUpperInvariant(),42,Gold);
             string target=!clear?Vault.Hints[n]:done?"Nova is ready in the Locker. Try it under Victory.":(profile.Contracts&(1L<<n))==0?HeistProfile.Brief[n]+"   /   +50 CR":
-                (profile.Caches&(1L<<n))==0?"Find the hidden cache and escape   /   +40 CR":"Escape in "+Vault.Par[n]+"s with no damage";
+                !profile.Cached(n)?"Find the hidden cache and escape   /   +40 CR":"Escape in "+CampaignBook.Get(n+1).Target+"s with no damage";
             Text(532,590,1000,64,target,31,White,false,true);
-            Text(532,656,989,49,done?"ALL 250 OBJECTIVES COMPLETE":!clear?(profile.NeonComplete?Vault.DistrictNames[n/10].ToUpperInvariant()+"    /    VAULT "+(n%10+1)+" OF 10":"CLEAR NEON HEIGHTS TO UNLOCK THE DAWN VISOR"):
-                profile.NeonPerfect?"COMPLETE ALL 250 OBJECTIVES TO EARN PHANTOM":HeistProfile.Bits(profile.Contracts)>=10?"MASTER NEON HEIGHTS TO UNLOCK NOVA":HeistProfile.Bits(profile.Contracts)<5?"5 CONTRACTS UNLOCK THE JADE ECHO":"10 CONTRACTS UNLOCK THE SOLAR ECHO",30,Ice);
+            Text(532,656,989,49,done?"ALL "+CampaignBook.Goals+" OBJECTIVES COMPLETE":!clear?(profile.NeonComplete?Vault.DistrictNames[CampaignBook.Get(n+1).Region].ToUpperInvariant()+"    /    VAULT "+(CampaignBook.Places[n]+1)+" OF "+CampaignBook.Groups[CampaignBook.Get(n+1).Region].Length:"CLEAR NEON HEIGHTS TO UNLOCK THE DAWN VISOR"):
+                profile.NeonPerfect?"COMPLETE ALL "+CampaignBook.Goals+" OBJECTIVES TO EARN PHANTOM":HeistProfile.Bits(profile.Contracts)>=10?"MASTER NEON HEIGHTS TO UNLOCK NOVA":HeistProfile.Bits(profile.Contracts)<5?"5 CONTRACTS UNLOCK THE JADE ECHO":"10 CONTRACTS UNLOCK THE SOLAR ECHO",30,Ice);
             if(Button(90,778,383,99,"VAULTS"))Show(Page.Levels);
             if(Button(494,778,365,99,"LOCKER"))Show(Page.Collection);
             if(Button(881,778,701,99,done?"DAILY HEIST":HasSave?"RESUME HEIST":"PLAY",true,41,done?5:3)){
@@ -90,13 +90,14 @@ namespace EchoHeist
                 bool training=browsingPractice || game.Level>profile.Unlocked;
                 Show(Page.Levels);browsingPractice=training;FocusRoute(game.Level-1);return;
             }
-            Text(244,812,250,52,Nav("GUIDE")+"    /    "+RoundToInt(u*100)+"%",32,White);
+            Text(244,812,250,52,(personalMode>=0?"BEST":Nav("GUIDE"))+"    /    "+RoundToInt(u*100)+"%",32,White);
             Box(245,873,250,7,Line,4);Box(245,873,250*u,7,Ice,4);
             if(Button(523,818,187,79,SpeedNames[pace],false,36))pace=(pace+1)%4;
-            if(Button(731,818,331,79,"REPLAY",false,34))StartRun(game.Level,watch:true);
+            if(Button(731,818,331,79,"REPLAY",false,34))StartRun(game.Level,watch:true,personal:personalMode);
             if(Button(1083,818,477,79,"TAKE CONTROL",true,35))TakeOver();
         }
         string Coach(){
+            if(game.Inside)return game.TrialHint();
             if(game.District)return game.Prompt();
             if(game.Hidden)return "Cloaked. Keep holding Down to stay hidden.";
             if(game.InCover)return "Hold Down and tap Echo to hide inside the neon shelter.";

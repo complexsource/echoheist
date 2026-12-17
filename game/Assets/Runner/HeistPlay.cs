@@ -51,6 +51,7 @@ namespace EchoHeist
             Show(Page.Play);
         }
         string NextMove(){
+            if(game.Inside)return game.TrialHint();
             if(game.District)return game.Prompt();
             if(game.Failed)return HintsAfterLoss[game.DeathCause];
             if(game.CanCastLink)return "Cast Echo here and hold this pad while your copy reaches its partner.";
@@ -192,7 +193,7 @@ namespace EchoHeist
             }
             if(game.RuleSet<7)Item("Crystals and earlier hits",game.Score-game.RoutePoints-game.PatrolPoints-game.TreasurePoints-game.ClearPoints,Gold);
             else Item("Crystals and chains",game.CrystalPoints,Gold);
-            Item("Switches, links and ascent",game.RoutePoints,Lilac);
+            Item(game.Evolved?"Switches, passages and seals":"Switches, links and ascent",game.RoutePoints,Lilac);
             Item("Cache and rooftop stash",game.TreasurePoints,Ice);
             Item("Patrols and scanner",game.PatrolPoints,Ice);
             Item("Escape, time and bonuses",game.ClearPoints,Mint);
@@ -209,7 +210,7 @@ namespace EchoHeist
             "The deep locks fall. Steam rises from the old foundry.",
             "The last turbine turns. A sky garden stirs above the smoke.",
             "The wind returns. A broken clock points to the Keep.",
-            "Day breaks. Your Echo lights the very last window."};
+            "Day breaks. A beacon lights beyond the Keep."};
         const int ResultLeft=356,ResultWidth=960,ResultGap=24;
         const int ResultCell=(ResultWidth-2*ResultGap)/3;
         const int PrimaryY=606,SecondaryY=728;
@@ -264,6 +265,13 @@ namespace EchoHeist
             Box(300,topY,1072,frameHeight,Line,40);
             Panel(303,topY+3,1066,frameHeight-6,Dim(Ink,.97f),38);
             Box(728,topY,216,7,accent,4);
+            if(clear && game.Evolved && game.Finale){
+                float phase=profile.Reduced?1:Clamp01(Time.unscaledTime-changed);
+                for(int k=0;k<3;k++){
+                    float u=SmoothStep(0,1,Clamp01(phase*2-k*.4f));
+                    Mark(6,357+74*k,119-17*u,19+5*u,Dim(Gold,u));
+                }
+            }
             if(!replace && Campaign && (pause || game.Failed) && Button(ResultLeft,80,218,74,"HINT",false,32,4)){hintVisible=true;return;}
             if(pause && !game.Daily && !game.Weekly && Button(1098,80,218,74,"MAP",false,32,4)){OpenAtlas(game);return;}
             if(clear && !game.Map.Custom && !racing && Button(1098,80,218,74,"RECEIPT",false,30,6)){receiptVisible=true;return;}
@@ -289,7 +297,7 @@ namespace EchoHeist
             }else if(clear){
                 AwardStar(0,"CLEAR",true,progress);
                 AwardStar(1,"CLEAN",!game.Continued && game.Hits==0,progress);
-                AwardStar(2,"TIME",!game.Continued && game.Clock<=Vault.Par[n-1],progress);
+                AwardStar(2,"TIME",!game.Continued && game.Clock<=game.Target,progress);
                 Mid(ResultX(0),269,ResultCell,64,faster?"PERSONAL BEST":game.Hits==0?"CLEAN":"",34,Ice);
                 Mid(ResultX(2),269,ResultCell,64,earned>0?"+"+RoundToInt(earned*progress)+" CREDITS":"",34,Gold);
             }
@@ -298,7 +306,7 @@ namespace EchoHeist
             Metric(1,"RUN TIME",game.Clock.ToString("F1")+"s",White);
             if(game.Map.Custom)Metric(2,"DECKS",currentLayout.rows.Length.ToString(),Ice);
             else if(racing)Metric(2,"RIVAL",art.Rival==null?"…":art.Rival.Score+" PTS",Ice);
-            else Metric(2,"TARGET",Vault.Par[n-1]+"s",Ice);
+            else Metric(2,"TARGET",game.Target+"s",Ice);
             RunDetail(0,"Best chain  "+game.PeakChain+"/5");
             RunDetail(1,"Hits  "+game.Hits);
             RunDetail(2,"Stuns  "+game.Stuns);
@@ -306,7 +314,7 @@ namespace EchoHeist
             string info=pause && racing?"Clock runs during pause. Home or restart forfeits after GO.":reward!=""?reward:pause?practice?"Your campaign save is safe.":!Campaign?"Returning home ends this attempt.":"Contract    /    "+HeistProfile.Brief[n-1]:
                 !clear?HintsAfterLoss[game.DeathCause]:game.Finale && Campaign?DistrictEnding[game.Zone]:game.Weekly?"RELAY    /    "+profile.WeeklyPoints+" PTS":
                 Campaign && (profile.Contracts&(1L<<(n-1)))==0?"Next goal    /    "+HeistProfile.Brief[n-1]:
-                game.Hits>0?"Escape without a hit for a clean star.":game.Clock>Vault.Par[n-1]?"Beat the target for a time star.":"ALL THREE STARS";
+                game.Hits>0?"Escape without a hit for a clean star.":game.Clock>game.Target?"Beat the target for a time star.":"ALL THREE STARS";
             Mid(ResultLeft,545,ResultWidth,41,info,30,accent);
             if(canContinue){
                 if(Button(ResultLeft,PrimaryY,ResultWidth,98,"FREE CONTINUE    /    1 LIFE",true,39,3)){RecoverRun(false);return;}
@@ -379,7 +387,13 @@ namespace EchoHeist
         void PlayHud()
         {
             Color shade=Dim(Ink,.90f);
-            PaintAwards();Navigator();RaceHud();
+            PaintAwards();if(!game.Inside)Navigator();RaceHud();
+            if(game.Evolved && overview>0 && !profile.Reduced && CampaignBook.Places[game.Level-1]==0){
+                float rise=SmoothStep(0,1,Clamp01(overview*3));
+                float mid=836-380*rise;
+                Panel(mid,235,760*rise,112,Dim(Ink,.88f),27);
+                if(rise>.85f)Mid(456,230,760,113,Vault.DistrictNames[game.Zone].ToUpperInvariant(),55,Mint);
+            }
             if(echoDrill){
                 string instruction=game.LessonSolved?"LINK COMPLETE":game.LessonReady?"HOLD HERE AND TAP ECHO":"CROSS FROM THE RIGHT PAD TO THE LEFT";
                 Panel(450,130,770,70,Ink,15);Mid(463,132,743,65,instruction,29,game.LessonSolved?Mint:Lilac);
@@ -387,7 +401,7 @@ namespace EchoHeist
                 if(Button(848,212,292,64,"LEAVE DRILL",false,26)){Show(Page.Home);return;}
             }
             if(FirstSplit || echoDrill){LinkMarker(RunnerGame.LessonA,true);LinkMarker(RunnerGame.LessonB,true);}
-            if(game.Map.LinkDeck>=0){LinkMarker(game.Map.LinkA);LinkMarker(game.Map.LinkB);}
+            if(!game.Inside && game.Map.LinkDeck>=0){LinkMarker(game.Map.LinkA);LinkMarker(game.Map.LinkB);}
             var hudMatrix=GUI.matrix;
             GUI.matrix*=Matrix4x4.Translate(new Vector3(0,-extraY,0));
             int seconds=CeilToInt(racing?Clamp(240+goAt-Time.unscaledTime,0,240):game.Daily?Max(0,game.Deadline-game.Clock):game.Clock);
@@ -429,6 +443,31 @@ namespace EchoHeist
             }
             Mid(941,15,112,69,timeText,35,game.Daily || racing?seconds<=10?RGB(0xff7989):Gold:Ice);
             float sx=1073;
+            if(game.Inside){
+                Box(sx,18,259,69,shade,19);
+                Mid(sx+6,15,247,69,game.Underpass?"Secret gallery":game.Beat.Name,28,game.TrialOpen?Mint:Ice);
+                if(game.Seal>0){
+                    Box(1342,18,186,69,shade,19);
+                    Mid(1343,16,184,50,RunnerGame.Wardens[game.Zone],26,Gold);
+                    for(int i=0;i<3;i++)Box(1356+i*54,65,48,7,i<game.Armour?Gold:Mint,3);
+                }
+                if(!game.Underpass && game.Gear!=Gift.None && (game.ToolReady || game.AbilityTime>0 || game.LastBeat<0)){
+                    Box(1073,94,259,54,shade,14);
+                    Mid(1082,92,240,50,CampaignBook.Gear[(int)game.Gear],27,game.LastBeat<0?Grey:Gold);
+                    if(game.AbilityTime>0)Box(1092,138,221*game.PowerFraction,5,Mint,2);
+                }
+                if(game.Echo>0)Box(36-extraX,97,194*Clamp01(game.Echo/3),8,Lilac,4);
+                if(!guide){
+                    Box(293,103,762,64,shade,16);
+                    Mid(300,100,748,64,game.TrialHint(),28,game.Marked?Gold:game.TrialOpen?Mint:White);
+                }
+                GUI.matrix=hudMatrix;
+                Box(1545+extraX,15-extraY,103,79,shade,25);
+                Mark(14,1597+extraX,54-extraY,28,White);
+                if(Hit(1535+extraX,-extraY,137,108)){Suspend();return;}
+                if(guide)GuideControls();else Controls(false);
+                return;
+            }
             if(game.District){
                 if(shownRoom!=game.Section){
                     shownRoom=game.Section;

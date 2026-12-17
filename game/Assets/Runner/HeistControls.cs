@@ -142,6 +142,9 @@ namespace EchoHeist
                 if(i==0 && jumpId!=-1 && !preview)flash=Max(.42f,flash);
                 bool sonar=i==2 && !preview && game.AtLock;
                 if(sonar)GUI.color=Dim(normal,alpha*Max(.83f,Clearance(p,r,feet,zoom)));
+                if(!preview && game.Inside && !game.TrialOpen && (i==0 && game.UseHigh ||
+                    i==2 && (game.EchoStation || game.TaskKey==ActionKey.Reflect && game.Window) && game.OnStation ||
+                    i==1 && game.TaskKey==ActionKey.Dash && game.OnStation))flash=Max(flash,.84f);
                 if(i==0 && !preview && game.LaunchWindow)flash=Max(flash,.82f);
                 if(i==2 && !preview && (game.CanCastLink || FirstSplit && game.LessonReady ||
                     (game.BellInReach || game.ForgeEchoCue) && game.EchoCooldown<=0 ||

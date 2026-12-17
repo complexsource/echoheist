@@ -22,7 +22,7 @@ def main():
     opts = parser.parse_args()
     if opts.package and (opts.staging or not opts.package.is_file()):
         parser.error("Use either --staging or --package with a valid ZIP")
-    expected = json.loads((TESTS / "routes-v9.json").read_text())
+    expected = json.loads((TESTS / "routes-v13.json").read_text())
     if opts.staging or opts.package:
         run("git", "diff", "--exit-code", "--quiet", "HEAD", "--", "hosting", "game/Assets/Runner")
     run("dotnet", "build", "tests/Runner.Tests", "-c", "Release", "--nologo", "--verbosity", "quiet")
@@ -35,7 +35,7 @@ def main():
             tape = (Path(tape_dir) / (level + ".tape")).read_bytes()
             if hashlib.sha256(tape).hexdigest() != reference["sha256"]:
                 raise SystemExit(f"Unreviewed replay change at vault {level} against {expected['base']}")
-        print("PASS the first ten vaults match the rule 9 baseline", flush=True)
+        print(f"PASS the first ten vaults match the rule {expected['rules']} baseline", flush=True)
         if opts.staging or opts.package:
             import sys
             source = ["--repo"] if opts.staging else ["--package", str(opts.package.resolve())]

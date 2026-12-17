@@ -1,0 +1,76 @@
+{
+  "base": "Build 35 passage routes",
+  "rules": 13,
+  "runs": {
+    "1": {
+      "gems": 8,
+      "points": 4693,
+      "hits": 0,
+      "seconds": 17.15,
+      "sha256": "4cbd62a84e08eb1f39f7b88e0fa9edc06d1089657657ce113c630c0543106225"
+    },
+    "2": {
+      "gems": 10,
+      "points": 3808,
+      "hits": 2,
+      "seconds": 22.87,
+      "sha256": "f1dc3258b285a14507135fec7570a4eafd10ae7642a523540af68c3157f68087"
+    },
+    "3": {
+      "gems": 12,
+      "points": 5027,
+      "hits": 2,
+      "seconds": 36.07,
+      "sha256": "d8bde2826bb718be4bc9a18b34cc92369a5807f34bd218ca5d8c699e69823c6a"
+    },
+    "4": {
+      "gems": 12,
+      "points": 4945,
+      "hits": 1,
+      "seconds": 55.67,
+      "sha256": "ffd25980919a41bac1088d2365fefa86fa6a3b668fe057470e78ea1926f7b455"
+    },
+    "5": {
+      "gems": 14,
+      "points": 4944,
+      "hits": 1,
+      "seconds": 38.57,
+      "sha256": "3b3eca2f3a9ae3cbe37018f0f2aa01906a2b2b7083a9dac5d72e070f6362935b"
+    },
+    "6": {
+      "gems": 14,
+      "points": 4820,
+      "hits": 2,
+      "seconds": 35.5,
+      "sha256": "631622acb52d6ccf34bdeaa02abffdc1d2b47b33fe1d20e4d1aa52dea270f1af"
+    },
+    "7": {
+      "gems": 16,
+      "points": 6379,
+      "hits": 2,
+      "seconds": 44.05,
+      "sha256": "d9647505a6c10b7ead753da0a73efeda51de7d6fa1bd3de5facfa1dd574e6197"
+    },
+    "8": {
+      "gems": 16,
+      "points": 5978,
+      "hits": 2,
+      "seconds": 48.85,
+      "sha256": "37cdbfd4a898e1e96200e01c1ea844effbb2b3f8000bca505c169a484669015e"
+    },
+    "9": {
+      "gems": 18,
+      "points": 6262,
+      "hits": 2,
+      "seconds": 57.63,
+      "sha256": "2f6347377f0d0db6c6208e5eaf90078ffa63c613f4a59a012a7a8196b20092c1"
+    },
+    "10": {
+      "gems": 20,
+      "points": 8292,
+      "hits": 1,
+      "seconds": 58.17,
+      "sha256": "3074f6267baf9ea24c737e18310693c085a757186dc26fea7413e664553f3e99"
+    }
+  }
+}

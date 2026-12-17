@@ -10,11 +10,11 @@ namespace EchoHeist
         public int WatchTicks,LockTicks,Deflections,Afterglow,LocksSeen;
         public float MarkX,MarkY;
         public bool Reflected,StoredGuard,Escaped,Exposed;
-        public int Zone=>(Level-1)/10;
-        public int StageIndex=>(Level-1)%10;
+        public int Zone=>Evolved?Chapter.Region:(Level-1)/10;
+        public int StageIndex=>Evolved?CampaignBook.Places[Level-1]:(Level-1)%10;
         public bool Sentinel=>RuleSet>=11 && !Map.Custom && !All;
-        public bool Finale=>StageIndex==9 && !Map.Custom && RuleSet>=11;
-        public int Armour=>3-Min(3,Count*3/Gems.Length);
+        public bool Finale=>Evolved?Chapter.Boss:StageIndex==9 && !Map.Custom && RuleSet>=11;
+        public int Armour=>Evolved && Finale?Min(3,Chapter.Rooms.Length-RoomsSolved):3-Min(3,Count*3/Gems.Length);
         public int Windup=>115-StageIndex*3-Mode*7-(Finale?(3-Armour)*5:0);
         public int AttackDelay=>(District?100-StageIndex*4:293-StageIndex*15)-Mode*6-(Finale?(3-Armour)*7:0);
         public bool WarningOnly=>StageIndex<2 || Mode==0 && StageIndex<5;

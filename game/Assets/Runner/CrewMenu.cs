@@ -265,20 +265,23 @@ namespace EchoHeist
             Panel(438,222,1142,666,Slate,26);
             Text(481,251,705,68,"SIGNATURE OUTFITS",49,White);
             Mid(1194,253,342,64,profile.Credits+" CREDITS",34,Gold);
-            for(int j=0;j<7;j++){
-                int x=542+j*154;
-                if(i==j)Dot(x,412,68,c);
-                Dot(x,412,62,Ink);Mark(8,x,412,38,j==0?Grey:RGB(HeistProfile.Tints[j]));
-                if(Hit(x-71,344,142,142)){wardrobe=j;return;}
+            for(int j=0;j<HeistProfile.Looks.Length;j++){
+                int x=552+(j%6)*182,y=363+(j/6)*103;
+                bool unlocked=profile.OwnStyle(j);
+                if(i==j)Dot(x,y,49,c);
+                Dot(x,y,44,Ink);Mark(j>=7?6:8,x,y,29,j==0?Grey:RGB(HeistProfile.Tints[j]));
+                if(!unlocked)Mark(19,x+34,y+21,13,Grey);
+                if(Hit(x-77,y-50,154,100)){wardrobe=j;return;}
             }
             Mid(475,506,1064,92,HeistProfile.Looks[i].ToUpperInvariant(),62,c);
             bool own=profile.OwnStyle(i),ready=own||i<3&&profile.Credits>=i*100;
             string rule=i==0?"Use the scarf and armor from your locker.":own?"Unlocked. Your locker accessories stay equipped.":
-                i<3?"Permanent outfit    /    "+(100*i)+" credits":i==3?"Complete all 3 weekly missions in one week.":"Escape 6 different vaults during "+HeistProfile.Festivals[i-4]+".";
+                i>=7?Vault.DistrictNames[i-7]+"    /    "+(profile.Trophy(i-7)?"Trophy earned":"Beat the boss")+"    /    "+profile.Mastery(i-7)+" of "+(5*CampaignBook.Groups[i-7].Length)+" mastery marks":i<3?"Permanent outfit    /    "+(100*i)+" credits":i==3?"Complete all 3 weekly missions in one week.":"Escape 6 different vaults during "+HeistProfile.Festivals[i-4]+".";
             Mid(470,608,1075,62,rule,33,Grey);
             if(Button(484,754,375,88,"LOCKER",false,34,8))Show(Page.Collection);
-            if(Button(880,754,649,88,profile.Style==i?"EQUIPPED":own?"EQUIP":i>2?"VIEW EVENTS":ready?"BUY & EQUIP":"EARN CREDITS",profile.Style!=i,35)){
+            if(Button(880,754,649,88,profile.Style==i?"EQUIPPED":own?"EQUIP":i>=7?"VIEW DISTRICT":i>2?"VIEW EVENTS":ready?"BUY & EQUIP":"EARN CREDITS",profile.Style!=i,35)){
                 if(ready && profile.Wear(i)){if(!own)PlayCue(Prize,.65f,RewardPulse);Look();SavePrefs();banner="Outfit equipped";}
+                else if(i>=7){Show(Page.Levels);FocusRoute(CampaignBook.Groups[i-7][0]);}
                 else ChangeTab(0);
             }
         }

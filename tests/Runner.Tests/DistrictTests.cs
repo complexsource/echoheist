@@ -60,7 +60,7 @@ static class DistrictTests
         for(int n=11;n<=50;n++){
             var g=new RunnerGame(n);
             foreach(var c in g.Map.Rooms){
-                g.Section=c.Id;
+                g.Inside=false;g.Section=c.Id;
                 if(!g.Recover(true) || g.X!=c.At(92) || g.Y!=c.Y || g.Ground!=c.Floor || g.Grabbed ||
                    g.Inverted!=0 || g.HoistY!=0 || g.Written!=0)throw new Exception("Checkpoint "+Trace(g));
                 rooms++;

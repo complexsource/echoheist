@@ -28,6 +28,7 @@ static class FoundryTests
             var run=new RunnerGame(n);
             len=HeistRules.Decode(guides[n-1],tape);
             run.Emit=(fx,x,y)=>{
+                if(run.Inside)return; // The workshop and passage use separate mechanisms.
                 if(fx==RunnerGame.Effect.Shutter)gates++;
                 if(fx==RunnerGame.Effect.Rung)stairs++;
                 if(fx==RunnerGame.Effect.Skid)slides++;

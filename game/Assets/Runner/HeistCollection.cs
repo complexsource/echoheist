@@ -92,7 +92,7 @@ namespace EchoHeist
             Panel(110,238,365,222,Dim(Ink,.82f),21);
             Blueprint(n-1,131,263,324);
             Text(502,231,836,77,Vault.Names[n-1].ToUpperInvariant(),58,White);
-            Text(504,304,647,48,"NORMAL    /    "+Vault.Par[n-1]*1.5f+"s LIMIT    /    NO ASSIST",28,Gold);
+            Text(504,304,647,48,"NORMAL    /    "+CampaignBook.Get(n).Target*1.5f+"s LIMIT    /    NO ASSIST",28,Gold);
             Text(505,357,654,53,HeistRules.Tasks[task]+"  +500 pts",32,Ice,false,true);
             Text(505,414,676,44,profile.LastDay==today?"TODAY’S BEST    "+profile.DailyBest+" PTS":"FINISH TO CLAIM THE NEXT DROP",27,Grey);
             if(Button(1190,248,342,77,"PRACTICE",false,31,4)){StartRun(n,training:true);return;}

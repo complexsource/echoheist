@@ -73,6 +73,8 @@ static class TideglassTests
         for(int i=0;i<3;i++)g.Gems[i].Taken=true;
         g.Count=3;g.RungBells=2;g.X=1510;g.Y=g.Room.Y-135;
         Tick(g,ref pad,1);
+        Check(g.Inside,"passage entry");
+        for(int i=0;i<600 && g.Inside;i++)HeistRules.Apply(g,DistrictGuide.Cross(g));
         Check(g.Transfer==45,"gate entry");
         for(int n=0;n<45;n++){
             float px=g.X,py=g.Y;

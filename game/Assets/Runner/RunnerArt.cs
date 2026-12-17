@@ -30,8 +30,8 @@ namespace EchoHeist
         public RunnerGame Rival;
         public float Victory;
         public bool Quiet;
-        static readonly int[] suitColors={0xff9327,0x65fff6,0xff58bb,0xffdc4e,0x8f89ff,0xd5ffe4,0xff5984,0x46ffbe,0xbd84ff,0xffa947,0x5acaff,0xdaff54};
-        static readonly int[] shell={0xf0f5ff,0x364668,0x79ded8,0xffcb61,0xd4acff,0x431b45,0x123c58,0x302360,0x5c294b,0xa9e4ff,0x213b35};
+        static readonly int[] suitColors={0xff9327,0x65fff6,0xff58bb,0xffdc4e,0x8f89ff,0xd5ffe4,0xff5984,0x46ffbe,0xbd84ff,0xffa947,0x5acaff,0xdaff54,0xff73ac,0x50edeb,0xff8634,0xa5ff70,0xffda83};
+        static readonly int[] shell={0xf0f5ff,0x364668,0x79ded8,0xffcb61,0xd4acff,0x431b45,0x123c58,0x302360,0x5c294b,0xa9e4ff,0x213b35,0x30244d,0xe2f9ff,0x5b302c,0x354530,0x422a64};
         static readonly int[] eyes={0x44faff,0x91ff90,0xffd858,0xff77db,0xfff4bf};
         static readonly int[] trails={0x4afaff,0xffac34,0x77ffe1,0xff699b,0x75bcff};
         static readonly int[] copies={0xb283ff,0xf78bff,0x789aff,0x77ffc7,0xffde6c};
@@ -425,6 +425,8 @@ namespace EchoHeist
             plate.SetFloat("_Motion",Quiet?0:1);
             plate.SetFloat("_Shift",(g.X/1672f-.5f)*.009f); plate.SetFloat("_Unlocked",g.Open && !g.Ascending?1:0);
             Draw(stage,Matrix4x4.identity,plate);
+            if(g.Inside)DrawPassage(g);
+            else {
             if(!overview && g.RuleSet>=11)SentinelArt(g);
             if(!Quiet){
                 // Side lights and weather use the existing additive batch, including the expanded sides.
@@ -719,7 +721,8 @@ namespace EchoHeist
                     Light(bot.X+Cos(time*7+j*2.1f)*38,y-99+Sin(time*7+j*2.1f)*8,9,9,0xffce48,1);
                 else Light(bot.X+bot.Dir*44,y-76,36,16,0xff3732,.52f,-275);
             }
-            if(Rival!=null && !Rival.Won && !Rival.Failed && Rival.Respawn<=0 && (!g.InForge || Rival.Section==g.Section))Replay(Rival.Capture(),true);
+            }
+            if(Rival!=null && g.Inside==Rival.Inside && (!g.Inside || g.PassageIndex==Rival.PassageIndex) && !Rival.Won && !Rival.Failed && Rival.Respawn<=0 && (!g.InForge || Rival.Section==g.Section))Replay(Rival.Capture(),true);
             if(!Quiet && g.EchoCooldown<=0)
                 for(int j=6;j<=Min(g.Written,216);j+=6){
                     var p=g.History[(g.Written-j)%216];
@@ -744,7 +747,7 @@ namespace EchoHeist
                 for(int j=0;j<10;j++) Light(g.EchoX-g.EchoDir*j*12,g.EchoY-40+Sin(j*.55f+time*10)*9,31,8,copies[Projection],(.64f-.055f*j)*fade,-105);
             }
             if(g.Respawn<=0){
-            if(g.Inverted==0 && g.Swim<.5f)Shadow(g.X+g.AlignX,g.Y,g);
+            if(!g.Inside && g.Inverted==0 && g.Swim<.5f)Shadow(g.X+g.AlignX,g.Y,g);
             if(g.Invincible>0 && !Quiet){
                 for(int i=0;i<16;i++){
                     float a=i*PI/8+time*2;

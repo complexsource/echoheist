@@ -369,6 +369,11 @@ namespace EchoHeist
             var c=g.Room;
             if(!c.Beast || !g.Awake || c.World==4 && g.Written<88)return;
             float x=g.EnemyX,y=g.EnemyY-(c.World==2?37:54),t=g.LocalTime;
+            if(g.Evolved && g.Garden && t<1.2f){
+                float enter=SmoothStep(0,1,t/1.2f);
+                Light(x,c.Y-7,48+21*enter,7,0xffb748,.73f);
+                x+=c.Dir*(1-enter)*254;y-=(1-enter)*215;
+            }
             bool down=g.StunTime>0;
             float beat=Quiet?0:Sin(t*8);
             float flap=down?-23:beat*30;

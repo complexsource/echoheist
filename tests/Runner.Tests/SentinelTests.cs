@@ -20,8 +20,9 @@ static class SentinelTests {
                 bool garden=n>=31 && n<=40;
                 var legacy=new RunnerGame(n,mode){RuleSet=garden?11:10};
                 for(int k=0;k<len;k++){
+                    bool original=!g.Inside;
                     HeistRules.Apply(g,inputs[k]);
-                    if(!garden)HeistRules.Apply(legacy,inputs[k]);
+                    if(!garden && original)HeistRules.Apply(legacy,inputs[k]);
                 }
                 // Play archived inputs for redesigned crossings, independent of the new pilot.
                 if(garden){
@@ -31,9 +32,9 @@ static class SentinelTests {
                 }
                 Require(!legacy.Won || g.Won,"Previously viable guide failed "+n+"/"+mode);
                 if(!garden)Require(legacy.LocksSeen==0 && legacy.Deflections==0,"Old replay changed");
-                Require(g.Won && g.Stars==3 && g.Hits==0 && g.Count==g.Gems.Length && (garden?g.Score==g.ReceiptTotal:g.Score==legacy.Score),"Guide regression "+n);
+                Require(g.Won && g.Stars==3 && g.Hits==0 && g.Count==g.Gems.Length && g.Score==g.ReceiptTotal && legacy.Won && legacy.Score==legacy.ReceiptTotal,"Guide regression "+n);
                 if(g.Won)cases++;
-                rows.Add(string.Join(",",n,Vault.DistrictNames[g.Zone],Vault.Names[n-1],mode,g.Count,g.Hits,g.Replays,g.LocksSeen,g.Deflections,len,Vault.Par[n-1],g.Score,g.Stars,HeistProfile.Mission(g)));
+                rows.Add(string.Join(",",n,Vault.DistrictNames[g.Zone],Vault.Names[n-1],mode,g.Count,g.Hits,g.Replays,g.LocksSeen,g.Deflections,len,g.Target,g.Score,g.Stars,HeistProfile.Mission(g)));
             }
         }
         if(!string.IsNullOrEmpty(folder))System.IO.File.WriteAllLines(System.IO.Path.Combine(folder,"campaign.csv"),rows);

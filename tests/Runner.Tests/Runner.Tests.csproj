@@ -15,5 +15,8 @@
     <Compile Include="../../game/Assets/Runner/Foundry.cs" Link="Foundry.cs" />
     <Compile Include="../../game/Assets/Runner/Sentinels.cs" Link="Sentinels.cs" />
     <Compile Include="../../game/Assets/Runner/Gardens.cs" Link="Gardens.cs" />
+    <Compile Include="../../game/Assets/Runner/CampaignBook.cs" Link="CampaignBook.cs" />
+    <Compile Include="../../game/Assets/Runner/ProfileJournal.cs" Link="ProfileJournal.cs" />
+    <Compile Include="../../game/Assets/Runner/Passage.cs" Link="Passage.cs" />
   </ItemGroup>
 </Project>

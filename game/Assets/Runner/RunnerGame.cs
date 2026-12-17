@@ -69,11 +69,11 @@ namespace EchoHeist
         public int RuleSet=HeistRules.Version;
         public bool SideExit;
         public int CrystalPoints,LostPoints;
-        public int RoutePoints=>(Linked?300:0)+HeistProfile.Bits(Switches)*150+
+        public int RoutePoints=>TrialPoints+(Linked?300:0)+HeistProfile.Bits(Switches)*150+
             (Ascending?250:0)+(Charged?200:0)+(Express?250:0);
         public int TreasurePoints=>(Secret?500:0)+(Bounty?750:0);
         public int PatrolPoints=>Stuns*100+Lures*50+(ScanResult==1?350:0);
-        public int ClearPoints=>!Won?0:1000+Math.Max(0,1000-(int)(Clock*15*60/Math.Max(60,Vault.Par[Level-1])))+
+        public int ClearPoints=>!Won?0:1000+Math.Max(0,1000-(int)(Clock*15*60/Math.Max(60,Target)))+
             (Hits==0?750:0)+(!Detected?500:0)+(Daily && HeistRules.Meets(this,HeistRules.Challenge(Day))?500:0);
         public int ReceiptTotal=>CrystalPoints+RoutePoints+TreasurePoints+PatrolPoints+ClearPoints-LostPoints;
         public bool CacheReady=>!District && RuleSet>=7 && Secret && Open;
@@ -149,7 +149,7 @@ namespace EchoHeist
         public int Leg;
         public float[] Panels;
         public bool Open => All && (District ? CompletedRoom : Synced && Switches==(1<<Map.Plates.Count)-1);
-        public float Deadline => Vault.Par[Level-1]*1.5f;
+        public float Deadline => Target*1.5f;
         [Serializable] public struct Trace
         {
             public float X,Y;
@@ -168,7 +168,7 @@ namespace EchoHeist
             if(mode<0 || mode>2) throw new ArgumentOutOfRangeException(nameof(mode));
             Mode=mode; Daily=daily; Lives=StartingLives(mode); AutoJump=mode==0;
             if(layout!=null && layout.format!=0 && layout.format!=2 && level!=2)throw new ArgumentException("Field courses use the junction rules.");
-            Level=level;
+            Level=level;Authored=layout==null || layout.format==0 && layout.edits?.Length==0;
             if(layout?.format==2)Map=new Vault(level,layout);
             else {Map=new Vault(level);layout?.Apply(Map);}
             Deck=Map.Deck.ToArray(); Ladders=Map.Ladders.ToArray(); Gems=Map.Gems.ToArray(); Bots=Map.Bots.ToArray();
@@ -234,7 +234,7 @@ namespace EchoHeist
         }
         public float ExitY => Deck[ExitDeck].Y;
         public bool All => Count==Gems.Length;
-        public int Stars => !Won?0:Continued?1:1+(Hits==0?1:0)+(Clock<=Vault.Par[Level-1]?1:0);
+        public int Stars => !Won?0:Continued?1:1+(Hits==0?1:0)+(Clock<=Target?1:0);
         public static float LiftHeight(float time)
         {
             // Pauses at both docks leave enough time for a player to board.
@@ -252,10 +252,11 @@ namespace EchoHeist
             if(!Playing && !jump && !dash && !echo && Math.Abs(dx)+Math.Abs(dy)<.15f) return;
             Playing=true;
             Clock+=Step;
+            if(Inside){PassageInput(dx,dy,jump,dash,echo,held);return;}
             int casts=Replays;
             if(District)DistrictTick(dx,dy,jump,dash,echo,held);
             else TowerTick(dx,dy,jump,dash,echo,held);
-            if(RuleSet>=11)Watch(casts);
+            if(!Inside && RuleSet>=11)Watch(casts);
         }
         void TowerTick(float dx,float dy,bool jump,bool dash,bool echo,bool held)
         {
@@ -515,6 +516,7 @@ namespace EchoHeist
             }
             if(SummitReady && Ground==Map.Roof && Math.Abs(X-Map.Beacon)<61)
             {
+                if(Evolved){BeginPassage();return;}
                 Won=true;
                 Score+=ClearPoints;
                 Burst(Effect.Win);
@@ -670,7 +672,7 @@ namespace EchoHeist
         public bool Recover(bool practice=false)
         {
             if(Won || Daily || Weekly || (!practice && !CanContinue))return false;
-            if(!District && !FindLanding())return false;
+            if(!Inside && !District && !FindLanding())return false;
             Continued=true; Lives=practice?-1:1; Failed=false; DeathCause=0;
             Chain=0; ChainTime=0; EchoCooldown=DashCooldown=LinkGrace=coyote=Landing=0;
             ReturnToCheckpoint();
@@ -701,6 +703,7 @@ namespace EchoHeist
         }
         void ReturnToCheckpoint()
         {
+            if(Inside){RestartPassage();Respawn=.35f;Invincible=1;return;}
             Hidden=false;ZipTicks=0;Hang=Slide=0;LockTicks=WatchTicks=Afterglow=0;Exposed=false;
             if(District)RestartRoom();
             Invincible=Mode==0?2.4f:2; Respawn=.44f; X=safeX; Ground=checkpoint; Y=Deck[Ground].Y; Vx=Vy=TravelSpeed=Stride=LadderBlend=0;

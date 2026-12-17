@@ -63,7 +63,7 @@ static class FlowTests
                 Check(g.Count==hits,"Duplicate/missed pickup "+n);
             }
             Check(g.Won && g.All && g.Gems.All(p=>p.Taken),"Incomplete path "+n);
-            length=HeistRules.Decode(n>=21 && n<=30?before[n-21]:n>=31 && n<=40?garden[n-31]:guides[n-1],tape);
+            length=HeistRules.Decode(n>=21 && n<=30?before[n-21]:n>=31 && n<=40?garden[n-31]:System.IO.File.ReadAllLines("tests/Runner.Tests/archive12/HeistRoutes.txt")[n-1],tape);
             for(int i=0;i<length;i++)HeistRules.Apply(old,tape[i]);
             Check(old.Won && old.Score==legacy[n-1],"Legacy score "+n+" = "+old.Score);
             total+=hits;

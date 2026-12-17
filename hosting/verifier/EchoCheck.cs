@@ -124,7 +124,7 @@ public static partial class EchoCheck
             if(trace && (j%30==0 || j==length-1))positions.Add(new[]{j,(int)Math.Round(sim.X),(int)Math.Round(sim.Y)});
         }
         if(!sim.Won || sim.Failed || !sim.Open)return "";
-        if(trace)return JsonSerializer.Serialize(new {points=sim.Score,ms=(int)Math.Round(sim.Clock*1000),positions});
+        if(trace)return JsonSerializer.Serialize(new {chapter=sim.Level,revision=sim.RuleSet,rooms=sim.RoomsSolved,relics=sim.TrialSecrets,powers=sim.PowerMask,interactions=sim.CounterMask,points=sim.Score,ms=(int)Math.Round(sim.Clock*1000),positions});
         return $"{sim.Score}|{(int)Math.Round(sim.Clock*1000)}|{(sim.Hits==0?1:0)}|{(sim.Replays>0?1:0)}|{HeistRules.Encode(inputs,length)}";
     }
 }

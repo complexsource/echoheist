@@ -21,7 +21,7 @@ namespace EchoHeist
         void TickScore(){
             if(!scoreVoice)return;
             bool switching=loadedScore!=desiredScore;
-            float target=switching?0:scoreGain;
+            float target=switching?0:scoreGain*(game!=null && game.Inside && (game.Marked || game.BossTarget)?.52f:1);
             scoreVoice.volume=MoveTowards(scoreVoice.volume,target,Time.unscaledDeltaTime*.95f);
             if(scoreVoice.volume>0){if(!switching && scoreVoice.clip && !scoreVoice.isPlaying)scoreVoice.Play();return;}
             if(switching){
@@ -119,7 +119,7 @@ namespace EchoHeist
             if(!feedbackReady)return;
             bool enabled=AwakeAudio && profile.Audio;
             bool scorePage=page==Page.Play || page==Page.Sound;
-            desiredScore=scorePage && enabled && levels[3]>0?((game?.Level??1)-1)%5:-1;
+            desiredScore=scorePage && enabled && levels[3]>0?(game!=null && game.Evolved?game.Zone%5:((game?.Level??1)-1)%5):-1;
             scoreGain=desiredScore>=0?.42f*MixGain[levels[3]]:0;
 #if UNITY_WEBGL && !UNITY_EDITOR
             EchoScore(desiredScore,scoreGain);
@@ -342,11 +342,27 @@ namespace EchoHeist
                 case RunnerGame.Effect.Turn:gain=.24f;break;
                 case RunnerGame.Effect.Pickup:gain=.62f;rate=1+.047f*(game.Chain-1);break;
             }
+            if(game.Inside){
+                if(effect==RunnerGame.Effect.Chime){
+                    rate=game.TrialOpen?1.2f:game.PhaseStep==1?.89f:1.08f;
+                    if(game.TrialOpen && game.PhaseAge==0)PlayCue((int)RunnerGame.Effect.Pickup,.36f,0,.13f,rate:1.55f);
+                }
+                if(effect==RunnerGame.Effect.Petal && !guide)pulse=CopyPulse;
+                if(effect==RunnerGame.Effect.Swoop && !guide)pulse=Impact;
+                if(effect==RunnerGame.Effect.Reflect && game.Seal>0)
+                    PlayCue((int)RunnerGame.Effect.Open,.44f,0,.16f,rate:.77f+game.Seal*.12f);
+            }
             PlayCue(id,gain,pulse,0,Clamp((x-game.X)/700,-.65f,.65f),rate);
         }
         void Feedback(RunnerGame.Effect effect,float x,float y)
         {
             art.Burst(effect,x,y);
+            if(game.Inside){
+                if(effect==RunnerGame.Effect.Bounty)Award("+425",x,y,Gold);
+                if(effect==RunnerGame.Effect.Chime && game.TrialOpen && game.HighRoute)Award("+75",x,y,Gold);
+                if(game.TrialOpen && game.PhaseAge==0)Award(game.Seal>0?"+250":"+100",x,y,Mint);
+                return;
+            }
             if(effect==RunnerGame.Effect.Pickup)Award(Bonus[game.Chain-1],x,y,Gold);
             if(effect==RunnerGame.Effect.Cache)Award("+500",x,y,Mint);
             if(effect==RunnerGame.Effect.Sync)Award(game.Ascending?"+200":"+300",x,y,Lilac);

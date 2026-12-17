@@ -8,7 +8,7 @@ namespace EchoHeist
     // same route definitions. Local positions run from the inlet to the outlet.
     public sealed partial class Vault
     {
-        public const int Count=50;
+        public static int Count=>CampaignBook.Entries.Length;
         public static readonly string[] DistrictNames={"Neon Heights","Tideglass Bay","Ember Works","Sky Gardens","Starfall Keep"};
         public static readonly string[] Powers={"Decoy","Sonar","Relay","Bloom","Rewind"};
         public sealed class Route {
@@ -131,7 +131,7 @@ namespace EchoHeist
                 foreach(char code in plan)if(!(code>='a' && code<='j' || code>='A' && code<='J'))
                     throw new ArgumentException("Unknown crossing.");
             }
-            Theme=4+(level-1)/10;
+            Theme=4+CampaignBook.Get(level).Region;
             EchoDelay=Theme==5?1.6f:3.6f;
             Rooms=new Chamber[plan.Length];
             for(int j=0;j<Rooms.Length;j++){
@@ -628,7 +628,7 @@ namespace EchoHeist
             }
             if(InForge){if(FoundryDanger(c,u,speed))return;}
             else if(RuleSet>=9 && DistrictDanger(c,u,speed))return;
-            if(u>=1510 && CompletedRoom && (c.World!=1 || Y>=c.Y-142) && (c.World==1 || Ground>=0))Relay();
+            if(u>=1510 && CompletedRoom && (c.World!=1 || Y>=c.Y-142) && (c.World==1 || Ground>=0)){if(Evolved)BeginPassage();else Relay();}
         }
 
         bool DistrictDanger(Vault.Chamber c,float u,float speed){
@@ -663,6 +663,7 @@ namespace EchoHeist
                     if(Written<88)return false;
                     var p=History[(Written-88)%History.Length];EnemyX=p.X;EnemyY=p.Y;break;
             }
+            if(Evolved && Garden && LocalTime<1.2f)return false;
             bool decoy=lured && Abs(EchoX-EnemyX)<68 && Abs(EchoY-EnemyY)<76;
             if(!decoy && (Abs(X-EnemyX)>54 || Abs(Y-EnemyY)>76))return false;
             if(decoy || Dash>0 || Garden && Grabbed){

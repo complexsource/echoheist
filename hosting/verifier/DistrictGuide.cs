@@ -111,7 +111,52 @@ internal static class DistrictGuide
         }
         return HeistRules.Pack(dx*c.Dir,dy,cmd,hold);
     }
+    public static int Cross(RunnerGame g){
+        float u=g.Along,x=1,y=0;
+        int command=0;
+        if(!g.TrialOpen){
+            float stop=Clamp((g.StationX-u)/43,-1,1);
+            x=stop;
+            if(g.TargetStrike || g.TaskKey==ActionKey.Push)x=1;
+            else if(g.UseHigh){
+                if(g.Wet)y=-1;
+                else if(g.Ground>=0 && u>g.StationX-119)command=1;
+            }else if(g.PlatformRide)y=-1;
+            else if(g.EchoStation || g.TaskKey==ActionKey.Reflect){
+                if(g.Latched)x=1;
+                else if(g.OnStation && (g.TaskKey!=ActionKey.Reflect || g.Window))command=4;
+            }else switch(g.TaskKey){
+                case ActionKey.Mirror: if(g.Latched && g.PhaseAge>32)x=1;break;
+                case ActionKey.Relay: y=1;if(g.Carrying)x=1;break;
+                case ActionKey.Flip: y=g.Latched?1:-1;if(g.Latched)x=1;break;
+                case ActionKey.Chord: y=g.CueUp?-1:1;break;
+                case ActionKey.Prism:y=-1;break;
+                case ActionKey.Dash: if(u>g.StationX-122){x=1;command=2;}break;
+                default:y=1;break;
+            }
+        }else{
+            if(g.Wet)y=-1;
+            else if(g.PlatformRide && g.Height>0 && g.Vy>=0 && u<g.BeamX-159)x=0;
+            else if(g.Ground>=0 && u>g.BeamX-202 && u<g.BeamX-60)command=1;
+        }
+        return HeistRules.Pack(x*g.RouteDirection,y,command,true);
+    }
+    public static string Extend(int n,int mode,string previous){
+        var input=new int[HeistRules.TapeLimit];var tape=new int[input.Length];
+        int size=HeistRules.Decode(previous,input),at=0,count=0;
+        var run=new RunnerGame(n,mode);
+        while(!run.Won && !run.Failed && count<tape.Length && (at<size || run.Inside)){
+            int word=run.Inside?Cross(run):input[at++];
+            tape[count++]=word;
+            HeistRules.Apply(run,word);
+            if(run.TrialMisses>0 || run.PassageTick>950)break;
+        }
+        if(!run.Won || run.TrialMisses!=0 || run.Score!=run.ReceiptTotal)
+            throw new System.InvalidOperationException($"Unfinished {n}/{mode} {run.PassageIndex} {run.TaskKey} hits={run.TrialMisses} u={run.Along} y={run.Height} tick={run.PassageTick} open={run.TrialOpen} t={run.Clock} points={run.Score}/{run.ReceiptTotal}");
+        return HeistRules.Encode(tape,count);
+    }
     public static string Record(int level,int mode,VaultLayout layout=null,int version=HeistRules.Version){
+        if(layout==null && version==13)return Extend(level,mode,Record(level,mode,null,12));
         int[] input=new int[HeistRules.TapeLimit];
         var delays=new int[8];
         for(int retry=0;retry<(layout==null?240:50);retry++){
