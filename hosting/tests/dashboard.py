@@ -16,7 +16,7 @@ with sync_playwright() as p:
         assert api.get(private).status==404,private
     guest=api.post('/api/guest',data={}).json()
     pid=guest['id']
-    auth={'X-Echo-Rules':'11','Authorization':'Bearer '+guest['token']}
+    auth={'X-Echo-Rules':'12','Authorization':'Bearer '+guest['token']}
     try:
         policy=api.get('/api/privacy',headers=auth).json()
         assert api.put('/api/privacy',data={**policy,'rankings':True},headers=auth).ok

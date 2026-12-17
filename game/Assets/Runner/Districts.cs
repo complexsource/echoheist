@@ -43,15 +43,15 @@ namespace EchoHeist
             new Route("Heart of Brass","JiGfHeD",65,"Quench the core, stun its guard and restart the final turbine.","Three stars in the furnace"),
 
             new Route("Seedling Steps","aB",22,"Run onto the spring bloom. Hold Jump in the air to glide.","Glide home without a dash"),
-            new Route("Kite House","Ba",20,"Keep Jump held to float through the updraft.","Find the hidden seed"),
-            new Route("Tea Lanterns","cAb",29,"Echo grows a vine. Hold Up to grab, then jump on the far swing.","Use the vine and beat par"),
-            new Route("Lotus Crossing","DbC",27,"Ride the gust and keep moving on folding petals.","Escape without damage"),
-            new Route("Silk Canopy","eCdB",37,"Avoid the owl or cast an Echo to draw it away.","Finish with the cache"),
-            new Route("Hanging Market","FdDc",34,"Drop below the lanterns and let the wind carry you out.","Three stars above the market"),
-            new Route("Wind Chimes","gAeFc",42,"Steer through the headwind. Catch the vine on its return.","Return with the cache under par"),
-            new Route("Glass Orchard","HbGdF",39,"Release Jump to drop out of the wind before the thorns.","Keep your suit intact"),
-            new Route("Rookery","iEhFgC",48,"Stay under the diving owl, then take the high route.","Earn three stars"),
-            new Route("Temple of Wind","JhGiDfE",53,"Time the last vine through the gusts to reach the temple.","Three stars at the temple"),
+            new Route("Kite House","Ba",20,"Hold Jump in the petal stream to grow a leaf bridge.","Find the hidden seed"),
+            new Route("Tea Lanterns","cAb",29,"Tap Echo on violet to swing. Tap Jump to launch at the gold arc.","Use the vine and beat par"),
+            new Route("Lotus Crossing","DbC",27,"Jump off a fading lotus, then tap Jump again in the air.","Escape without damage"),
+            new Route("Silk Canopy","eCdB",37,"Ride the green scarab. Echo draws the owl to your trail.","Finish with the cache"),
+            new Route("Hanging Market","FdDc",34,"Hold Down on the lantern flower to fold back the thorns.","Three stars above the market"),
+            new Route("Wind Chimes","gAeFc",42,"Climb the striped stem. Pull Up on the vine to ring the sun bell.","Return with the cache under par"),
+            new Route("Glass Orchard","HbGdF",39,"Dash through the glass bud or pass while the thorns are folded.","Keep your suit intact"),
+            new Route("Rookery","iEhFgC",48,"Dodge the owl’s marked dive. Pull Down to sound the moon bell.","Earn three stars"),
+            new Route("Temple of Wind","JhGiDfE",53,"Ring sun then moon. At the temple, reverse the order.","Three stars at the temple"),
 
             new Route("Blue Hour","aB",23,"Cast Echo to rebuild the shattered bridge for 3.6 seconds.","Rewind without using Dash"),
             new Route("Moon Dial","Ba",21,"Press Up at the moon rune. At the sun rune press Down.","Cross both planes with no hits"),
@@ -265,6 +265,7 @@ namespace EchoHeist
             if(NeedsInlet && U>c.At(Gems[Section*3].X)+67)
                 return c.Dir>0?"Collect the crystal to your left first.":"Collect the crystal to your right first.";
             if(InForge)return FoundryPrompt();
+            if(Garden)return GardenPrompt();
             if(CompletedRoom && c.World==1 && Y<c.Y-142)return "Swim down to the glowing gate.";
             if(CompletedRoom)return c.Dir>0?"Enter the gate on the right.":"Enter the gate on the left.";
             if(U>1480 && miss>=0)return c.Dir>0?"Return left for the marked crystal.":"Return right for the marked crystal.";
@@ -308,6 +309,7 @@ namespace EchoHeist
             GripBuffer=FlipBuffer=0;
             Array.Clear(Panels,c.Floor,4);
             if(InForge)ResetFoundry();
+            if(Garden)ResetGarden();
             checkpoint=c.Floor;safeX=c.At(92);Powered=Grabbed=Awake=false;
             LocalTime=Roll=Swim=Hang=Glide=HoistY=VineTime=GateTime=StunTime=0;
             if(c.World==1)Swim=1;
@@ -317,6 +319,7 @@ namespace EchoHeist
             RestoreChambers();
         }
         void RestoreChambers(){
+            if(Garden)RestoreBranch();
             for(int i=0;i<Map.Rooms.Length;i++){
                 var c=Map.Rooms[i];
                 if(c.World==2 && c.Hoist){
@@ -329,6 +332,10 @@ namespace EchoHeist
             if(index<0 || index>=Deck.Length)return false;
             var c=Map.Rooms[index/4];int k=index%4;
             if(c.World==1)return k==0;
+            if(Garden && k==3 && c.Id==Section){
+                if(Kite || Lantern)return Seeded;
+                if(Skiff || Stem)return true;
+            }
             if(c.World==3)return k==3?!c.Vine && Panels[index]>=0:Panels[index]>=0;
             if(c.World==4){
                 if(k==1 && c.LowerBridge)return c.Id==Section && Echo>0;
@@ -372,6 +379,10 @@ namespace EchoHeist
                     Lean=c.World==3?-.42f*arc:0;
                     TurnFace=Approach(TurnFace,next.Dir,Step*6);
                 }
+                if(Garden && Written>0){
+                    var last=History[(Written-1)%History.Length];
+                    X+=(last.X-c.At(1570))*(1-v);
+                }
                 if(c.World==1 && Written>0){
                     // Enter from the diver's actual approach rather than snapping to the floor.
                     // This is a non-interactive 45-tick transfer with no pickups or contacts.
@@ -407,7 +418,7 @@ namespace EchoHeist
             if(cast){
                 Echo=3.6f;EchoCooldown=Map.EchoDelay;Replays++;
                 Read=Max(0,Written-History.Length);ReplayEnd=Written;Double=Capture();Burst(Effect.Echo);
-                if(c.World==3 && c.Vine && Ground==c.Floor+1 && (RuleSet<9 || !Released))VineTime=6;
+                if(!Garden && c.World==3 && c.Vine && Ground==c.Floor+1 && (RuleSet<9 || !Released))VineTime=6;
             }
             if(Echo>0){
                 if(Read<ReplayEnd)Double=History[Read++%History.Length];
@@ -462,14 +473,15 @@ namespace EchoHeist
                     }
                     if(!Cooled && Ground==c.Floor+2 && Abs(u-c.Wheel)<90 && dy>.3f){Cooled=true;Burst(Effect.Open);}
                 }
-                if(RuleSet>=11 && c.World==3){
+                if(Garden)GardenInput(c,ref u,dy,jump,held,cast,ref belt);
+                else if(RuleSet>=11 && c.World==3){
                     GripBuffer=dy<-.3f?8:dy>.3f?0:Max(0,GripBuffer-1);
                     if(c.Vine && Ground==c.Floor+1 && !Released && Echo>3.42f && VineTime<=0)VineTime=6;
                 }
-                if(c.World==3 && c.Vine && !Grabbed && (RuleSet<9 || !Released) && VineTime>0 && (dy<-.3f || GripBuffer>0) && Abs(u-c.VineU(LocalTime))<155 && Abs(Y-c.VineY(LocalTime))<167){
+                if(!Garden && c.World==3 && c.Vine && !Grabbed && (RuleSet<9 || !Released) && VineTime>0 && (dy<-.3f || GripBuffer>0) && Abs(u-c.VineU(LocalTime))<155 && Abs(Y-c.VineY(LocalTime))<167){
                     Grabbed=true;Ground=-1;Dash=Vx=Vy=0;Burst(Effect.Rung);
                 }
-                if(Grabbed){
+                if(!Garden && Grabbed){
                     u=c.VineU(LocalTime);Y=c.VineY(LocalTime);VineTime=Max(.6f,VineTime);
                     if(jump || RuleSet>=9 && jumpBuffer>0){
                         Grabbed=false;Released=true;Vy=-507;Vx=d*305;Jumps++;jumpBuffer=0;
@@ -490,10 +502,12 @@ namespace EchoHeist
                 }
                 if(!Grabbed && !OnRungs){
                     int sign=Inverted!=0?-1:1;
-                    bool spring=c.World==3 && !NeedsInlet && Ground==c.Floor && Abs(u-c.Spring)<46;
+                    bool spring=c.World==3 && !Stem && !Skiff && !NeedsInlet && Ground==c.Floor && Abs(u-c.Spring)<46;
                     bool assist=InForge && AutoJump && c.Gap && Ground==c.Floor && Dash<=0 &&
                         (dir>.44f && u>=284 && u<=322 || dir<-.44f && u>=442 && u<=480);
+                    if(Garden && !Stem && !Skiff && !NeedsInlet && Ground==c.Floor && dir>.16f && jumpBuffer>0 && Abs(u-c.Spring)<110)spring=true;
                     if(spring || assist || jumpBuffer>0 && coyote>0 && Dash<=0 && GateTime<=0 && Skid<=0){
+                        if(Garden && spring){WindTicks=32;Dash=0;Burst(Effect.Petal);}
                         Ground=-1;Vy=sign*(spring?-975:-705);Jumps++;jumpBuffer=coyote=0;Jumping=true;
                         Burst(Effect.Jump);
                     }
@@ -502,10 +516,15 @@ namespace EchoHeist
                         var s=Deck[Ground].Surface;
                         wind=s==Surface.Left?-118:s==Surface.Right?118:0;
                         if(c.World==2 && c.Form==6 && !Cooled)wind=InForge?d*MagnetPull:-d*104;
-                        belt=wind;
+                        belt+=wind;
                     }
                     bool glide=c.World==3 && Ground<0 && held && Vy>=-100;
-                    if(c.World==3 && Ground<0 && (c.Form==6 || c.Form==9))wind=-d*45;
+                    if(Garden){
+                        if(Skiff && Ground==c.Floor+3 && Ferry<98){dx=0;Dash=Vx=0;}
+                        wind=PetalWind(u);
+                        if(WindTicks>0 && Ground<0 && dir>0)dx=d*Max(dir,.86f);
+                        if(Released && WindTicks>0 && u<1388 && Abs(dx)<.15f)dx=d;
+                    }else if(c.World==3 && Ground<0 && (c.Form==6 || c.Form==9))wind=-d*45;
                     Vx=Dash>0?Facing*995:Approach(Vx,dx*441+wind,(Ground>=0?4100:2900)*Step);
                     if(InForge && Skid>0 && Ground>=0)Vx=d*558;
                     u+=Vx*d*Step;
@@ -522,31 +541,46 @@ namespace EchoHeist
                             u=U>=1244?1244:926;Vx=0;
                         }
                     }
+                    if(Stem && Ground==c.Floor && u>=c.Spring+36){u=c.Spring+36;Vx=Dash=0;}
                     if(NeedsInlet && c.World==3 && u>c.Spring+38){u=c.Spring+38;Vx=0;Dash=0;}
-                    if(c.World==3 && (!Gems[Section*3+1].Taken || c.Vine && !Released) && u>c.Mid+108)u=c.Mid+108;
+                    int limit=c.Mid+(Garden && !Gems[Section*3+1].Taken?52:108);
+                    if(c.World==3 && (!Gems[Section*3+1].Taken || c.Vine && !Released || NeedsPetals) && u>limit){
+                        u=limit;
+                        if(Garden){Vx=0;Dash=0;}
+                    }
                     u=Max(35,Min(1637,u));X=c.At(u);
-                    if(Ground>=0 && Deck[Ground].Surface==Surface.Phase){
+                    if(Ground>=0 && Deck[Ground].Surface==Surface.Phase && !(PoweredFlower && Ground==c.Floor+3)){
                         // A crumbling island should allow at least one complete vine swing.
                         if(Panels[Ground]==0)Panels[Ground]=RuleSet>=9 && c.World==3 && c.Vine?3.4f:2.1f;
                         else if(Panels[Ground]>0 && (Panels[Ground]-=Step)<=0){Panels[Ground]=-2;Ground=-1;}
                     }
                     for(int i=c.Floor;i<c.Floor+4;i++)if(Panels[i]<0)Panels[i]=Min(0,Panels[i]+Step);
+                    if(Garden && Ground==c.Floor+1 && (c.Vine && !Released || NeedsPetals) && u<c.Mid-164){
+                        u=c.Mid-164;X=c.At(u);Vx=Dash=0;
+                    }
                     if(Ground>=0 && (c.Pit(u)||!Solid(Ground)||!Deck[Ground].Covers(X)))Ground=-1;
                     if(Ground<0){
                         float before=Y;
                         if(Dash<=0)Vy+=sign*Step*(glide?740:1880);
-                        if(glide)Vy=Min(192,Vy);
-                        if(c.World==3 && held && (c.Form==1 || c.Form==4 || c.Form>=7) && u>390 && u<594)Vy=Min(Vy,-90);
+                        if(glide)Vy=Garden && Vy>192?Max(192,Vy-Step*2580):Min(192,Vy);
+                        if(Garden){
+                            // Bleed speed at the edge of a thermal. Never lift a stationary
+                            // glider into the death plane or slam a fast fall to a stop.
+                            if(InGust && held && Y>c.Y-320 && Vy>-105)Vy=Approach(Vy,-92,Step*1700);
+                            if(dy>.52f && !held && Vy>0)Vy=Min(960,Vy+Step*940);
+                        }else if(c.World==3 && held && (c.Form==1 || c.Form==4 || c.Form>=7) && u>390 && u<594)Vy=Min(Vy,-90);
                         Y+=Vy*Step;
                         for(int i=c.Floor;i<c.Floor+4;i++){
                             var f=Deck[i];if(c.Pit(u) || !Solid(i) || !f.Covers(X) || sign*Vy<0)continue;
                             if(c.World==4 && (i==c.Floor+3)!=(sign<0))continue;
                             if(sign*(before-f.Y)>.2f || sign*(Y-f.Y)<0)continue;
                             if(Abs(Vy)>380){Landing=.15f;Impact=Min(1,Abs(Vy)/760);Burst(Effect.Land);}
-                            Ground=i;Y=f.Y;Vy=0;Jumping=false;break;
+                            Ground=i;Y=f.Y;Vy=0;Jumping=false;
+                            if(Garden && i==c.Floor+1 && !Released && c.Vine)jumpBuffer=0;
+                            break;
                         }
                     }
-                    Glide=Approach(Glide,glide?1:0,Step*7);
+                    Glide=Approach(Glide,glide && (!Garden || Ground<0)?1:0,Step*7);
                 }
             }
             u=Max(35,Min(1637,u));X=c.At(u);
@@ -598,8 +632,9 @@ namespace EchoHeist
         }
 
         bool DistrictDanger(Vault.Chamber c,float u,float speed){
-            bool immune=Invincible>0 || Dash>0;
-            if(!immune && c.Pulse && PulseLive && (c.World==4?
+            bool immune=Invincible>0 || Dash>0 || Garden && Grabbed;
+            if(Garden && c.Pulse && Dash>0 && Abs(u-c.HazardX)<70 && Abs(Y-c.HazardY)<120)OpenPetals();
+            if(!immune && (Garden?Thorns:c.Pulse && PulseLive) && (c.World==4?
                 Abs(u-Pendulum)<53 && Abs(Y-c.HazardY)<96:
                 Abs(u-c.HazardX)<51 && Abs(Y-c.HazardY)<(c.World==2?98:81))){
                 DeathCause=c.World==2?4:3;Hurt(false);return true;
@@ -611,8 +646,9 @@ namespace EchoHeist
                 // The first sonar wave repels a ray before it tracks the echo.
                 EnemyX=Approach(EnemyX,c.At(1560),Step*175);
             }
+            if(Garden)GardenEnemy(c,speed,lured);
             if(StunTime>0)return false;
-            switch(c.World){
+            if(!Garden)switch(c.World){
                 case 1:
                     EnemyX=Approach(EnemyX,lured?EchoX:X,Step*speed*98);
                     EnemyY=Approach(EnemyY,lured?EchoY:Y,Step*speed*138);
@@ -629,7 +665,7 @@ namespace EchoHeist
             }
             bool decoy=lured && Abs(EchoX-EnemyX)<68 && Abs(EchoY-EnemyY)<76;
             if(!decoy && (Abs(X-EnemyX)>54 || Abs(Y-EnemyY)>76))return false;
-            if(decoy || Dash>0){
+            if(decoy || Dash>0 || Garden && Grabbed){
                 StunTime=2.55f;
                 if((Defeated&(1<<Section))==0){
                     Defeated|=1<<Section;Stuns++;Score+=100;if(decoy){Lures++;Score+=50;}

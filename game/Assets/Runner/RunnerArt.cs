@@ -290,9 +290,15 @@ namespace EchoHeist
                     arm=Lerp(arm,sign*(102+4*Sin(beat*4)),sail);
                     fore=Lerp(fore,-sign*17,sail);
                     thigh=Lerp(thigh,-21+sign*15,sail);calf=Lerp(calf,-37,sail);
-                    arm=Lerp(arm,sign*157+7*Sin(beat*3),reachHang);
+                    arm=Lerp(arm,sign*(motion.GardenGrip?108:157)+5*Sin(beat*3),reachHang);
                     fore=Lerp(fore,sign*26,reachHang);
-                    thigh=Lerp(thigh,4+sign*26+10*Sin(beat*4),reachHang);
+                    if(motion.Swing!=0 || motion.Reach!=0){
+                        float pull=sign*motion.Reach;
+                        arm+=reachHang*(motion.Swing*5+pull*15);
+                        fore-=reachHang*pull*33;
+                        calf+=reachHang*pull*11;
+                    }
+                    thigh=Lerp(thigh,4+sign*26+10*Sin(beat*4)-motion.Swing*24+sign*motion.Reach*28,reachHang);
                     calf=Lerp(calf,-52+sign*9,reachHang);toe=Lerp(toe,-19,reachHang);
                     if(slide>0){
                         float dx=sign*29,dy=h-13;
@@ -324,7 +330,7 @@ namespace EchoHeist
             float size=enemy?(variant==4?1.29f:1.02f):displayScale;
             var turn=enemy?Quaternion.identity:Quaternion.Euler(0,Lerp((1-Sin(Abs(turnFace)*PI*.5f))*sideView*90,-90*sideView,attachAmount)+previewAngle,0);
             if(timed){
-                float tilt=motion.Roll*sideView-sideView*(motion.Glide*21+motion.Hang*Sin(beat*2.6f)*16);
+                float tilt=motion.Roll*sideView-sideView*(motion.Glide*21+motion.Hang*(motion.GardenGrip?-motion.Swing*12:Sin(beat*2.6f)*16));
                 if(swimming){
                     tilt=-swimPitch*turnFace;
                     float bob=Quiet?0:Lerp(5.8f*Sin(phase),1.9f*Sin(phase*2),run);
@@ -334,8 +340,11 @@ namespace EchoHeist
                 turn=Quaternion.Euler(0,0,tilt)*turn;
                 if(motion.Roll>90)sideView=-sideView;
             }
-            Draw(enemy?hunter:courier,Matrix4x4.TRS(new Vector3(x,-y,ghost?(rival?-265:-130):enemy?-210:-320),
-                turn,new Vector3(sideView*size,size,size)),ghost?projection:metal,props);
+            var rig=Matrix4x4.TRS(new Vector3(x,-y,ghost?(rival?-265:-130):enemy?-210:-320),
+                turn,new Vector3(sideView*size,size,size));
+            if(timed && !ghost && motion.GardenGrip && motion.Hang>.02f)
+                HandLines(rig,x,y,dir,motion);
+            Draw(enemy?hunter:courier,rig,ghost?projection:metal,props);
         }
 
         public void Preview(float x,float y,float yaw,float magnitude,float dt,bool demo)
@@ -390,7 +399,8 @@ namespace EchoHeist
             if(e==RunnerGame.Effect.Step || e==RunnerGame.Effect.Turn){if(Quiet)return;count=e==RunnerGame.Effect.Step?2:5;dust=true;}
             if(Quiet)count=Min(count,5);
             int rgb=dust?0xe3d2d3:e==RunnerGame.Effect.Hurt || e==RunnerGame.Effect.Surge?0xff3d33:e==RunnerGame.Effect.Echo?Violet:
-                e==RunnerGame.Effect.Pickup?0xffc220:Cyan;
+                e==RunnerGame.Effect.Blossom?Violet:e==RunnerGame.Effect.Petal?0xff8fba:
+                e==RunnerGame.Effect.Swoop?0xff5731:e==RunnerGame.Effect.Chime || e==RunnerGame.Effect.Pickup?0xffc220:Cyan;
             for(int i=0;i<count;i++)
             {
                 float a=Random.value*PI*2, force=Random.Range(75,350)*(dust?.5f:e==RunnerGame.Effect.Pickup?.59f:1);

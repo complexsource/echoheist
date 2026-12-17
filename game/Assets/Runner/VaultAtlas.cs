@@ -230,7 +230,7 @@ namespace EchoHeist
             if(g.District){
                 foreach(var c in m.Rooms){
                     Pin(c.At(1570),c.ExitHeight,11,c.Id<g.Section?Mint:Ice,14);
-                    if(c.Pulse)Pin(c.At(c.HazardX),c.HazardY,27,Coral,11);
+                    if(c.Pulse && !(c==g.Room && g.ThornOpen))Pin(c.At(c.HazardX),c.HazardY,27,Coral,11);
                     if(c.World==1){
                         for(int k=c.Twin?0:1;k<2;k++)
                             if(c.Id>g.Section || c==g.Room && (g.RungBells&(1<<k))==0)
@@ -242,7 +242,13 @@ namespace EchoHeist
                         if(c.Form!=3 && c.Form!=4 && c.Form!=7 || c.Crucible(g.Level,m.Rooms.Length))
                             Pin(c.At(c.Machine(g.Level)),c.Y-c.Rise,c.Form==0 || c.Form==9?2:20,Ice,11);
                     }else if(c.World==2)Pin(c.At(c.Wheel),c.Y-c.Rise,20,Gold,11);
-                    if(c.World==3)Pin(c.At(c.Spring),c.Y,2,Lilac,11);
+                    if(g.Garden){
+                        bool stem=c.Form==6 || c.Form==9,bug=c.Form==4 || c.Form==8;
+                        Pin(c.At(c.Spring),c.Y,stem?3:bug?11:0,stem?Mint:bug?Ice:Gold,11);
+                        if(c.Vine && (c.Id>g.Section || c==g.Room && !g.Released))
+                            Pin(c.At(c.Mid),c.Y-c.Rise-92,2,Lilac,13);
+                        if(c.Beast && c==g.Room && g.Awake)Pin(g.EnemyX,g.EnemyY,27,g.StunTime>0?Grey:Coral,11);
+                    }else if(c.World==3)Pin(c.At(c.Spring),c.Y,2,Lilac,11);
                     if(c.World==4 && c.Flip)Pin(c.At(c.Mid),c.Y-68,2,Lilac,11);
                 }
                 if(g.Room.Beast && g.Awake)Pin(g.EnemyX,g.EnemyY,27,g.StunTime>0?Grey:Coral,11);

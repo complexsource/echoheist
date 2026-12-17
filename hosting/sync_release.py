@@ -8,7 +8,7 @@ def sync(package):
     release.mkdir(exist_ok=True)
     sha=lambda data:hashlib.sha256(data).hexdigest()
     manifest={'rulesSource':{}}
-    for name in ['RunnerGame.cs','Districts.cs','Foundry.cs','Sentinels.cs','Vaults.cs','HeistRules.cs','HeistProfile.cs']:
+    for name in ['RunnerGame.cs','Districts.cs','Foundry.cs','Sentinels.cs','Gardens.cs','Vaults.cs','HeistRules.cs','HeistProfile.cs']:
         text=(base.parent/'game/Assets/Runner'/name).read_text(encoding='utf8')
         manifest['rulesSource'][name]=sha(text.encode())
     with zipfile.ZipFile(package) as source:
