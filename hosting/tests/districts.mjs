@@ -23,6 +23,16 @@ for (let i=1;i<=10;i++){
     assert.ok(rules.FieldReplay(i,raw,edits[i-1],false),'editor replay '+i);
     assert.ok(!rules.FieldReplay(i,raw,guides[i-1],false),'wrong campaign replay '+i);
 }
+for(const [n,tool] of [[11,8],[21,9],[31,2],[41,4]]){
+    const spec={format:2,plan:'a',edits:[],pulses:0,patrols:0,acts:[n*100+1],risks:[0],tools:[tool]};
+    const json=JSON.stringify(spec);
+    assert.ok(rules.Geometry(n,json),'directed passage '+n);
+    const run=rules.FieldReplay(n,json,'',false);
+    assert.ok(run,'no verified custom passage '+n);
+    assert.equal(rules.FieldReplay(n,json,run.split('|')[4],false),run);
+    for(const patch of [{acts:[n===11?2101:1101]},{risks:[6]},{acts:[n*100+99]},{tools:[0]},{risks:[]},{plan:'ab'}])
+        assert.equal(rules.Geometry(n,JSON.stringify({...spec,...patch})),'','invalid passage '+JSON.stringify(patch));
+}
 for(const [i,tape] of guides.entries()){
     const n=i+1;
     assert.equal(chapters[i].id,n);

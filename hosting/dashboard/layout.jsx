@@ -41,6 +41,9 @@ export function LayoutEditor({level,layout,proof,change,request}){
  <button type="button" disabled={busy} onClick={validate}>{busy?'Replaying…':'Verify route and preview'}</button>{error&&<p role="alert">{error}</p>}</fieldset>;
 }
 
+import {chapters} from '../catalogue.mjs';
+const risks=['Clear','Scan','Sweep','Rush','Beam','Crush'];
+const powers=['','Slipstream','Petal leap','Guard shell','Light veil','Time lens','Gravity pin','Echo anchor','Current burst','Frost core'];
 const districts=[
  ['Tideglass Bay','Jellyfish','Manta',['Reef','Pillars','Ridge','Twin bells','Descent','Trench','Bubbles','Undertow','Mirrors','Deep locks']],
  ['Ember Works','Press','Beetle',['Belt','Open belt','Casting bed','Hoist','Return line','Furnace','Magnet','Counterweight','Cooling wheel','Final hoist']],
@@ -50,10 +53,17 @@ const districts=[
 function encoded(rooms){
  const mask=key=>rooms.reduce((n,c,i)=>c[key]?n|(1<<i):n,0);
  return {format:2,edits:[],plan:rooms.map(c=>String.fromCharCode((c.reverse?65:97)+c.form)).join(''),
-   pulses:mask('pulse'),patrols:mask('beast')};
+   pulses:mask('pulse'),patrols:mask('beast'),
+   ...(rooms[0].act?{acts:rooms.map(c=>c.act),risks:rooms.map(c=>c.risk),tools:rooms.map(c=>c.tool)}:{})};
 }
 export function DistrictEditor({level,layout,change,request,proof}){
- const [district,hazard,enemy,forms]=districts[Math.floor((level-1)/10)-1];
+ const chapter=chapters[level-1];
+ const [district,hazard,enemy,forms]=districts.find(d=>d[0]===chapter.district);
+ const objectives=chapters.filter(c=>c.district===district).flatMap(c=>c.rooms.map((b,j)=>({id:c.id*100+j+1,title:c.id+' · '+b.name+' / '+b.task})));
+ function passage(i){
+   const at=i%chapter.rooms.length,b=chapter.rooms[at];
+   return {act:level*100+at+1,risk:risks.indexOf(b.risk),tool:powers.indexOf(b.power)};
+ }
  const [busy,wait]=useState(false),[error,fail]=useState(''),[evidence,show]=useState(null),[retry,again]=useState(0);
  const ready=!!layout.plan;
  // Read the actual campaign rooms once. Each draft remains independent of later campaign changes.
@@ -68,6 +78,7 @@ export function DistrictEditor({level,layout,change,request,proof}){
  },[level,ready,request,retry]);
  if(!ready)return <div className="wide" role="status">{error?<>{error} <button type="button" onClick={()=>again(retry+1)}>Reload crossings</button></>:'Loading crossings…'}</div>;
  const rooms=Array.from(layout.plan,(code,i)=>({form:code.toLowerCase().charCodeAt(0)-97,
+   act:layout.acts?.[i],risk:layout.risks?.[i],tool:layout.tools?.[i],
    reverse:code===code.toUpperCase(),pulse:!!(layout.pulses&(1<<i)),beast:!!(layout.patrols&(1<<i))}));
  function update(next,tape=''){show(null);fail('');change(encoded(next),tape)}
  function edit(i,key,value){update(rooms.map((room,j)=>i===j?{...room,[key]:value}:room))}
@@ -84,19 +95,26 @@ export function DistrictEditor({level,layout,change,request,proof}){
  return <fieldset className="layout-editor wide" disabled={busy}>
   <legend>{district} · {rooms.length} / 7 crossings</legend>
   <p>Build a practice route or tournament course. The campaign stays unchanged. Each crossing adds three crystals and a checkpoint.</p>
+  <label><input type="checkbox" checked={!!layout.acts} onChange={e=>update(rooms.map((c,i)=>({...c,...(e.target.checked?passage(i):{act:0})})))}/>Add challenge passages</label>
+  {layout.acts&&<p>Build 36 or newer. Choose a puzzle, threat and collectible for each crossing. Verify that the combination can be cleared.</p>}
   {rooms.map((room,i)=><div key={i} className="crossing">
     <label>Crossing {i+1}<select value={room.form} onChange={e=>edit(i,'form',+e.target.value)}>
       {forms.map((label,j)=><option key={j} value={j}>{String.fromCharCode(65+j)} · {label}</option>)}
     </select></label>
     <div className="row">{[['reverse','Right to left'],['pulse',hazard],['beast',enemy]].map(([key,label])=>
       <label key={key}><input type="checkbox" aria-label={label+' on crossing '+(i+1)} checked={room[key]} onChange={e=>edit(i,key,e.target.checked)}/>{label}</label>)}</div>
+    {room.act&&<div style={{gridColumn:'1 / -1',display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(170px,100%),1fr))',gap:12}}>
+     <label>Objective {i+1}<select value={room.act} onChange={e=>edit(i,'act',+e.target.value)}>{objectives.map(b=><option key={b.id} value={b.id}>{b.title}</option>)}</select></label>
+     <label>Threat {i+1}<select value={room.risk} onChange={e=>edit(i,'risk',+e.target.value)}>{risks.map((v,j)=><option key={j} value={j}>{v}</option>)}</select></label>
+     <label>Power {i+1}<select value={room.tool} onChange={e=>edit(i,'tool',+e.target.value)}>{powers.map((v,j)=>j>0&&<option key={j} value={j}>{v}</option>)}</select></label>
+    </div>}
     <div className="row">
      <button type="button" disabled={i===0} onClick={()=>move(i,i-1)}>Move up</button>
      <button type="button" disabled={i===rooms.length-1} onClick={()=>move(i,i+1)}>Move down</button>
      <button type="button" disabled={rooms.length===1} onClick={()=>update(rooms.filter((_,j)=>i!==j))}>Remove</button>
     </div>
   </div>)}
-  <button type="button" disabled={rooms.length>=7} onClick={()=>update([...rooms,{form:0,reverse:!rooms.at(-1).reverse}])}>Add crossing</button>
+  <button type="button" disabled={rooms.length>=7} onClick={()=>update([...rooms,{form:0,reverse:!rooms.at(-1).reverse,...(layout.acts?passage(rooms.length):{})}])}>Add crossing</button>
   <details><summary>Optional winning replay</summary><label>Recorded input tape<textarea value={proof} maxLength="12000" onChange={e=>update(rooms,e.target.value.trim())}/></label></details>
   <button type="button" className="primary" onClick={verify}>{busy?'Checking escape…':'Verify route and preview'}</button>
   {error&&<p role="alert">{error}</p>}

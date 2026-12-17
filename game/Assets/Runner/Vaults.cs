@@ -28,6 +28,26 @@ namespace EchoHeist
         // Format 2 specifies ordered district crossings. One bit per crossing.
         public string plan;
         public int pulses,patrols;
+        // Optional Build 36 challenge recipe per crossing. No downloaded code.
+        public int[] acts,risks,tools;
+        internal Chapter Director(int level) {
+            if((acts?.Length??0)==0 && (risks?.Length??0)==0 && (tools?.Length??0)==0)return null;
+            if(format!=2 || level<=10 || level>Vault.Count || string.IsNullOrEmpty(plan) ||
+                plan.Length>7 || acts?.Length!=plan.Length || risks?.Length!=plan.Length || tools?.Length!=plan.Length)
+                throw new ArgumentException("Incomplete encounter plan.");
+            var baseRow=CampaignBook.Get(level);
+            var sequence=new Beat[plan.Length];
+            for(int i=0;i<sequence.Length;i++){
+                int source=acts[i]/100, index=acts[i]%100-1;
+                if(source<=10 || source>Vault.Count || CampaignBook.Get(source).Region!=baseRow.Region ||
+                    index<0 || index>=CampaignBook.Get(source).Rooms.Length ||
+                    risks[i]<0 || risks[i]>(int)Threat.Crush || tools[i]<1 || tools[i]>(int)Gift.Frost)
+                    throw new ArgumentException("Invalid encounter.");
+                var beat=CampaignBook.Get(source).Rooms[index];
+                sequence[i]=new Beat(beat.Action,(Threat)risks[i],(Gift)tools[i],beat.Name);
+            }
+            return new Chapter(level,baseRow.Region,baseRow.Target,baseRow.Boss && sequence.Length>=3,sequence);
+        }
         public CourseRow[] rows;
         public LayoutEdit[] edits=Array.Empty<LayoutEdit>();
         public void Apply(Vault map){

@@ -10,14 +10,40 @@ internal static class EvolutionTests {
     static void Move(RunnerGame g,float x=1,float y=0,int cmd=0){
         HeistRules.Apply(g,HeistRules.Pack(x*g.RouteDirection,y,cmd,true));
     }
+    static void SealTiming(RunnerGame g){
+        g.Mode=1;g.PhaseAge=180;
+        Need(g.Aftershock,"follow-up warning "+g.Level);
+        g.Mode=0;
+        Need(!g.Aftershock,"no surprise strike on Easy");
+        if(g.Zone!=0)return;
+        g.Mode=2;g.PhaseAge=4+g.TellTicks;g.BossAim=g.Along;g.Dash=.14f;
+        int before=g.Score;
+        Move(g);
+        Need(g.SealCounter && g.Score==before+80 && g.Score==g.ReceiptTotal,"timed defence");
+        g.PhaseAge=4+g.TellTicks;g.BossAim=g.Along;g.Dash=.14f;
+        Move(g);
+        Need(g.Score==before+80,"no repeat defence points");
+        g.PhaseAge=180;
+        Need(!g.Aftershock,"defence cancels follow-up");
+    }
+    static void SecondRing(RunnerGame g){
+        int before=g.Score;
+        g.X=g.Axis(g.RareU);g.Y=g.Horizon-g.RareY;g.Vx=g.Vy=0;
+        Move(g,0);
+        Need(!g.RareLive && g.Score==before+150 && g.Score==g.ReceiptTotal,"ring payment "+g.Level);
+        Move(g,0);Need(g.Score==before+150,"duplicate ring payment");
+        Need(g.Recover(true) && g.Score==before+150 && !g.RareLive,"ring retry "+g.Level);
+    }
     static void Gallery(RunnerGame g){
         int n=g.Level,part=g.PassageIndex;
         for(int i=0;i<18 && !g.Underpass;i++)Move(g,-1,1);
         Need(g.Underpass,"gallery ingress "+n);
+        bool ring=false;
         for(int i=0;i<300 && g.Underpass;i++){
+            if(!ring && g.RareLive){SecondRing(DistrictTests.Reload(g));ring=true;}
             Move(g,1,g.Wet?-1:0,g.Along>532 && g.Ground>=0?1:0);
         }
-        Need(g.Inside && !g.Underpass && g.PassageIndex==part && g.Stashed && g.TrialSecrets==1 &&
+        Need(ring && g.Inside && !g.Underpass && g.PassageIndex==part && g.Stashed && g.TrialSecrets==1 &&
             g.Score==g.ReceiptTotal,"gallery return "+n);
         int score=g.Score;
         Need(g.Recover(true) && g.Stashed && g.Score==score,"relic checkpoint "+n);
@@ -93,7 +119,10 @@ internal static class EvolutionTests {
                 }
                 if(run.PassageTick==25 && gifts.Add(run.Gear))Power(DistrictTests.Reload(run));
                 if(run.PassageTick==79){restored=DistrictTests.Reload(run);restores++;}
-                if(run.TrialOpen && run.PhaseAge==3)Safety(DistrictTests.Reload(run));
+                if(run.TrialOpen && run.PhaseAge==3){
+                    if(run.Seal>0)SealTiming(DistrictTests.Reload(run));
+                    Safety(DistrictTests.Reload(run));
+                }
             }
             arts|=run.CounterMask;
             Need(run.Won && run.RoomsSolved==run.Chapter.Rooms.Length && (!run.Finale || run.Armour==0),"exit "+n);

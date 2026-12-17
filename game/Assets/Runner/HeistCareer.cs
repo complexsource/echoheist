@@ -72,11 +72,11 @@ namespace EchoHeist
             Panel(90,499,1492,229,Dim(Ink,.92f),26);
             Scenery(PreviewVault(n).Map.Theme,new Rect(125,523,364,164));
             Text(531,528,1006,58,done?"SIGNATURE REWARD":(clear?"NEXT TARGET":"NEXT VAULT")+"    /    "+Vault.Names[n].ToUpperInvariant(),42,Gold);
-            string target=!clear?Vault.Hints[n]:done?"Nova is ready in the Locker. Try it under Victory.":(profile.Contracts&(1L<<n))==0?HeistProfile.Brief[n]+"   /   +50 CR":
+            string target=!clear?Vault.Hints[n]:done?"Nova is ready in the Locker. Try it under Victory.":!profile.Paid(n)?HeistProfile.Brief[n]+"   /   +50 CR":
                 !profile.Cached(n)?"Find the hidden cache and escape   /   +40 CR":"Escape in "+CampaignBook.Get(n+1).Target+"s with no damage";
             Text(532,590,1000,64,target,31,White,false,true);
             Text(532,656,989,49,done?"ALL "+CampaignBook.Goals+" OBJECTIVES COMPLETE":!clear?(profile.NeonComplete?Vault.DistrictNames[CampaignBook.Get(n+1).Region].ToUpperInvariant()+"    /    VAULT "+(CampaignBook.Places[n]+1)+" OF "+CampaignBook.Groups[CampaignBook.Get(n+1).Region].Length:"CLEAR NEON HEIGHTS TO UNLOCK THE DAWN VISOR"):
-                profile.NeonPerfect?"COMPLETE ALL "+CampaignBook.Goals+" OBJECTIVES TO EARN PHANTOM":HeistProfile.Bits(profile.Contracts)>=10?"MASTER NEON HEIGHTS TO UNLOCK NOVA":HeistProfile.Bits(profile.Contracts)<5?"5 CONTRACTS UNLOCK THE JADE ECHO":"10 CONTRACTS UNLOCK THE SOLAR ECHO",30,Ice);
+                profile.NeonPerfect?"COMPLETE ALL "+CampaignBook.Goals+" OBJECTIVES TO EARN PHANTOM":profile.ContractTotal>=10?"MASTER NEON HEIGHTS TO UNLOCK NOVA":profile.ContractTotal<5?"5 CONTRACTS UNLOCK THE JADE ECHO":"10 CONTRACTS UNLOCK THE SOLAR ECHO",30,Ice);
             if(Button(90,778,383,99,"VAULTS"))Show(Page.Levels);
             if(Button(494,778,365,99,"LOCKER"))Show(Page.Collection);
             if(Button(881,778,701,99,done?"DAILY HEIST":HasSave?"RESUME HEIST":"PLAY",true,41,done?5:3)){

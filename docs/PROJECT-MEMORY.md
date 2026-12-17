@@ -1,5 +1,9 @@
 # Echo Heist project memory
 
+## District encounters · 18 December 2026
+
+[Build 36](BUILD-36.md) on `codex/build-36-district-directors` includes Build 35 and retains rules 13, season 7 and the 150 route measurements. Keep the Build 34 compatibility fixtures. New directed practice and tournament layouts are gated to Build 36. Check player and server hashes after rollout. An unsigned iOS archive and Android debug signature do not authorize distribution.
+
 ## Campaign review · 18 December 2026
 
 The candidate is Build 35, Unity 6000.3.18f1, rules 13, local record season 7. The previous revision is Build 34 at 1709fff. The development branch is `codex/build-35-gameplay-evolution`. Public release needs separate approval. The Android candidate is debug-signed and the iOS output is a Unity export. Keep physical-device observations separate from browser and simulation evidence.

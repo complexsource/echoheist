@@ -39,6 +39,14 @@ def render(index, score):
                 v = (sin(p)+.27*sin(2*p)*exp(-8*t))*exp(-3*t)
             elif kind == 'pluck':
                 v = (sin(p+color*exp(-5*t)*sin(2*p))+.23*sin(3*p)*exp(-10*t))*exp(-6*t)
+            elif kind == 'glass':
+                v=(sin(p+.036*sin(17*t))+.32*sin(2.01*p)*exp(-4*t)+.1*sin(3.97*p))*exp(-2.3*t)
+            elif kind == 'anvil':
+                v=(sin(p)+.58*sin(2.62*p)+.32*sin(5.13*p))*exp(-11*t)
+            elif kind == 'wind':
+                v=(sin(p+.085*sin(t*31))+.15*sin(2*p))*min(1,t*8)*exp(-1.6*t)
+            elif kind == 'pulse':
+                v=(sin(p)+.29*sin(3*p)+.13*sin(5*p))*exp(-7*t)
             elif kind == 'kick':
                 v = sin(2*pi*47*t+13*(1-exp(-35*t)))*exp(-14*t)
             else:
@@ -52,17 +60,35 @@ def render(index, score):
         tonic = root+chords[(bar//2)%4]
         for interval in (0,3,7):
             note(start,4.12,tonic+12+interval,'pad',.069)
+        # Separate rhythmic fingerprints and a call / answer at each turn.
+        if index==0:
+            for k in (0,3,5,7):
+                note(start+k*.5,.45,tonic+(12 if k%3 else 7),'pulse',.084)
+        elif index==1:
+            for k in (0,2,3):
+                note(start+k,1.98,tonic+24+(7 if k==2 else 0),'glass',.091)
+                note(start+k+.38,1.45,tonic+12,'glass',.045)
+        elif index==2:
+            for k in (0,1.75,2.5,3.25):
+                note(start+k,.41,tonic+(12 if k<2 else 7),'anvil',.116)
+        elif index==3:
+            for k in (0,1.5,2.5):
+                note(start+k,1.62,tonic+19+((0,3,5,7)[(int(k)+bar)%4]),'wind',.115)
+        else:
+            for k in (0,.75,1.5,2.25,3):
+                note(start+k,1.38,tonic+24+melody[(7-int(2*k)+bar)%8],'glass',.077)
+                note(start+k+.22,.28,tonic,'pulse',.054)
         for tick in range(8):
             pos=start+tick*.5+(swing if tick%2 else 0)
-            note(pos,.19,0,'hat',.04 if tick%2 else .024)
+            note(pos,.19,0,'hat',(.04 if tick%2 else .024)*(.48 if index in (1,3) else 1))
             if tick in (0,4) or (bar%2 and tick==7):
-                note(pos,.52,0,'kick',.42)
+                note(pos,.52,0,'kick',(.42,.21,.44,.25,.31)[index])
             if tick in (2,6):note(pos,.36,0,'snare',.14)
             if tick in (0,3,4,6):
                 note(pos,.60,tonic-12+(7 if tick==6 else 0),'bass',.29)
             if (tick+index+bar)%3!=1:
                 pitch=tonic+12+melody[(tick+bar//2)%8]+(12 if bar==7 and tick>=6 else 0)
-                note(pos,.95,pitch,'pluck',.17)
+                note(pos,.95,pitch,'pluck',(.154,.098,.122,.112,.097)[index])
                 note(pos+.75,.72,pitch,'pluck',.045)
     pcm = array('h',(round(28000*tanh(v*1.4)) for v in mix))
     # PCM/WAV also works on browsers without the media codecs Unity uses for AudioClips.

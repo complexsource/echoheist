@@ -61,6 +61,17 @@ def exercise(req,admin):
     assert not json.loads(req('GET','/api/content?platform=ios&build=29',headers={'X-Echo-Rules':'7'})[1])['items']
     action('withdraw',2,2,id='clockwork')
     assert not feed(29)
+    passage={**layout,'plan':'a','acts':[2101],'risks':[0],'tools':[9]}
+    furnace={**doc,'level':21,'minBuild':36,'layout':passage}
+    for patch in [{'minBuild':35},{'layout':{**passage,'acts':[1101]}},{'layout':{**passage,'tools':[]}},{'layout':{**passage,'risks':[6]}}]:
+        action('draft',0,None,422,id='service-jet',payload={**furnace,**patch})
+    action('draft',0,None,id='service-jet',payload=furnace)
+    action('publish',1,None,id='service-jet',target=1)
+    assert not feed(35)
+    assert next(x for x in feed(36) if x['id']=='service-jet')['layout']==passage
+    action('withdraw',1,1,id='service-jet')
+    assert not feed(36)
+    print('PASS custom challenge, age of client, objective, power, replay proof and withdrawal')
     print('PASS district layout validation, failed proof, publication, old client exclusion and withdrawal')
     print('PASS Starfall mission publication, build 28 exclusion and level boundaries')
     print('PASS content draft, version locks, publish, locale fallback, audience, conflicts, rollback and withdrawal')

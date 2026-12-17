@@ -148,7 +148,7 @@ namespace EchoHeist
 #endif
         }
         void InitEligiblePlayer(){
-            if(profile.Season<6){
+            if(profile.Season<7){
                 profile.NewSeason();
                 PlayerPrefs.SetString(Preferences,JsonUtility.ToJson(profile));PlayerPrefs.Save();
             }
@@ -355,7 +355,8 @@ namespace EchoHeist
             }
             art.SetLevel(stage,game,currentLayout);
             snap=true;
-            overview=!resume && !profile.Reduced && !guide && !practice && !timed && relay<0 && !profile.SawIntro(level-1)?1.1f:0;
+            overview=!resume && !profile.Reduced && !guide && !practice && !timed && relay<0 && !profile.SawIntro(level-1)?
+                game.Evolved && (game.Finale || game.StageIndex==0)?2.55f:1.1f:0;
             if(overview>0){profile.RememberIntro(level-1);SavePrefs();}
             Follow(0);
             reward="";alert=toast=0;activity=0;

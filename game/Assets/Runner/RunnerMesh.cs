@@ -177,6 +177,58 @@ namespace EchoHeist
             }
             return m.Finish("Relay courier");
         }
+        // One extra skinned mesh per mastery outfit. The parts use exactly
+        // the courier's head, chest and ankle transforms, including on replays.
+        public static Mesh Regalia(int district){
+            var m=new RunnerMesh();
+            const int steel=0x253450, gold=0xffb838, light=0xffefa9;
+            for(int s=-1;s<=1;s+=2){
+                float z=s*17;
+                m.Bone=2;
+                switch(district){
+                    case 0:
+                        // Split, luminous fox ears with an inset ridge.
+                        m.Form(-12,30,z,10,20,7,steel,.48f,23);
+                        m.Form(-13,34,z+s*5,7,16,4,0xff5796,.59f,23);
+                        m.Bar(-14,37,z+s*9,4,20,3,light,23,.67f);
+                        m.Form(-21,-10,z*1.6f,12,4,3,0xff6a9a,.6f,18);break;
+                    case 1:
+                        m.Form(-11,-5,s*31,14,15,7,0x114060,.72f);
+                        m.Form(-11,-5,s*37,11,11,4,gold);
+                        m.Form(-11,-5,s*40,8,8,3,0x32fff0,1,0,0,.85f);
+                        for(int k=0;k<4;k++)m.Bar(-20-k*3,-15-k*4,s*28,6,6,6,0x66ece6,-28);
+                        m.Bone=1;
+                        m.Form(-20,15,z,10,20,9,0x106485,.52f,10);
+                        m.Bar(-20,15,z+s*10,13,6,3,light,10,.46f);
+                        m.Bone=s<0?5:10;m.Form(19,0,0,16,3,11,0x46dede,.53f,6);
+                        break;
+                    case 2:
+                        for(int j=0;j<4;j++)
+                            m.Form(-3-j*9,28+5*j,z*.6f,10-j,10-j*1.5f,4, j%2==0?0xff6731:gold,.62f,19);
+                        m.Bone=1;
+                        m.Form(0,19,s*21,15,12,8,0x9b3928,.4f,-18);
+                        m.Bar(0,13,s*29,28,4,3,gold,-18,.52f);
+                        m.Bar(1,22,s*29,10,5,3,0xff812d,32,.75f);break;
+                    case 3:
+                        m.Form(-14,19,s*22,19,6,6,0xb8ff7f,.65f,-24);
+                        m.Bone=1;
+                        for(int j=0;j<4;j++){
+                            m.Form(-26-j*3,26-j*7,z,29-2*j,6,4,0x334768,.76f,22-j*13);
+                            m.Form(-41-j*2,33-j*12,z+s*3,13-2*j,4,3,j%2==0?0x89ffe3:0xc8fe79,.67f,22-j*13,0,.47f);
+                        }
+                        break;
+                    case 4:
+                        for(int k=0;k<12;k++){
+                            float a=k*Mathf.PI/6;
+                            m.Bar(-14+41*Mathf.Cos(a),8+41*Mathf.Sin(a),s*6,17,3,4,k%3==0?light:gold,k*30+90,.71f);
+                        }
+                        m.Bar(-14,50,s*6,10,10,4,light,45,.86f);
+                        m.Bone=1;m.Form(-8,18,z,17,7,5,0x986eff,.78f,29);
+                        m.Bar(-8,18,z+s*5,12,12,3,gold,45,.7f);break;
+                }
+            }
+            return m.Finish("District regalia "+district);
+        }
         public static Mesh Hunter()
         {
             var m=new RunnerMesh(); int red=0xcf3036;

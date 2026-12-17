@@ -1,4 +1,4 @@
-import {levelCount} from './catalogue.mjs';
+import {levelCount,chapters} from './catalogue.mjs';
 import {Router} from 'express';
 import {check,now,query,transaction} from './db.mjs';
 
@@ -48,6 +48,16 @@ function payload(input,rules){
         typeof plan==='string' && /^[a-jA-J]{1,7}$/.test(plan) &&
         number(pulses,0,(1<<plan.length)-1) && number(patrols,0,(1<<plan.length)-1),422);
       Object.assign(layout,{format,plan,pulses,patrols});
+      const {acts,risks,tools}=input.layout;
+      if([acts,risks,tools].some(v=>v!==undefined)){
+        check(input.minBuild>=36 && [acts,risks,tools].every(v=>Array.isArray(v)&&v.length===plan.length),422);
+        for(let i=0;i<plan.length;i++){
+          const src=chapters[Math.floor(acts[i]/100)-1];
+          check(number(acts[i],1101,levelCount*100+99) && src?.district===chapters[input.level-1].district &&
+            src.rooms[acts[i]%100-1] && number(risks[i],0,5) && number(tools[i],1,9),422);
+        }
+        Object.assign(layout,{acts,risks,tools});
+      }
     }else if(input.layout.format!==undefined){
       const {format,rows,theme,start,gate,dashMs,echoMs}=input.layout;
       check(input.minBuild>=26&&input.level===2&&format===1&&edits.length===0&&[1,3,4].includes(theme)

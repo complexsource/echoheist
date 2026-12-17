@@ -18,6 +18,7 @@ namespace EchoHeist
         VaultLayout loadedLayout;
         readonly MaterialPropertyBlock props=new MaterialPropertyBlock();
         readonly Matrix4x4[] pose=new Matrix4x4[26];
+        readonly Mesh[] regalia=new Mesh[5];
         readonly Mesh courier=RunnerMesh.Courier(), hunter=RunnerMesh.Hunter(), crystal=RunnerMesh.Crystal(),
             lift=RunnerMesh.Elevator(), chains=RunnerMesh.Chains(), sparks=new Mesh { name="Glow sprites" };
         readonly Mesh door=RunnerMesh.Portal(),piston=RunnerMesh.Piston(),scout=RunnerMesh.Scout(),pad=RunnerMesh.Pad();
@@ -64,7 +65,7 @@ namespace EchoHeist
         }
         public void Dispose()
         {
-            DropSet(); DisposeDistrict(); foreach(var o in new Object[]{skyline,metal,projection,gemGroup,plate,halo,stage,sparks,courier,hunter,crystal,lift,chains,door,piston,pad,scout,weight}) Object.Destroy(o);
+            DropSet(); DisposeDistrict(); foreach(var item in regalia)if(item)Object.Destroy(item); foreach(var o in new Object[]{skyline,metal,projection,gemGroup,plate,halo,stage,sparks,courier,hunter,crystal,lift,chains,door,piston,pad,scout,weight}) Object.Destroy(o);
         }
         void DropSet()
         {
@@ -146,7 +147,7 @@ namespace EchoHeist
             bool timed=!enemy && motion.Facing!=0;
             float beat=timed?motion.Beat:time;
             float thrust=timed?SmoothStep(0,1,motion.Boost):dash?1:0;
-            if(timed)compression=motion.Load;
+            if(timed)compression=SmoothStep(0,1,motion.Load);
             float run=timed?motion.Run:Clamp01(Abs(speed)/(enemy?120:415));
             bool swimming=timed && motion.Swim>.5f;
             if(swimming && motion.Beat==0 && !ghost){beat=time;phase=Sin(time*2.55f)*.73f;}
@@ -188,6 +189,12 @@ namespace EchoHeist
                 swimPitch=Lerp(12+run*61+motion.Lean*61,86,thrust);
                 h=52;
                 lean=(2+3*run)*Sin(phase*2-.38f)*(1-thrust);
+            }
+            // Inertia during a turn, vine release and two-foot landing.
+            float hangBlend=timed?SmoothStep(0,1,motion.Hang):0;
+            if(timed && !swimming){
+                lean+=4*compression-3*brace+3.5f*hangBlend*Sin(beat*3);
+                h+=hangBlend*3-1.7f*thrust*(1-thrust);
             }
             pose[1]=Joint(0,h,0,lean);
             if(!enemy)
@@ -309,6 +316,15 @@ namespace EchoHeist
                         fore=Lerp(fore,20-sign*12,slide);
                     }
                 }
+                if(timed && !swimming){
+                    // Hold a toe through take-off and settle the rear knee before the wrists.
+                    toe-=7*leap*(1-brace)*(1-attach);
+                    float release=Clamp01(motion.Glide)*(1-hangBlend)*(1-thrust);
+                    arm=Lerp(arm,sign*65+14+4*Sin(beat*4),release*.46f);
+                    fore=Lerp(fore,sign*8+16,release*.55f);
+                    arm-=sign*compression*11;
+                    if(!Quiet)fore+=3.1f*run*Sin(phase-.34f)*sign;
+                }
                 if(stun){thigh=sign*76;calf=-10;}
                 pose[i]=Joint(0,h,sign*(enemy?15:9),thigh);
                 pose[i+1]=pose[i]*Joint(0,-a,0,calf);
@@ -345,6 +361,11 @@ namespace EchoHeist
             if(timed && !ghost && motion.GardenGrip && motion.Hang>.02f)
                 HandLines(rig,x,y,dir,motion);
             Draw(enemy?hunter:courier,rig,ghost?projection:metal,props);
+            int reg=Suit-12;
+            if(!enemy && !rival && reg>=0 && reg<regalia.Length){
+                if(!regalia[reg])regalia[reg]=RunnerMesh.Regalia(reg);
+                Draw(regalia[reg],rig,ghost?projection:metal,props);
+            }
         }
 
         public void Preview(float x,float y,float yaw,float magnitude,float dt,bool demo)

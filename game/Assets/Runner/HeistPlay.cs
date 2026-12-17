@@ -205,6 +205,18 @@ namespace EchoHeist
             Text(332,755,1008,63,note,31,Mint,false,true);
         }
         // The award strip, metric cards and lower actions use the same three columns.
+        static readonly string[] DispatchLines={
+            "The rooftops are dark. Follow the signal to the Watch.",
+            "Someone hid a power cell beneath the reef. Listen for its song.",
+            "The city is burning its last fuel. Steal the furnace key.",
+            "An owl carries the stolen wind. Let your double lead it away.",
+            "A second courier is running through yesterday. Follow the shadow."};
+        static readonly string[] FinalDispatch={
+            "Bait the watchdog. Link the alarms. Reflect the beam.",
+            "Dodge the wave. Dive. Play the deep chord.",
+            "Break the armour. Bait the hammer. Cool the king.",
+            "Draw a dive. Reverse the bells. Turn the wind.",
+            "Hold the shadow. Reflect the hand. Reunite at dawn."};
         static readonly string[] DistrictEnding={
             "The grid wakes. A signal answers beneath the bay.",
             "The deep locks fall. Steam rises from the old foundry.",
@@ -269,6 +281,12 @@ namespace EchoHeist
                 float phase=profile.Reduced?1:Clamp01(Time.unscaledTime-changed);
                 for(int k=0;k<3;k++){
                     float u=SmoothStep(0,1,Clamp01(phase*2-k*.4f));
+                    if(!profile.Reduced && u>0 && u<1){
+                        for(int p=0;p<5;p++){
+                            float theta=1.2566f*p+k;
+                            Dot(357+74*k+Cos(theta)*34*u,103+Sin(theta)*34*u,4,Dim(Mint,1-u));
+                        }
+                    }
                     Mark(6,357+74*k,119-17*u,19+5*u,Dim(Gold,u));
                 }
             }
@@ -313,7 +331,7 @@ namespace EchoHeist
             RunDetail(3,"Cache  "+(game.Secret?"found":"hidden"));
             string info=pause && racing?"Clock runs during pause. Home or restart forfeits after GO.":reward!=""?reward:pause?practice?"Your campaign save is safe.":!Campaign?"Returning home ends this attempt.":"Contract    /    "+HeistProfile.Brief[n-1]:
                 !clear?HintsAfterLoss[game.DeathCause]:game.Finale && Campaign?DistrictEnding[game.Zone]:game.Weekly?"RELAY    /    "+profile.WeeklyPoints+" PTS":
-                Campaign && (profile.Contracts&(1L<<(n-1)))==0?"Next goal    /    "+HeistProfile.Brief[n-1]:
+                Campaign && !profile.Paid(n-1)?"Next goal    /    "+HeistProfile.Brief[n-1]:
                 game.Hits>0?"Escape without a hit for a clean star.":game.Clock>game.Target?"Beat the target for a time star.":"ALL THREE STARS";
             Mid(ResultLeft,545,ResultWidth,41,info,30,accent);
             if(canContinue){
@@ -388,11 +406,17 @@ namespace EchoHeist
         {
             Color shade=Dim(Ink,.90f);
             PaintAwards();if(!game.Inside)Navigator();RaceHud();
-            if(game.Evolved && overview>0 && !profile.Reduced && CampaignBook.Places[game.Level-1]==0){
-                float rise=SmoothStep(0,1,Clamp01(overview*3));
-                float mid=836-380*rise;
-                Panel(mid,235,760*rise,112,Dim(Ink,.88f),27);
-                if(rise>.85f)Mid(456,230,760,113,Vault.DistrictNames[game.Zone].ToUpperInvariant(),55,Mint);
+            if(game.Evolved && overview>0 && !profile.Reduced && (game.StageIndex==0 || game.Finale)){
+                float rise=SmoothStep(0,1,Clamp01(Min(overview,2.55f-overview)*4));
+                float mid=836-491*rise;
+                var tone=game.Finale?Gold:Mint;
+                Panel(mid,201,982*rise,207,Dim(Ink,.93f),27);
+                Box(mid+48*rise,201,886*rise,5,tone,3);
+                if(rise>.88f){
+                    Mid(350,217,972,37,game.Finale?"WARDEN   /   THREE SEALS":"DISTRICT   0"+(game.Zone+1),26,tone);
+                    Mid(350,247,972,79,game.Finale?RunnerGame.Wardens[game.Zone]:Vault.DistrictNames[game.Zone].ToUpperInvariant(),57,White);
+                    Mid(362,319,948,66,game.Finale?FinalDispatch[game.Zone]:DispatchLines[game.Zone],32,Ice);
+                }
             }
             if(echoDrill){
                 string instruction=game.LessonSolved?"LINK COMPLETE":game.LessonReady?"HOLD HERE AND TAP ECHO":"CROSS FROM THE RIGHT PAD TO THE LEFT";
@@ -445,7 +469,12 @@ namespace EchoHeist
             float sx=1073;
             if(game.Inside){
                 Box(sx,18,259,69,shade,19);
-                Mid(sx+6,15,247,69,game.Underpass?"Secret gallery":game.Beat.Name,28,game.TrialOpen?Mint:Ice);
+                Mid(sx+6,15,247,69,game.Underpass?"Secret gallery":game.Seal>0?"SEAL    "+game.Seal+" / 3":game.Beat.Name,28,game.TrialOpen?Mint:Ice);
+                if(game.Seal>0 && !game.Underpass && game.PassageTick<=100 && !game.TrialOpen && !profile.Reduced){
+                    float q=SmoothStep(0,1,Clamp01(Min(game.PassageTick,101-game.PassageTick)*.075f));
+                    Box(836-250*q,178,500*q,50,Dim(Ink,.85f),14);
+                    if(q>.86f)Mid(586,176,500,50,game.Beat.Name,31,Gold);
+                }
                 if(game.Seal>0){
                     Box(1342,18,186,69,shade,19);
                     Mid(1343,16,184,50,RunnerGame.Wardens[game.Zone],26,Gold);

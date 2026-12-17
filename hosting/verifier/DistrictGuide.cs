@@ -163,7 +163,7 @@ internal static class DistrictGuide
             var g=new RunnerGame(level,mode,false,layout){RuleSet=version};
             int i=0;
             while(!g.Won && !g.Failed && g.Hits==0 && g.Clock<(layout==null?g.Deadline:90) && i<input.Length){
-                int step=Pilot(g,delays[g.Section]);input[i++]=step;HeistRules.Apply(g,step);
+                int step=g.Inside?Cross(g):Pilot(g,delays[g.Section]);input[i++]=step;HeistRules.Apply(g,step);
             }
             if(g.Won && g.Score==g.ReceiptTotal && (layout!=null || g.Stars==3 && g.Secret && HeistProfile.Mission(g)))
                 return HeistRules.Encode(input,i);

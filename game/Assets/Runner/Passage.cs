@@ -9,13 +9,44 @@ namespace EchoHeist
     public sealed partial class RunnerGame
     {
         public readonly bool Authored;
-        public Chapter Chapter=>CampaignBook.Get(Level);
+        readonly Chapter directed;
+        public Chapter Chapter=>directed??CampaignBook.Get(Level);
         public bool Evolved=>RuleSet>=CampaignBook.Revision && Authored;
         public int Target=>Evolved?Chapter.Target:Vault.Par[Level-1];
         public int PassageIndex,PassageTick,PhaseStep,PhaseAge,Charges,AbilityTime,StrikeTime,GuardTime,
             TrialPoints,RoomsSolved,TrialSecrets,PowerMask,CounterMask,TrialMisses,LastBeat,DriftTicks;
         public bool Inside,Latched,Carrying,Stashed,Underpass,HighRoute,TrialOpen;
         public float Mechanism,Cargo,StrikeX,StrikeY,PrevU,BossAim,BossAltitude;
+        public int Resonance,Encore,Parried,SentinelAim;
+        // The vault and passage IDs choose the path itself. The safe entry,
+        // station and landing shelves keep the exact same world coordinates.
+        public int Motif=>(Level*11+PassageIndex*7)%50;
+        public int RareU=>977+Motif%5*49;
+        public float RareY=>126+((Motif/5)%5)*14;
+        public bool RareLive=>Underpass && Stashed && Resonance==1 && Encore>0;
+        public bool SealCounter=>Seal>0 && (Parried&StarIndex)!=0;
+        public bool EchoPulse=>Inside && !Underpass && TrialOpen && Seal>0 && Mode>0 && !SealCounter && PhaseAge>=180 && Along<PortalU-30;
+        public int EncoreAge=>(PhaseAge-180)%(Mode==2?150:188);
+        public int EncoreDelay=>Mode==2?53:78;
+        public bool Aftershock=>EchoPulse && EncoreAge<=EncoreDelay;
+        public float WatchRange=>Zone==1?74:Zone==2?130:Zone==3?94:Zone==4?85:63;
+        public string Tactic=>Zone==0?"Dash through the lock-on.":Zone==1?"Change depth to dodge the wave.":Zone==2?"Jump the blast or cool the furnace.":Zone==3?"Jump clear of the talons.":"Cast Echo at the plate or move clear.";
+        public bool Defending=>Zone==0?Dash>0:Zone==1?Abs(Height-BossAltitude)>=93:
+            Zone==2?Height>=98 || Suppressed:Zone==3?Height>=90:Partner;
+        void AnswerStrike(float aim,bool primary){
+            if(Abs(Along-aim)>=WatchRange)return;
+            if(!Defending){TrialHit();return;}
+            if(!primary || SealCounter)return;
+            Parried|=StarIndex;TrialPoints+=80;Score+=80;
+            Burst(Effect.Reflect);
+        }
+        // Counting the time after the gate opens avoids attacks while learning
+        // an objective. One opportunity to parry per seal, never repeat points.
+        void PursuitPulse(){
+            if(!EchoPulse)return;
+            if(EncoreAge==0){SentinelAim=(int)Along;BossAltitude=Height;Burst(Effect.Sight);}
+            if(EncoreAge==EncoreDelay)AnswerStrike(SentinelAim,false);
+        }
         public Beat Beat=>Chapter.Rooms[PassageIndex];
         public A TaskKey=>Beat.Action;
         public int Seal=>Evolved && Chapter.Boss?Max(0,PassageIndex+4-Chapter.Rooms.Length):0;
@@ -30,7 +61,10 @@ namespace EchoHeist
             if(Underpass)return 0;
             float a=Min(1,Max(0,(u-155)/290));
             float b=Min(1,Max(0,(u-754)/400));
-            return (ProfileKey%3-1)*86*a+(ProfileKey/3-1)*96*b;
+            float u1=a,u2=Max(0,Min(1,(u-1370)/220));
+            float ridge=4*u1*(1-u1)*(22+Motif%10*3)*(Motif%2==0?1:-1);
+            float ledge=4*u2*(1-u2)*(8+Motif/10*3)*(Motif%3==0?-1:1);
+            return (ProfileKey%3-1)*86*a+(ProfileKey/3-1)*96*b+ridge+ledge;
         }
         public float FloorAt(float u)=>PassageBase-RiseAt(u);
         public int BossCountdown=>!TrialOpen || Seal==0 || PhaseAge<5?0:TellTicks+5-PhaseAge;
@@ -79,9 +113,12 @@ namespace EchoHeist
         public bool LastRoom=>PassageIndex==Chapter.Rooms.Length-1;
         public bool TrialShelter=>Beat.Danger==Threat.Scan && Gear==Gift.Veil && AbilityTime>0;
         public string TrialHint(){
+            if(RareLive)return Wet?"Bonus pearl! Swim through the second ring.":"Bonus relic! Leap through the second ring.";
             if(Underpass)return Stashed?"Follow the gold arch back to the route.":"Climb to the hidden relic. Jump or swim up.";
             if(TrialOpen){
-                if(BossTarget && Abs(Along-BossAim)<110)return "Move out of the marked area!";
+                if(Aftershock)return "Second strike! Leave the marked area.";
+                if(BossTarget && Abs(Along-BossAim)<144)return Tactic;
+                if(SealCounter && PhaseAge<TellTicks+60)return "Perfect counter   +80   ·   Escape through the arch.";
                 if(Along>BeamX+105)return RouteDirection>0?"Exit through the right arch.":"Exit through the left arch.";
                 if(Beat.Danger==Threat.Clear)return "Gate open. Take the high route for extra points.";
                 if(Beat.Danger==Threat.Scan)return "Pass in shadow, lure the scanner or dash through.";
@@ -136,7 +173,7 @@ namespace EchoHeist
             Written=Read=ReplayEnd=Inverted=0;OnRungs=Grabbed=false;
             coyote=jumpBuffer=0;X=Axis(145);Y=Horizon;Vx=Vy=0;Ground=0;Climbing=-1;
             Facing=RouteDirection;TurnFace=Facing;Cargo=StationX;Swim=Wet?1:0;
-            LastBeat=-1;Respawn=0;
+            LastBeat=-1;Respawn=0;Resonance=Encore=0;SentinelAim=-260;
         }
         void PassGate(){
             if(TrialOpen)return;
@@ -346,6 +383,12 @@ namespace EchoHeist
             if(Underpass){
                 if(Along>=685 && Height>=98 && !Stashed){
                     Stashed=true;SecretMask|=StarIndex;TrialSecrets++;TrialPoints+=425;Score+=425;Burst(Effect.Bounty);
+                    Resonance=1;Encore=Mode==2?150:Mode==1?184:224;
+                }
+                if(RareLive){
+                    if(Abs(Along-RareU)<68 && Abs(Height-RareY)<54){
+                        Encore=0;Resonance=2;TrialPoints+=150;Score+=150;Burst(Effect.Chime);
+                    }else Encore--;
                 }
                 if(Along>=PortalU || Along<64 && PassageTick>28){
                     Underpass=false;X=Axis(156);Vx=Vy=0;Y=Horizon;DriftTicks=0;Burst(Effect.Open);
@@ -358,11 +401,10 @@ namespace EchoHeist
                         BossAim=Along;BossAltitude=Height;
                         Burst(Zone==3?Effect.Swoop:Effect.Sight);
                     }
-                    if(Seal>0 && PhaseAge==5+TellTicks && Abs(Along-BossAim)<97 &&
-                        (Zone==0?Dash<=0:Zone==1?Abs(Height-BossAltitude)<93:
-                        Zone==2?Height<98 && !Suppressed:Zone==3?Height<90:!Partner)){
-                        TrialHit();if(Respawn>0||Failed)return;
-                    }
+                    if(Seal>0 && PhaseAge==5+TellTicks)AnswerStrike(BossAim,true);
+                    if(Respawn>0||Failed)return;
+                    PursuitPulse();
+                    if(Respawn>0||Failed)return;
                     if(!HighRoute && Height>=ExitHeight && Abs(Along-BeamX)<=88){
                         HighRoute=true;
                         if((HighMask&StarIndex)==0){HighMask|=StarIndex;Score+=75;TrialPoints+=75;Burst(Effect.Chime);}
@@ -374,7 +416,13 @@ namespace EchoHeist
                 }
             }
             float distance=Abs(Along-PrevU);
-            TravelSpeed=Ground<0 || Dash>0 || PlatformRide && Latched?0:Min(560,distance*60);
+            // Drive the swim stroke from displacement even while off the floor.
+            TravelSpeed=Wet?Min(440,distance*60+Abs(Vy)*.34f):
+                Ground<0 || Dash>0 || PlatformRide && Latched?0:Min(560,distance*60);
+            if(Wet){
+                Swim=1;Lean=Approach(Lean,Max(-.85f,Min(.85f,-Vy/460)),Step*5.6f);
+                Stride=(Stride+Step*(2.7f+TravelSpeed*.015f))%(2*(float)PI);
+            }
             if(TravelSpeed>10 && !Wet){
                 float before=Stride;Stride=(Stride+distance*(float)PI/HeistRules.StepLength(TravelSpeed))%(float)(2*PI);
                 if((int)(before/PI)!=(int)(Stride/PI) && FootTimer<=0){FootTimer=.09f;FootSide^=1;Burst(Effect.Step);}

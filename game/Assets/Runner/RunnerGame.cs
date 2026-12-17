@@ -168,7 +168,8 @@ namespace EchoHeist
             if(mode<0 || mode>2) throw new ArgumentOutOfRangeException(nameof(mode));
             Mode=mode; Daily=daily; Lives=StartingLives(mode); AutoJump=mode==0;
             if(layout!=null && layout.format!=0 && layout.format!=2 && level!=2)throw new ArgumentException("Field courses use the junction rules.");
-            Level=level;Authored=layout==null || layout.format==0 && layout.edits?.Length==0;
+            Level=level;directed=layout?.Director(level);
+            Authored=directed!=null || layout==null || layout.format==0 && layout.edits?.Length==0;
             if(layout?.format==2)Map=new Vault(level,layout);
             else {Map=new Vault(level);layout?.Apply(Map);}
             Deck=Map.Deck.ToArray(); Ladders=Map.Ladders.ToArray(); Gems=Map.Gems.ToArray(); Bots=Map.Bots.ToArray();

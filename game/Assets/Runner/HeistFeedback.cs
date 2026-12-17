@@ -14,14 +14,19 @@ namespace EchoHeist
         float scoreGain;
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] static extern void EchoScore(int index,float gain);
-        void TickScore(){}
+        bool scoreDucked;
+        void TickScore(){
+            bool duck=game!=null && page==Page.Play && game.Inside && (game.Marked || game.BossTarget || game.Aftershock);
+            if(scoreDucked==duck)return;
+            scoreDucked=duck;EchoScore(desiredScore,scoreGain*(duck?.52f:1));
+        }
 #else
         AudioSource scoreVoice;
         int loadedScore=-1;
         void TickScore(){
             if(!scoreVoice)return;
             bool switching=loadedScore!=desiredScore;
-            float target=switching?0:scoreGain*(game!=null && game.Inside && (game.Marked || game.BossTarget)?.52f:1);
+            float target=switching?0:scoreGain*(game!=null && game.Inside && (game.Marked || game.BossTarget || game.Aftershock)?.52f:1);
             scoreVoice.volume=MoveTowards(scoreVoice.volume,target,Time.unscaledDeltaTime*.95f);
             if(scoreVoice.volume>0){if(!switching && scoreVoice.clip && !scoreVoice.isPlaying)scoreVoice.Play();return;}
             if(switching){
@@ -122,7 +127,7 @@ namespace EchoHeist
             desiredScore=scorePage && enabled && levels[3]>0?(game!=null && game.Evolved?game.Zone%5:((game?.Level??1)-1)%5):-1;
             scoreGain=desiredScore>=0?.42f*MixGain[levels[3]]:0;
 #if UNITY_WEBGL && !UNITY_EDITOR
-            EchoScore(desiredScore,scoreGain);
+            scoreDucked=false;EchoScore(desiredScore,scoreGain);
 #else
             if(!enabled){scoreVoice.Stop();scoreVoice.volume=0;}
 #endif
@@ -358,6 +363,13 @@ namespace EchoHeist
         {
             art.Burst(effect,x,y);
             if(game.Inside){
+                EventCue(effect,x);
+                if(effect==RunnerGame.Effect.Open && game.Seal>0 && (!guide || pace==1)){
+                    PlayCue(TrailAir,.37f,rate:.75f+game.Zone*.11f);
+                    PlayCue((int)RunnerGame.Effect.Sync,.27f,0,.17f,rate:.73f+game.Seal*.17f);
+                }
+                if(effect==RunnerGame.Effect.Chime && game.Underpass && game.Resonance==2)Award("+150",x,y,Gold);
+                if(effect==RunnerGame.Effect.Reflect && game.SealCounter && game.PhaseAge==game.TellTicks+5)Award("+80",x,y,Gold);
                 if(effect==RunnerGame.Effect.Bounty)Award("+425",x,y,Gold);
                 if(effect==RunnerGame.Effect.Chime && game.TrialOpen && game.HighRoute)Award("+75",x,y,Gold);
                 if(game.TrialOpen && game.PhaseAge==0)Award(game.Seal>0?"+250":"+100",x,y,Mint);

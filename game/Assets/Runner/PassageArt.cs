@@ -8,6 +8,69 @@ namespace EchoHeist
     {
         // The platform lips, locked aim, signal front and safe altitude share
         // coordinates with the simulation. No cues depend on wall-clock time.
+        // Keep the route readable without sound. Ground marks follow the
+        // locked strike, never the player's later position.
+        void StrikeWarning(RunnerGame g,float aim,float remaining,int hue){
+            float x=g.Axis(aim),h=g.FloorAt(aim)-g.BossAltitude-51;
+            float width=g.WatchRange;
+            Light(x,h,width,69,0xff6749,.86f,-185,true);
+            for(int k=-1;k<=1;k+=2){
+                float target=x+k*width;
+                Part(Prop.Hot,target,h,-165,5,90,0,4);
+                float mark=x+k*width*remaining;
+                Rope(Prop.Glow,mark,h-53,mark-14*k,h-53,6,-166);
+            }
+            if(!Quiet)Light(x,h,Max(4,width*remaining),60*remaining+3,hue,.72f,-186,true);
+        }
+        void Landmark(RunnerGame g,float t,int col){
+            float x=g.Axis(742+(g.Motif%6)*56),floor=g.FloorAt(g.Along);
+            float y=floor-308+(g.Motif%4)*22,d=g.RouteDirection;
+            float turn=Quiet?0:t*26;
+            int side=g.Motif%2==0?-1:1;
+            // These sit two depth layers behind the playable ledge.
+            switch(g.Zone){
+                case 0:
+                    for(int k=-1;k<=1;k+=2){
+                        Rope(Prop.Metal,x+k*125,y-76,x+k*125,y+96,9,108);
+                        for(int j=0;j<3;j++)Light(x+k*125,y+15+j*23,6,6,j==g.PhaseStep?col:0xffb443,.83f,60);
+                    }
+                    Rope(Prop.Metal,x-132,y-61,x+132,y-61,19,132);
+                    for(int j=0;j<4;j++)Rope(Prop.Wire,x-78+j*47,y-76,x-105+j*47,y-45,9,107);
+                    break;
+                case 1:
+                    for(int j=0;j<4;j++){
+                        float u=Quiet?.19f*j:Repeat(t*.24f+.25f*j,1);
+                        float bx=x+76*Sin(u*6+j),by=y+110-u*217;
+                        Light(bx,by,13+j*3,13+j*3,col,.78f,40,true);
+                        Part(Prop.Fin,bx+23*side,by,150,side*.41f,.45f,turn+j*47);
+                    }
+                    Part(Prop.Reef,x,y+156,135,1.26f,1.28f);break;
+                case 2:
+                    for(int k=-1;k<=1;k+=2){
+                        Part(Prop.Valve,x+k*57,y,147,1.72f,1.72f,turn*k*3);
+                        Part(Prop.Metal,x+k*56,y+115,163,21,224,0,9);
+                        Light(x+k*56,y,16,16,g.Suppressed?Cyan:0xff7821,.74f,60,true);
+                    }
+                    break;
+                case 3:
+                    for(int k=-1;k<=1;k+=2){
+                        float px=x+side*85*k;
+                        float sway=Quiet?0:12*Sin(t*2+.9f*k);
+                        Rope(Prop.Beam,px,y-305,px+sway,y,5,166);
+                        Part(Prop.Flower,px+sway,y,142,.7f,.7f,sway*2);
+                        Part(Prop.Leaf,px+sway+k*23,y-34,153,k*.86f,.78f,sway+14*k);
+                    }
+                    break;
+                default:
+                    for(int j=0;j<3;j++)
+                        Part(Prop.Halo,x,y,148+j*3,2.22f-j*.5f,2.22f-j*.5f,side*turn*(j-1)+12*j);
+                    for(int j=0;j<2;j++){
+                        float a=(turn*(j==0?2:-5)+g.Motif*14)*Deg2Rad,r=71-j*22;
+                        Rope(Prop.Wire,x,y,x+r*Cos(a),y+r*Sin(a),7,107);
+                    }
+                    break;
+            }
+        }
         void DrawPassage(RunnerGame g){
             int zone=g.Zone,hue=Spectra[zone],d=g.RouteDirection;
             float y=g.Horizon,t=g.PassageTick/60f,bob=Quiet?0:Sin(3*t)*7;
@@ -38,6 +101,7 @@ namespace EchoHeist
                     Light(x,h+21,29,4,hue,.72f,-58);
                 }
             }
+            if(!g.Underpass && g.Seal==0 && !g.TargetStrike && !g.EchoStation && !g.Machine)Landmark(g,t,hue);
             float sy=g.FloorAt(g.StationX),fy=g.FloorAt(g.FarX),ey=g.FloorAt(g.PortalU);
             float pickup=g.FloorAt(245),beam=g.FloorAt(g.BeamX);
             if(g.PinDeck && !g.Underpass){
@@ -54,6 +118,13 @@ namespace EchoHeist
                     Light(g.Axis(764),y-156,76+31*i,76+31*i,0xffc953,.22f,20,true);
                 }
                 if(!g.Stashed)Solid(crystal,g.Axis(764),y-158+bob,-44,turn);
+                if(g.RareLive){
+                    float x=g.Axis(g.RareU),ry=g.Horizon-g.RareY-52;
+                    Part(Prop.Halo,x,ry,3,1.23f,1.23f,Quiet?0:turn);
+                    Light(x,ry,52,52,0xffbf50,.82f,-50,true);
+                    Solid(crystal,x,ry+bob,-64,turn);
+                    Light(x,ry+67,g.Encore*.29f,4,0xffd872,.95f,-18);
+                }
                 Solid(door,end,ey-70,27);return;
             }
             if(g.HasLoft && !g.Stashed){
@@ -135,16 +206,8 @@ namespace EchoHeist
                 }
                 if(g.ClosedBarrier)Part(Prop.Wire,sx+116*d,sy-70,18,6,143,0,7);
             }
-            if(g.BossTarget){
-                float aim=g.Axis(g.BossAim),h=g.FloorAt(g.BossAim)-g.BossAltitude-51;
-                Light(aim,h,100,69,0xff6749,.86f,-185,true);
-                float f=g.BossCountdown/(float)g.TellTicks;
-                for(int k=-1;k<=1;k+=2){
-                    float x=aim+k*(39+65*f);
-                    Part(Prop.Hot,x,h,-165,6,93,0,4);
-                    Rope(Prop.Hot,x,h-46,x-16*k,h-46,5,-166);
-                }
-            }
+            if(g.BossTarget)StrikeWarning(g,g.BossAim,g.BossCountdown/(float)g.TellTicks,hue);
+            else if(g.Aftershock)StrikeWarning(g,g.SentinelAim,1-g.EncoreAge/(float)g.EncoreDelay,hue);
             if(g.Seal>0 || g.TargetStrike || g.TaskKey==A.Scout || g.TaskKey==A.Lure){
                 bool scout=g.TaskKey==A.Scout;
                 float chase=g.Marked?Pow(Clamp01(1-g.StrikeTime/24f),2):0;
@@ -152,18 +215,43 @@ namespace EchoHeist
                 float ay=Lerp(y-336+bob,y-66,chase);
                 float scale=scout?.79f:g.Seal>0?1.75f:1;
                 if(g.Seal>0){
-                    if(g.BossTarget){
-                        float q=1-g.BossCountdown/(float)g.TellTicks;
-                        ax=Lerp(ax,g.Axis(g.BossAim),q);
-                        ay=Lerp(ay,g.FloorAt(g.BossAim)-65,q*q*q*q);
+                    float arrival=Quiet?1:SmoothStep(0,1,Clamp01(g.PassageTick/42f));
+                    ay-=(1-arrival)*224;
+                    ax+=d*(1-arrival)*133;
+                    if(g.BossTarget || g.Aftershock){
+                        float q=g.BossTarget?1-g.BossCountdown/(float)g.TellTicks:g.EncoreAge/(float)g.EncoreDelay;
+                        float lockU=g.BossTarget?g.BossAim:g.SentinelAim;
+                        ax=Lerp(ax,g.Axis(lockU),SmoothStep(0,1,q));
+                        ay=Lerp(ay,g.FloorAt(lockU)-65-g.BossAltitude,q*q*q*q);
+                        if(!Quiet)ax+=Sin(q*PI)*(zone==3?94:35)*d;
+                    }
+                    if(zone==0)for(int k=-1;k<=1;k+=2)Part(Prop.Shield,ax+k*73,ay+18,51,k*.78f,1.14f,-k*13);
+                    if(zone==1)for(int k=0;k<4;k++)Part(Prop.Tendril,ax+d*(43+k*29),ay+12+Sin(t*4-k*.6f)*13,58,1-k*.14f,.88f,k*9);
+                    if(zone==2)for(int k=-1;k<=1;k+=2)Part(Prop.Valve,ax+k*64,ay+7,41,.87f,.87f,k*turn);
+                    if(zone==4)Part(Prop.Halo,ax,ay,59,2.28f,2.28f,turn);
+                    if(open && !Quiet && g.PhaseAge>=g.TellTicks+5){
+                        float u=Clamp01((g.PhaseAge-g.TellTicks-5)/35f);
+                        for(int j=0;j<10 && u<1;j++){
+                            float a=j*PI*.2f;
+                            Light(g.Axis(g.BossAim)+Cos(a)*u*191,g.FloorAt(g.BossAim)-79-Sin(a)*u*121,
+                                7,6,g.SealCounter?Cyan:hue,1-u,-73);
+                        }
                     }
                     for(int i=-1;i<=1;i++){
                         Part(Prop.Wire,ax+19*i,ay-81,12,11,28-10*Abs(i),-24*i,6);
                         Light(ax+19*i,ay-95+5*Abs(i),7,7,0xffc659,.96f);
                     }
                 }
-                if(open && !g.BossTarget && (g.Seal==0 || g.PhaseAge>g.TellTicks))
-                    ay-=Min(360,(g.PhaseAge-(g.Seal>0?g.TellTicks:0))*10);
+                if(open && !g.BossTarget && !g.Aftershock && (g.Seal==0 || g.PhaseAge>=g.TellTicks+5)){
+                    float outAge=g.PhaseAge-(g.Seal>0?g.TellTicks+5:0);
+                    float f=SmoothStep(0,1,Clamp01(outAge/43f));
+                    if(g.Seal>0){
+                        float lockX=g.Axis(g.BossAim);
+                        ax=Lerp(lockX,ax+d*173,f);
+                        ay=Lerp(g.FloorAt(g.BossAim)-65-g.BossAltitude,ay-198,f);
+                        scale*=1-.55f*f;
+                    }else ay-=f*362;
+                }
                 Part(zone==3?Prop.Owl:zone==1?Prop.Ray:zone==2?Prop.Ram:zone==4?Prop.Wisp:Prop.Hound,ax,ay,38,-scale*d,scale,chase*32*d);
                 if(zone==3 || zone==1)for(int wing=-1;wing<=1;wing+=2)
                     Part(zone==3?Prop.Feather:Prop.Fin,ax+wing*27*scale,ay,56,wing*scale*1.5f,scale,wing*(Quiet?23:12+Sin(t*10)*33));
@@ -186,14 +274,27 @@ namespace EchoHeist
             if(g.Beat.Danger!=Threat.Clear){
                 bool unsafeNow=g.Sweeping && !g.Suppressed && !g.TrialShelter;
                 int c=unsafeNow?0xff463c:g.Telegraph?0xffbc39:Cyan;
-                if(g.Beat.Danger==Threat.Rush)
-                    Part(zone==3?Prop.Beetle:zone==1?Prop.Ray:Prop.Hound,tx,beam-36,-31,-d*.81f,.85f);
+                if(g.Beat.Danger==Threat.Rush){
+                    float cycle=g.PulseAge*PI*2/g.PulseTicks;
+                    int face=Sin(cycle)>0?-d:d;
+                    Part(zone==3?Prop.Beetle:zone==1?Prop.Ray:zone==2?Prop.Ram:zone==4?Prop.Wisp:Prop.Hound,tx,beam-36+bob,-31,face*.81f,.85f,Quiet?0:Sin(cycle*5)*5);
+                    if(!Quiet && unsafeNow)for(int j=1;j<=3;j++)Light(tx-face*j*26,beam-36+j*6,12-j*2,4,c,1-j*.22f,-70);
+                }
                 else if(g.Beat.Danger==Threat.Crush){
                     Part(Prop.Lift,tx,unsafeNow?by+5:by-126,60,.63f,.92f);
                     Rope(Prop.Metal,tx,beam-324,tx,unsafeNow?by+5:by-118,29,73);
                 }else{
                     Part(g.Beat.Danger==Threat.Scan?Prop.Eye:Prop.Valve,tx,beam-34,4,1,1,turn);
-                    if(unsafeNow)Part(Prop.Hot,tx,beam-38,-64,98,66,0,12);
+                    if(g.Beat.Danger==Threat.Scan){
+                        float focus=g.TrialShelter?tx:g.X;
+                        Rope(Prop.Wire,tx,beam-38,tx+Clamp(focus-tx,-135,135),beam-118,3,60);
+                        Light(tx,beam-39,16,16,c,1,-75,true);
+                    }else if(g.Beat.Danger==Threat.Sweep)
+                        Part(Prop.Wire,tx,beam-34,-20,90,7,Quiet?0:turn*4,6);
+                    if(unsafeNow){
+                        for(int j=-2;j<=2;j++)
+                            Part(Prop.Hot,tx+18*j,beam-37,-64,5,63+Sin(t*20+j)*6,0,7);
+                    }
                 }
                 Light(tx,beam-38,58,42,c,.95f,-72,true);
                 Light(tx,beam-38,58,41,c,unsafeNow?.62f:.1f,-85);
