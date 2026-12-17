@@ -57,7 +57,7 @@ def exercise(req,admin):
     action('publish',2,None,id='clockwork',target=2)
     assert not feed(28)
     item=next(x for x in feed(29) if x['id']=='clockwork')
-    assert item['rules']==10 and item['layout']==layout and 'proof' not in item
+    assert item['rules']==11 and item['layout']==layout and 'proof' not in item
     assert not json.loads(req('GET','/api/content?platform=ios&build=29',headers={'X-Echo-Rules':'7'})[1])['items']
     action('withdraw',2,2,id='clockwork')
     assert not feed(29)

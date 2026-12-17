@@ -35,7 +35,7 @@ namespace EchoHeist
             public int Ladder=-1, Target, Route=-1;
             public Bot(float x,int deck,int dir,Kind kind=Kind.Hunter) { Kind=kind; X=x; Deck=deck; Dir=dir; }
         }
-        public enum Effect { Pickup, Jump, Dash, Echo, Strike, Hurt, Win, Land, Open, Step, Rung, Sync, Cache, Alert, Turn, Lift, Alarm, Scan, Ascent, Secure, Bounty, Express, Shutter, Quench, Vent, Clank, Skid, Charge }
+        public enum Effect { Pickup, Jump, Dash, Echo, Strike, Hurt, Win, Land, Open, Step, Rung, Sync, Cache, Alert, Turn, Lift, Alarm, Scan, Ascent, Secure, Bounty, Express, Shutter, Quench, Vent, Clank, Skid, Charge, Sight, Reflect, Surge }
         [NonSerialized] public Action<Effect,float,float> Emit;
         public readonly Floor[] Deck;
         public readonly Ladder[] Ladders;
@@ -131,7 +131,7 @@ namespace EchoHeist
         // Persisted with the attempt, independent of the player's credit balance.
         public bool Continued;
         public bool CanContinue => Failed && !Won && !Continued && !Daily && !Weekly &&
-            Mode==1 && Lives==0 && Hits>=3 && DeathCause>=1 && DeathCause<=5;
+            Mode==1 && Lives==0 && Hits>=3 && (DeathCause>=1 && DeathCause<=5 || DeathCause==7);
         // The optional first-room exercise is visual only. It cannot alter verified scores.
         public const int LessonA=498, LessonB=309, LessonFloor=2;
         public bool LessonSolved;
@@ -244,7 +244,13 @@ namespace EchoHeist
             if(!Playing && !jump && !dash && !echo && Math.Abs(dx)+Math.Abs(dy)<.15f) return;
             Playing=true;
             Clock+=Step;
-            if(District){DistrictTick(dx,dy,jump,dash,echo,held);return;}
+            int casts=Replays;
+            if(District)DistrictTick(dx,dy,jump,dash,echo,held);
+            else TowerTick(dx,dy,jump,dash,echo,held);
+            if(RuleSet>=11)Watch(casts);
+        }
+        void TowerTick(float dx,float dy,bool jump,bool dash,bool echo,bool held)
+        {
             float lastX=X,lastY=Y,previousVx=Vx;
             Pivot=Dec(Pivot); CachePop=Dec(CachePop); FootTimer=Dec(FootTimer); WardenPulse=Dec(WardenPulse);
             if(LinkGrace>0){
@@ -687,7 +693,7 @@ namespace EchoHeist
         }
         void ReturnToCheckpoint()
         {
-            Hidden=false;ZipTicks=0;Hang=Slide=0;
+            Hidden=false;ZipTicks=0;Hang=Slide=0;LockTicks=WatchTicks=Afterglow=0;Exposed=false;
             if(District)RestartRoom();
             Invincible=Mode==0?2.4f:2; Respawn=.44f; X=safeX; Ground=checkpoint; Y=Deck[Ground].Y; Vx=Vy=TravelSpeed=Stride=LadderBlend=0;
             Gait=AirBlend=RunBlend=Brake=AlignX=BoostBlend=Lean=FootLoad=0;LadderLook=0;TurnFace=Facing;

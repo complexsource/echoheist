@@ -13,7 +13,8 @@ namespace EchoHeist
             "Wait for blue, then cross the arc. A dash also protects you.",
             "Wait outside the striped press until its warning light turns blue.",
             "Jump the beam or dash across while the laser is active.",
-            "Scout the route in Practice before retrying the daily timer."};
+            "Scout the route in Practice before retrying the daily timer.",
+            "Leave the marked area before it closes or cast Echo to reflect the strike."};
         void Blueprint(int n,float x,float y,float width){
             if(diagrams[n]==null){
                 var v=new Vault(n+1);

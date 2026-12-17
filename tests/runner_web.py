@@ -186,9 +186,9 @@ with sync_playwright() as p:
             myself=page.request.get(url+'api/me',headers=crew_auth).json()
             choices=page.request.get(url+'api/privacy',headers=crew_auth).json()
             assert page.request.put(url+'api/privacy',headers=crew_auth,data={**choices,'rankings':True}).ok
-            result=page.request.get(url+'api/board?level=1&mode=1&kind=campaign&friend='+myself['id'],headers={**crew_auth,"X-Echo-Rules":"10"}).json()
+            result=page.request.get(url+'api/board?level=1&mode=1&kind=campaign&friend='+myself['id'],headers={**crew_auth,"X-Echo-Rules":"11"}).json()
             assert len(result)==1 and result[0]['points']>0,result
-            assert page.request.get(url+'api/save',headers={**crew_auth,"X-Echo-Rules":"10"}).json()['Unlocked']>=2
+            assert page.request.get(url+'api/save',headers={**crew_auth,"X-Echo-Rules":"11"}).json()['Unlocked']>=2
             tap(224,848,15,900);tap(232,389,15,700)
             # The second vault is now selected. Cycle to the first and race our verified run.
             for _ in range(9):tap(559,258,15,440)
@@ -1289,7 +1289,7 @@ with sync_playwright() as p:
         assert guest['created']
         page.reload(wait_until='domcontentloaded');home()
         def saved(session):
-            response=page.request.get(url+'api/save',headers={"X-Echo-Rules":"10",'Authorization':'Bearer '+session['token']})
+            response=page.request.get(url+'api/save',headers={"X-Echo-Rules":"11",'Authorization':'Bearer '+session['token']})
             return response.json() if response.ok else {}
         # A fresh guest can still have its first (empty) save upload in flight.
         # Wait for the actual credited revision, rather than the first PUT.
@@ -1381,7 +1381,7 @@ with sync_playwright() as p:
         assert page.request.get(url+'api/me',headers=first).status==401
         auth={'Authorization':'Bearer '+linked.json()['token']}
         assert account(auth)['emailLinked']
-        saved=page.request.get(url+'api/save',headers={**auth,"X-Echo-Rules":"10"})
+        saved=page.request.get(url+'api/save',headers={**auth,"X-Echo-Rules":"11"})
         assert saved.ok
         profile=saved.json()
         assert profile['Credits']>0
@@ -1398,7 +1398,7 @@ with sync_playwright() as p:
         assert load.value.ok and load.value.json()==profile
         restored={'Authorization':'Bearer '+recovered.json()['token']}
         assert account(restored)['name']=='Mail Runner' and account(restored)['emailLinked']
-        assert page.request.get(url+'api/save',headers={**restored,"X-Echo-Rules":"10"}).json()==profile
+        assert page.request.get(url+'api/save',headers={**restored,"X-Echo-Rules":"11"}).json()==profile
         def session_saved(token):
             page.wait_for_function("t=>Object.keys(localStorage).some(k=>k.startsWith('echo.crew.') && k.endsWith('.session') && localStorage[k]===t)",arg=token)
         session_saved(recovered.json()['token'])
@@ -1413,7 +1413,7 @@ with sync_playwright() as p:
         ready()
         auth=join_crew()
         def remote():
-            r=page.request.get(url+"api/save",headers={**auth,"X-Echo-Rules":"10"})
+            r=page.request.get(url+"api/save",headers={**auth,"X-Echo-Rules":"11"})
             assert r.status==200
             return r.json()
         def wait_for_credit(amount):
@@ -1464,7 +1464,7 @@ with sync_playwright() as p:
         page.context.set_offline(False)
         save=remote();save["Credits"]+=55
         rev=page.request.get(url+"api/me",headers=auth).json()["revision"]
-        assert page.request.put(url+"api/save",headers={"X-Echo-Rules":"10",**auth,"If-Match":str(rev)},data=save).status==204
+        assert page.request.put(url+"api/save",headers={"X-Echo-Rules":"11",**auth,"If-Match":str(rev)},data=save).status==204
         tap(224,848,15,1700);tap(200,789,15,450);capture("crew-conflict")
         assert remote()["Credits"]==first+65
         with page.expect_response(lambda r:r.url.endswith("/api/save") and r.request.method=="GET",timeout=18000):
@@ -1473,7 +1473,7 @@ with sync_playwright() as p:
             # The game must reload the comparison, never apply a different copy.
             save["Credits"]+=11
             rev=page.request.get(url+"api/me",headers=auth).json()["revision"]
-            assert page.request.put(url+"api/save",headers={"X-Echo-Rules":"10",**auth,"If-Match":str(rev)},data=save).status==204
+            assert page.request.put(url+"api/save",headers={"X-Echo-Rules":"11",**auth,"If-Match":str(rev)},data=save).status==204
             tap(1250,688,15,1300)
         capture("crew-newer-revision")
         assert remote()["Credits"]==first+76
@@ -1496,7 +1496,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(2300)  # let the previous player's pin save before simulating another device
             data=json.loads((Path(os.environ.get("ECHO_TEST_TAPES","Builds"))/(name+".json")).read_text())
             version=page.request.get(url+"api/me",headers=auth).json()["revision"]
-            response=page.request.put(url+"api/save",headers={"X-Echo-Rules":"10",**auth,"If-Match":str(version)},data=data)
+            response=page.request.put(url+"api/save",headers={"X-Echo-Rules":"11",**auth,"If-Match":str(version)},data=data)
             assert response.status==204,response.status
             tap(224,848,15,1700)
             tap(1455,95,0,600)

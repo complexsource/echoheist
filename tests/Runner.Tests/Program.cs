@@ -338,6 +338,7 @@ if(args.Length==0){
     Snapshot("campaign-perfect");
     DistrictTests.Validate(guides);
     FoundryTests.Verify(guides);
+    SentinelTests.Verify();
     Check(career.Equip(5,3) && career.Equip(4,4) && career.Equip(2,4),"Campaign cosmetics");
     career.SaveLook();career.Equip(5,0);career.Equip(2,0);
     Check(career.Recall() && career.Equipped(5)==3 && career.Equipped(2)==4 && career.Valid,"Favorite look");
@@ -620,7 +621,7 @@ if(args.Length==0){
         Check(q.SwapGoal(day,1) && !q.SwapGoal(day,2) && q.GoalAt(day,1)!=old,"Swap limit");
         var goals=new System.Collections.Generic.HashSet<int>();
         for(int k=0;k<3;k++)Check(goals.Add(q.GoalAt(day,k)),"Repeated goal");
-        g=new RunnerGame(1){Won=true,PeakChain=5,Stuns=1,Replays=1,Bounty=true,Secret=true,Continued=true};
+        g=new RunnerGame(1){Won=true,PeakChain=5,Stuns=1,Replays=1,Deflections=1,Bounty=true,Secret=true,Continued=true};
         Check(q.RecordGoals(g,day)==0 && q.GoalBits==0,"Continued mission");
         g.Continued=false;
         Check(q.RecordGoals(g,day)==40 && q.RecordGoals(g,day)==0 && q.Credits==40 && q.GoalBits==7,"Daily mission award");
