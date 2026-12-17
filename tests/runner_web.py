@@ -172,19 +172,44 @@ with sync_playwright() as p:
                 if i<2:
                     assert not ink(731,810,x+308,x+324), (width,"buttons touch",i)
             print("PASS result spacing",width,height,flush=True)
+    def exit_roof():
+        move("a")
+        expect("s.count===8 && s.x<224",12500)
+        move("d")
+        expect("s.x>501")
+        page.keyboard.down("Space")
+        expect("s.x>866")
+        page.keyboard.up("Space")
+        expect("s.page===4",12000)
+        move(None)
     def first_clear():
         walk(310);climb(427,601,"s");climb(650,802,"s")
         walk(390);page.keyboard.press("e");walk(1190);walk(649)
         climb(650,601,"w");climb(900,416,"w");walk(1538)
         move("w");expect("s.y<=-33",4000);move(None)
-        capture("roof-01");walk(742)
+        capture("roof-01");exit_roof()
         expect("s.page===4");page.wait_for_timeout(1300);capture("extraction")
         assert state()["count"]==8 and state()["lives"]>0
+        first_score=state()["score"]
         if "--spacing" in sys.argv:check_result_spacing()
         tap(1190,134,4);capture("score-receipt")
         tap(1241,137,4)
         tap(770,640,2,750);expect("s.level===2");capture("unlocked")
         tap(1596,49,3);tap(1139,743,0);tap(1045,90,14);tap(1015,292,7);capture("ranking")
+        if "--best" in sys.argv:
+            # Select the first record using the same control as the player.
+            tap(805,373,2,350)
+            expect("s.level===1 && s.lives===-1")
+            tap(602,853,wait=180)
+            tap(602,853,wait=180)
+            expect("s.count>=2 && s.page===2",35000)
+            capture("best-in-flight")
+            expect("s.page===4",90000)
+            page.wait_for_timeout(1120)
+            capture("best-replayed")
+            assert state()['score']==first_score and state()['count']==8 and not errors
+            print("PASS recorded personal best replays with the earned score")
+            return
         if "--spacing" in sys.argv:
             from PIL import Image
             tap(1450,98,0);tap(216,734,1,720);capture("earned-stars")
@@ -199,9 +224,9 @@ with sync_playwright() as p:
             myself=page.request.get(url+'api/me',headers=crew_auth).json()
             choices=page.request.get(url+'api/privacy',headers=crew_auth).json()
             assert page.request.put(url+'api/privacy',headers=crew_auth,data={**choices,'rankings':True}).ok
-            result=page.request.get(url+'api/board?level=1&mode=1&kind=campaign&friend='+myself['id'],headers={**crew_auth,"X-Echo-Rules":"12"}).json()
+            result=page.request.get(url+'api/board?level=1&mode=1&kind=campaign&friend='+myself['id'],headers={**crew_auth,"X-Echo-Rules":"13"}).json()
             assert len(result)==1 and result[0]['points']>0,result
-            assert page.request.get(url+'api/save',headers={**crew_auth,"X-Echo-Rules":"12"}).json()['Unlocked']>=2
+            assert page.request.get(url+'api/save',headers={**crew_auth,"X-Echo-Rules":"13"}).json()['Unlocked']>=2
             tap(224,848,15,900);tap(232,389,15,700)
             # The second vault is now selected. Cycle to the first and race our verified run.
             for _ in range(9):tap(559,258,15,440)
@@ -772,7 +797,7 @@ with sync_playwright() as p:
         walk(905);climb(900,601,"s");climb(427,426,"w")
         walk(493);capture("cache-route-entrance")
         move("w");expect("s.y<=-33",6000);move(None)
-        capture("cache-route-roof");walk(742);expect("s.page===4")
+        capture("cache-route-roof");exit_roof();expect("s.page===4")
         page.wait_for_timeout(1220);tap(1191,125,4);capture("cache-route-receipt")
         tap(1259,126,4);tap(1132,739,0)
         assert not errors,errors
@@ -858,6 +883,10 @@ with sync_playwright() as p:
         expect("s.x>1015")
         page.keyboard.up("d")
         capture("sonar-open")
+        if "--controls-only" in sys.argv:
+            assert not errors,errors
+            print("PASS touch kick, buoyancy, dive and gate-side sonar")
+            return
         tap(1597,54,3)
         tap(1140,740,0)
         enter(1120)
@@ -910,6 +939,67 @@ with sync_playwright() as p:
         assert not errors,errors
         print("PASS manual Pearl Arcade and Blue Grotto reef approaches, vertical corrections, touch locks and passage")
 
+    def evolution():
+        """Exercise unmodified Unity input at phone size. No state injection."""
+        import json
+        scores=json.loads((Path(__file__).parent/"Runner.Tests"/"district-scores.json").read_text())
+        page.goto(url,wait_until="domcontentloaded",timeout=90000)
+        ready()
+        tap(222,732,1,550)
+        tap(1150,90,1,450)
+        def start(level):
+            target=(level-1)%10
+            tap(217+301*((level-1)//10),170,1,580)
+            for _ in range(max(0,target-2)):
+                page.keyboard.down("ArrowUp")
+                page.wait_for_timeout(136)
+                page.keyboard.up("ArrowUp")
+                page.wait_for_timeout(90)
+            page.wait_for_timeout(520)
+            tap(371,297,1,500)
+            tap(1128,686,2,300)
+            expect(f"s.level==={level} && s.lives===-1")
+        for level in [35,44,40]:
+            start(level)
+            if level==35:
+                expect("s.count===3 && s.x>=1460",50000)
+                expect("s.count===3 && s.x<1340 && s.x>1110 && s.y>677",16000)
+                tap(1280,860,2,270)
+                capture("scout-arrival")
+                page.keyboard.down("a")
+                expect("s.x<1175",12000)
+                page.keyboard.up("a")
+                page.wait_for_timeout(280)
+                capture("scout-lock")
+                tap(1443,568,wait=120,anchor="right-bottom")
+                expect("s.flags&1")
+                page.keyboard.down("a")
+                expect("s.y<320 && s.score>=575",12000)
+                page.keyboard.up("a")
+                capture("scout-exit")
+                tap(1597,54,3)
+                tap(1140,740,0)
+                tap(222,732,1,570)
+                tap(1150,90,1,530)
+            else:
+                tap(602,853,wait=165)
+                tap(602,853,wait=170)
+                if level==44:
+                    expect("s.count===3 && s.x>580 && s.x<1100",45000)
+                    capture("mirror-delay")
+                else:
+                    for seal in range(3):
+                        expect(f"s.count==={15+3*seal} && s.x>540 && s.x<1120",84000)
+                        capture("nightwing-"+str(seal))
+                expect("s.page===4",120000)
+                page.wait_for_timeout(1380)
+                capture("review-"+str(level))
+                assert state()["score"]==scores[level-11],state()
+                if level==44:
+                    tap(777,772,1,620)
+                    tap(1150,90,1,530)
+            assert not errors,errors
+            print("PASS phone layout",level,flush=True)
     def gardens():
         import json
         if "--garden-audio" in sys.argv:
@@ -950,8 +1040,17 @@ with sync_playwright() as p:
             capture("garden-swing")
             tap(1528,797,wait=130,anchor="right-bottom")
             page.keyboard.down("d")
-            expect("s.count>=3 && s.y<425",25000)
+            expect("s.count===3 && s.y===665 && s.x>1450",25000)
             page.keyboard.up("d")
+            page.keyboard.down("a")
+            expect("s.x<1076")
+            page.keyboard.up("a")
+            capture("lantern-plate")
+            tap(1443,568,wait=110,anchor="right-bottom")
+            expect("s.flags&1")
+            page.keyboard.down("a")
+            expect("s.score>=425 && s.y<425",14000)
+            page.keyboard.up("a")
             capture("garden-transfer")
             if "--garden-audio" in sys.argv:
                 rates=page.evaluate("gardenSounds")
@@ -1000,11 +1099,20 @@ with sync_playwright() as p:
         tap(1443,568,wait=90,anchor="right-bottom")
         expect("s.flags&1 || s.count>2")
         capture("forge-spray")
-        expect("s.y<0",18000)
+        expect("s.y===665 && s.x>=1450 && s.count===3",18000)
         page.keyboard.up("d")
+        page.keyboard.down("a")
+        expect("s.x<1190",13000)
+        tap(1443,568,wait=95,anchor="right-bottom")
+        expect("s.y<0",18000)
+        page.keyboard.up("a")
         page.wait_for_timeout(650)
         capture("forge-switch")
         assert state()["y"]==-45,state()
+        if "--controls-only" in sys.argv:
+            assert not errors,errors
+            print("PASS drone, service jet, Echo cooldown and grounded transfer")
+            return
         tap(1597,54,3)
         tap(1140,740,0)
         select(1120)
@@ -1067,7 +1175,7 @@ with sync_playwright() as p:
         tap(1181,688,2,200)
         tap(602,853,wait=120);tap(602,853,wait=150)
         capture("watch")
-        expected=[4524,4376,5750,5122,5521,5916,7055,6977,7033,8255]
+        expected=[4649,4501,5990,5452,5797,6196,7537,7405,7468,9159]
         import json
         extra=json.loads((Path(__file__).parent/"Runner.Tests"/"district-scores.json").read_text())
         expected.extend(extra)
@@ -1370,7 +1478,7 @@ with sync_playwright() as p:
         assert guest['created']
         page.reload(wait_until='domcontentloaded');home()
         def saved(session):
-            response=page.request.get(url+'api/save',headers={"X-Echo-Rules":"12",'Authorization':'Bearer '+session['token']})
+            response=page.request.get(url+'api/save',headers={"X-Echo-Rules":"13",'Authorization':'Bearer '+session['token']})
             return response.json() if response.ok else {}
         # A fresh guest can still have its first (empty) save upload in flight.
         # Wait for the actual credited revision, rather than the first PUT.
@@ -1462,7 +1570,7 @@ with sync_playwright() as p:
         assert page.request.get(url+'api/me',headers=first).status==401
         auth={'Authorization':'Bearer '+linked.json()['token']}
         assert account(auth)['emailLinked']
-        saved=page.request.get(url+'api/save',headers={**auth,"X-Echo-Rules":"12"})
+        saved=page.request.get(url+'api/save',headers={**auth,"X-Echo-Rules":"13"})
         assert saved.ok
         profile=saved.json()
         assert profile['Credits']>0
@@ -1479,7 +1587,7 @@ with sync_playwright() as p:
         assert load.value.ok and load.value.json()==profile
         restored={'Authorization':'Bearer '+recovered.json()['token']}
         assert account(restored)['name']=='Mail Runner' and account(restored)['emailLinked']
-        assert page.request.get(url+'api/save',headers={**restored,"X-Echo-Rules":"12"}).json()==profile
+        assert page.request.get(url+'api/save',headers={**restored,"X-Echo-Rules":"13"}).json()==profile
         def session_saved(token):
             page.wait_for_function("t=>Object.keys(localStorage).some(k=>k.startsWith('echo.crew.') && k.endsWith('.session') && localStorage[k]===t)",arg=token)
         session_saved(recovered.json()['token'])
@@ -1494,7 +1602,7 @@ with sync_playwright() as p:
         ready()
         auth=join_crew()
         def remote():
-            r=page.request.get(url+"api/save",headers={**auth,"X-Echo-Rules":"12"})
+            r=page.request.get(url+"api/save",headers={**auth,"X-Echo-Rules":"13"})
             assert r.status==200
             return r.json()
         def wait_for_credit(amount):
@@ -1545,7 +1653,7 @@ with sync_playwright() as p:
         page.context.set_offline(False)
         save=remote();save["Credits"]+=55
         rev=page.request.get(url+"api/me",headers=auth).json()["revision"]
-        assert page.request.put(url+"api/save",headers={"X-Echo-Rules":"12",**auth,"If-Match":str(rev)},data=save).status==204
+        assert page.request.put(url+"api/save",headers={"X-Echo-Rules":"13",**auth,"If-Match":str(rev)},data=save).status==204
         tap(224,848,15,1700);tap(200,789,15,450);capture("crew-conflict")
         assert remote()["Credits"]==first+65
         with page.expect_response(lambda r:r.url.endswith("/api/save") and r.request.method=="GET",timeout=18000):
@@ -1554,7 +1662,7 @@ with sync_playwright() as p:
             # The game must reload the comparison, never apply a different copy.
             save["Credits"]+=11
             rev=page.request.get(url+"api/me",headers=auth).json()["revision"]
-            assert page.request.put(url+"api/save",headers={"X-Echo-Rules":"12",**auth,"If-Match":str(rev)},data=save).status==204
+            assert page.request.put(url+"api/save",headers={"X-Echo-Rules":"13",**auth,"If-Match":str(rev)},data=save).status==204
             tap(1250,688,15,1300)
         capture("crew-newer-revision")
         assert remote()["Credits"]==first+76
@@ -1577,7 +1685,7 @@ with sync_playwright() as p:
             page.wait_for_timeout(2300)  # let the previous player's pin save before simulating another device
             data=json.loads((Path(os.environ.get("ECHO_TEST_TAPES","Builds"))/(name+".json")).read_text())
             version=page.request.get(url+"api/me",headers=auth).json()["revision"]
-            response=page.request.put(url+"api/save",headers={"X-Echo-Rules":"12",**auth,"If-Match":str(version)},data=data)
+            response=page.request.put(url+"api/save",headers={"X-Echo-Rules":"13",**auth,"If-Match":str(version)},data=data)
             assert response.status==204,response.status
             tap(224,848,15,1700)
             tap(1455,95,0,600)
@@ -2092,6 +2200,8 @@ with sync_playwright() as p:
             campaign_hub();sys.exit(0)
         if "--cache-route" in sys.argv:
             cache_route();sys.exit(0)
+        if "--evolution" in sys.argv:
+            evolution();sys.exit(0)
         if "--gardens" in sys.argv or "--bloom" in sys.argv:
             gardens();sys.exit(0)
         if "--foundry" in sys.argv:
